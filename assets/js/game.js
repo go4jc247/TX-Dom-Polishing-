@@ -1994,8 +1994,188 @@ const PLACEHOLDER_CONFIG_MOON = {
   }catch(e){}
 })();
 
+// ============================================================
+// CHATGPT UPDATE START — Texas Moon responsive layout (2026-11-28)
+// Uses Texas 42's measured-layout approach while retaining Moon's
+// three-player hands, three-play trick, and three winner-specific history blocks.
+// Player 4 is intentionally absent; the Widow occupies the opposite/top seat.
+// ============================================================
+var MOON_AUTO_LAYOUT = true;
+var _moonLastGeom = null;
+
+function computeMoonAutoLayout(){
+  var rect = getRect(), W = rect.width, H = rect.height;
+  if(W < 100 || H < 100) return null;
+
+  var S = MOON_SETTINGS;
+  var landscape = W > H * 1.15;
+  var ins = (typeof _getSafeInsets === 'function') ? _getSafeInsets() : { t: 0, r: 0, b: 0, l: 0 };
+  var m = Math.max(6, Math.round(Math.min(W, H) * 0.02));
+  var tabL, tabR, tabT, tabB, historyTop, historyScale;
+
+  if(landscape){
+    // Side panel: three winner blocks, each with three player rows and seven tricks.
+    document.body.classList.remove('stackTop');
+    var panelW = Math.max(164, Math.min(224, W * 0.22));
+    var panelX = W - panelW - (ins.r || 0);
+    var tb = document.getElementById('topbar');
+    historyTop = tb ? Math.max(ins.t + 4, tb.getBoundingClientRect().bottom - rect.top + 4) : ins.t + 48;
+    var pad = 4;
+    var availHistoryH = Math.max(100, H - historyTop - Math.max(ins.b || 0, m));
+    // 9 columns (3 players x 3 winner blocks) by 7 trick rows.
+    historyScale = Math.min(
+      (panelW - 2 * pad) / (56 * (9 + 8 * 0.02)),
+      (availHistoryH - 2 * pad) / (112 * (7 + 6 * 0.03)),
+      0.60
+    );
+    historyScale = Math.max(0.12, historyScale);
+    var thW = 56 * historyScale, thH = 112 * historyScale;
+    var thPitchX = thW * 1.02, thPitchY = thH * 1.03;
+    var gridW = thW + 8 * thPitchX;
+    S.thTranspose = true;
+    S.thScale = historyScale;
+    S.thColSpacing = thPitchX / W;
+    S.thRowSpacing = thPitchY / H;
+    S.thBlockGap = 0;
+    S.thBaseX = (panelX + (panelW + gridW) / 2 - thW / 2) / W - (S.trickHistoryX || 0) / 100;
+    S.thBaseY = (historyTop + pad + thH / 2) / H - (S.trickHistoryY || 0) / 100;
+
+    var thBg = document.getElementById('trickHistoryBg');
+    var by = document.getElementById('boneyard2Container');
+    [thBg, by].forEach(function(el){
+      if(!el) return;
+      el.style.setProperty('--th-left', (panelX / W * 100) + '%');
+      el.style.setProperty('--th-top', '0%');
+      el.style.setProperty('--th-width', ((panelW + (ins.r || 0)) / W * 100) + '%');
+      el.style.setProperty('--th-height', '100%');
+    });
+    if(thBg) thBg.style.height = '100%';
+
+    tabL = (ins.l || 0) + m;
+    tabR = panelX - m;
+    tabT = (ins.t || 0) + 8;
+    tabB = H - (ins.b || 0) - m;
+  } else {
+    // Portrait: the history grid sits below the menu row, as it does in Texas 42.
+    document.body.style.removeProperty('--sidePanelW');
+    document.body.classList.add('stackTop');
+    S.thTranspose = false;
+    _trickHistoryFlat();
+
+    var topbar = document.getElementById('topbar');
+    historyTop = (ins.t || 0) + 4 + 34 + 4;
+    var thPad = Math.max(6, m);
+    historyScale = Math.min(
+      (W - 2 * m - 2 * thPad - 6) / (7 * 112),
+      (H * 0.22 - 2 * thPad - 8) / (9 * 56),
+      0.60
+    );
+    historyScale = Math.max(0.10, historyScale);
+    var tileW = 112 * historyScale, tileH = 56 * historyScale;
+    var thBoxW = 7 * tileW + 6 + 2 * thPad;
+    var thBoxH = 9 * tileH + 8 + 2 * thPad;
+    var thLeft = (W - thBoxW) / 2;
+    S.thScale = historyScale;
+    S.thBaseX = (thLeft + thPad + tileW / 2) / W - (S.trickHistoryX || 0) / 100;
+    S.thColSpacing = (tileW + 1) / W;
+    S.thRowSpacing = (tileH + 1) / H;
+    S.thBlockGap = 1 / H;
+    S.thBaseY = (historyTop + thPad + tileH / 2) / H - (S.trickHistoryY || 0) / 100;
+    _setTrickBoxPortrait(thLeft, historyTop, thBoxW, thBoxH, W, H);
+    var scoreTop = historyTop + thBoxH + 4;
+    document.body.style.setProperty('--scoreTop', scoreTop + 'px');
+    var tbH = topbar ? topbar.offsetHeight : 44;
+    tabL = m;
+    tabR = W - m;
+    tabT = scoreTop + tbH + m;
+    tabB = H - (ins.b || 0) - m;
+  }
+
+  var boardW = Math.max(120, tabR - tabL);
+  var boardH = Math.max(120, tabB - tabT);
+  var handScale = Math.min(
+    (boardW - 8) / (56 * (7 + 6 * 0.08)),
+    0.32 * H / 112,
+    1.35
+  );
+  handScale = Math.max(0.28, handScale);
+  var handTop = tabB - 112 * handScale;
+  var handCX = (tabL + tabR) / 2;
+  var handPitch = 56 * handScale * 1.08;
+
+  var opponentScale = Math.min(
+    0.72,
+    Math.max(0.20, (boardH - 32) / (7 * 56 * 1.08)),
+    Math.max(0.20, (boardW * 0.22) / 112)
+  );
+  var opponentPitch = 56 * opponentScale * 1.08;
+  var opponentCY = (tabT + handTop) / 2;
+  var trickScale = Math.min(opponentScale, 0.58);
+  var trickOffsetX = 84 * trickScale + 8;
+  var trickOffsetY = 84 * trickScale + 8;
+  var playY = opponentCY;
+  var widowY = Math.min(playY - 112 * trickScale, tabT + 56 * opponentScale + 12);
+
+  // Your hand stays along the bottom; the two opponents stay on the left and right.
+  S.p1HandScale = handScale;
+  S.p1HandSpacing = handPitch / W;
+  S.p1HandX = (handCX + 3 * handPitch) / W;
+  S.p1HandY = (handTop + 56 * handScale) / H;
+  S.p2HandScale = S.p3HandScale = opponentScale;
+  S.p2HandX = (tabL + 56 * opponentScale + 4) / W;
+  S.p3HandX = (tabR - 56 * opponentScale - 4) / W;
+  S.p2HandY = S.p3HandY = opponentCY / H;
+  S.p2HandSpacing = S.p3HandSpacing = opponentPitch / H;
+
+  // Three-player trick: your play below LEAD, opponents to its left and right.
+  S.trickScale = trickScale;
+  S.leadScale = trickScale;
+  S.leadX = handCX / W;
+  S.leadY = playY / H;
+  S.p1TrickX = handCX / W;
+  S.p1TrickY = (playY + trickOffsetY) / H;
+  S.p2TrickX = (handCX - trickOffsetX) / W;
+  S.p2TrickY = playY / H;
+  S.p3TrickX = (handCX + trickOffsetX) / W;
+  S.p3TrickY = playY / H;
+
+  // Indicators sit just outside each player's played tile.
+  S.ind1x = handCX / W;
+  S.ind1y = Math.min(0.96, (playY + trickOffsetY + 38) / H);
+  S.ind2x = Math.max(0.04, (handCX - trickOffsetX - 42) / W);
+  S.ind2y = playY / H;
+  S.ind3x = Math.min(0.96, (handCX + trickOffsetX + 42) / W);
+  S.ind3y = playY / H;
+
+  // The Widow occupies the opposite/top seat where the fourth player would be.
+  MOON_WIDOW_POS = { xN: handCX / W, yN: widowY / H };
+  S.widowScale = opponentScale * 2;
+  S.widowHorizontal = true;
+  S.widowLabelY = -Math.max(28, Math.round(56 * opponentScale + 10));
+  S.bidPopupX = handCX / W;
+  S.bidPopupY = ((tabT + handTop) / 2) / H;
+
+  PLACEHOLDER_CONFIG_MOON.dominoWidth = Math.round(112 * trickScale);
+  PLACEHOLDER_CONFIG_MOON.dominoHeight = Math.round(56 * trickScale);
+  PLACEHOLDER_CONFIG_MOON.leadSize = Math.max(20, Math.round(28 * trickScale / 0.393));
+  PLACEHOLDER_CONFIG_MOON.players[1] = { xN: S.ind1x, yN: S.ind1y };
+  PLACEHOLDER_CONFIG_MOON.players[2] = { xN: S.ind2x, yN: S.ind2y };
+  PLACEHOLDER_CONFIG_MOON.players[3] = { xN: S.ind3x, yN: S.ind3y };
+  PLACEHOLDER_CONFIG_MOON.lead = { xN: S.leadX, yN: S.leadY };
+
+  return _moonLastGeom = {
+    width: W, height: H, landscape: landscape, historyScale: historyScale,
+    handScale: handScale, opponentScale: opponentScale, trickScale: trickScale,
+    widow: { x: MOON_WIDOW_POS.xN, y: MOON_WIDOW_POS.yN }
+  };
+}
+// CHATGPT UPDATE END — Texas Moon responsive layout
+
 function applyMoonSettings(){
   if(GAME_MODE !== 'MOON') return;
+  // CHATGPT UPDATE START — recalculate Moon geometry from the current viewport.
+  if(MOON_AUTO_LAYOUT) computeMoonAutoLayout();
+  // CHATGPT UPDATE END
   var s = MOON_SETTINGS;
   var L = LAYOUT_MOON.sections;
   // P1 Hand (bottom, horizontal, right-to-left)
@@ -2036,34 +2216,66 @@ function applyMoonSettings(){
   if(p3pd) p3pd.dominoes[0].scale = s.trickScale;
   var ld = L.find(function(x){ return x.name === 'Lead_Domino'; });
   if(ld) ld.dominoes[0].scale = s.trickScale;
-  // Trick History — rebuild domino positions from settings
+  // CHATGPT UPDATE START — keep Moon's three winner blocks while adapting history orientation.
   var th = L.find(function(x){ return x.name === 'Trick_History'; });
   if(th){
     var colSp = s.thColSpacing || 0.10;
     var rowSp = s.thRowSpacing || 0.025;
     var blkGap = s.thBlockGap || 0.015;
-    var baseX = s.thBaseX || 0.12;
-    var baseY = 0.05;
+    var baseX = s.thBaseX !== undefined ? s.thBaseX : 0.12;
+    var baseY = s.thBaseY !== undefined ? s.thBaseY : 0.05;
     var thScale = s.thScale || s.trickScale || 0.30;
     var idx = 0;
-    for(var blk = 0; blk < 3; blk++){
-      var blockBaseY = baseY + blk * (3 * rowSp + blkGap);
-      for(var row = 0; row < 3; row++){
-        for(var col = 0; col < 7; col++){
-          if(th.dominoes[idx]){
-            th.dominoes[idx].xN = baseX + col * colSp;
-            th.dominoes[idx].yN = blockBaseY + row * rowSp;
-            th.dominoes[idx].scale = thScale;
+    if(s.thTranspose){
+      // Landscape: 3 winner blocks side-by-side; each block has 3 player columns,
+      // and the seven tricks run down the panel.
+      for(var blk = 0; blk < 3; blk++){
+        for(var row = 0; row < 3; row++){
+          for(var col = 0; col < 7; col++){
+            if(th.dominoes[idx]){
+              th.dominoes[idx].xN = baseX - (blk * 3 + row) * colSp;
+              th.dominoes[idx].yN = baseY + col * rowSp;
+              th.dominoes[idx].scale = thScale;
+              th.dominoes[idx].rotZ = 0;
+            }
+            idx++;
           }
-          idx++;
+        }
+      }
+    } else {
+      // Portrait: each winner block is three player rows by seven trick columns.
+      for(var blk2 = 0; blk2 < 3; blk2++){
+        var blockBaseY = baseY + blk2 * (3 * rowSp + blkGap);
+        for(var row2 = 0; row2 < 3; row2++){
+          for(var col2 = 0; col2 < 7; col2++){
+            if(th.dominoes[idx]){
+              th.dominoes[idx].xN = baseX + col2 * colSp;
+              th.dominoes[idx].yN = blockBaseY + row2 * rowSp;
+              th.dominoes[idx].scale = thScale;
+              th.dominoes[idx].rotZ = 270;
+            }
+            idx++;
+          }
         }
       }
     }
   }
+  // CHATGPT UPDATE END
   refreshLayout();
   positionPlayerIndicators();
   if(typeof repositionTrickHistorySprites === 'function') repositionTrickHistorySprites();
 }
+
+// CHATGPT UPDATE START — recalculate Moon layout for same-orientation resizes too.
+var _moonAutoResizeTimer = null;
+window.addEventListener('resize', function(){
+  if(GAME_MODE !== 'MOON' || !MOON_AUTO_LAYOUT) return;
+  clearTimeout(_moonAutoResizeTimer);
+  _moonAutoResizeTimer = setTimeout(function(){
+    try { applyMoonSettings(); } catch(e){ console.warn('Moon auto layout refresh failed', e); }
+  }, 220);
+});
+// CHATGPT UPDATE END
 
 // T42 Layout Adjustment Settings (live-adjustable)
 // TN51 Layout Settings (adjustable via Developer Mode)
@@ -2958,7 +3170,9 @@ function initGameMode(mode){
 }
 
 // v14.2.0: modes with the calculated layout use the whole screen (no letterbox bars)
-function _usesAutoLayout(){ return (GAME_MODE === 'TN51' && TN51_AUTO_LAYOUT) || (GAME_MODE === 'T42' && typeof T42_AUTO_LAYOUT !== 'undefined' && T42_AUTO_LAYOUT); }
+// CHATGPT UPDATE START — include the independent three-player Moon layout.
+function _usesAutoLayout(){ return (GAME_MODE === 'MOON' && MOON_AUTO_LAYOUT) || (GAME_MODE === 'TN51' && TN51_AUTO_LAYOUT) || (GAME_MODE === 'T42' && typeof T42_AUTO_LAYOUT !== 'undefined' && T42_AUTO_LAYOUT); }
+// CHATGPT UPDATE END
 function _updateFluidLayoutClass(){
   var on = _usesAutoLayout();
   if(!on) document.body.classList.remove('stackTop');
@@ -11767,7 +11981,10 @@ function refreshLayout(){
     _centerLeadPip(getLeadDominoPosition());
   }
 
-  // Note: Trick history dominoes are in fixed positions and handled by their own layout
+  // Note: Trick history dominoes are in fixed positions and handled by their own layout.
+  // CHATGPT UPDATE START — keep the Widow tile and its label aligned after viewport changes.
+  if(GAME_MODE === 'MOON' && typeof updateWidowDisplay === 'function') updateWidowDisplay();
+  // CHATGPT UPDATE END
 }
 
 // v14.4.0: turning the phone hides the table at once, lays everything out with no sliding,
