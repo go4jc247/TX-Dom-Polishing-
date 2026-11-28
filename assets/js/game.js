@@ -3155,7 +3155,10 @@ function initGameMode(mode){
   if(mode === 'MOON'){
     session = new SessionV6_4g(3, 6, 7, 21); // 3 players, double-6, 7 tiles, 21 points to win
     PLAY_ORDER = [1, 2, 3];
+    // CHATGPT UPDATE START — enable full-screen geometry before measuring the Moon table.
+    _updateFluidLayoutClass();
     applyMoonSettings();
+    // CHATGPT UPDATE END
   } else if(mode === 'T42'){
     session = new SessionV6_4g(4, 6, 7, 7);
     PLAY_ORDER = [1, 2, 3, 4];
