@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.8.2 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.9.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -375,6 +375,18 @@ function _lazyLoad(src, cb) {
    v14.8.2: owner: the navy was too dull ("bring back the brightness"). --popBg is his ORIGINAL bright blue
      #3b82f6->#1d4ed8 again, buttons back to the original bright gloss (green primary, purple Nello, red No);
      the new card shape/shadow/sizing stays. Slider fill light blue #bfdbfe, thumb ring #1d4ed8.
+   v14.9.0: TEXAS MOON LAYOUT. ChatGPT (owner's stopgap, commits 5c3db92..141924a) added computeMoonAutoLayout;
+     Claude rewrote it on the T42 upright-cross approach: P2 column left, P3 right (centred on the play line),
+     Widow flat at the top centre (label WIDOW/DISCARD positioned on screen - it lives in #topbar), your hand
+     at the bottom; played tiles P2 left of LEAD / P3 right / yours below, tags between column and tile
+     (_moonCluster). Played spots now really move (Player_N_Played_Domino xN/yN + PLACEHOLDER_CONFIG_MOON
+     players = played tiles, not tags - ChatGPT had them swapped). Trump marker top-left of the table.
+     Sideways: right panel via _landscapePanel(…,3,S,7). Trick history: 7 slots x 3 rows (P1/P2/P3), tricks
+     GROUPED BY WINNER (_moonThSlot: P1's first, then P2's, then P3's; later groups slide right when an earlier
+     one grows) with a strip in the winner's colour (_moonThMarks, #moonThMarks; colours MOON_SEAT_COLORS).
+     Moon score bar styled as three boxes like the team boxes; CSS keeps Moon's hidden team boxes hidden.
+     Known, not touched: round-end box still says Team 1 / Team 2 in Moon; bid labels (PASS/4) stay on the
+     table during play (same in T42).
    Engines: computeTn51AutoLayout() / computeT42AutoLayout() in game.js, run at the top of
    applyTn51Settings / applyT42Settings. body.fluidLayout = full-screen wrapper. The old TN51/T42
    layout sliders are overridden by the engines.
@@ -386,6 +398,21 @@ function _lazyLoad(src, cb) {
    - Stage 3: T42 and Moon, then landscape
    - Stage 4: slim top bar (Team 1 | marks | Team 2) + Menu button replacing the gear
    - Stage 5: lay-down / show hands using the tiles on the table (lift + glow yours, flip others)
+4c. IN-GAME MENU CLEANUP (owner, Nov 28 2026 - backlogged, not started). Owner: the menu was built for his
+   diagnostics; make it simple for mainstream players.
+   - Home: stays, at the TOP of the menu with a home icon
+   - Hint: stays
+   - Game Settings: stays (owner unsure what else - ask)
+   - Check for Updates: stays
+   - Pass & Play: OUT of the in-game menu - choose it when setting up the game
+   - New Hand (random): REMOVE entirely (testing only)
+   - Bones: OUT of the menu (it has its own button)
+   - Notes: REMOVE (old feedback tool, no longer wanted)
+   - Replay Hand: DISABLE (keep the code, no way to reach it)
+   - Game Log, Advanced AI Log, Monte Carlo: move into a submenu, e.g. "Diagnostics & Training"
+   - Restart Game: if it starts a whole new game, rename it "New Game" (check what it does first)
+   - Change Name: tapping it did nothing on the owner's phone - find out what it is; fix or remove (ask)
+   - About: move to the home screen, somewhere subtle. No menu button needed on the home screen.
 5. On hold: multiplayer and observer testing (brother may take multiplayer later)
 6. Later / optional: tutorial redo, physics shuffle as an optional extra, Pure 42 mode,
    3D table as a separate interface

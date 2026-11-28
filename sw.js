@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.8.2 — Pop-ups back to the bright original blue
+// Version: v14.9.0 — Texas Moon layout cleaned up
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.8.2';
+const CACHE_NAME = 'tx-dom-v14.9.0';
 const urlsToCache = [
   './index.html',
   './sw.js',

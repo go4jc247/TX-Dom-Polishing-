@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.8.2'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.9.0'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -1995,187 +1995,198 @@ const PLACEHOLDER_CONFIG_MOON = {
 })();
 
 // ============================================================
-// CHATGPT UPDATE START — Texas Moon responsive layout (2026-11-28)
-// Uses Texas 42's measured-layout approach while retaining Moon's
-// three-player hands, three-play trick, and three winner-specific history blocks.
-// Player 4 is intentionally absent; the Widow occupies the opposite/top seat.
+// v14.9.0: TEXAS MOON LAYOUT (cleaned up from ChatGPT's first pass, 2026-11-28)
+// Same approach as Texas 42: measure the screen, then place everything.
+//   Upright: Menu / BONES row, trick history box, the three-player score bar, then the table.
+//            P2's column on the left, P3's on the right (centred on the play line), the Widow at
+//            the top centre, your hand along the bottom. Played tiles: P2 left of LEAD, P3 right,
+//            yours below; P2/P3 tags half-way between their column and their played tile.
+//   Sideways: same table; scores and trick history in the right-hand panel (like Texas 42).
+// Trick history: 7 slots (one per trick) x 3 rows (P1, P2, P3). Tricks are grouped by winner -
+// P1's first, then P2's, then P3's - with a coloured strip under each group in that player's
+// colour (getTrickHistoryPosition + _moonThMarks).
 // ============================================================
 var MOON_AUTO_LAYOUT = true;
 var _moonLastGeom = null;
+var MOON_SEAT_COLORS = ['#3b82f6', '#ef4444', '#22c55e'];   // same as the score bar
+
+// Biggest played-tile size (lo..hi) whose cluster fits in the box; returns the spots or null
+function _moonCluster(cx, inL, inR, top, bottom, TW, TH, g, lo, hi){
+  for(var sp = hi; sp >= lo - 1e-9; sp -= 0.01){
+    var hw = 56 * sp, hh = 28 * sp, LW = Math.max(40, 71 * sp + 4), LH = LW * 1.4;
+    var across = 2 * (TW + g + 2 * hw + g) + LW;
+    if(across > inR - inL) continue;
+    var need = LH + g + 2 * hh + g + TH;          // LEAD, your played tile, your tag
+    if(need > bottom - top) continue;
+    var ly = top + (bottom - top - need) / 2 + LH / 2;
+    var o2x = cx - (LW / 2 + g + hw), o3x = cx + (LW / 2 + g + hw), o1y = ly + LH / 2 + g + hh;
+    var t2x = Math.min((inL + (o2x - hw)) / 2, o2x - hw - g - TW / 2);
+    var t3x = Math.max((inR + (o3x + hw)) / 2, o3x + hw + g + TW / 2);
+    return { sp: sp, ly: ly, hh: hh, tiles: { 1: [cx, o1y], 2: [o2x, ly], 3: [o3x, ly] },
+             tags: { 1: [cx, (o1y + hh + bottom) / 2], 2: [t2x, ly], 3: [t3x, ly] } };
+  }
+  return null;
+}
 
 function computeMoonAutoLayout(){
   var rect = getRect(), W = rect.width, H = rect.height;
   if(W < 100 || H < 100) return null;
-
-  var S = MOON_SETTINGS;
+  _trumpSpot = null;
+  var S = MOON_SETTINGS, n = 7, GAP = 0.08, OPP = 1.08, g = 6;
   var landscape = W > H * 1.15;
-  var ins = (typeof _getSafeInsets === 'function') ? _getSafeInsets() : { t: 0, r: 0, b: 0, l: 0 };
+  var ins = _getSafeInsets();
   var m = Math.max(6, Math.round(Math.min(W, H) * 0.02));
-  var tabL, tabR, tabT, tabB, historyTop, historyScale;
+  var TW = landscape ? 54 : 44, TH = landscape ? 30 : 22;
+  var TRH = 34 + 13;                                   // trump marker + its TRUMP label
+  var LBL = 14;                                        // WIDOW / DISCARD label above the widow
+  function colLen(s){ return 6 * 56 * s * OPP + 56 * s; }
+  var tabL, tabR, tabT, handTop, s1, cx, handCX, best = null;
 
   if(landscape){
-    // Side panel: three winner blocks, each with three player rows and seven tricks.
     document.body.classList.remove('stackTop');
-    var panelW = Math.max(164, Math.min(224, W * 0.22));
-    var panelX = W - panelW - (ins.r || 0);
-    var tb = document.getElementById('topbar');
-    historyTop = tb ? Math.max(ins.t + 4, tb.getBoundingClientRect().bottom - rect.top + 4) : ins.t + 48;
-    var pad = 4;
-    var availHistoryH = Math.max(100, H - historyTop - Math.max(ins.b || 0, m));
-    // 9 columns (3 players x 3 winner blocks) by 7 trick rows.
-    historyScale = Math.min(
-      (panelW - 2 * pad) / (56 * (9 + 8 * 0.02)),
-      (availHistoryH - 2 * pad) / (112 * (7 + 6 * 0.03)),
-      0.60
-    );
-    historyScale = Math.max(0.12, historyScale);
-    var thW = 56 * historyScale, thH = 112 * historyScale;
-    var thPitchX = thW * 1.02, thPitchY = thH * 1.03;
-    var gridW = thW + 8 * thPitchX;
-    S.thTranspose = true;
-    S.thScale = historyScale;
-    S.thColSpacing = thPitchX / W;
-    S.thRowSpacing = thPitchY / H;
-    S.thBlockGap = 0;
-    S.thBaseX = (panelX + (panelW + gridW) / 2 - thW / 2) / W - (S.trickHistoryX || 0) / 100;
-    S.thBaseY = (historyTop + pad + thH / 2) / H - (S.trickHistoryY || 0) / 100;
-
-    var thBg = document.getElementById('trickHistoryBg');
-    var by = document.getElementById('boneyard2Container');
-    [thBg, by].forEach(function(el){
-      if(!el) return;
-      el.style.setProperty('--th-left', (panelX / W * 100) + '%');
-      el.style.setProperty('--th-top', '0%');
-      el.style.setProperty('--th-width', ((panelW + (ins.r || 0)) / W * 100) + '%');
-      el.style.setProperty('--th-height', '100%');
-    });
-    if(thBg) thBg.style.height = '100%';
-
-    tabL = (ins.l || 0) + m;
-    tabR = panelX - m;
-    tabT = (ins.t || 0) + 8;
-    tabB = H - (ins.b || 0) - m;
+    var panel = _landscapePanel(W, H, m, 3, S, n);   // 3 players across, 7 tricks down
+    tabL = ins.l + m; tabR = panel.panelX - m - 22;  // BONES tab just left of the panel
+    tabT = Math.max(ins.t, 4);
+    var tabB = H - 2;
+    cx = (tabL + tabR) / 2;
+    var capL = Math.min(1.0, 0.55 * Math.max(1, H / 430));
+    for(var so = capL; so >= 0.28 && !best; so -= 0.02){
+      var len = colLen(so);
+      if(len > tabB - tabT - 2 * g) continue;
+      var inL = tabL + 112 * so + g, inR = tabR - 112 * so - g;
+      var shMax = Math.min((inR - inL) / (56 * (n + (n - 1) * GAP)), 0.34 * H / 112, 1.4);
+      if(shMax < 0.17 * H / 112) continue;           // your hand must stay readable
+      for(var sh = shMax; sh >= 0.17 * H / 112 - 1e-9 && !best; sh -= 0.02){
+        var hTop = H - 2 - 112 * sh;
+        var wTop = tabT + LBL, wBot = wTop + 56 * so;  // the widow lies flat, same size as P2/P3
+        var c = _moonCluster(cx, inL, inR, wBot + g, hTop - g, TW, TH, g, so, 1.4 * so);
+        if(c) best = { so: so, sh: sh, handTop: hTop, colCY: (tabT + tabB) / 2, c: c, widowY: (wTop + wBot) / 2 };
+      }
+    }
+    if(!best){                                        // tiny screens: whatever fits
+      var so2 = 0.28, sh2 = 0.17 * H / 112, hTop2 = H - 2 - 112 * sh2;
+      var wB2 = tabT + LBL + 56 * so2;
+      best = { so: so2, sh: sh2, handTop: hTop2, colCY: (tabT + tabB) / 2, widowY: tabT + LBL + 28 * so2,
+               c: _moonCluster(cx, tabL + 112 * so2, tabR - 112 * so2, wB2 + 2, hTop2 - 2, TW, TH, 2, 0.2, 0.4) };
+    }
+    s1 = best.sh; handTop = best.handTop; handCX = cx;
   } else {
-    // Portrait: the history grid sits below the menu row, as it does in Texas 42.
+    // ----- Upright: stacked top like Texas 42 -----
+    S.thTranspose = false;
     document.body.style.removeProperty('--sidePanelW');
     document.body.classList.add('stackTop');
-    S.thTranspose = false;
-    _trickHistoryFlat();
-
-    var topbar = document.getElementById('topbar');
-    historyTop = (ins.t || 0) + 4 + 34 + 4;
-    var thPad = Math.max(6, m);
-    historyScale = Math.min(
-      (W - 2 * m - 2 * thPad - 6) / (7 * 112),
-      (H * 0.22 - 2 * thPad - 8) / (9 * 56),
-      0.60
-    );
-    historyScale = Math.max(0.10, historyScale);
-    var tileW = 112 * historyScale, tileH = 56 * historyScale;
-    var thBoxW = 7 * tileW + 6 + 2 * thPad;
-    var thBoxH = 9 * tileH + 8 + 2 * thPad;
-    var thLeft = (W - thBoxW) / 2;
-    S.thScale = historyScale;
-    S.thBaseX = (thLeft + thPad + tileW / 2) / W - (S.trickHistoryX || 0) / 100;
-    S.thColSpacing = (tileW + 1) / W;
-    S.thRowSpacing = (tileH + 1) / H;
-    S.thBlockGap = 1 / H;
-    S.thBaseY = (historyTop + thPad + tileH / 2) / H - (S.trickHistoryY || 0) / 100;
-    _setTrickBoxPortrait(thLeft, historyTop, thBoxW, thBoxH, W, H);
-    var scoreTop = historyTop + thBoxH + 4;
+    var topY = ins.t + 4 + 40 + 4;                    // under the Menu / BONES row
+    var thPad = Math.max(6, m), STRIP = 5;            // STRIP: the winners' colour strip under the rows
+    var sth = Math.min((W - 2 * m - 2 * thPad - 6) / (7 * 112), (H * 0.15 - 2 * thPad - 2 - STRIP) / (3 * 56), 0.6);
+    var tW = 112 * sth, tH = 56 * sth;
+    var boxW = 7 * tW + 6 + 2 * thPad, boxH = 3 * tH + 2 + STRIP + 2 * thPad;
+    var thLeft = (W - boxW) / 2;
+    S.thScale = sth;
+    S.thBaseX = (thLeft + thPad + tW / 2) / W; S.thColSpacing = (tW + 1) / W;   // per trick slot
+    S.thBaseY = (topY + thPad + tH / 2) / H;   S.thRowSpacing = (tH + 1) / H;   // per player row
+    _setTrickBoxPortrait(thLeft, topY, boxW, boxH, W, H);
+    var scoreTop = topY + boxH + 4;
     document.body.style.setProperty('--scoreTop', scoreTop + 'px');
-    var tbH = topbar ? topbar.offsetHeight : 44;
-    tabL = m;
-    tabR = W - m;
-    tabT = scoreTop + tbH + m;
-    tabB = H - (ins.b || 0) - m;
+    var tb = document.getElementById('topbar');
+    var tbH = tb ? tb.offsetHeight : 48;
+    tabL = Math.max(2, ins.l); tabR = W - Math.max(2, ins.r); tabT = scoreTop + tbH + m;
+    s1 = Math.min((W - 2 * m) / (56 * (n + (n - 1) * GAP)), 0.2 * H / 112, 1.6);
+    handTop = H - (m + 4) - 112 * s1; handCX = cx = W / 2;
+    var bottom = handTop - g;
+    var colTop = tabT + 4 + TRH + g;                  // the trump marker sits in the top-left corner
+    // opponents: as big as the row across (column | tag | play | LEAD | play | tag | column) allows,
+    // with their columns fitting between the trump corner and your hand
+    for(var sO = 0.9; sO >= 0.3 && !best; sO -= 0.01){
+      if(colLen(sO) > bottom - colTop) continue;
+      var iL = tabL + 112 * sO + g, iR = tabR - 112 * sO - g;
+      var wT = tabT + LBL, wB = wT + 56 * sO;
+      var cu = _moonCluster(cx, iL, iR, wB + g, bottom, TW, TH, 4, sO, 1.3 * sO);
+      if(!cu) continue;
+      var cy = Math.min(Math.max(cu.ly, colTop + colLen(sO) / 2), bottom - colLen(sO) / 2);
+      best = { so: sO, sh: s1, handTop: handTop, colCY: cy, c: cu, widowY: (wT + wB) / 2 };
+    }
+    if(!best){
+      var sO2 = 0.3;
+      best = { so: sO2, sh: s1, handTop: handTop, colCY: (colTop + bottom) / 2, widowY: tabT + LBL + 28 * sO2,
+               c: _moonCluster(cx, tabL + 34, tabR - 34, tabT + LBL + 17 + 2, bottom, TW, TH, 2, 0.2, 0.4) };
+    }
+    _trumpSpot = { left: tabL + 4, top: tabT + 4 };
   }
 
-  var boardW = Math.max(120, tabR - tabL);
-  var boardH = Math.max(120, tabB - tabT);
-  var handScale = Math.min(
-    (boardW - 8) / (56 * (7 + 6 * 0.08)),
-    0.32 * H / 112,
-    1.35
-  );
-  handScale = Math.max(0.28, handScale);
-  var handTop = tabB - 112 * handScale;
-  var handCX = (tabL + tabR) / 2;
-  var handPitch = 56 * handScale * 1.08;
+  var sOpp = best.so, pitchO = 56 * sOpp * OPP, pitch1 = 56 * s1 * (1 + GAP);
+  // your hand along the bottom; P2's column at the left edge, P3's at the right
+  S.p1HandScale = s1; S.p1HandSpacing = pitch1 / W;
+  S.p1HandX = (handCX + 3 * pitch1) / W; S.p1HandY = (best.handTop + 56 * s1) / H;
+  S.p2HandScale = S.p3HandScale = sOpp;
+  S.p2HandX = (tabL + 56 * sOpp) / W; S.p3HandX = (tabR - 56 * sOpp) / W;
+  S.p2HandY = S.p3HandY = best.colCY / H;
+  S.p2HandSpacing = S.p3HandSpacing = pitchO / H;
 
-  var opponentScale = Math.min(
-    0.72,
-    Math.max(0.20, (boardH - 32) / (7 * 56 * 1.08)),
-    Math.max(0.20, (boardW * 0.22) / 112)
-  );
-  var opponentPitch = 56 * opponentScale * 1.08;
-  var opponentCY = (tabT + handTop) / 2;
-  var trickScale = Math.min(opponentScale, 0.58);
-  var trickOffsetX = 84 * trickScale + 8;
-  var trickOffsetY = 84 * trickScale + 8;
-  var playY = opponentCY;
-  var widowY = Math.min(playY - 112 * trickScale, tabT + 56 * opponentScale + 12);
+  var C = best.c, sp = C ? C.sp : sOpp;
+  if(C){
+    for(var q = 1; q <= 3; q++){
+      S['p' + q + 'TrickX'] = C.tiles[q][0] / W; S['p' + q + 'TrickY'] = C.tiles[q][1] / H;
+      S['ind' + q + 'x'] = C.tags[q][0] / W;     S['ind' + q + 'y'] = C.tags[q][1] / H;
+      PLACEHOLDER_CONFIG_MOON.players[q] = { xN: C.tiles[q][0] / W, yN: C.tiles[q][1] / H };
+    }
+    S.leadX = cx / W; S.leadY = C.ly / H;
+    PLACEHOLDER_CONFIG_MOON.lead = { xN: S.leadX, yN: S.leadY };
+  }
+  S.trickScale = sp; S.leadScale = sp;
+  PLACEHOLDER_CONFIG_MOON.dominoWidth = Math.round(112 * sp);
+  PLACEHOLDER_CONFIG_MOON.dominoHeight = Math.round(56 * sp);
+  PLACEHOLDER_CONFIG_MOON.leadSize = Math.round(28 * sp / 0.393);
 
-  // Your hand stays along the bottom; the two opponents stay on the left and right.
-  S.p1HandScale = handScale;
-  S.p1HandSpacing = handPitch / W;
-  S.p1HandX = (handCX + 3 * handPitch) / W;
-  S.p1HandY = (handTop + 56 * handScale) / H;
-  S.p2HandScale = S.p3HandScale = opponentScale;
-  S.p2HandX = (tabL + 56 * opponentScale + 4) / W;
-  S.p3HandX = (tabR - 56 * opponentScale - 4) / W;
-  S.p2HandY = S.p3HandY = opponentCY / H;
-  S.p2HandSpacing = S.p3HandSpacing = opponentPitch / H;
+  // the Widow lies flat at the top centre (where a fourth player would sit), same size as P2/P3
+  MOON_WIDOW_POS = { xN: cx / W, yN: best.widowY / H };
+  S.widowScale = sOpp * 2; S.widowHorizontal = true;
+  S.widowLabelY = -(28 * sOpp + LBL);
+  S.bidPopupX = cx / W; S.bidPopupY = ((tabT + best.handTop) / 2) / H;
 
-  // Three-player trick: your play below LEAD, opponents to its left and right.
-  S.trickScale = trickScale;
-  S.leadScale = trickScale;
-  S.leadX = handCX / W;
-  S.leadY = playY / H;
-  S.p1TrickX = handCX / W;
-  S.p1TrickY = (playY + trickOffsetY) / H;
-  S.p2TrickX = (handCX - trickOffsetX) / W;
-  S.p2TrickY = playY / H;
-  S.p3TrickX = (handCX + trickOffsetX) / W;
-  S.p3TrickY = playY / H;
-
-  // Indicators sit just outside each player's played tile.
-  S.ind1x = handCX / W;
-  S.ind1y = Math.min(0.96, (playY + trickOffsetY + 38) / H);
-  S.ind2x = Math.max(0.04, (handCX - trickOffsetX - 42) / W);
-  S.ind2y = playY / H;
-  S.ind3x = Math.min(0.96, (handCX + trickOffsetX + 42) / W);
-  S.ind3y = playY / H;
-
-  // The Widow occupies the opposite/top seat where the fourth player would be.
-  MOON_WIDOW_POS = { xN: handCX / W, yN: widowY / H };
-  S.widowScale = opponentScale * 2;
-  S.widowHorizontal = true;
-  S.widowLabelY = -Math.max(28, Math.round(56 * opponentScale + 10));
-  S.bidPopupX = handCX / W;
-  S.bidPopupY = ((tabT + handTop) / 2) / H;
-
-  PLACEHOLDER_CONFIG_MOON.dominoWidth = Math.round(112 * trickScale);
-  PLACEHOLDER_CONFIG_MOON.dominoHeight = Math.round(56 * trickScale);
-  PLACEHOLDER_CONFIG_MOON.leadSize = Math.max(20, Math.round(28 * trickScale / 0.393));
-  PLACEHOLDER_CONFIG_MOON.players[1] = { xN: S.ind1x, yN: S.ind1y };
-  PLACEHOLDER_CONFIG_MOON.players[2] = { xN: S.ind2x, yN: S.ind2y };
-  PLACEHOLDER_CONFIG_MOON.players[3] = { xN: S.ind3x, yN: S.ind3y };
-  PLACEHOLDER_CONFIG_MOON.lead = { xN: S.leadX, yN: S.leadY };
-
-  return _moonLastGeom = {
-    width: W, height: H, landscape: landscape, historyScale: historyScale,
-    handScale: handScale, opponentScale: opponentScale, trickScale: trickScale,
-    widow: { x: MOON_WIDOW_POS.xN, y: MOON_WIDOW_POS.yN }
-  };
+  return _moonLastGeom = { W: W, H: H, landscape: landscape, sOpp: sOpp, s1: s1, sPlay: sp };
 }
-// CHATGPT UPDATE END — Texas Moon responsive layout
+
+// Trick history slot for a Moon trick: tricks grouped by winner (P1's, then P2's, then P3's)
+function _moonThSlot(winner, idx){
+  var c = (typeof moonPlayerTricksWon !== 'undefined' && moonPlayerTricksWon) ? moonPlayerTricksWon : [0, 0, 0];
+  var slot = idx;
+  for(var v = 0; v < winner; v++) slot += (c[v] || 0);
+  return Math.max(0, Math.min(6, slot));
+}
+
+// Coloured strip under each winner's group of tricks (upright) / beside it (sideways)
+function _moonThMarks(){
+  var box = document.getElementById('moonThMarks');
+  if(GAME_MODE !== 'MOON' || !MOON_AUTO_LAYOUT){ if(box) box.innerHTML = ''; return; }
+  var tm = document.getElementById('tableMain'); if(!tm) return;
+  if(!box){ box = document.createElement('div'); box.id = 'moonThMarks'; tm.appendChild(box); }
+  var S = MOON_SETTINGS, r = getRect(), W = r.width, H = r.height;
+  var c = (typeof moonPlayerTricksWon !== 'undefined' && moonPlayerTricksWon) ? moonPlayerTricksWon : [0, 0, 0];
+  var html = '', start = 0, s = S.thScale || 0.3;
+  for(var w = 0; w < 3; w++){
+    var k = Math.min(c[w] || 0, 7 - start); if(k <= 0) continue;
+    var st;
+    if(S.thTranspose){                                 // sideways: strip left of the three columns
+      var pitchY = S.thRowSpacing * H, tH = 112 * s;
+      var x = (S.thBaseX + 2 * S.thColSpacing) * W - 28 * s - 5;
+      var y0 = S.thBaseY * H - tH / 2 + start * pitchY;
+      st = 'left:' + x.toFixed(1) + 'px;top:' + y0.toFixed(1) + 'px;width:3px;height:' + (k * pitchY - 2).toFixed(1) + 'px;';
+    } else {                                           // upright: strip under the three rows
+      var pitchX = S.thColSpacing * W, tW = 112 * s;
+      var xx = S.thBaseX * W - tW / 2 + start * pitchX;
+      var yy = (S.thBaseY + 2 * S.thRowSpacing) * H + 28 * s + 2;
+      st = 'left:' + xx.toFixed(1) + 'px;top:' + yy.toFixed(1) + 'px;height:3px;width:' + (k * pitchX - 2).toFixed(1) + 'px;';
+    }
+    html += '<div style="position:absolute;border-radius:2px;background:' + MOON_SEAT_COLORS[w] + ';' + st + '"></div>';
+    start += k;
+  }
+  box.innerHTML = html;
+}
 
 function applyMoonSettings(){
   if(GAME_MODE !== 'MOON') return;
-  // CHATGPT UPDATE START — recalculate Moon geometry from the current viewport.
-  if(MOON_AUTO_LAYOUT) computeMoonAutoLayout();
-  // CHATGPT UPDATE END
+  if(MOON_AUTO_LAYOUT){ try { computeMoonAutoLayout(); } catch(e){ console.warn('Moon auto layout failed', e); } }
+  _applyTrumpSpot();
   var s = MOON_SETTINGS;
   var L = LAYOUT_MOON.sections;
   // P1 Hand (bottom, horizontal, right-to-left)
@@ -2216,57 +2227,36 @@ function applyMoonSettings(){
   if(p3pd) p3pd.dominoes[0].scale = s.trickScale;
   var ld = L.find(function(x){ return x.name === 'Lead_Domino'; });
   if(ld) ld.dominoes[0].scale = s.trickScale;
-  // CHATGPT UPDATE START — keep Moon's three winner blocks while adapting history orientation.
-  var th = L.find(function(x){ return x.name === 'Trick_History'; });
-  if(th){
-    var colSp = s.thColSpacing || 0.10;
-    var rowSp = s.thRowSpacing || 0.025;
-    var blkGap = s.thBlockGap || 0.015;
-    var baseX = s.thBaseX !== undefined ? s.thBaseX : 0.12;
-    var baseY = s.thBaseY !== undefined ? s.thBaseY : 0.05;
-    var thScale = s.thScale || s.trickScale || 0.30;
-    var idx = 0;
-    if(s.thTranspose){
-      // Landscape: 3 winner blocks side-by-side; each block has 3 player columns,
-      // and the seven tricks run down the panel.
+  // v14.9.0: played tiles go where the engine put them (they used to stay at the old fixed spots)
+  if(MOON_AUTO_LAYOUT){
+    [p1pd, p2pd, p3pd].forEach(function(sec, i){
+      if(sec){ sec.dominoes[0].xN = s['p' + (i + 1) + 'TrickX']; sec.dominoes[0].yN = s['p' + (i + 1) + 'TrickY']; }
+    });
+    if(ld){ ld.dominoes[0].xN = s.leadX; ld.dominoes[0].yN = s.leadY; }
+  } else {
+    // old fixed layout: 3 winner blocks of 3 rows x 7 columns
+    var th = L.find(function(x){ return x.name === 'Trick_History'; });
+    if(th){
+      var colSp = s.thColSpacing || 0.10, rowSp = s.thRowSpacing || 0.025, blkGap = s.thBlockGap || 0.015;
+      var baseX = s.thBaseX || 0.12, baseY = 0.05, thScale = s.thScale || s.trickScale || 0.30, idx = 0;
       for(var blk = 0; blk < 3; blk++){
+        var blockBaseY = baseY + blk * (3 * rowSp + blkGap);
         for(var row = 0; row < 3; row++){
           for(var col = 0; col < 7; col++){
-            if(th.dominoes[idx]){
-              th.dominoes[idx].xN = baseX - (blk * 3 + row) * colSp;
-              th.dominoes[idx].yN = baseY + col * rowSp;
-              th.dominoes[idx].scale = thScale;
-              th.dominoes[idx].rotZ = 0;
-            }
-            idx++;
-          }
-        }
-      }
-    } else {
-      // Portrait: each winner block is three player rows by seven trick columns.
-      for(var blk2 = 0; blk2 < 3; blk2++){
-        var blockBaseY = baseY + blk2 * (3 * rowSp + blkGap);
-        for(var row2 = 0; row2 < 3; row2++){
-          for(var col2 = 0; col2 < 7; col2++){
-            if(th.dominoes[idx]){
-              th.dominoes[idx].xN = baseX + col2 * colSp;
-              th.dominoes[idx].yN = blockBaseY + row2 * rowSp;
-              th.dominoes[idx].scale = thScale;
-              th.dominoes[idx].rotZ = 270;
-            }
+            if(th.dominoes[idx]){ th.dominoes[idx].xN = baseX + col * colSp; th.dominoes[idx].yN = blockBaseY + row * rowSp; th.dominoes[idx].scale = thScale; }
             idx++;
           }
         }
       }
     }
   }
-  // CHATGPT UPDATE END
+  _moonThMarks();
   refreshLayout();
   positionPlayerIndicators();
   if(typeof repositionTrickHistorySprites === 'function') repositionTrickHistorySprites();
 }
 
-// CHATGPT UPDATE START — recalculate Moon layout for same-orientation resizes too.
+// Moon: re-measure on any resize (same as the other modes' rotation handling)
 var _moonAutoResizeTimer = null;
 window.addEventListener('resize', function(){
   if(GAME_MODE !== 'MOON' || !MOON_AUTO_LAYOUT) return;
@@ -2275,7 +2265,6 @@ window.addEventListener('resize', function(){
     try { applyMoonSettings(); } catch(e){ console.warn('Moon auto layout refresh failed', e); }
   }, 220);
 });
-// CHATGPT UPDATE END
 
 // T42 Layout Adjustment Settings (live-adjustable)
 // TN51 Layout Settings (adjustable via Developer Mode)
@@ -3155,10 +3144,8 @@ function initGameMode(mode){
   if(mode === 'MOON'){
     session = new SessionV6_4g(3, 6, 7, 21); // 3 players, double-6, 7 tiles, 21 points to win
     PLAY_ORDER = [1, 2, 3];
-    // CHATGPT UPDATE START — enable full-screen geometry before measuring the Moon table.
-    _updateFluidLayoutClass();
+    _updateFluidLayoutClass();   // full-screen table before measuring
     applyMoonSettings();
-    // CHATGPT UPDATE END
   } else if(mode === 'T42'){
     session = new SessionV6_4g(4, 6, 7, 7);
     PLAY_ORDER = [1, 2, 3, 4];
@@ -3173,9 +3160,7 @@ function initGameMode(mode){
 }
 
 // v14.2.0: modes with the calculated layout use the whole screen (no letterbox bars)
-// CHATGPT UPDATE START — include the independent three-player Moon layout.
 function _usesAutoLayout(){ return (GAME_MODE === 'MOON' && MOON_AUTO_LAYOUT) || (GAME_MODE === 'TN51' && TN51_AUTO_LAYOUT) || (GAME_MODE === 'T42' && typeof T42_AUTO_LAYOUT !== 'undefined' && T42_AUTO_LAYOUT); }
-// CHATGPT UPDATE END
 function _updateFluidLayoutClass(){
   var on = _usesAutoLayout();
   if(!on) document.body.classList.remove('stackTop');
@@ -5424,6 +5409,7 @@ function updateScoreDisplay(){
     if(t1p) t1p.style.display = 'none';
     if(t2p) t2p.style.display = 'none';
     if(mp) mp.style.display = 'none';
+    if(typeof _moonThMarks === 'function') _moonThMarks();
     return;
   }
   // Show team UI, hide Moon UI
@@ -5435,6 +5421,7 @@ function updateScoreDisplay(){
   if(mp2) mp2.style.display = '';
   var moonBar2 = document.getElementById('moonScoreBar');
   if(moonBar2) moonBar2.style.display = 'none';
+  var _mtm = document.getElementById('moonThMarks'); if(_mtm) _mtm.innerHTML = '';
 
   document.getElementById('team1Score').textContent = team1Score;
   document.getElementById('team2Score').textContent = team2Score;
@@ -5802,9 +5789,17 @@ function updateWidowDisplay(){
   if(lbl){
     lbl.style.display = 'block';
     var labelPx = normToPx(MOON_WIDOW_POS.xN, MOON_WIDOW_POS.yN);
-    lbl.style.left = (labelPx.x - 20) + 'px';
     var labelYOff = MOON_SETTINGS.widowLabelY !== undefined ? MOON_SETTINGS.widowLabelY : -70;
-    lbl.style.top = (labelPx.y + labelYOff) + 'px';
+    if(MOON_AUTO_LAYOUT){
+      // v14.9.0: the label lives in #topbar, so place it on the screen, centred over the widow
+      var _tr = getRect();
+      lbl.style.position = 'fixed'; lbl.style.width = '80px'; lbl.style.zIndex = '60';
+      lbl.style.left = (_tr.left + labelPx.x - 40) + 'px';
+      lbl.style.top = (_tr.top + labelPx.y + labelYOff) + 'px';
+    } else {
+      lbl.style.left = (labelPx.x - 20) + 'px';
+      lbl.style.top = (labelPx.y + labelYOff) + 'px';
+    }
     if(!bidDone || session.phase === 'MOON_WIDOW'){
       lbl.textContent = 'Widow';
     } else {
@@ -6608,10 +6603,16 @@ function getTrickHistoryPosition(teamTrickIndex, winningTeam, playerRowIndex){
   if(!section) return null;
 
   if(GAME_MODE === 'MOON'){
-    // Moon layout: 3 blocks of 3 rows × 7 cols = 63 positions
-    // winningTeam = player seat (0,1,2) = which block
-    // teamTrickIndex = which column (0-6, the Nth trick this player won)
-    // playerRowIndex = which row within the block (0-2, seat of the tile played)
+    // winningTeam = winner's seat (0,1,2); teamTrickIndex = that player's Nth trick;
+    // playerRowIndex = seat of the player who played the tile
+    if(MOON_AUTO_LAYOUT){
+      // v14.9.0: 7 slots x 3 rows, tricks grouped by winner (see _moonThSlot)
+      var MS = MOON_SETTINGS, slot = _moonThSlot(winningTeam, teamTrickIndex), xN, yN;
+      if(MS.thTranspose){ xN = MS.thBaseX + playerRowIndex * MS.thColSpacing; yN = MS.thBaseY + slot * MS.thRowSpacing; }
+      else              { xN = MS.thBaseX + slot * MS.thColSpacing;           yN = MS.thBaseY + playerRowIndex * MS.thRowSpacing; }
+      var mpx = normToPx(xN, yN);
+      return { x: mpx.x - 28, y: mpx.y - 56, s: MS.thScale, rz: MS.thTranspose ? 0 : 270, ry: 180 };
+    }
     const block = winningTeam;
     const col = Math.min(6, teamTrickIndex);
     const row = playerRowIndex;
@@ -7281,6 +7282,18 @@ async function collectToHistory(){
   if(GAME_MODE === 'MOON'){
     teamTrickIndex = moonPlayerTricksWon[winningTeam] || 0;
     moonPlayerTricksWon[winningTeam]++;
+    // v14.9.0: tricks are grouped by winner, so later groups slide one slot to the right
+    if(MOON_AUTO_LAYOUT){
+      var _sl = document.getElementById('spriteLayer');
+      if(_sl) for(var _ci = 0; _ci < _sl.children.length; _ci++){
+        var _ch = _sl.children[_ci];
+        if(_ch._inTrickHistory && _ch._thTeamTrickIndex !== undefined){
+          var _np = getTrickHistoryPosition(_ch._thTeamTrickIndex, _ch._thWinningTeam, _ch._thPlayerRowIndex);
+          if(_np) animateSprite(_ch, _np, ANIM.COLLECT_DURATION);
+        }
+      }
+      _moonThMarks();
+    }
   } else {
     teamTrickIndex = winningTeam === 0 ? team1TricksWon : team2TricksWon;
     if(winningTeam === 0) team1TricksWon++;
@@ -11985,9 +11998,7 @@ function refreshLayout(){
   }
 
   // Note: Trick history dominoes are in fixed positions and handled by their own layout.
-  // CHATGPT UPDATE START — keep the Widow tile and its label aligned after viewport changes.
   if(GAME_MODE === 'MOON' && typeof updateWidowDisplay === 'function') updateWidowDisplay();
-  // CHATGPT UPDATE END
 }
 
 // v14.4.0: turning the phone hides the table at once, lays everything out with no sliding,

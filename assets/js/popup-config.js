@@ -75,11 +75,10 @@
     try{
       var land = document.body.classList.contains('landscapeLayout');
       var tbl = (typeof getRect === 'function') ? getRect() : null;
-      // CHATGPT UPDATE START — use Moon's own bottom-hand measurements for bid/trump cards.
+      // Moon keeps its hand measurements under its own setting names
       var S = (typeof GAME_MODE !== 'undefined' && GAME_MODE === 'MOON') ? MOON_SETTINGS :
               (typeof GAME_MODE !== 'undefined' && GAME_MODE === 'T42') ? T42_SETTINGS :
               (typeof GAME_MODE !== 'undefined' && GAME_MODE === 'TN51') ? TN51_SETTINGS : null;
-      // CHATGPT UPDATE END
       if(land){
         var oc = (typeof _openCenterRect === 'function') ? _openCenterRect() : null;
         if(oc && tbl){
@@ -94,13 +93,11 @@
       } else if(S && tbl){
         var tb = document.getElementById('topbar');
         var top = tb ? tb.getBoundingClientRect().bottom - br.top + 8 : H * 0.3;
-        // CHATGPT UPDATE START — Moon stores the hand geometry under its own setting names.
         var moon = typeof GAME_MODE !== 'undefined' && GAME_MODE === 'MOON';
         var handY = moon ? S.p1HandY : S.p1y;
         var handScale = moon ? S.p1HandScale : S.p1Scale;
         var handTop = tbl.top - br.top + handY * tbl.height - 56 * (handScale || 1) - 8;
-        // CHATGPT UPDATE END
-        if(handTop - top > 160) reg = { left: 8, top: top, right: W - 8, bottom: handTop };
+          if(handTop - top > 160) reg = { left: 8, top: top, right: W - 8, bottom: handTop };
       }
     }catch(e){}
     return reg;
