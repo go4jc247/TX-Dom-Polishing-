@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.10.0 — Short in-game menu
+// Version: v14.10.1 — New Hand and Notes deleted
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.10.0';
+const CACHE_NAME = 'tx-dom-v14.10.1';
 const urlsToCache = [
   './index.html',
   './sw.js',

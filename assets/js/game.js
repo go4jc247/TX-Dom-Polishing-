@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.10.0'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.10.1'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -10154,12 +10154,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-document.getElementById('menuNewHand').addEventListener('click', () => {
-  document.getElementById('settingsMenu').classList.remove('open');
-  SFX.resumeBgmAfterResult();
-  startNewHand();
-});
-
 document.getElementById('menuPassPlay').addEventListener('click', () => {
   document.getElementById('settingsMenu').classList.remove('open');
   if (PASS_AND_PLAY_MODE) {
@@ -11340,8 +11334,6 @@ function hasSavedGame() { return false; }
 function clearSavedGame() { try { localStorage.removeItem("tn51_saved_game"); } catch(e){} }
 function checkForSavedGame() { /* no-op */ }
 function autoSave() { /* no-op */ }
-function loadNotes() { return ""; }
-function saveNotes(t) { try { localStorage.setItem("tn51_notes", t); } catch(e){} }
 function getSavedHands() { return []; }
 function saveHandForReplay() { /* no-op */ }
 function replayHand(i) { _lazyLoad("./assets/js/replay.js", function(){ replayHand(i); }); }
@@ -11671,10 +11663,6 @@ document.addEventListener('click', function(e){
   if(el.tagName === 'BUTTON' || el.classList.contains('settingsItem') || el.classList.contains('glossBtn')){
     SFX.playButtonClick();
   }
-});
-
-document.getElementById('notesTextarea').addEventListener('input', () => {
-  saveNotes(document.getElementById('notesTextarea').value);
 });
 
 // ============================================================

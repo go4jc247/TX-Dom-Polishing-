@@ -7,7 +7,6 @@
  * AUTO-SAVE & RESUME GAME
  ******************************************************************************/
 const SAVE_KEY = 'tn51_saved_game';
-const NOTES_KEY = 'tn51_notes';
 const GAME_LOG_KEY = 'tn51_game_log';
 
 // Game log array
@@ -186,33 +185,6 @@ function autoSave(){
     saveGameState();
   }
 }
-
-/******************************************************************************
- * NOTES FUNCTIONALITY
- ******************************************************************************/
-function loadNotes(){
-  // V10_122e: Wrap localStorage in try-catch for iOS Safari private mode
-  try {
-    return localStorage.getItem(NOTES_KEY) || '';
-  } catch(e) {
-    return '';
-  }
-}
-
-function saveNotes(text){
-  // V10_122e: Wrap localStorage in try-catch for iOS Safari private mode
-  try {
-    localStorage.setItem(NOTES_KEY, text);
-  } catch(e) {
-    console.warn('[iOS] localStorage write error:', e);
-  }
-}
-
-document.getElementById('menuNotes').addEventListener('click', () => {
-  document.getElementById('settingsMenu').classList.remove('open');
-  document.getElementById('notesTextarea').value = loadNotes();
-  document.getElementById('notesBackdrop').style.display = 'flex';
-});
 
 // ============================================================
 // HAND REPLAY SYSTEM — save/load named hands for testing
