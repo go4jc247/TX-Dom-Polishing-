@@ -3683,7 +3683,7 @@ let bidMode = 'range'; // 'pass', 'range', '2x', or multiplier like '3x'
 function initBiddingRound() {
   const dealerSeat = session.dealer || 0;
   const _pc = session.game.player_count;
-  const firstBidder = (dealerSeat - 1 + _pc) % _pc;
+  const firstBidder = (dealerSeat + 1) % _pc; // play runs to the next seat up, so the dealer bids last
 
   biddingState = {
     currentBidder: firstBidder,
