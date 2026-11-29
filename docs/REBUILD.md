@@ -1,63 +1,80 @@
-# Multiplayer rebuild: plan and progress
+# Rebuild: plan and progress
 
-Requirements: R-001 (reliable), R-002 (server-client, thin client, own hand only, AI takes dropped seats, one
-shared rules engine), R-003 (hosted on MINI as a joshparrott.com app), R-004 (private join codes), R-005 (any
-change allowed). Why: see REVIEW.md, "How multiplayer works today".
+Requirements:
+- R-001: multiplayer is reliable.
+- R-002: server-client, thin client, own hand only, bots take dropped seats, one shared rules engine.
+- R-003: hosted on MINI as a joshparrott.com app.
+- R-004: private join codes.
+- R-005: any change allowed.
+- R-006: Texas 42 first, with a proper server-client architecture and code model, and no bugs.
+- R-007: rebuild properly instead of patching bugs one by one.
 
-## Target shape
+Why: REVIEW.md lists what was wrong. Patching those one at a time is the "whack-a-mole" Josh ruled out. The rules,
+the flow, the networking and the UI state are tangled in a 12k-line game.js full of globals, so the new app is
+written from scratch with the old code as a reference. The module map is in ARCHITECTURE.md.
 
-```
-assets/js/engine/      ES modules, no DOM, run in the browser AND in Node
-  tiles.js             tile helpers, count values, sets per mode
-  game-state.js        trick play: legal moves, follow suit, trick winner, points (today GameStateV6_4g)
-  session.js           hand/score/marks/dealer bookkeeping (today SessionV6_4g)
-  bidding.js           bidding order and rules (today initBiddingRound/runBiddingStep/finalizeBidding)
-  contracts.js         trump, Nello (active seats, doubles as suit), Call for Double, Doubles Follow Me
-  moon.js              widow swap, Moon scoring
-  lay-down.js          lay-down detection and award
-  ai/                  bid, trump, play, widow choices (today ai-engine.js + choose_tile_ai)
-  match.js             Match: one game as a state machine. apply(seat, action) -> events | error.
-                       view(seat) -> what that seat may see. Deterministic given a seeded shuffle.
-assets/js/engine-globals.js  module that exposes the engine to the classic scripts (game.js etc.)
+## Decisions
 
-server/                Node (ESM), port 8152, behind tx42.joshparrott.com (tunnel + join-code gate)
-  server.js            HTTP: serves the app's static files; WebSocket on /ws
-  rooms.js             Room: join code, seats + seat tokens, its Match, AI pacing, disconnect -> AI
-  protocol.js          message validation and dispatch
-  test/                bot clients play full T42 / TN51 / Moon games against a real server
-
-assets/js/net/         the thin client
-  connection.js        socket, reconnect with resume(code, token, lastEvent)
-  table-client.js      turns server events into the existing animations; sends actions
-```
+- **TypeScript, erasable syntax only.** Node 24 runs `src/` directly. esbuild bundles the client. `tsc --noEmit`
+  runs strict. Why: the engine state, actions, events and protocol are shared by three programs, and the compiler
+  keeps them in step.
+- **Pure engine over JSON state.** `apply(state, seat, action) -> {state, events} | error`, and `view(state, seat)`.
+  The seed for the shuffle lives in the state, and views never include it. Why: every game can be replayed and
+  tested, saved to disk and resumed, and the same code runs on the server and in the browser.
+- **One room host for online play and single player.** `src/host` runs on the server, and runs in the page for
+  single player through a local transport that has the same interface as the WebSocket one.
+- **Bots see only a seat's view.** They get exactly what a human at that seat sees.
+- **The client renders; it never decides.** Legal moves for the seat to act come with its view.
+- **The look stays the owners'.** The UI code is new, but the domino faces, textures, colours, sounds and table
+  geometry (the upright v13 cross for T42) are carried over from the old app.
+- **Old app untouched** until the new one replaces it. TN51 and Moon move to the new engine after T42.
 
 ## Protocol (draft)
 
-Client -> server: `create {name, mode, marksToWin, rules}` · `join {code, name, token?}` · `seat {seat}` ·
-`start` (room creator) · `act {action}` where action is one of bid / pass / trump / nello options / widow / call
-double / play / lay down · `resume {code, token, lastEvent}` · `chat {text}` · `leave`.
+Client to server:
+- `create {name, rules}`
+- `join {code, name}`
+- `resume {code, token, lastEvent}`
+- `sit {seat}`
+- `start`
+- `act {action}`
+- `chat {text}`
+- `leave`
 
-Server -> client: `room {code, seats, you, token}` · `event {n, ...}` (numbered, in order) · `snapshot {n, view}` ·
-`error {reason}` · `chat`.
+Server to client:
+- `joined {code, token, you}`
+- `room {seats, phase}`
+- `event {n, event, view}` (numbered, in order, each with the receiver's view after it)
+- `snapshot {n, view}`
+- `error {reason}`
+- `chat`
 
-Rules of the road: the server checks every action against the Match (right seat, right phase, legal move); each
-seat is sent only its own hand (others: counts; revealed tiles only when the rules reveal them); a seat whose
-socket drops gets a grace period, then AI plays it until its token reconnects; nobody joins a seat mid-game except
-by its token; human decisions have no client-side timeouts.
+Ground rules:
+- Every action is checked against the engine.
+- Each seat gets only its own view.
+- A dropped seat has a grace period, then a bot plays it until its token comes back.
+- Nobody takes a seat mid-game except with that seat's token.
+- No client-side timeouts on human decisions.
 
-## Phases
+## Steps
 
-1. Shared engine: move the rules out of game.js into assets/js/engine/ (pure, tested in Node with the 9,000-hand
-   simulation), game.js uses them. Single player must play exactly as before.
-2. Match: the whole game flow as a state machine over the engine, with tests for every mode and contract.
-3. Server: rooms, join codes, tokens, AI seats, resume; bot-client tests of full games.
-4. Thin client: lobby (create / join by code / seats / start), event-driven table, reconnect. Remove the old
-   host/relay code (multiplayer.js host logic, legacy handlers, observer mode unless rebuilt on the server).
-5. Hosting: tx42.joshparrott.com on MINI (host.ps1 job, tunnel route, gate passes WebSocket upgrades and
-   manifest.webmanifest), then a real-phone test.
-6. Later (Josh: "may"): single player and Pass & Play run on a local Match too, and a Palladium OOP pass.
+1. Rules spec for T42 from the old code: `docs/RULES-T42.md`. The owners' rule choices are listed at its end.
+2. Toolchain: package.json, tsconfig (strict), esbuild build, Palladium testing framework.
+3. Engine: tiles, rules options, contracts (trump, follow-me, doubles, Nello variants), bidding, play, scoring,
+   marks, lay-down. Unit tests, plus a property test: thousands of random legal games, checking the invariants
+   (every tile played once, 42 points per hand, legal follows, marks add up).
+4. Bots: bid, trump and play from a view. Port the old AI's heuristics.
+5. Room host and protocol: join codes, seat tokens, event log, bots, grace, resume. Tests with bot clients.
+6. Server: HTTP and WebSocket, rooms saved to disk. Bot-client tests against a real server, including drops and
+   reconnects.
+7. Client: home, create and join by code, lobby, table, bid and trump panels, hand-end and game-end screens,
+   single player through the local transport, offline shell.
+8. Hosting: tx42.joshparrott.com on MINI (host.ps1 job on port 8152, tunnel route, DNS, gate passes WebSocket
+   upgrades and the webmanifest), then Playwright end-to-end with four phones, then a real-phone test.
+9. Later: TN51 and Moon on the same engine, then retire the old app.
 
 ## Progress
 
-- 2026-11-28: fork, Palladium adoption, REVIEW.md. Non-multiplayer bug batch (engine 1-12, shell 1/2/4/5/7,
-  MP 18) committed e90259e..783437a as v14.9.1; independent review in progress. Next: phase 1.
+- 2026-11-28: fork, Palladium adoption, REVIEW.md. Old-app bug batch (v14.9.1, e90259e..607e702) fixed and
+  reviewed. Josh then chose a proper rebuild (R-006, R-007). An abandoned extraction of the old classes was moved
+  out of the repo. Step 1 is in progress.

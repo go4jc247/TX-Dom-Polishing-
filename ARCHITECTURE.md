@@ -3,12 +3,32 @@
 The module map. Agents read this before adding code, and put new code where it says.
 Keep it current: update it in the same change that adds, moves or removes a module.
 
-## Modules
+The game is being rebuilt (R-006, R-007): Texas 42 first, as a server-client app with one rules engine. The new code
+lives in `src/`, `test/` and `tools/`. The old app (`index.html`, `assets/`, `sw.js`) stays as it is, as a reference
+and for Tennessee 51 and Texas Moon, until the new app replaces it. Plan and progress: `docs/REBUILD.md`. Rules:
+`docs/RULES-T42.md`.
+
+## Modules (new app)
 
 | Module | Its one job | May depend on |
 |---|---|---|
-| `assets/` | (describe) | (list) |
+| `src/engine/` | The rules. A match is plain JSON state; `apply(state, seat, action)` returns the new state and events, or an error. `view(state, seat)` is what that seat may see. Seeded shuffle; no DOM, Node, timers, clock or `Math.random`. | nothing |
+| `src/engine/ai/` | Bot decisions (bid, trump, play) from a seat's view only, so bots can't see hidden hands. Pure. | `src/engine/` |
+| `src/protocol/` | Message types between client and server, and their validators. | `src/engine/` (types only) |
+| `src/host/` | A room: seats, join code, seat tokens, its match, numbered event log, bots for empty or dropped seats, pacing and grace timers. Runs on the server, and in the browser for single player. Time and randomness come in through an injected clock and seed source. | `src/engine/`, `src/protocol/` |
+| `src/server/` | Node: serves the built client, WebSocket at `/ws`, join codes, keeps every room on disk so a restart resumes games. | `src/host/`, `src/protocol/` |
+| `src/client/net/` | Transports with one interface: WebSocket (online, reconnects and resumes by event number) and local (single player, a `src/host` room in the page). | `src/protocol/`, `src/host/` (local only) |
+| `src/client/ui/` | Draws the table from the latest view and animates events; turns taps into actions. Never decides an outcome. | `src/client/net/`, `src/engine/` (types and pure helpers) |
+| `tools/` | Build (esbuild bundles the client into `dist/` with hashed file names), dev server. | — |
+| `test/` | Unit tests per module (node:test), bot-client tests against a real server, Playwright end-to-end tests with four phones. | everything |
 
 ## Rules for this project
 
-- UI, logic and I/O stay in separate modules.
+- UI, logic and I/O stay in separate modules. The engine is the only place a rule is written down.
+- The server is the authority online: clients send actions, the server checks them against the engine and sends each
+  seat its own view. A client never holds another seat's hand.
+- Single player runs the same room code locally, so every mode has one code path.
+- Engine state is serializable and never mutated in place; every action is a pure step. Tests can replay any game
+  from its seed and action list.
+- TypeScript with only erasable syntax (Node runs `src/` directly; esbuild bundles it for the browser). Strict type
+  check, no `any`.

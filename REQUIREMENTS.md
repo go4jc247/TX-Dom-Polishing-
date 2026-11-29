@@ -3,7 +3,14 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (5)
+## Active (7)
+
+### Architecture
+
+- **R-006** Texas 42 comes first: a proper server/client architecture, a properly designed code model, and no bugs
+  > "My main priority is Texas 42 being setup with a proper server/client architecture, proper code model done correctly, and working without bugs."
+- **R-007** Rebuild properly instead of patching bugs one at a time; rewriting from scratch is allowed
+  > "I don't want wackamole on the bugs, the original codebase may be badly done and rebuilding from scratch will be trivial. Don't be afraid to redo it properly"
 
 ### Hosting
 

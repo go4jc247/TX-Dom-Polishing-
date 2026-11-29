@@ -17,6 +17,14 @@ feedback:
 - id: F-005
   date: 2026-11-28 20:54
   said: we are fixing the game, you are free to make any changes needed.
+- id: F-006
+  date: 2026-11-28 22:07
+  said: My main priority is Texas 42 being setup with a proper server/client architecture, proper code
+    model done correctly, and working without bugs.
+- id: F-007
+  date: 2026-11-28 22:07
+  said: I don't want wackamole on the bugs, the original codebase may be badly done and rebuilding from
+    scratch will be trivial. Don't be afraid to redo it properly
 requirements:
 - id: R-001
   status: active
@@ -71,3 +79,23 @@ requirements:
     feedback: F-005
     text: Any change needed to fix the game is allowed, including removing or restructuring code, without
       per-item approval.
+- id: R-006
+  status: active
+  area: architecture
+  text: 'Texas 42 comes first: a proper server/client architecture, a properly designed code model, and
+    no bugs'
+  history:
+  - date: 2026-11-28 22:07
+    change: added
+    feedback: F-006
+    text: 'Texas 42 comes first: a proper server/client architecture, a properly designed code model,
+      and no bugs'
+- id: R-007
+  status: active
+  area: architecture
+  text: Rebuild properly instead of patching bugs one at a time; rewriting from scratch is allowed
+  history:
+  - date: 2026-11-28 22:07
+    change: added
+    feedback: F-007
+    text: Rebuild properly instead of patching bugs one at a time; rewriting from scratch is allowed
