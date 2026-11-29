@@ -2451,3 +2451,6 @@ body.landscapeLayout.moonMode #moonScoreBar .mInfo{ flex-direction:column; align
 #wtMarks{ position:fixed; left:0; top:0; width:0; height:0; z-index:1150; pointer-events:none; }
 #wtMarks .wtMark{ position:fixed; transform:translate(-50%,-100%); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:900;
   letter-spacing:1px; background:linear-gradient(to bottom, #fcd34d, #f59e0b); color:#3b2600; box-shadow:0 2px 5px rgba(0,0,0,0.4); }
+
+/* v14.12.3: no BONES button on the home screen; the home burst is centred on the logo by _centerHomeBurst */
+html.onHome #boneyard2Toggle{ display:none !important; }

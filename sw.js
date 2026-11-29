@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.12.2 — Widow confirm keeps the hand sorted and the trump picked
+// Version: v14.12.3 — Home burst behind the logo, no BONES on home, Moon notice removed
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.12.2';
+const CACHE_NAME = 'tx-dom-v14.12.3';
 const urlsToCache = [
   './index.html',
   './sw.js',

@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.12.2'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.12.3'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -13041,12 +13041,8 @@ document.getElementById('btnResumeMP').addEventListener('click', () => {
     var typeBtn = document.querySelector('.gsGameTypeBtn[data-game-type="'+mode+'"]');
     if(typeBtn){ typeBtn.style.border='2px solid #fff'; typeBtn.style.opacity='1'; typeBtn.classList.add('gsGameTypeSelected'); }
     updateGameSettingsForMode(mode);
-    if(mode === 'MOON'){
-      _gsShowMoonWarning();
-    } else {
-      // Show game settings overlay on top of carousel (don't hide carousel)
-      showGameSettings();
-    }
+    // v14.12.3: owner removed the Texas Moon "Under Construction" notice - Moon goes straight to its settings
+    showGameSettings();
   });
 
   // Back button
@@ -13368,3 +13364,23 @@ document.getElementById('btnNelloDoublesOnly').addEventListener('click', () => {
 // Section 2 (Orientation & Persistence IIFE) moved to orientation.js
 
 // Section 3 (Popup Config IIFE) moved to popup-config.js
+
+
+// v14.12.3: the home-screen light burst sits behind the Texas Dominoes logo (it was fixed at 35% down / centre,
+// which missed the logo - especially sideways, where the logo is on the left)
+function _centerHomeBurst(){
+  var b = document.getElementById('lightBurst'), l = document.getElementById('homeScreenLogo');
+  var bd = document.getElementById('startScreenBackdrop');
+  if(!b || !l || !bd || bd.style.display === 'none') return;
+  var lr = l.getBoundingClientRect(), br = bd.getBoundingClientRect();
+  if(lr.width < 2) return;
+  b.style.left = (lr.left + lr.width / 2 - br.left) + 'px';
+  b.style.top = (lr.top + lr.height / 2 - br.top) + 'px';
+}
+window.addEventListener('resize', function(){ setTimeout(_centerHomeBurst, 60); setTimeout(_centerHomeBurst, 450); });
+window.addEventListener('load', function(){ setTimeout(_centerHomeBurst, 50); setTimeout(_centerHomeBurst, 600); });
+(function(){
+  var bd = document.getElementById('startScreenBackdrop'), l = document.getElementById('homeScreenLogo');
+  if(l) l.addEventListener('load', _centerHomeBurst);
+  if(bd && window.MutationObserver) new MutationObserver(function(){ setTimeout(_centerHomeBurst, 30); }).observe(bd, { attributes: true, attributeFilter: ['style'] });
+})();
