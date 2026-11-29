@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.10.4'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.10.5'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -3755,11 +3755,8 @@ function setupBidSlider() {
   slider.min = minBid;
   slider.max = GAME_MODE === 'MOON' ? 7 : (GAME_MODE === 'T42' ? 42 : 51);
   slider.value = minBid;
-  // v14.10.4: the big number and the Bid button start at the lowest bid you're allowed
-  // (they kept the opening value, e.g. "4" with the button greyed out after someone bid 4)
-  bidMode = 'range';
-  currentBidSelection = minBid;
-  updateBidDisplay();
+  // NOTE (owner, v14.10.5): the big number deliberately stays at the opening bid (e.g. "4", button grey)
+  // when someone has bid higher - a safety filter so nobody bids high without noticing. Don't auto-raise it.
   // v14.10.4: say what the high bid is - the bid labels on the table sit under this window
   var _hl = document.getElementById('bidHighLine');
   if(_hl){
