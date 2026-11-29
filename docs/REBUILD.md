@@ -77,10 +77,17 @@ Server to client:
 - `room {room}` (seats, leader, phase; sent to everyone on every change). While the leader is disconnected the lead
   passes to the lowest connected player.
 - `update {n, events, view}`: the events numbered from `n`, in order, then the receiver's view after them. On
-  resume, the events after `after`: empty if nothing was missed, and empty with `n` past `after + 1` when the missed
-  events are no longer kept (an earlier game), so the client starts again from the view.
+  resume, the events after `after`: empty if nothing was missed, and empty with another `n` when the client can't
+  simply carry on because the missed events are no longer kept (an earlier game). A player's first resume after a
+  restart, when `after` is past the last event the room file held, gets the events from the file's end instead, so `n` is
+  at or before `after`: the file can be older than what the client saw, and the events numbered since may differ.
+- **The client's rule:** it holds the next number it expects. When an update's `n` is that number it applies the
+  events. Any other `n`, before or after, means it drops what it holds, takes the view as it is, and expects
+  `n + events.length` next.
 - `chat {seat, name, text}`
-- `error {reason, message}`; `replaced` when the seat was resumed on another connection, which then closes.
+- `error {reason, message}`; `replaced` when the seat was resumed on another connection, which then closes;
+  `tooFast` when a message went over a rate limit (it is dropped, the connection stays); `roomClosed` when the room
+  closed under the player (sent to everyone in a room that hit an error).
 
 Ground rules:
 - Every action is checked against the engine.
@@ -91,6 +98,42 @@ Ground rules:
 - With nobody connected the room waits; no bot moves.
 - Event numbers carry on across games in a room.
 - No client-side timeouts on human decisions.
+
+## Server
+
+All settings are in `src/server/config.ts`; `PORT` (default 8152), `TX_DOM_DATA` and `TX_DOM_DIST` come from the
+environment.
+
+- **Rooms on disk.** One JSON file per room in the data folder, written 500 ms after the first change since the last
+  write (changes in between collect into one write) and removed when the room closes. Each file is written to a
+  temporary name and renamed over the old one. A write that fails keeps its change and is tried again every 500 ms;
+  the failure is logged once, and the recovery once. The file holds the options, players, leader,
+  ready list and the match as its seed plus every move (`src/host/saved.ts`, format 1); loading replays the moves
+  through the engine. A file that is damaged, from another format, or holds another room's code is renamed `.bad`
+  and logged, and the server starts without it.
+- **Restart.** Saved rooms open under their old codes with every player away and the grace period running. A lobby
+  nobody returns to closes after grace; in a game, bots cover seats after grace, and the room closes after the idle
+  time if nobody comes back.
+- **Idle cleanup.** A room with nobody connected closes after 12 hours. The idle clock starts again on a restart.
+- **A room that errors closes, alone.** An exception inside a room, from a message or from one of its timers, is
+  logged with the room's code, every player in it (and one coming in when it failed) gets `roomClosed`, and the room
+  is closed and its file removed.
+  Other rooms play on.
+- **Shutdown order** (SIGINT, SIGTERM, SIGHUP, and SIGBREAK on Windows): stop taking messages and cut every socket without telling the rooms, cancel
+  every room's timers, write every waiting change, exit. Nothing changes after the write, and players get their
+  grace period when the server comes back.
+- **Rate limits** (token buckets): create, join and resume per client address, so trying codes or opening rooms is
+  slow even across new connections; every message per connection; chat per connection. The address is
+  `CF-Connecting-IP` only when the socket comes from loopback (the tunnel), else the socket's own address. An IPv6
+  address counts by its /64 network (one home or phone line gets a whole /64); an IPv4 address written as IPv6
+  (`::ffff:…`) counts as the IPv4 address.
+- **Socket limits.** Messages over 4 KB close the connection (1009). Text that isn't JSON and binary frames get
+  `badMessage`. Each socket is pinged every 25 s and dropped if it didn't answer the last ping. A client more than
+  1 MB behind on reading is dropped rather than queued for. An exception while handling a message is logged and
+  closes that one socket.
+- **Static files.** GET and HEAD only, from the built client folder. Paths that reach outside it, hidden files and
+  unknown file types are 404. Hashed bundles (`assets/<name>-<8 character hash>.js` or `.css`, which the client
+  build must produce) are cached for a year; everything else is `no-cache`.
 
 ## Steps
 
@@ -133,3 +176,13 @@ Ground rules:
   covered after grace and resumed with exactly the missed events, a second connection replacing the first, a room
   with nobody connected waiting, leaving mid-game, and a second game. Left for step 6: rooms where everyone dropped
   mid-game stay until someone resumes (idle cleanup), and rate limits on joins and chat.
+- 2026-11-29: step 6, the server (`src/server/`). Node HTTP and `ws` on one port: the built client, WebSockets at
+  `/ws`, rooms saved to disk and loaded back on start, idle cleanup, rate limits and socket limits (see Server).
+  Connection tracking and the grace and idle timers moved out of `Room` into `Presence`. Tests start a real server
+  on a free port: four WebSocket clients playing a whole game with every event once and in order, a dropped
+  connection resumed with nothing missed, a replaced connection, the server stopped mid-game and started again
+  from the same folder with all four players resuming and finishing, each rate limit, bad and oversize frames,
+  other WebSocket paths, and the HTTP rules. Unit tests cover the save format, the disk store, the limiters and
+  static paths. After review: a room whose code throws closes alone with `roomClosed` (tested from a message and
+  from a timer), failed writes are retried, IPv6 is limited per /64, and a restart from a room file older than what
+  players saw is tested end to end (players reset from the view and the numbering carries on).

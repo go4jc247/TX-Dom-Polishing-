@@ -1,0 +1,199 @@
+// Rooms kept in the store and brought back after a restart: the saved form round-trips through JSON, damaged files are
+// refused whole, players resume a restored game and finish it, and rooms nobody returns to close and leave the store.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { SavedRoom } from "../../../src/host/saved.ts";
+import { fromSaved, toSaved } from "../../../src/host/saved.ts";
+import type { Table } from "./harness.ts";
+import { Client, host, joiner, MemoryStore, PACING, playToEnd, table } from "./harness.ts";
+
+type Json = Record<string, unknown>;
+
+/** The room's saved form as the JSON a disk store would write and read back. */
+function onDisk(t: Table, code: string): Json {
+  const rec = t.store.records.get(code);
+  if (rec === undefined) throw new Error(`the store has no room ${code}`);
+  return JSON.parse(JSON.stringify(toSaved(rec))) as Json;
+}
+
+/** A new host started from what `t` saved, each room read back from JSON as after a restart. */
+function restarted(t: Table): Table {
+  const store = new MemoryStore();
+  for (const code of t.store.records.keys()) {
+    const loaded = fromSaved(onDisk(t, code));
+    if (typeof loaded === "string") throw new Error(`room ${code} did not load: ${loaded}`);
+    store.save(loaded);
+  }
+  return table(store);
+}
+
+/** Takes `n` steps of play: a client's turn when one can move, else the next timer. */
+function playSome(t: Table, clients: readonly Client[], n: number): void {
+  for (let i = 0; i < n; i++) if (!clients.some((c) => c.takeTurn())) t.clock.step();
+}
+
+function resumer(t: Table, code: string, from: Client): Client {
+  const client = new Client(t.rooms);
+  client.say({ t: "resume", code, token: from.token, after: from.lastEvent });
+  return client;
+}
+
+function midGame(): { t: Table; ann: Client; code: string } {
+  const t = table();
+  const ann = host(t);
+  ann.say({ t: "start" });
+  playSome(t, [ann], 40);
+  assert.equal(ann.room.phase, "playing");
+  return { t, ann, code: ann.room.code };
+}
+
+/** Ann and Bo a few moves into a game, and a host restarted from the room file as it is then. */
+function twoThenRestart(): { t: Table; t2: Table; ann: Client; bo: Client; code: string } {
+  const t = table();
+  const ann = host(t);
+  const bo = joiner(t, ann.room.code, "Bo");
+  ann.say({ t: "start" });
+  playSome(t, [ann, bo], 10);
+  return { t, t2: restarted(t), ann, bo, code: ann.room.code };
+}
+
+test("a room's saved form reads back as the same room, game and all", () => {
+  const { t, code } = midGame();
+  const json = onDisk(t, code);
+  const loaded = fromSaved(json);
+  if (typeof loaded === "string") throw new Error(loaded);
+  assert.deepEqual(loaded, t.store.records.get(code), "replaying the moves rebuilds the same record");
+  assert.deepEqual(JSON.parse(JSON.stringify(toSaved(loaded))), json);
+});
+
+test("a lobby room with no game saves and loads too", () => {
+  const t = table();
+  const ann = host(t);
+  joiner(t, ann.room.code, "Bo");
+  const loaded = fromSaved(onDisk(t, ann.room.code));
+  assert.deepEqual(loaded, t.store.records.get(ann.room.code));
+});
+
+test("a damaged or out-of-date saved room is refused with a reason", () => {
+  const { t, code } = midGame();
+  const good = onDisk(t, code) as Json & { match: Json & { moves: Json[] } };
+  const players = good.players as unknown[];
+  const firstMove = good.match.moves[0];
+  if (firstMove === undefined) throw new Error("no moves were made");
+  const damaged: Json[] = [
+    { ...good, format: 2 },
+    { ...good, code: "AAAAA" },
+    { ...good, options: { ...(good.options as Json), marksToWin: "seven" } },
+    { ...good, players: players.slice(0, 3) },
+    { ...good, players: [{ name: "Ann", token: "nope", covered: false }, ...players.slice(1)] },
+    { ...good, players: [{ name: "", token: "0".repeat(32), covered: false }, ...players.slice(1)] },
+    { ...good, leader: 2 },
+    { ...good, ready: [5] },
+    { ...good, match: { ...good.match, seed: [1, 2] } },
+    { ...good, match: { ...good.match, firstEvent: -1 } },
+    { ...good, match: { ...good.match, moves: [{ ...firstMove, action: { type: "bid", amount: 999 } }] } },
+    { ...good, match: { ...good.match, moves: [{ deal: good.match.seed }] } },
+    { ...good, match: { ...good.match, moves: [{ seat: 9, action: {} }] } },
+  ];
+  for (const [i, raw] of damaged.entries()) {
+    assert.equal(typeof fromSaved(raw), "string", `damaged room ${i} was loaded`);
+  }
+  assert.equal(typeof fromSaved(null), "string");
+  assert.equal(typeof fromSaved([good]), "string");
+});
+
+test("after a restart the player resumes the game, gets what they missed, and finishes it", () => {
+  const { t, ann, code } = midGame();
+  const t2 = restarted(t);
+  assert.equal(t2.rooms.size, 1);
+  const back = resumer(t2, code, ann);
+  assert.equal(back.seat, ann.seat);
+  assert.deepEqual(back.view, ann.view, "the restored game is where it was");
+  playToEnd(t2, [back]);
+  assert.equal(back.view.phase, "gameOver");
+  const events = [...ann.events, ...back.events];
+  events.forEach((e, i) => assert.equal(e.n, i, "event numbers carry on across the restart with no gap"));
+});
+
+test("a restored game waits for its players: a bot covers one who never comes back", () => {
+  const { t2, ann, bo, code } = twoThenRestart();
+  const back = resumer(t2, code, ann);
+  t2.clock.advance(PACING.graceMs);
+  const seat = back.room.seats[bo.seat];
+  assert.ok(seat?.kind === "human" && seat.covered, "Bo didn't come back in time, so a bot covers the seat");
+  playToEnd(t2, [back]);
+  assert.equal(back.room.phase, "over");
+});
+
+test("a restored lobby nobody comes back to closes once the grace period ends, and leaves the store", () => {
+  const t = table();
+  const ann = host(t);
+  joiner(t, ann.room.code, "Bo");
+  const t2 = restarted(t);
+  assert.equal(t2.store.records.size, 1);
+  t2.clock.advance(PACING.graceMs);
+  assert.equal(t2.rooms.size, 0);
+  assert.equal(t2.store.records.size, 0);
+});
+
+test("a game nobody is connected to closes after the idle time, and leaves the store", () => {
+  const { t, ann } = midGame();
+  ann.drop();
+  t.clock.advance(PACING.idleMs - 1);
+  assert.equal(t.rooms.size, 1, "the room waits out the idle time");
+  t.clock.advance(1);
+  assert.equal(t.rooms.size, 0);
+  assert.equal(t.store.records.size, 0);
+  assert.equal(t.clock.pending, 0, "a closed room leaves no timers");
+});
+
+test("a player coming back before the idle time keeps the room open", () => {
+  const { t, ann, code } = midGame();
+  ann.drop();
+  t.clock.advance(PACING.idleMs - 1);
+  const back = resumer(t, code, ann);
+  t.clock.advance(PACING.idleMs);
+  assert.equal(t.rooms.size, 1);
+  playToEnd(t, [back]);
+});
+
+test("the store always holds the room's latest record, and forgets the room when the last player leaves", () => {
+  const t = table();
+  const ann = host(t);
+  const code = ann.room.code;
+  assert.equal(t.store.records.get(code)?.players[0]?.name, "Ann");
+  const bo = joiner(t, code, "Bo");
+  assert.equal(t.store.records.get(code)?.players[bo.seat]?.name, "Bo");
+  ann.say({ t: "leave" });
+  bo.say({ t: "leave" });
+  assert.equal(t.store.records.size, 0);
+});
+
+test("a saved room with nobody in it is dropped from the store, not opened", () => {
+  const t = table();
+  const ann = host(t);
+  const saved = onDisk(t, ann.room.code) as unknown as SavedRoom;
+  const empty = fromSaved({ ...saved, leader: null, players: [null, null, null, null] });
+  if (typeof empty === "string") throw new Error(empty);
+  const store = new MemoryStore();
+  store.save(empty);
+  const t2 = table(store);
+  assert.equal(t2.rooms.size, 0);
+  assert.equal(store.records.size, 0);
+});
+
+test("after a crash left the file behind, a player holding events it never had is sent the game afresh", () => {
+  const { t, t2, ann, bo, code } = twoThenRestart();
+  playSome(t, [ann, bo], 30);
+  const annBack = resumer(t2, code, ann);
+  const annFirst = annBack.all("update")[0];
+  if (annFirst === undefined) throw new Error("Ann got no update");
+  assert.ok(annFirst.n <= ann.lastEvent, "Ann's numbers past the file can't be carried on, so she is reset");
+  for (let i = 0; i < 5_000 && annBack.lastEvent <= bo.lastEvent; i++) playSome(t2, [annBack], 1);
+  assert.ok(annBack.lastEvent > bo.lastEvent, "the restored game has passed what Bo saw");
+  const boBack = resumer(t2, code, bo);
+  const boFirst = boBack.all("update")[0];
+  if (boFirst === undefined) throw new Error("Bo got no update");
+  assert.ok(boFirst.n <= bo.lastEvent, "Bo's events may differ from the restored game's, so he is reset too");
+});

@@ -6,7 +6,6 @@ import { chooseAction } from "../../../src/engine/ai/bot.ts";
 import type { Seat } from "../../../src/engine/seats.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Options } from "../../../src/engine/t42/options.ts";
-import type { GameEvent } from "../../../src/engine/t42/state.ts";
 import type { SeatView } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo, ServerMessage } from "../../../src/protocol/messages.ts";
 import { JOIN_CODE_LETTERS } from "../../../src/protocol/parse.ts";
@@ -14,7 +13,9 @@ import type { Pacing } from "../../../src/host/pacing.ts";
 import type { Connection } from "../../../src/host/room.ts";
 import type { Session } from "../../../src/host/rooms.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
-import type { Cancel, Randomness, Timers } from "../../../src/host/sources.ts";
+import type { RoomRecord } from "../../../src/host/room-record.ts";
+import type { Cancel, Randomness, RoomStore, Timers } from "../../../src/host/sources.ts";
+import { Inbox } from "../inbox.ts";
 
 interface Timer {
   readonly at: number;
@@ -92,15 +93,28 @@ export class CountingRandomness implements Randomness {
 }
 
 /** Test pacing, kept apart from the real one so tuning the game never changes what the tests check. */
-export const PACING: Pacing = { botMs: 500, afterTrickMs: 1500, graceMs: 20_000 };
+export const PACING: Pacing = { botMs: 500, afterTrickMs: 1500, graceMs: 20_000, idleMs: 600_000 };
+
+/** A store that keeps each room's latest record in memory, as a disk store keeps its file. */
+export class MemoryStore implements RoomStore {
+  readonly records = new Map<string, RoomRecord>();
+
+  save(record: RoomRecord): void {
+    this.records.set(record.code, record);
+  }
+
+  remove(code: string): void {
+    this.records.delete(code);
+  }
+}
 
 /** A client of the host: what it sent and received, and its seat as the host last told it. */
-export class Client implements Connection {
-  readonly received: ServerMessage[] = [];
+export class Client extends Inbox implements Connection {
   #closed = false;
   readonly #session: Session;
 
   constructor(rooms: Rooms) {
+    super();
     this.#session = rooms.connect(this);
   }
 
@@ -125,16 +139,6 @@ export class Client implements Connection {
     this.#session.closed();
   }
 
-  all<T extends ServerMessage["t"]>(t: T): Extract<ServerMessage, { t: T }>[] {
-    return this.received.filter((m): m is Extract<ServerMessage, { t: T }> => m.t === t);
-  }
-
-  last<T extends ServerMessage["t"]>(t: T): Extract<ServerMessage, { t: T }> {
-    const found = this.all(t).at(-1);
-    if (found === undefined) throw new assert.AssertionError({ message: `client never got a ${t} message` });
-    return found;
-  }
-
   get seat(): Seat {
     return this.last("joined").seat;
   }
@@ -149,16 +153,6 @@ export class Client implements Connection {
 
   get view(): SeatView {
     return this.last("update").view;
-  }
-
-  /** Every event this client was sent, with its number, in the order received. */
-  get events(): { readonly n: number; readonly event: GameEvent }[] {
-    return this.all("update").flatMap((u) => u.events.map((event, i) => ({ n: u.n + i, event })));
-  }
-
-  /** The number of the last event this client has, or -1. */
-  get lastEvent(): number {
-    return this.events.at(-1)?.n ?? -1;
   }
 
   /** Takes its turn with the bot, or says it is ready for the next hand; false if it had nothing to do. */
@@ -186,13 +180,21 @@ export class Client implements Connection {
 export interface Table {
   readonly clock: FakeClock;
   readonly random: CountingRandomness;
+  readonly store: MemoryStore;
   readonly rooms: Rooms;
+  /** Every line the host logged. */
+  readonly logs: string[];
 }
 
-export function table(): Table {
+/** A host with fresh doubles; pass `store` to start it from the rooms an earlier host saved, as after a restart. */
+export function table(store = new MemoryStore()): Table {
   const clock = new FakeClock();
   const random = new CountingRandomness();
-  return { clock, random, rooms: new Rooms({ timers: clock, random, pacing: PACING }) };
+  const logs: string[] = [];
+  const log = (line: string): void => void logs.push(line);
+  const rooms = new Rooms({ timers: clock, random, pacing: PACING, store, log });
+  rooms.restore([...store.records.values()]);
+  return { clock, random, store, rooms, logs };
 }
 
 /** A client that created a room, and so leads it from seat 0. */

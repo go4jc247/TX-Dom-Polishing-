@@ -13,7 +13,7 @@ export const JOIN_CODE_LENGTH = 5;
 /** A seat token is 128 random bits in hex. */
 export const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 
-const JOIN_CODE_PATTERN = new RegExp(`^[${JOIN_CODE_LETTERS}]{${JOIN_CODE_LENGTH}}$`);
+export const JOIN_CODE_PATTERN = new RegExp(`^[${JOIN_CODE_LETTERS}]{${JOIN_CODE_LENGTH}}$`);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 type Fields = Readonly<Record<string, unknown>>;

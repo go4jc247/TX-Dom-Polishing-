@@ -70,6 +70,38 @@ export function dealNext(match: Match, seed: Seed): Step {
   return advance(match, result, { deal: seed });
 }
 
+/** A move as kept on disk: the action is checked again by the engine when the match is replayed. */
+export type SavedMove = { readonly seat: Seat; readonly action: unknown } | { readonly deal: Seed };
+
+function replayMove(match: Match, move: SavedMove): Match | string {
+  if ("deal" in move) {
+    return match.game.phase === "handOver" ? dealNext(match, move.deal).match : "a deal before the hand was over";
+  }
+  const step = playMove(match, move.seat, move.action);
+  return "ok" in step ? step.message : step.match;
+}
+
+/** A match played again from its first seed and moves, or why a move was refused (the rules changed since). */
+export function replayMatch(
+  options: Options,
+  seed: Seed,
+  firstEvent: number,
+  moves: readonly SavedMove[],
+): Match | string {
+  let match = startMatch(options, seed, firstEvent).match;
+  for (const [i, move] of moves.entries()) {
+    const next = replayMove(match, move);
+    if (typeof next === "string") return `move ${i}: ${next}`;
+    match = next;
+  }
+  return match;
+}
+
+/** The number of the match's first event. */
+export function firstEventOf(match: Match): number {
+  return match.log[0]?.n ?? match.nextEvent;
+}
+
 /**
  * The logged events after event `after`. None when some of those are no longer kept (the client was in an earlier
  * game): a partial list with a gap would look complete, so the client is left to start again from the view.

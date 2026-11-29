@@ -174,7 +174,7 @@ test("a room with nobody connected waits, and carries on when someone comes back
   ann.drop();
   t.clock.advance(PACING.graceMs);
   const events = ann.lastEvent;
-  assert.equal(t.clock.pending, 0, "no bot moves while nobody is watching");
+  assert.equal(t.clock.pending, 1, "no bot moves while nobody is watching: only the idle timer runs");
 
   const back = new Client(t.rooms);
   back.say({ t: "resume", code: ann.room.code, token: ann.token, after: events });

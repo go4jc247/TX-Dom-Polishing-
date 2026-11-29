@@ -1,21 +1,22 @@
-// One room's live side: the connections to its seats, the timers for bots and dropped players, and the messages out.
-// The room's data lives in a RoomRecord and its game in a Match; this class decides when they change and who hears.
-// Every player gets only their own seat's view. Bots move on a timer, and the room waits while nobody is connected.
+// One room's live side: who hears what, when bots move, and what happens when players drop, come back or leave.
+// The room's data lives in a RoomRecord and its game in a Match; this class decides when they change, saves each change
+// to the store and tells the players. Who is connected, and the grace and idle timers, live in Presence. Every player
+// gets only their own seat's view. Bots move on a timer, and the room waits while nobody is connected.
 
 import { chooseAction } from "../engine/ai/bot.ts";
 import type { Seat } from "../engine/seats.ts";
-import type { Options } from "../engine/t42/options.ts";
+import { SEATS } from "../engine/seats.ts";
 import { view } from "../engine/t42/view.ts";
 import type { ClientMessage, Reason, ServerMessage } from "../protocol/messages.ts";
 import type { LoggedEvent, Match, Step } from "./match.ts";
 import { dealNext, eventsAfter, playMove, startMatch } from "./match.ts";
 import type { Pacing } from "./pacing.ts";
+import { Presence } from "./presence.ts";
 import type { RoomRecord } from "./room-record.ts";
 import {
   botPlays,
   hasPlayers,
   movePlayer,
-  newRoom,
   openSeat,
   phaseOf,
   readyToDeal,
@@ -25,7 +26,7 @@ import {
   withoutCovered,
   withPlayer,
 } from "./room-record.ts";
-import type { Cancel, Randomness, Timers } from "./sources.ts";
+import type { Cancel, Log, Randomness, RoomStore, Timers } from "./sources.ts";
 
 /**
  * One client's link, whatever carries it (a WebSocket, or a function call in single player).
@@ -41,6 +42,9 @@ export interface HostDeps {
   readonly timers: Timers;
   readonly random: Randomness;
   readonly pacing: Pacing;
+  readonly store: RoomStore;
+  /** Where a room that closed after an error says what went wrong. */
+  readonly log: Log;
 }
 
 /** The messages a client sends once it has a seat. */
@@ -55,26 +59,33 @@ function sendUpdate(conn: Connection, seat: Seat, match: Match, events: readonly
   conn.send({ t: "update", n, events: events.map((e) => e.event), view: view(match.game, seat) });
 }
 
-function seatOf(connections: ReadonlyMap<Seat, Connection>, conn: Connection): Seat | null {
-  for (const [seat, c] of connections) if (c === conn) return seat;
-  return null;
-}
-
 export class Room {
   #rec: RoomRecord;
   readonly #deps: HostDeps;
-  /** Called once, when the last player has gone. */
+  /** Called once, when the room closes: the last player has gone, or nobody came back for the idle time. */
   readonly #emptied: () => void;
-  readonly #connections = new Map<Seat, Connection>();
-  /** Dropped players still inside their grace period. */
-  readonly #grace = new Map<Seat, Cancel>();
+  readonly #presence: Presence;
   /** The next bot move. */
   #pending: Cancel | null = null;
+  /**
+   * Seats loaded with the room that haven't resumed since, and the first event number the record didn't hold. A file
+   * written before a crash can be behind what players saw, and the events numbered from here may differ from theirs.
+   */
+  readonly #unsure = new Set<Seat>();
+  readonly #loadedAt: number;
 
-  constructor(code: string, options: Options, deps: HostDeps, emptied: () => void) {
-    this.#rec = newRoom(code, options);
+  /** A room from its record: a new one, or one loaded after a restart, whose players are all away until they resume. */
+  constructor(rec: RoomRecord, deps: HostDeps, emptied: () => void) {
+    this.#rec = rec;
     this.#deps = deps;
     this.#emptied = emptied;
+    this.#presence = new Presence(deps.timers, deps.pacing, {
+      graceOver: (seat) => this.#graceOver(seat),
+      idle: () => this.close(),
+    });
+    this.#loadedAt = rec.match?.nextEvent ?? 0;
+    for (const seat of SEATS) if (rec.players[seat] !== null) this.#presence.away(seat);
+    for (const seat of SEATS) if (rec.players[seat] !== null) this.#unsure.add(seat);
   }
 
   /** A new player takes the first open seat. False if the room refused them (it told them why). */
@@ -89,8 +100,8 @@ export class Room {
       return false;
     }
     const token = this.#deps.random.token();
-    this.#rec = withPlayer(this.#rec, seat, { name, token, covered: false });
-    this.#connections.set(seat, conn);
+    this.#update(withPlayer(this.#rec, seat, { name, token, covered: false }));
+    this.#presence.attach(seat, conn);
     conn.send({ t: "joined", code: this.#rec.code, token, seat });
     this.#refreshRoom();
     return true;
@@ -104,25 +115,26 @@ export class Room {
       refuse(conn, "badToken", "that seat token is not in this room");
       return false;
     }
-    const old = this.#connections.get(seat);
-    this.#connections.set(seat, conn);
+    const old = this.#presence.connectionAt(seat);
+    this.#presence.attach(seat, conn);
     if (old !== undefined && old !== conn) {
       refuse(old, "replaced", "this seat was taken back on another connection");
       old.close();
     }
-    this.#grace.get(seat)?.();
-    this.#grace.delete(seat);
-    if (player.covered) this.#rec = withPlayer(this.#rec, seat, { ...player, covered: false });
+    if (player.covered) this.#update(withPlayer(this.#rec, seat, { ...player, covered: false }));
     conn.send({ t: "joined", code: this.#rec.code, token, seat });
     this.#refreshRoom();
+    // A seat loaded after a restart that holds events past the record may hold different ones: it is sent events from
+    // before what it holds, so the client drops its game and takes the view.
+    const lost = this.#unsure.delete(seat) && after >= this.#loadedAt;
     const match = this.#rec.match;
-    if (match !== null) sendUpdate(conn, seat, match, eventsAfter(match, after));
+    if (match !== null) sendUpdate(conn, seat, match, eventsAfter(match, lost ? this.#loadedAt - 1 : after));
     this.#schedule();
     return true;
   }
 
   receive(conn: Connection, message: RoomMessage): void {
-    const seat = seatOf(this.#connections, conn);
+    const seat = this.#presence.seatOf(conn);
     if (seat === null) {
       refuse(conn, "notInRoom", "this connection has no seat here");
       return;
@@ -145,13 +157,9 @@ export class Room {
 
   /** The connection is gone (not a leave): the player keeps the seat and has a grace period to come back. */
   dropped(conn: Connection): void {
-    const seat = seatOf(this.#connections, conn);
+    const seat = this.#presence.seatOf(conn);
     if (seat === null) return;
-    this.#connections.delete(seat);
-    this.#grace.set(
-      seat,
-      this.#deps.timers.after(this.#deps.pacing.graceMs, () => this.#graceOver(seat)),
-    );
+    this.#presence.away(seat);
     this.#refreshRoom();
     this.#schedule();
   }
@@ -160,10 +168,9 @@ export class Room {
     if (from === to) return;
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "seats can't change during a game");
     if (this.#rec.players[to] !== null) return refuse(conn, "seatTaken", "someone sits there");
-    this.#rec = movePlayer(this.#rec, from, to);
-    this.#connections.delete(from);
-    this.#connections.set(to, conn);
-    const token = this.#rec.players[to]?.token ?? "";
+    const token = this.#rec.players[from]?.token ?? "";
+    this.#update(movePlayer(this.#rec, from, to));
+    this.#presence.move(from, to, conn);
     conn.send({ t: "joined", code: this.#rec.code, token, seat: to });
     this.#refreshRoom();
   }
@@ -172,7 +179,7 @@ export class Room {
     if (this.#rec.leader !== seat) return refuse(conn, "notLeader", "only the room's leader can start a game");
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "a game is already on");
     const firstEvent = this.#rec.match?.nextEvent ?? 0;
-    this.#rec = { ...this.#rec, ready: [] };
+    this.#update({ ...this.#rec, ready: [] });
     this.#commit(startMatch(this.#rec.options, this.#deps.random.seed(), firstEvent));
   }
 
@@ -186,18 +193,18 @@ export class Room {
 
   #ready(conn: Connection, seat: Seat): void {
     if (this.#rec.match?.game.phase !== "handOver") return refuse(conn, "wrongPhase", "no hand is waiting to be dealt");
-    if (!this.#rec.ready.includes(seat)) this.#rec = { ...this.#rec, ready: [...this.#rec.ready, seat] };
+    if (!this.#rec.ready.includes(seat)) this.#update({ ...this.#rec, ready: [...this.#rec.ready, seat] });
     this.#schedule();
   }
 
   #chat(seat: Seat, text: string): void {
     const name = this.#rec.players[seat]?.name ?? "";
-    for (const conn of this.#connections.values()) conn.send({ t: "chat", seat, name, text });
+    for (const [, conn] of this.#presence.entries()) conn.send({ t: "chat", seat, name, text });
   }
 
   #leave(seat: Seat): void {
-    this.#connections.delete(seat);
-    this.#rec = withPlayer(this.#rec, seat, null);
+    this.#presence.forget(seat);
+    this.#update(withPlayer(this.#rec, seat, null));
     this.#settle();
     this.#schedule();
   }
@@ -205,11 +212,11 @@ export class Room {
   /** Takes a step of the game: every connected player gets its events and their new view. */
   #commit(step: Step): void {
     const before = phaseOf(this.#rec);
-    this.#rec = { ...this.#rec, match: step.match };
-    for (const [seat, conn] of this.#connections) sendUpdate(conn, seat, step.match, step.events);
+    this.#update({ ...this.#rec, match: step.match });
+    for (const [seat, conn] of this.#presence.entries()) sendUpdate(conn, seat, step.match, step.events);
     const after = phaseOf(this.#rec);
     if (after !== before) {
-      if (after === "over") this.#rec = withoutCovered(this.#rec);
+      if (after === "over") this.#update(withoutCovered(this.#rec));
       this.#settle();
     }
     this.#schedule();
@@ -220,9 +227,9 @@ export class Room {
     this.#pending?.();
     this.#pending = null;
     const match = this.#rec.match;
-    if (match === null || phaseOf(this.#rec) !== "playing" || this.#connections.size === 0) return;
+    if (match === null || phaseOf(this.#rec) !== "playing" || this.#presence.count === 0) return;
     if (match.game.phase === "handOver") {
-      if (readyToDeal(this.#rec, new Set(this.#connections.keys()))) this.#deal(match);
+      if (readyToDeal(this.#rec, this.#presence.connectedSeats())) this.#deal(match);
       return;
     }
     if (!botPlays(this.#rec, match.game.turn)) return;
@@ -232,7 +239,7 @@ export class Room {
   }
 
   #deal(match: Match): void {
-    this.#rec = { ...this.#rec, ready: [] };
+    this.#update({ ...this.#rec, ready: [] });
     this.#commit(dealNext(match, this.#deps.random.seed()));
   }
 
@@ -251,30 +258,58 @@ export class Room {
 
   /** A dropped player didn't come back in time: a bot covers them in a game, and outside one their seat opens. */
   #graceOver(seat: Seat): void {
-    this.#grace.delete(seat);
     const player = this.#rec.players[seat];
-    if (player === null || this.#connections.has(seat)) return;
+    if (player === null || this.#presence.connectionAt(seat) !== undefined) return;
     const covering = phaseOf(this.#rec) === "playing";
-    this.#rec = withPlayer(this.#rec, seat, covering ? { ...player, covered: true } : null);
+    this.#update(withPlayer(this.#rec, seat, covering ? { ...player, covered: true } : null));
     this.#settle();
     this.#schedule();
   }
 
   /** Tells everyone the room's state, first handing the lead to someone connected if the leader is away. */
   #refreshRoom(): void {
-    const connected = new Set(this.#connections.keys());
-    this.#rec = withConnectedLeader(this.#rec, connected);
+    const connected = this.#presence.connectedSeats();
+    this.#update(withConnectedLeader(this.#rec, connected));
     const info = roomInfo(this.#rec, connected);
-    for (const conn of this.#connections.values()) conn.send({ t: "room", room: info });
+    for (const [, conn] of this.#presence.entries()) conn.send({ t: "room", room: info });
   }
 
   /** After seats change: tells everyone, or closes the room if nobody is left. */
   #settle(): void {
     if (hasPlayers(this.#rec)) return this.#refreshRoom();
+    this.close();
+  }
+
+  /** Every change to the record goes through here, so the store always has the latest. */
+  #update(rec: RoomRecord): void {
+    if (rec === this.#rec) return;
+    this.#rec = rec;
+    this.#deps.store.save(rec);
+  }
+
+  /** Cancels the room's timers and forgets its connections; the record stays as saved (the server is stopping). */
+  stop(): void {
     this.#pending?.();
     this.#pending = null;
-    for (const cancel of this.#grace.values()) cancel();
-    this.#grace.clear();
+    this.#presence.stop();
+  }
+
+  /**
+   * Closes the room for good: anyone still connected is told and their connection closed, the timers stop, and the
+   * store forgets the room. `problem` says what went wrong when an error closed it; it is logged. `entering` is a
+   * connection that was coming in, which may not have a seat yet; it is told as well.
+   */
+  close(problem?: string, entering?: Connection): void {
+    if (problem !== undefined) this.#deps.log(`room ${this.#rec.code} closed after an error: ${problem}`);
+    const told = new Set<Connection>();
+    for (const [, conn] of this.#presence.entries()) told.add(conn);
+    if (entering !== undefined) told.add(entering);
+    for (const conn of told) {
+      refuse(conn, "roomClosed", "this room has closed");
+      conn.close();
+    }
+    this.stop();
+    this.#deps.store.remove(this.#rec.code);
     this.#emptied();
   }
 }

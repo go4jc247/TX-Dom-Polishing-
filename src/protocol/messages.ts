@@ -54,7 +54,11 @@ export type Reason =
   | "seatTaken"
   | "notPlaying"
   /** The same player resumed on another connection, which now has the seat. */
-  | "replaced";
+  | "replaced"
+  /** The client sent too much too quickly; the message was dropped. */
+  | "tooFast"
+  /** The room closed after an error on the server; its connection closes too. */
+  | "roomClosed";
 
 export type ServerMessage =
   /** The token takes the seat back after a drop: keep it secret. */

@@ -1,10 +1,31 @@
-// Where the room host gets time and randomness. Rooms take these as interfaces, so tests drive them with a fake clock
-// and fixed numbers; the real ones use the platform's timers and its crypto RNG (Node and browsers both have it).
+// Where the room host gets time and randomness, and where it keeps its rooms. Rooms take these as interfaces, so tests
+// drive them with a fake clock and fixed numbers; the real ones use the platform's timers and its crypto RNG (Node and
+// browsers both have it). The server keeps rooms on disk; single player keeps none.
 
 import type { Seed } from "../engine/rng.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from "../protocol/parse.ts";
+import type { RoomRecord } from "./room-record.ts";
 
 export type Cancel = () => void;
+
+/** Where the host writes a line about something that went wrong. */
+export type Log = (line: string) => void;
+
+/**
+ * Where rooms are kept between restarts. Both calls hand off and return; neither may call back into the room, and
+ * neither may throw: a store that can't write logs it and tries again.
+ */
+export interface RoomStore {
+  /** The room's latest record; called on every change, so a store should batch its writes. */
+  save(record: RoomRecord): void;
+  /** The room has closed. */
+  remove(code: string): void;
+}
+
+export const noStore: RoomStore = {
+  save() {},
+  remove() {},
+};
 
 export interface Timers {
   /** Runs `run` after `ms` milliseconds unless the returned function is called first. */
