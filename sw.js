@@ -74,17 +74,38 @@ self.addEventListener('activate', e => {
   );
 });
 
+const NETWORK_TIMEOUT_MS = 3000; // on a weak signal, answer from the cache after this long
+
+// Our cached copy; a page load with no cached copy of its own gets the cached index.html
+function fromCache(req) {
+  return caches.match(req).then(m => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
+}
+
+// The network's answer, or the cached copy if the network fails or is slower than
+// NETWORK_TIMEOUT_MS (then it keeps waiting for the network only if nothing is cached)
+function networkOrCache(req, net) {
+  return new Promise((resolve, reject) => {
+    let answered = false;
+    const answer = r => { if (r && !answered) { answered = true; resolve(r); } return answered; };
+    const timer = setTimeout(() => fromCache(req).then(answer), NETWORK_TIMEOUT_MS);
+    net.then(r => { clearTimeout(timer); answer(r); })
+      .catch(err => { clearTimeout(timer); fromCache(req).then(m => answer(m) || reject(err)); });
+  });
+}
+
 self.addEventListener('fetch', e => {
+  const req = e.request;
+  // Other sites and non-GET requests go straight to the network, untouched
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Range requests (audio streaming, 206 partial answers) are never cached
+  if (req.headers.has('range')) { e.respondWith(fetch(req).catch(() => caches.match(req))); return; }
   // v14.1.1: ask the server whether our own files changed (cheap 304 when not), so an
   // update never mixes a new page with old scripts from the browser's HTTP cache.
-  const req = e.request;
-  const sameOrigin = new URL(req.url).origin === self.location.origin;
-  const net = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' })
-            : sameOrigin && req.method === 'GET' ? fetch(req, { cache: 'no-cache' })
-            : fetch(req);
-  e.respondWith(
-    net
-      .then(r => { const rc = r.clone(); caches.open(CACHE_NAME).then(c => c.put(e.request, rc)); return r; })
-      .catch(() => caches.match(e.request))
-  );
+  const net = (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' }))
+    .then(r => {
+      // Only complete, successful answers are cached (no 404/500 pages, no partial content)
+      if (r.ok && r.status === 200) { const rc = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, rc)); }
+      return r;
+    });
+  e.respondWith(networkOrCache(req, net));
 });
