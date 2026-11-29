@@ -1,18 +1,18 @@
-// The domino markup: the right pips at each end in each number's colour, a white face for trump, faded marks for a
-// tile you can't play, and a back with no pips.
+// The domino markup: the right pips at each end in each number's colour, the trump face for trump, faded marks for a
+// tile you can't play, and a back with no pips. Every colour a look can change is read from a CSS property whose
+// fallback is the Original value, so a tile with no look set is drawn exactly as before the picker (F5).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DOUBLE_SIX, high, low } from "../../../src/engine/tiles.ts";
-import { back, face } from "../../../src/client/ui/domino.ts";
+import { back, face, LOOK_VARS, pipSquare, textureCut } from "../../../src/client/ui/domino.ts";
 
 const PLAIN = { trump: false, dim: false };
 
 function pips(markup: string): { readonly cy: number; readonly fill: string }[] {
-  return [...markup.matchAll(/<circle class="pip" cx="[\d.]+" cy="([\d.]+)" r="[\d.]+" fill="([^"]+)"/g)].map((m) => ({
-    cy: Number(m[1]),
-    fill: m[2] ?? "",
-  }));
+  return [...markup.matchAll(/<circle class="pip" cx="[\d.]+" cy="([\d.]+)" r="[\d.]+" style="fill:([^"]+)"/g)].map(
+    (m) => ({ cy: Number(m[1]), fill: m[2] ?? "" }),
+  );
 }
 
 test("each end has its number of pips, all in that number's colour, the high end on top", () => {
@@ -28,11 +28,57 @@ test("each end has its number of pips, all in that number's colour, the high end
   const [six] = pips(face("60", PLAIN));
   const [one] = pips(face("61", PLAIN)).filter((p) => p.cy > 56);
   assert.notEqual(six?.fill, one?.fill);
+  assert.equal(six?.fill, "var(--dm-p6,rgba(167,110,52,.98))");
 });
 
-test("trump is white, a tile you can't play has faded marks, and the back has no pips", () => {
-  assert.match(face("64", { trump: true, dim: false }), /fill="#fff" stroke="#e8e8e8"/);
+test("trump uses the trump face, a tile you can't play has faded marks, and the back has no pips", () => {
+  assert.match(
+    face("64", { trump: true, dim: false }),
+    /style="fill:var\(--dm-hi,#fff\);stroke:var\(--dm-hi-edge,#e8e8e8\)"/,
+  );
   assert.doesNotMatch(face("64", PLAIN), /opacity="0?\.35"/);
   assert.match(face("64", { trump: false, dim: true }), /<g opacity="0?\.35">/);
   assert.equal(pips(back()).length, 0);
+});
+
+test("the Original values are the tiles as measured before the picker, with no texture or glow (F5)", () => {
+  const measured = ["rgba(245,236,221,.96)", "#d7d7d7", "#fff", "#e8e8e8", "rgb(232,222,205)", "rgb(224,224,224)"];
+  const names = ["--dm-face", "--dm-edge", "--dm-hi", "--dm-hi-edge", "--dm-back", "--dm-back-edge"];
+  assert.deepEqual(
+    names.map((name) => LOOK_VARS[name]),
+    measured,
+  );
+  assert.equal(LOOK_VARS["--dm-line"], "rgba(0,0,0,.9)");
+  assert.equal(LOOK_VARS["--dm-bevel"], ".4");
+  assert.equal(`${LOOK_VARS["--dm-tex-on"]} ${LOOK_VARS["--dm-glow"]}`, "0 none");
+  assert.equal(`${LOOK_VARS["--dm-flip"]}${LOOK_VARS["--dm-spin"]}`, "00");
+});
+
+test("the Original pip colours are the ones the trump marker shows", () => {
+  for (const n of [1, 2, 3, 4, 5, 6] as const) {
+    const square = pipSquare(n).match(/<circle class="pip" [^>]*fill="([^"]+)"/)?.[1];
+    assert.equal(LOOK_VARS[`--dm-p${n}`], square, String(n));
+  }
+});
+
+test("every look property a tile reads falls back to its Original value", () => {
+  const markup = face("64", PLAIN) + face("64", { trump: true, dim: false }) + face("21", PLAIN) + back();
+  const read = [...markup.matchAll(/var\((--dm-[\w-]+),(rgba?\([^)]*\)|[^)]*)\)/g)].map((m) => [m[1], m[2]] as const);
+  assert.ok(read.length > 0);
+  for (const [name, fallback] of read) assert.equal(fallback, LOOK_VARS[name ?? ""], name);
+  const names = new Set(read.map(([name]) => name));
+  for (const name of ["--dm-face", "--dm-hi", "--dm-back", "--dm-line", "--dm-tex", "--dm-glow", "--dm-p4"]) {
+    assert.ok(names.has(name), name);
+  }
+});
+
+test("each tile shows its own part of a texture, inside the texture, turned its own way", () => {
+  const cuts = DOUBLE_SIX.map(textureCut);
+  assert.ok(new Set(cuts.map((c) => `${c.x},${c.y}`)).size > 20);
+  for (const c of cuts) {
+    assert.ok(c.x >= 0 && c.y >= 0 && c.x <= 24.2 && c.y <= 24.2, JSON.stringify(c));
+    assert.ok(c.flip === 0 || c.flip === 180);
+    assert.ok(c.spin >= 0 && c.spin < 360);
+  }
+  assert.ok(cuts.some((c) => c.flip === 180) && cuts.some((c) => c.flip === 0));
 });

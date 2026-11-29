@@ -1,5 +1,5 @@
-// The in-game Game Settings sheet (R-019): what a player may change during play (sound, game speed, and soon the
-// dominoes' look), and this game's rules, read-only. A layer with a scrim (layers.ts): a press outside closes it.
+// The in-game Game Settings sheet (R-019): what a player may change during play (sound, game speed, and the
+// dominoes' look, in the domino picker), and this game's rules, read-only. A layer with a scrim (layers.ts): a press outside closes it.
 
 import type { Options } from "../../engine/t42/options.ts";
 import { ruleLines } from "../ui/rules.ts";
@@ -12,8 +12,8 @@ import type { Sounds } from "./sound.ts";
 export interface SettingsActions {
   readonly speed: Speed;
   setSpeed(speed: Speed): void;
-  /** Opens the domino picker (R-017). Null until the app has one: the Dominoes row stays disabled. */
-  readonly openPicker: (() => void) | null;
+  /** Opens the domino picker (R-017). */
+  openPicker(): void;
 }
 
 const ON_OFF = ["On", "Off"] as const;
@@ -41,13 +41,11 @@ export class SettingsSheet {
       },
     );
     speed.paint(SPEEDS.findIndex(([value]) => value === actions.speed));
-    const pick = actions.openPicker;
     const dominoes = button("Dominoes", "plain", () => {
       sounds.play("click");
       this.close();
-      pick?.();
+      actions.openPicker();
     });
-    dominoes.disabled = pick === null;
     const list = el("div", "rules");
     list.append(
       setting("Sound", sound.node),

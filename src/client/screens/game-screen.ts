@@ -5,7 +5,7 @@
 import type { GameEvent } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { cuesFor } from "../ui/cues.ts";
-import { DOMINO_DEFS } from "../ui/domino.ts";
+import { dominoDefs } from "../ui/domino.ts";
 import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
 import { hud } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout.ts";
@@ -29,6 +29,7 @@ import { PanelView } from "./panel-view.ts";
 import type { SettingsActions } from "./settings-view.ts";
 import { SettingsSheet } from "./settings-view.ts";
 import type { Sounds } from "./sound.ts";
+import { TEXTURES } from "./texture-files.ts";
 import "./screens.css";
 
 export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
@@ -63,7 +64,7 @@ export class GameScreen implements Screen {
     const hudLayer = el("div", "hud");
     const tileLayer = el("div", "tiles");
     const defs = el("div");
-    defs.innerHTML = DOMINO_DEFS;
+    defs.innerHTML = dominoDefs(TEXTURES);
     this.#root.append(defs, el("div", "felt"), hudLayer, tileLayer, this.#probe);
     parent.append(this.#root);
     this.#hud = new HudView(hudLayer);
