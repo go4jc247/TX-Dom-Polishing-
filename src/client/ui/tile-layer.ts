@@ -11,10 +11,16 @@
 // The front has two layers. A face that changes during a run (a deal: the old hand's tile goes to the pile face down,
 // the new hand's tile comes out of it) is put in the hidden layer, and the layers trade places at the moment the
 // element lies face down on the pile, on the same animation clock.
+//
+// A run's sound cues (cues.ts) are booked on the scheduler's clock once the browser has started its animations, so
+// each plays when its tile lands. Whatever stops a run (another run, or the tiles drawn at once) takes back the cues it
+// had booked that have not played.
 
+import type { Booked, Cue, Scheduler, Timed } from "./cues.ts";
+import { cueTimes, takeBack } from "./cues.ts";
 import { back, face } from "./domino.ts";
 import type { Cast, Move, Pose, Step } from "./stage.ts";
-import { TILES } from "./stage.ts";
+import { stepMs, TILES } from "./stage.ts";
 
 /** The emphasized easing every move uses, as numbers for working out where an element is mid-move. */
 const EASE_POINTS = [0.2, 0, 0, 1] as const;
@@ -60,11 +66,6 @@ export function transform(p: Place): string {
   );
 }
 
-/** How long a step takes: until its last move ends. */
-function length(step: Step): number {
-  return Math.max(0, ...step.map((m) => m.delay + m.ms));
-}
-
 export function markupOf(p: Pose): string {
   return p.face === null ? "" : face(p.face, { trump: p.trump, dim: p.dim });
 }
@@ -84,7 +85,7 @@ function movesOf(steps: readonly Step[], id: number): { readonly m: Move; readon
     const m = step[id];
     if (m === undefined) throw new Error(`step has no move for element ${id}`);
     const at = { m, t };
-    t += length(step);
+    t += stepMs(step);
     return at;
   });
 }
@@ -117,7 +118,7 @@ function path(steps: readonly Step[], id: number, drawn: Place): Pick<Track, "ke
     }
     end = placeOf(m.to);
   }
-  const total = steps.reduce((sum, step) => sum + length(step), 0);
+  const total = steps.reduce((sum, step) => sum + stepMs(step), 0);
   if (keys.length > 1 || transform(start) === transform(end)) return { keys, total };
   return {
     keys: [
@@ -194,10 +195,25 @@ function trade(from: number, to: number, at: number): Keyframe[] {
   ];
 }
 
+/**
+ * How long a started animation has run, in milliseconds. Its start time is the frame it started on, which can be a few
+ * milliseconds before the script runs; on the page's timeline that is the same clock as `performance.now()`.
+ */
+function ranFor(a: Animation): number {
+  if (typeof a.startTime === "number") return performance.now() - a.startTime;
+  return typeof a.currentTime === "number" ? a.currentTime : 0;
+}
+
 export class TileLayer {
   readonly #tiles: Tile[];
+  readonly #clock: Scheduler;
+  /** The cues the last run booked. */
+  #booked: Booked[] = [];
+  /** Counts the runs and stops, so a run's cues are not booked once something has stopped it. */
+  #runNo = 0;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, clock: Scheduler) {
+    this.#clock = clock;
     const doc = root.ownerDocument;
     const div = (className: string): HTMLElement => {
       const el = doc.createElement("div");
@@ -220,6 +236,7 @@ export class TileLayer {
 
   /** Draws the cast at once, stopping anything moving. */
   place(cast: Cast): void {
+    this.#hush();
     cast.poses.forEach((pose, id) => {
       const tile = this.#tile(id);
       this.#stop(tile);
@@ -230,26 +247,63 @@ export class TileLayer {
   }
 
   /**
-   * Runs the steps at `speed` times their pace and returns how long they take. With reduced motion everything goes
-   * straight to where the last step leaves it.
+   * Runs the steps at `speed` times their pace, with their sound cues, and returns how long they take. With reduced
+   * motion everything goes straight to where the last step leaves it, and the cues play at once.
    */
-  run(steps: readonly Step[], speed: number, reduced: boolean): number {
+  run(steps: readonly Step[], speed: number, reduced: boolean, cues: readonly Cue[]): number {
     const last = steps.at(-1);
     if (last === undefined) return 0;
+    const times = cueTimes(steps, cues, speed, reduced);
     if (reduced) {
       this.place({ ids: new Map(), poses: last.map((m) => m.to), handNo: 0 });
+      this.#book(times, null);
       return 0;
     }
+    this.#hush();
     let total = 0;
-    last.forEach((m) => {
+    let clock: Animation | null = null;
+    for (const m of last) {
       const tile = this.#tile(m.id);
       const first = steps[0]?.[m.id] ?? m;
       const tr = track(steps, m.id, this.#where(tile, first.from), tile.markup[tile.shown]);
       this.#stop(tile);
       total = Math.max(total, tr.total);
       this.#start(tile, tr, speed, m.to);
-    });
+      clock ??= tile.run?.anims[0] ?? null;
+    }
+    this.#book(times, clock);
     return total / speed;
+  }
+
+  /**
+   * Books the cues on the scheduler's clock. The browser starts a run's animations together, on a later frame; the
+   * cues are booked once `clock`, one of them, has started, counting the time it has already run. With no animation
+   * they are booked now.
+   */
+  #book(times: readonly Timed[], clock: Animation | null): void {
+    if (times.length === 0) return;
+    const runNo = this.#runNo;
+    const book = (elapsed: number): void => {
+      if (runNo !== this.#runNo) return;
+      const now = this.#clock.now();
+      for (const { sound, ms } of times) {
+        const at = now + Math.max(0, ms - elapsed) / 1000;
+        this.#booked.push({ at, cancel: this.#clock.book(sound, at) });
+      }
+    };
+    if (clock === null) book(0);
+    else
+      clock.ready.then(
+        (a) => book(ranFor(a)),
+        () => undefined,
+      );
+  }
+
+  /** Takes back the cues booked that have not played: what they belonged to will not happen. */
+  #hush(): void {
+    this.#runNo += 1;
+    takeBack(this.#booked, this.#clock.now());
+    this.#booked = [];
   }
 
   /** The element a tap landed on, by its number, or null for none. */

@@ -191,6 +191,11 @@ function moves(from: readonly Pose[], to: readonly Pose[], delay: (id: number) =
   });
 }
 
+/** How long a step takes: until its last move ends. */
+export function stepMs(step: Step): number {
+  return Math.max(0, ...step.map((m) => m.delay + m.ms));
+}
+
 /** How long a move takes: longer the further it goes, and long enough to see a flip. Zero when nothing moves. */
 export function duration(from: Pose, to: Pose): number {
   const travel = Math.hypot(to.x - from.x, to.y - from.y);
