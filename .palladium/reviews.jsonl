@@ -10,3 +10,4 @@
 {"date": "2026-11-28T20:53", "change": "154cba8396ff4c2e", "files": 2, "decision": "skipped", "note": "Batch fix 8 of REVIEW.md item Engine 9; independent review of the whole batch follows"}
 {"date": "2026-11-28T20:55", "change": "2f44f1d3d2ceff33", "files": 1, "decision": "skipped", "note": "Batch fix 9 of REVIEW.md item Engine 11; independent review of the whole batch follows"}
 {"date": "2026-11-28T21:32", "change": "8912c1897b46ac4f", "files": 2, "decision": "skipped", "note": "Batch fix 10 of REVIEW.md item Engine 12 (plus shared trick-end helpers); independent review of the whole batch follows"}
+{"date": "2026-11-28T21:33", "change": "875733e7d931f952", "files": 1, "decision": "skipped", "note": "Batch fix 11 of REVIEW.md item Engine 12 follow-up; independent review of the whole batch follows"}

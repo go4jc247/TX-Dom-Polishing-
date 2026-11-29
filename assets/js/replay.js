@@ -314,7 +314,7 @@ function replayHand(index){
   // V12.10.5: FULL CLEANUP — stop all ongoing activity
   _biddingCompleting = false;
   _aiActionInProgress = false;
-  _clearAllAITimers();
+  cancelHandTimers(); // also stops the old hand's delays (startNewHand does the same)
   biddingState = null;
 
   // V12.10.5: Hide ALL overlays
