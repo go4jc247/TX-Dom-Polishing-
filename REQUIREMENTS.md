@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (22)
+## Active (23)
 
 ### Architecture
 
@@ -69,3 +69,5 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "We make games John doesn't. Use your judgment for the game settings what belongs there and what doesn't"
 - **R-022** In landscape the BONES drawer is much larger than the small box over the trick history
   > "Then bones should be much larger than this in horizontal view"
+- **R-023** On an installed iPhone app the page's top edge fades from the status bar's colour into the screen's gradient (home and game), so there is no hard line under the status bar.
+  > "Any way to get the top bar to match these gradients? ... Yeah let's try the fade"

@@ -99,6 +99,9 @@ feedback:
 - id: F-027
   date: 2026-11-29 15:56
   said: Then bones should be much larger than this in horizontal view
+- id: F-028
+  date: 2026-11-29 16:06
+  said: Any way to get the top bar to match these gradients? ... Yeah let's try the fade
 requirements:
 - id: R-001
   status: active
@@ -365,3 +368,14 @@ requirements:
     change: added
     feedback: F-027
     text: In landscape the BONES drawer is much larger than the small box over the trick history
+- id: R-023
+  status: active
+  area: ui
+  text: On an installed iPhone app the page's top edge fades from the status bar's colour into the screen's
+    gradient (home and game), so there is no hard line under the status bar.
+  history:
+  - date: 2026-11-29 16:06
+    change: added
+    feedback: F-028
+    text: On an installed iPhone app the page's top edge fades from the status bar's colour into the screen's
+      gradient (home and game), so there is no hard line under the status bar.

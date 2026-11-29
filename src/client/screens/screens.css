@@ -90,6 +90,21 @@
   z-index: 0;
   background: radial-gradient(ellipse at center, #1a8f37 0%, #0f6e2a 55%, #0a4f1d 100%);
 }
+/* R-023: under an iPhone's solid status bar (TABLE_GREEN, ui/status-bar.ts) the felt fades in from that colour, so no
+   line shows where the bar meets the felt's darker sides. Only where the status bar is (style.css #statusTint). */
+.felt::after {
+  content: "";
+  display: none;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 64px;
+  background: linear-gradient(#0d6325, rgba(13, 99, 37, 0));
+}
+@media (orientation: portrait) {
+  html.standalone .felt::after {
+    display: block;
+  }
+}
 .hud {
   position: absolute;
   inset: 0;

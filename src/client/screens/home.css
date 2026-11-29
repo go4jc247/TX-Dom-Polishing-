@@ -38,6 +38,8 @@
   align-items: center;
   gap: 20px;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  /* Above the top fade (R-023, below), which lies over the sunburst. */
+  z-index: 2;
 }
 .homeBody > :first-child {
   margin-top: auto;
@@ -131,6 +133,25 @@
   height: 100%;
   display: block;
   pointer-events: none;
+}
+
+/* R-023: under an iPhone's solid status bar (home blue, style.css --home) the screen fades in from that colour, over
+   the sunburst and under the content, so no line shows where the bar meets the darker gradient. Only where the status
+   bar is (style.css #statusTint). */
+.home::before {
+  content: "";
+  display: none;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 64px;
+  pointer-events: none;
+  background: linear-gradient(var(--home), rgba(10, 62, 138, 0));
+}
+@media (orientation: portrait) {
+  html.standalone .home::before {
+    display: block;
+  }
 }
 
 /* The quiet links under the buttons (E7), as John's v14.13.3 has them: small, plain, a dot between. */
