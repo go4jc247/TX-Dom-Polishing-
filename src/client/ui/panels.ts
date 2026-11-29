@@ -1,0 +1,138 @@
+// Which panel the player gets, as plain data: what the frame lets them do (its legal moves) and what the table shows
+// once a hand or the game is over. The screen draws it (panel-view.ts); only the moves listed here are ever offered,
+// so a panel can't send a move the host would refuse.
+
+import type { Seat, Team } from "../../engine/seats.ts";
+import { teamOf } from "../../engine/seats.ts";
+import type { Pip } from "../../engine/tiles.ts";
+import type { Bid } from "../../engine/t42/bidding.ts";
+import type { Contract } from "../../engine/t42/contract.ts";
+import type { Action, HandResult } from "../../engine/t42/state.ts";
+import type { RoomInfo } from "../../protocol/messages.ts";
+import { bidText, nameOf } from "./hud.ts";
+import type { Table } from "./table.ts";
+
+/** The bids on offer, lowest first, without Nello; a step's Nello bid, where it may be declared with it. */
+export interface BidMenu {
+  readonly steps: readonly Bid[];
+  readonly nello: ReadonlyMap<number, Bid>;
+  readonly pass: boolean;
+}
+
+/** The contracts on offer, grouped as the trump panel asks for them; each list holds the choices' variants. */
+export interface ContractMenu {
+  readonly pips: readonly Pip[];
+  readonly doubles: readonly Contract[];
+  readonly noTrump: Contract | null;
+  readonly nello: readonly Contract[];
+}
+
+export interface HandEnd {
+  /** The headline: who made or lost what. */
+  readonly title: string;
+  /** Whether it went your team's way. */
+  readonly good: boolean;
+  readonly detail: string;
+  readonly points: readonly [number, number];
+  readonly marks: readonly [number, number];
+}
+
+export type Panel =
+  | { readonly kind: "bid"; readonly menu: BidMenu }
+  | { readonly kind: "contract"; readonly menu: ContractMenu }
+  | { readonly kind: "call" }
+  | { readonly kind: "handEnd"; readonly end: HandEnd }
+  | {
+      readonly kind: "gameEnd";
+      readonly won: boolean;
+      readonly winner: Team;
+      readonly marks: readonly [number, number];
+    };
+
+/** A step's index in a bid menu: 42-level bids by their marks, the rest by points. */
+function stepKey(bid: Bid): number {
+  return bid.marks > 1 ? 100 + bid.marks : bid.points;
+}
+
+export function bidMenu(legal: readonly Action[]): BidMenu {
+  const bids = legal.flatMap((a) => (a.type === "bid" ? [a.bid] : []));
+  return {
+    steps: bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b)),
+    nello: new Map(bids.filter((b) => b.nello).map((b) => [stepKey(b), b])),
+    pass: legal.some((a) => a.type === "pass"),
+  };
+}
+
+/** The Nello bid that goes with a step, if one may be declared there. */
+export function nelloFor(menu: BidMenu, step: Bid): Bid | null {
+  return menu.nello.get(stepKey(step)) ?? null;
+}
+
+export function contractMenu(legal: readonly Action[]): ContractMenu {
+  const choices = legal.flatMap((a) => (a.type === "contract" ? [a.contract] : []));
+  return {
+    pips: choices.flatMap((c) => (c.kind === "pip" ? [c.pip] : [])),
+    doubles: choices.filter((c) => c.kind === "doubles"),
+    noTrump: choices.find((c) => c.kind === "noTrump") ?? null,
+    nello: choices.filter((c) => c.kind === "nello"),
+  };
+}
+
+const OUTCOME: { readonly [K in HandResult["outcome"]]: string } = {
+  made: "made",
+  set: "was set on",
+  nelloMade: "made",
+  nelloCaught: "was caught on",
+};
+
+function handEnd(table: Table, room: RoomInfo | null): HandEnd {
+  const result = table.result;
+  if (result === null) {
+    return {
+      title: "Everyone passed",
+      good: true,
+      detail: "The hand is thrown in.",
+      points: [0, 0],
+      marks: table.marks,
+    };
+  }
+  const who = nameOf(result.bidder, table.seat, room?.seats[result.bidder]);
+  const nello = result.contract.kind === "nello";
+  const made = result.outcome === "made" || result.outcome === "nelloMade";
+  return {
+    title: nello ? (made ? "Nel-O made!" : "Nel-O caught!") : made ? "Bid made!" : "Set!",
+    good: result.team === teamOf(table.seat),
+    detail: `${who} ${OUTCOME[result.outcome]} ${bidText(result.bid)}${laidDown(result)}`,
+    points: result.points,
+    marks: table.marks,
+  };
+}
+
+function laidDown(result: HandResult): string {
+  return result.laidDown ? " (laid down)" : "";
+}
+
+/** The panel a frame offers: a move to make when it is the latest, or how the hand or game ended. */
+export function panelOf(table: Table, room: RoomInfo | null, latest: boolean): Panel | null {
+  if (table.phase === "gameOver" && table.winner !== null) {
+    return { kind: "gameEnd", won: table.winner === teamOf(table.seat), winner: table.winner, marks: table.marks };
+  }
+  if (table.phase === "handOver") return { kind: "handEnd", end: handEnd(table, room) };
+  if (!latest) return null;
+  if (table.phase === "bidding" && table.legal.length > 0) return { kind: "bid", menu: bidMenu(table.legal) };
+  if (table.phase === "contract" && table.legal.length > 0)
+    return { kind: "contract", menu: contractMenu(table.legal) };
+  if (table.legal.some((a) => a.type === "callDouble")) return { kind: "call" };
+  return null;
+}
+
+/** Whether you may lay your hand down now. */
+export function canLayDown(table: Table): boolean {
+  return table.legal.some((a) => a.type === "layDown");
+}
+
+/** The seat that may start the next game, by name, for those waiting on it. */
+export function leaderName(room: RoomInfo | null, me: Seat): string | null {
+  if (room === null || room.leader === null || room.leader === me) return null;
+  return nameOf(room.leader, me, room.seats[room.leader]);
+}

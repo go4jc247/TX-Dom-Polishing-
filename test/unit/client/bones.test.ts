@@ -1,0 +1,63 @@
+// The BONES drawer through every view of real games: all 28 tiles once each, in their row and column, played tiles
+// marked as they fall, your own tiles as yours, and nobody else's hand given away.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SEATS } from "../../../src/engine/seats.ts";
+import type { Tile } from "../../../src/engine/tiles.ts";
+import { DOUBLE_SIX, high, low } from "../../../src/engine/tiles.ts";
+import { view } from "../../../src/engine/t42/view.ts";
+import { bones, playedTiles } from "../../../src/client/ui/bones.ts";
+import type { Table } from "../../../src/client/ui/table.ts";
+import { fromView } from "../../../src/client/ui/table.ts";
+import { randomGame } from "./games.ts";
+
+function* tables(): Generator<Table> {
+  for (let n = 1; n <= 8; n += 1) {
+    for (const move of randomGame(n)) for (const seat of SEATS) yield fromView(view(move.after, seat));
+  }
+}
+
+function checkGrid(table: Table): void {
+  const grid = bones(table);
+  assert.deepEqual(
+    grid.map((row) => row.length),
+    [1, 2, 3, 4, 5, 6, 7],
+  );
+  const places = grid.flatMap((row, hi) => row.map((b, lo) => [high(b.tile) - hi, low(b.tile) - lo]));
+  assert.ok(
+    places.every(([dh, dl]) => dh === 0 && dl === 0),
+    "a tile sits outside its row and column",
+  );
+  assert.deepEqual(
+    grid
+      .flat()
+      .map((b) => b.tile)
+      .sort(),
+    [...DOUBLE_SIX].sort(),
+  );
+}
+
+function checkStates(table: Table): void {
+  const all = bones(table).flat();
+  const played = playedTiles(table);
+  // A Nello trick has three plays: the bidder's partner sits out.
+  const plays = table.tricks.reduce((sum, t) => sum + t.plays.length, table.trick.length);
+  assert.equal(played.size, plays);
+  const expected = (t: Tile): string => {
+    if (played.has(t)) return "played";
+    return table.hand.includes(t) ? "yours" : "out";
+  };
+  assert.deepEqual(
+    all.map((b) => b.state),
+    all.map((b) => expected(b.tile)),
+  );
+  assert.equal(all.filter((b) => b.state === "yours").length, table.hand.length);
+}
+
+test("every view of real games: 28 tiles in a triangle, each played, yours or out", () => {
+  for (const table of tables()) {
+    checkGrid(table);
+    checkStates(table);
+  }
+});

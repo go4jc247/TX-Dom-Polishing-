@@ -129,3 +129,13 @@ export function back(): string {
       `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" fill="url(#dmBack)"/>`,
   );
 }
+
+/** One end's pips on a white square: the trump marker and the LEAD box show a suit this way. */
+export function pipSquare(n: Pip): string {
+  const pips = LAYOUTS[n].map(([dx, dy]) => pip(W / 2 + dx * OFFSET, W / 2 + dy * OFFSET, PIP_COLOURS[n])).join("");
+  return (
+    `<svg class="pips" viewBox="0 0 ${W} ${W}" aria-hidden="true">` +
+    `<rect x="1" y="1" width="${W - 2}" height="${W - 2}" rx="${RADIUS}" fill="#fff" stroke="#d7d7d7" stroke-width="2"/>` +
+    `${pips}</svg>`
+  );
+}

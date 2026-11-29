@@ -1,0 +1,126 @@
+// What the table says around the tiles, through every view of real games: your tag is "You", the turn glows on one
+// seat while a hand is live, bids lie at their seats only while bidding, and the trump and LEAD markers follow the
+// contract and the trick.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Seat } from "../../../src/engine/seats.ts";
+import { SEATS, teamOf } from "../../../src/engine/seats.ts";
+import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
+import { view } from "../../../src/engine/t42/view.ts";
+import type { RoomInfo } from "../../../src/protocol/messages.ts";
+import type { Hud } from "../../../src/client/ui/hud.ts";
+import { bidText, hud, trumpMark } from "../../../src/client/ui/hud.ts";
+import { placeOf } from "../../../src/client/ui/sprites.ts";
+import type { Table } from "../../../src/client/ui/table.ts";
+import { fromView } from "../../../src/client/ui/table.ts";
+import { randomGame } from "./games.ts";
+
+const ROOM: RoomInfo = {
+  code: "ABCD",
+  phase: "playing",
+  leader: 0,
+  options: DEFAULT_OPTIONS,
+  seats: [
+    { kind: "human", name: "Ann", connected: true, covered: false },
+    { kind: "bot" },
+    { kind: "human", name: "Ben", connected: false, covered: false },
+    { kind: "human", name: "Cy", connected: true, covered: true },
+  ],
+};
+
+/** Every seat's table after every move of a few games. */
+function* tables(): Generator<Table> {
+  for (let n = 1; n <= 12; n += 1) {
+    for (const move of randomGame(n)) for (const seat of SEATS) yield fromView(view(move.after, seat));
+  }
+}
+
+function checkTags(table: Table, out: Hud): void {
+  const live = table.phase !== "handOver" && table.phase !== "gameOver";
+  for (const seat of SEATS) {
+    const tag = out.tags[placeOf(seat, table.seat)];
+    assert.equal(tag.team, teamOf(seat));
+    assert.equal(tag.turn, live && table.turn === seat);
+    assert.equal(tag.out, table.sittingOut === seat);
+  }
+  assert.equal(out.tags[0].name, "You");
+  assert.equal(out.tags.filter((t) => t.turn).length, live ? 1 : 0);
+}
+
+function checkLabels(table: Table, out: Hud): void {
+  const labels = out.labels.filter((l) => l !== null);
+  if (table.phase !== "bidding" && table.phase !== "contract") {
+    assert.equal(labels.length, 0, table.phase);
+    return;
+  }
+  assert.equal(labels.length, table.bids.length);
+  assert.equal(labels.filter((l) => l.kind === "pass").length, table.bids.filter((b) => b.bid === null).length);
+  assert.equal(labels.filter((l) => l.kind === "high").length, table.high === null ? 0 : 1);
+  if (table.high?.bid != null) {
+    assert.deepEqual(out.labels[placeOf(table.high.seat, table.seat)], { text: bidText(table.high.bid), kind: "high" });
+  }
+}
+
+function checkMarkers(table: Table, out: Hud): void {
+  assert.deepEqual(out.trump, table.contract === null ? null : trumpMark(table.contract));
+  assert.equal(out.lead === null, table.trick.length === 0);
+  assert.deepEqual(out.scores, [
+    { points: table.points[0], marks: table.marks[0] },
+    { points: table.points[1], marks: table.marks[1] },
+  ]);
+  assert.equal(out.note !== null, table.doubleCalled && table.phase === "play");
+}
+
+test("bids read as players say them", () => {
+  assert.equal(bidText({ points: 34, marks: 1, nello: false }), "34");
+  assert.equal(bidText({ points: 42, marks: 1, nello: false }), "42");
+  assert.equal(bidText({ points: 42, marks: 2, nello: false }), "2x");
+  assert.equal(bidText({ points: 42, marks: 3, nello: true }), "3x Nel-O");
+  assert.equal(bidText({ points: 42, marks: 1, nello: true }), "42 Nel-O");
+});
+
+test("every view of real games: tags, bid labels, trump, LEAD and scores agree with the table", () => {
+  let leads = 0;
+  for (const table of tables()) {
+    const out = hud(table, null);
+    checkTags(table, out);
+    checkLabels(table, out);
+    checkMarkers(table, out);
+    if (out.lead !== null) leads += 1;
+  }
+  assert.ok(leads > 0, "no trick was ever led");
+});
+
+test("the LEAD box shows the trump marker when trump is led, and the led pip otherwise", () => {
+  let trumpLeads = 0;
+  for (const table of tables()) {
+    const out = hud(table, null);
+    const first = table.trick[0];
+    if (first === undefined || table.contract?.kind !== "pip") continue;
+    const trumpLed = first.tile.includes(String(table.contract.pip));
+    assert.deepEqual(out.lead, trumpLed ? out.trump : { kind: "pip", pip: Number(first.tile[0]) });
+    if (trumpLed) trumpLeads += 1;
+  }
+  assert.ok(trumpLeads > 0, "trump was never led");
+});
+
+test("names come from the room: players by name, bots as Bot, a dropped player is away", () => {
+  const first = randomGame(1).next().value;
+  if (first === undefined) throw new Error("no game");
+  const seatOf = (me: Seat): Hud => hud(fromView(view(first.after, me)), ROOM);
+  const fromSeat1 = seatOf(1);
+  assert.deepEqual(
+    fromSeat1.tags.map((t) => [t.name, t.away]),
+    [
+      ["You", false],
+      ["Ben", true],
+      ["Cy", true],
+      ["Ann", false],
+    ],
+  );
+  assert.deepEqual(
+    seatOf(0).tags.map((t) => t.name),
+    ["You", "Bot", "Ben", "Cy"],
+  );
+});

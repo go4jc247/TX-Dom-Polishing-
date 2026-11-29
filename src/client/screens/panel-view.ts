@@ -1,0 +1,326 @@
+// The card in the open middle of the table where the player makes a choice (a bid, trump, the call for the double,
+// laying down) or sees how a hand or the game ended. ui/panels.ts says what it offers; only the frame's legal moves
+// are ever on it. The card is sized to the screen and shrinks until it fits the open space, and a choice can't be sent
+// twice: once one is sent, the card waits for the frame it brings.
+
+import type { Bid } from "../../engine/t42/bidding.ts";
+import type { Contract } from "../../engine/t42/contract.ts";
+import type { Action } from "../../engine/t42/state.ts";
+import type { RoomInfo } from "../../protocol/messages.ts";
+import type { Pip } from "../../engine/tiles.ts";
+import { pipSquare } from "../ui/domino.ts";
+import { bidText } from "../ui/hud.ts";
+import type { Box, Geometry } from "../ui/layout.ts";
+import type { BidMenu, ContractMenu, HandEnd, Panel } from "../ui/panels.ts";
+import { canLayDown, leaderName, nelloFor, panelOf } from "../ui/panels.ts";
+import type { Table } from "../ui/table.ts";
+import { button, el, shown } from "./dom.ts";
+import type { Sounds } from "./sound.ts";
+
+/** What the card's buttons do. */
+export interface PanelActions {
+  /** Sends a move; false if it could not be sent. */
+  act(action: Action): boolean;
+  /** Done looking at the hand's result. */
+  ready(): boolean;
+  /** Starts the next game (the room's leader). */
+  start(): boolean;
+  /** The way out once a game is over: "Home" alone, "Leave" online. */
+  readonly exitLabel: string;
+  exit(): void;
+}
+
+type Content = Panel | { readonly kind: "layDown" };
+
+/** The card is CARD_W wide at scale 1; the scale follows the screen's short side, within [MIN_K, MAX_K]. */
+const CARD_W = 300;
+const BASE_SIDE = 390;
+const MIN_K = 0.9;
+const MAX_K = 1.45;
+/** How far the card may shrink to fit, and by how much at a time. */
+const FLOOR_K = 0.6;
+const K_STEP = 0.05;
+
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, n));
+}
+
+function pipButtonMarkup(pip: Pip): string {
+  return `${pipSquare(pip)}<span class="sr">${pip}</span>`;
+}
+
+export class PanelView {
+  readonly #card = el("div", "panel off");
+  readonly #actions: PanelActions;
+  readonly #sounds: Sounds;
+  #open: Box | null = null;
+  #k = 1;
+  /** What the card was last built from: rebuilt only when this changes, so a slider keeps its place. */
+  #key = "";
+  #latest = false;
+  /** What the card was last drawn from. */
+  #last: { readonly table: Table; readonly room: RoomInfo | null; readonly latest: boolean } | null = null;
+  /** A choice has been sent and the card waits for the frame it brings. */
+  #busy = false;
+  /** The hand you said you were done looking at, and the hand you said no to laying down in. */
+  #readyHand = -1;
+  #declined = -1;
+
+  constructor(root: HTMLElement, actions: PanelActions, sounds: Sounds) {
+    this.#actions = actions;
+    this.#sounds = sounds;
+    root.append(this.#card);
+  }
+
+  place(geo: Geometry): void {
+    this.#open = geo.open;
+    this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
+    this.#fit();
+  }
+
+  draw(table: Table, room: RoomInfo | null, latest: boolean): void {
+    this.#last = { table, room, latest };
+    const content = this.#contentOf(table, room, latest);
+    const key = JSON.stringify([
+      content?.kind ?? null,
+      table.phase,
+      table.handNo,
+      table.legal,
+      latest,
+      this.#readyHand === table.handNo,
+      room?.leader ?? null,
+    ]);
+    this.#latest = latest;
+    if (key === this.#key) {
+      this.#enable();
+      return;
+    }
+    this.#key = key;
+    this.#busy = false;
+    this.#fill(content === null ? [] : this.#build(content, table, room, latest));
+    shown(this.#card, content !== null);
+  }
+
+  /** Newer frames wait behind the one shown: nothing on it may be chosen. */
+  outdated(): void {
+    this.#latest = false;
+    this.#enable();
+  }
+
+  /** A sent choice was refused: the card may be used again. */
+  unlock(): void {
+    this.#busy = false;
+    this.#enable();
+  }
+
+  #contentOf(table: Table, room: RoomInfo | null, latest: boolean): Content | null {
+    const panel = panelOf(table, room, latest);
+    if (panel !== null) return panel;
+    return latest && canLayDown(table) && this.#declined !== table.handNo ? { kind: "layDown" } : null;
+  }
+
+  #build(content: Content, table: Table, room: RoomInfo | null, latest: boolean): HTMLElement[] {
+    switch (content.kind) {
+      case "bid":
+        return this.#bid(content.menu);
+      case "contract":
+        return this.#contract(content.menu);
+      case "call":
+        return this.#call();
+      case "layDown":
+        return this.#layDown(table.handNo);
+      case "handEnd":
+        return this.#handEnd(content.end, table.handNo, latest);
+      case "gameEnd":
+        return this.#gameEnd(content, table, room, latest);
+    }
+  }
+
+  #bid(menu: BidMenu): HTMLElement[] {
+    const pass = menu.pass ? [this.#move("Pass", "no", { type: "pass" })] : [];
+    const first = menu.steps[0];
+    if (first === undefined) return [el("div", "head", "Your bid"), row(pass)];
+    let step: Bid = first;
+    const value = el("div", "bidValue");
+    const slider = el("input", "slider");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = String(menu.steps.length - 1);
+    slider.step = "1";
+    slider.value = "0";
+    const bid = this.#tap("", "go", () => this.#send({ type: "bid", bid: step }));
+    const hasNello = menu.nello.size > 0;
+    const nello = this.#tap("Nel-O", "nello", () => {
+      const declared = nelloFor(menu, step);
+      if (declared !== null) this.#send({ type: "bid", bid: declared });
+    });
+    const update = (): void => {
+      step = menu.steps[Number(slider.value)] ?? first;
+      value.textContent = bidText(step);
+      bid.textContent = `Bid ${bidText(step)}`;
+      shown(nello, nelloFor(menu, step) !== null);
+      const span = Math.max(1, menu.steps.length - 1);
+      slider.style.setProperty("--pct", `${(Number(slider.value) / span) * 100}%`);
+    };
+    slider.addEventListener("input", update);
+    update();
+    return [el("div", "head", "Your bid"), value, slider, row([bid, ...(hasNello ? [nello] : []), ...pass])];
+  }
+
+  #contract(menu: ContractMenu): HTMLElement[] {
+    const pips = menu.pips.map((pip) => {
+      const b = this.#move("", "pip", { type: "contract", contract: { kind: "pip", pip } });
+      b.innerHTML = pipButtonMarkup(pip);
+      return b;
+    });
+    const others: HTMLElement[] = [];
+    if (menu.doubles.length > 0) others.push(this.#variants("Doubles", "go", menu.doubles));
+    if (menu.noTrump !== null) others.push(this.#move("No Trump", "go", { type: "contract", contract: menu.noTrump }));
+    if (menu.nello.length > 0) others.push(this.#variants("Nel-O", "nello", menu.nello));
+    return [el("div", "head", "Choose trump"), withChildren(el("div", "pips"), pips), row(others)];
+  }
+
+  /** A choice with one variant is made at once; with two, the card asks which. */
+  #variants(label: string, kind: string, choices: readonly Contract[]): HTMLElement {
+    const only = choices.length === 1 ? choices[0] : undefined;
+    if (only !== undefined) return this.#move(label, kind, { type: "contract", contract: only });
+    return this.#tap(label, kind, () => {
+      this.#sounds.play("click");
+      this.#fill(this.#which(choices));
+    });
+  }
+
+  #which(choices: readonly Contract[]): HTMLElement[] {
+    const nello = choices.some((c) => c.kind === "nello");
+    const label = (c: Contract): string => {
+      if (c.kind === "doubles") return c.followMe ? "Yes" : "No";
+      return c.kind === "nello" && c.doublesOwnSuit ? "Own suit" : "High in suit";
+    };
+    const moves = choices.map((c) => this.#move(label(c), "go", { type: "contract", contract: c }));
+    const back = this.#tap("Back", "plain", () => {
+      this.#sounds.play("click");
+      this.#rebuild();
+    });
+    return [el("div", "head", nello ? "Doubles in Nel-O?" : "Doubles follow me?"), row(moves), row([back])];
+  }
+
+  #call(): HTMLElement[] {
+    return [
+      el("div", "head", "Call for the double?"),
+      row([
+        this.#move("Call", "go", { type: "callDouble", call: true }),
+        this.#move("No", "no", { type: "callDouble", call: false }),
+      ]),
+    ];
+  }
+
+  #layDown(handNo: number): HTMLElement[] {
+    const no = this.#tap("No Thanks", "no", () => {
+      this.#sounds.play("click");
+      this.#declined = handNo;
+      shown(this.#card, false);
+    });
+    return [el("div", "head", "Lay down your hand?"), row([this.#move("Lay Down", "go", { type: "layDown" }), no])];
+  }
+
+  #handEnd(end: HandEnd, handNo: number, latest: boolean): HTMLElement[] {
+    const nodes = [
+      el("div", `head big ${end.good ? "good" : "bad"}`, end.title),
+      el("div", "detail", end.detail),
+      el("div", "line", `Points: Team 1 ${end.points[0]} · Team 2 ${end.points[1]}`),
+      el("div", "line", `Marks: Team 1 ${end.marks[0]} · Team 2 ${end.marks[1]}`),
+    ];
+    if (!latest) return nodes;
+    const waiting = this.#readyHand === handNo;
+    const next = this.#tap(waiting ? "Waiting for the others…" : "Next Hand", "go", () => {
+      this.#sounds.play("click");
+      if (!this.#actions.ready()) return;
+      this.#readyHand = handNo;
+      next.textContent = "Waiting for the others…";
+      next.disabled = true;
+    });
+    next.disabled = waiting;
+    return [...nodes, row([next])];
+  }
+
+  #gameEnd(end: Extract<Panel, { kind: "gameEnd" }>, table: Table, room: RoomInfo | null, latest: boolean) {
+    const nodes = [
+      el("div", `head big ${end.won ? "good" : "bad"}`, end.won ? "You won!" : "You lost"),
+      el("div", "line", `Marks: Team 1 ${end.marks[0]} · Team 2 ${end.marks[1]}`),
+    ];
+    if (!latest) return nodes;
+    const leader = leaderName(room, table.seat);
+    const again = this.#tap(leader === null ? "New Game" : `Waiting for ${leader}…`, "go", () => {
+      this.#sounds.play("click");
+      if (this.#actions.start()) again.disabled = true;
+    });
+    again.disabled = leader !== null;
+    const exit = this.#tap(this.#actions.exitLabel, "plain", () => {
+      this.#sounds.play("click");
+      this.#actions.exit();
+    });
+    return [...nodes, row([again, exit])];
+  }
+
+  /** A button that sends a move. */
+  #move(label: string, kind: string, action: Action): HTMLButtonElement {
+    return this.#tap(label, kind, () => this.#send(action));
+  }
+
+  #tap(label: string, kind: string, onTap: () => void): HTMLButtonElement {
+    return button(label, kind, () => {
+      if (this.#latest && !this.#busy) onTap();
+    });
+  }
+
+  #send(action: Action): void {
+    this.#sounds.play("click");
+    if (!this.#actions.act(action)) return;
+    this.#busy = true;
+    this.#enable();
+  }
+
+  /** Builds the card again from what it shows now (the variant question's Back). */
+  #rebuild(): void {
+    const last = this.#last;
+    if (last === null) return;
+    this.#key = "";
+    this.draw(last.table, last.room, last.latest);
+  }
+
+  #fill(nodes: readonly HTMLElement[]): void {
+    this.#card.replaceChildren(...nodes);
+    this.#enable();
+    this.#fit();
+  }
+
+  /** Buttons work only on the latest frame and before a choice is sent; a button's own disabling stays. */
+  #enable(): void {
+    this.#card.classList.toggle("locked", !this.#latest || this.#busy);
+  }
+
+  /** Sizes the card to the screen, shrinks it until it fits the open space, and centres it there. */
+  #fit(): void {
+    const open = this.#open;
+    if (open === null) return;
+    const card = this.#card;
+    let k = this.#k;
+    for (;;) {
+      card.style.setProperty("--k", String(k));
+      card.style.width = `${Math.round(CARD_W * k)}px`;
+      if (card.offsetHeight <= open.h || k <= FLOOR_K) break;
+      k = Math.max(FLOOR_K, k - K_STEP);
+    }
+    card.style.left = `${Math.round(open.x + (open.w - card.offsetWidth) / 2)}px`;
+    card.style.top = `${Math.round(open.y + Math.max(0, open.h - card.offsetHeight) / 2)}px`;
+  }
+}
+
+function row(nodes: readonly HTMLElement[]): HTMLElement {
+  return withChildren(el("div", "row"), nodes);
+}
+
+function withChildren(node: HTMLElement, children: readonly HTMLElement[]): HTMLElement {
+  node.append(...children);
+  return node;
+}

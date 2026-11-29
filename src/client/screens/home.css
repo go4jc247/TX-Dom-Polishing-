@@ -1,0 +1,290 @@
+/* The home screen and the lobby (home.ts, lobby.ts): full-screen layers over the table, layer 5. */
+
+.home {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  color: #fff;
+  background: radial-gradient(#0178ff, #01001e);
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.home.off {
+  transform: scale(0.98);
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+/* While hidden, its insides change at once (home.ts show()), so only the layer fades. */
+.home.off * {
+  transition: none;
+}
+
+/* Scrolls when the screen is short; centred otherwise. */
+.homeBody {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+.homeBody > :first-child {
+  margin-top: auto;
+}
+.homeBody > :last-child {
+  margin-bottom: auto;
+}
+
+.logo {
+  display: block;
+  flex: none;
+  width: min(75vw, 300px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* The main buttons and the online form share one place and cross-fade, so nothing around them moves. */
+.stage {
+  display: grid;
+  width: min(100%, 320px);
+}
+.view {
+  grid-area: 1 / 1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition:
+    opacity 200ms var(--ease),
+    transform 200ms var(--ease),
+    visibility 0s linear 0s;
+}
+.view.off {
+  transform: translateY(8px);
+  transition:
+    opacity 150ms var(--ease),
+    transform 150ms var(--ease),
+    visibility 0s linear 150ms;
+}
+.view > .btn,
+.home .wide {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pair > * {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 17px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  outline: none;
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.field:focus {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+.field::placeholder {
+  color: rgba(255, 255, 255, 0.8);
+}
+.field.code {
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+/* The rules card: a sheet over the page, which stays where it is under the scrim. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  transition:
+    opacity 250ms var(--ease),
+    visibility 0s linear 0s;
+}
+.scrim.off {
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s linear 200ms;
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: min(100%, 480px);
+  max-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: #0b1640;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 300ms var(--ease),
+    opacity 300ms var(--ease),
+    visibility 0s linear 0s;
+}
+.sheet.off {
+  opacity: 1;
+  transform: translateY(100%);
+  transition:
+    transform 250ms var(--ease),
+    opacity 250ms var(--ease),
+    visibility 0s linear 250ms;
+}
+.sheetHead {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+/* The rules scroll on a short screen; the buttons under them stay in view. */
+.rules {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ruleName {
+  font-size: 14px;
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips .btn {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
+}
+.chips .btn[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 2px #fff,
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* The lobby. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 320px);
+}
+.codeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+}
+.bigCode {
+  min-height: 53px;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+/* Partners sit in a column: seats 0 and 2 on the left (Team 1), 1 and 3 on the right (Team 2). */
+.seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.seat {
+  box-sizing: border-box;
+  height: 64px;
+  min-width: 0;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  background: var(--team0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  transition: filter 200ms var(--ease);
+}
+.seat.team1 {
+  background: var(--team1);
+}
+.seat.open {
+  border-style: dashed;
+  cursor: pointer;
+}
+.seat.open:active {
+  filter: brightness(0.85);
+}
+.seat.away {
+  filter: saturate(0.25) brightness(0.75);
+}
+.seat:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+.home .btn.waiting:disabled {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home,
+  .view,
+  .scrim,
+  .sheet,
+  .field,
+  .seat {
+    transition: opacity 150ms linear;
+  }
+  .home.off,
+  .view.off {
+    transform: none;
+  }
+  .sheet.off {
+    transform: none;
+    opacity: 0;
+  }
+}

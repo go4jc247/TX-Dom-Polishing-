@@ -251,6 +251,13 @@ export class TileLayer {
     return total / speed;
   }
 
+  /** The element a tap landed on, by its number, or null for none. */
+  idOf(target: EventTarget | null): number | null {
+    const el = target instanceof Element ? target.closest(".tile") : null;
+    const id = this.#tiles.findIndex((t) => t.el === el);
+    return id < 0 ? null : id;
+  }
+
   /** Where the element is drawn now: mid-move if it is moving, else at the pose the stage last gave it. */
   #where(tile: Tile, pose: Pose): Place {
     const run = tile.run;

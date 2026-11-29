@@ -1,9 +1,9 @@
-// The page's entry point, bundled by tools/build.ts into index.html. The screens come in step 7c; for now it links
-// the service worker and shows the name.
+// The page's entry point, bundled by tools/build.ts into index.html: links the service worker and starts the app.
 
 import "./web/style.css";
+import { App } from "./app.ts";
 import { linkWorker } from "./web/worker-link.ts";
 
-const app = document.getElementById("app");
-if (app !== null) app.textContent = "Texas 42";
+const root = document.getElementById("app");
+if (root !== null) new App(root, localStorage).start();
 linkWorker(() => undefined);

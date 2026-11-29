@@ -1,0 +1,265 @@
+// The table: felt, the 28 tiles, the HUD, the choice card, the BONES drawer and the menu. Playback hands it one frame
+// at a time (ui/playback.ts); it moves the tiles to the frame, redraws what is around them and plays the frame's sound.
+// Tapping one of your tiles plays it when that is a legal move.
+
+import { teamOf } from "../../engine/seats.ts";
+import type { GameEvent } from "../../engine/t42/state.ts";
+import type { RoomInfo } from "../../protocol/messages.ts";
+import { DOMINO_DEFS } from "../ui/domino.ts";
+import { hud } from "../ui/hud.ts";
+import type { Geometry, Insets } from "../ui/layout.ts";
+import { layout } from "../ui/layout.ts";
+import type { Frame } from "../ui/plan.ts";
+import type { Screen } from "../ui/playback.ts";
+import type { Cast } from "../ui/stage.ts";
+import { cast, pile, transition } from "../ui/stage.ts";
+import type { Table } from "../ui/table.ts";
+import { TileLayer } from "../ui/tile-layer.ts";
+import { BonesView } from "./bones-view.ts";
+import { button, el, placeAt, reducedMotion, shown } from "./dom.ts";
+import { HudView } from "./hud-view.ts";
+import type { PanelActions } from "./panel-view.ts";
+import { PanelView } from "./panel-view.ts";
+import type { Sounds } from "./sound.ts";
+import "./screens.css";
+
+export interface GameActions extends PanelActions {
+  /** Leaving asks first (an online game: the seat goes to a bot). */
+  readonly confirmExit: boolean;
+}
+
+/** Frames played faster than this make no sound: catching up would only clatter. */
+const QUIET_SPEED = 1.5;
+
+export class GameScreen implements Screen {
+  readonly #root = el("div", "game off");
+  readonly #sounds: Sounds;
+  readonly #actions: GameActions;
+  readonly #hud: HudView;
+  readonly #tiles: TileLayer;
+  readonly #panel: PanelView;
+  readonly #bones: BonesView;
+  readonly #menu: Menu;
+  readonly #probe = el("div", "insetProbe");
+  #geo: Geometry;
+  #cast: Cast | null = null;
+  #table: Table | null = null;
+  #room: RoomInfo | null = null;
+  #latest = false;
+  #frameQueued = false;
+
+  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds) {
+    this.#actions = actions;
+    this.#sounds = sounds;
+    const hudLayer = el("div", "hud");
+    const tileLayer = el("div", "tiles");
+    const defs = el("div");
+    defs.innerHTML = DOMINO_DEFS;
+    this.#root.append(defs, el("div", "felt"), hudLayer, tileLayer, this.#probe);
+    parent.append(this.#root);
+    this.#hud = new HudView(hudLayer);
+    this.#tiles = new TileLayer(tileLayer);
+    this.#panel = new PanelView(this.#root, actions, sounds);
+    this.#bones = new BonesView(hudLayer);
+    this.#menu = new Menu(this.#root, actions, sounds);
+    this.#geo = this.#measure();
+    tileLayer.addEventListener("click", (e) => this.#tapped(e.target));
+    addEventListener("resize", () => this.#relayout());
+    this.#place();
+  }
+
+  set visible(on: boolean) {
+    shown(this.#root, on);
+    this.#menu.close();
+    if (on) this.#menu.refresh();
+  }
+
+  /** Forgets what is drawn: the next frame is drawn fresh (a new game, or after the view went away). */
+  reset(): void {
+    this.#cast = null;
+    this.#table = null;
+    this.#bones.close();
+  }
+
+  setRoom(room: RoomInfo | null): void {
+    this.#room = room;
+    this.#redraw();
+  }
+
+  /** A sent move was refused: the card may be used again. */
+  unlock(): void {
+    this.#panel.unlock();
+  }
+
+  show(frame: Frame, speed: number, latest: boolean): number {
+    const table = frame.table;
+    this.#table = table;
+    this.#latest = latest;
+    const ms = this.#move(table, frame.event, speed);
+    this.#redraw();
+    if (speed <= QUIET_SPEED) this.#sound(frame.event, table, ms);
+    return ms;
+  }
+
+  outdated(): void {
+    this.#latest = false;
+    this.#panel.outdated();
+  }
+
+  /** Moves the tiles to the table: from the pile when the first frame shown is a deal, else from what is drawn. */
+  #move(table: Table, event: GameEvent | null, speed: number): number {
+    if (this.#cast === null) {
+      if (event?.type !== "dealt") {
+        this.#cast = cast(table, this.#geo);
+        this.#tiles.place(this.#cast);
+        return 0;
+      }
+      this.#cast = pile(table, this.#geo);
+      this.#tiles.place(this.#cast);
+    }
+    const next = transition(this.#cast, table, this.#geo);
+    this.#cast = next.cast;
+    return this.#tiles.run(next.steps, speed, reducedMotion());
+  }
+
+  #redraw(): void {
+    const table = this.#table;
+    if (table === null) return;
+    this.#hud.draw(hud(table, this.#room));
+    this.#panel.draw(table, this.#room, this.#latest);
+    this.#bones.draw(table);
+  }
+
+  #sound(event: GameEvent | null, table: Table, ms: number): void {
+    switch (event?.type) {
+      case "dealt":
+        this.#sounds.play("shuffle");
+        return;
+      case "played":
+        setTimeout(() => this.#sounds.landed(), ms);
+        return;
+      case "trickWon":
+        this.#sounds.play("collect");
+        return;
+      case "gameEnded":
+        this.#sounds.play(event.winner === teamOf(table.seat) ? "win" : "lose");
+        return;
+      default:
+        return;
+    }
+  }
+
+  #tapped(target: EventTarget | null): void {
+    const table = this.#table;
+    const id = this.#tiles.idOf(target);
+    if (table === null || id === null || this.#cast === null) return;
+    const key = [...this.#cast.ids].find(([, i]) => i === id)?.[0];
+    const mine = table.hand.find((t) => t === key);
+    if (mine === undefined) return;
+    const legal = this.#latest && table.legal.some((a) => a.type === "play" && a.tile === mine);
+    if (legal && this.#actions.act({ type: "play", tile: mine })) {
+      this.#latest = false;
+      return;
+    }
+    if (table.phase === "play") this.#sounds.play("invalid");
+  }
+
+  /** The screen's size and safe areas, read from a probe padded by env(safe-area-inset-*). */
+  #measure(): Geometry {
+    const style = getComputedStyle(this.#probe);
+    const px = (v: string): number => Number.parseFloat(v) || 0;
+    const insets: Insets = {
+      top: px(style.paddingTop),
+      right: px(style.paddingRight),
+      bottom: px(style.paddingBottom),
+      left: px(style.paddingLeft),
+    };
+    return layout(innerWidth, innerHeight, insets);
+  }
+
+  #relayout(): void {
+    if (this.#frameQueued) return;
+    this.#frameQueued = true;
+    requestAnimationFrame(() => {
+      this.#frameQueued = false;
+      this.#geo = this.#measure();
+      this.#place();
+      if (this.#table !== null && this.#cast !== null) {
+        this.#cast = cast(this.#table, this.#geo);
+        this.#tiles.place(this.#cast);
+      }
+    });
+  }
+
+  #place(): void {
+    this.#hud.place(this.#geo);
+    this.#panel.place(this.#geo);
+    this.#bones.place(this.#geo);
+    this.#menu.place(this.#geo);
+  }
+}
+
+/** The ☰ Menu button (top left: the owner is left-handed) and its sheet: the way out, and sound on or off. */
+class Menu {
+  readonly #button: HTMLButtonElement;
+  readonly #sheet = el("div", "menuSheet off");
+  readonly #ask = el("div", "menuAsk off");
+  readonly #exit: HTMLButtonElement;
+  readonly #actions: GameActions;
+
+  constructor(root: HTMLElement, actions: GameActions, sounds: Sounds) {
+    this.#button = button("☰ Menu", "menuBtn", () => {
+      sounds.play("click");
+      this.#toggle();
+    });
+    const sound = button("", "plain", () => {
+      sounds.on = !sounds.on;
+      label();
+      sounds.play("click");
+    });
+    const label = (): void => {
+      sound.textContent = sounds.on ? "Sound: On" : "Sound: Off";
+    };
+    label();
+    const leave = (): void => {
+      this.close();
+      actions.exit();
+    };
+    this.#actions = actions;
+    const exit = button(actions.exitLabel, "plain", () => {
+      sounds.play("click");
+      if (actions.confirmExit) shown(this.#ask, true);
+      else leave();
+    });
+    this.#ask.append(
+      el("div", "menuQ", "Leave this game? A bot takes your seat."),
+      button("Leave", "no", leave),
+      button("Stay", "plain", () => shown(this.#ask, false)),
+    );
+    this.#exit = exit;
+    this.#sheet.append(exit, sound, this.#ask);
+    root.append(this.#button, this.#sheet);
+  }
+
+  place(geo: Geometry): void {
+    placeAt(this.#button, geo.menu);
+    this.#sheet.style.left = `${geo.menu.x}px`;
+    this.#sheet.style.top = `${geo.menu.y + geo.menu.h + 6}px`;
+  }
+
+  close(): void {
+    shown(this.#sheet, false);
+    shown(this.#ask, false);
+  }
+
+  /** The way out is "Home" alone and "Leave" online. */
+  refresh(): void {
+    this.#exit.textContent = this.#actions.exitLabel;
+  }
+
+  #toggle(): void {
+    const open = this.#sheet.classList.contains("off");
+    if (open) shown(this.#sheet, true);
+    else this.close();
+  }
+}

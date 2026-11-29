@@ -63,6 +63,15 @@ export function cast(table: Table, geo: Geometry): Cast {
   return { ids, poses: posesOf(list, ids, table), handNo: table.handNo };
 }
 
+/**
+ * Every tile face down on the pile, as drawn before the first deal a screen shows: the deal to `table` then plays out
+ * from it. Its hand number is one no table has, so the transition to `table` deals.
+ */
+export function pile(table: Table, geo: Geometry): Cast {
+  const { ids, poses } = cast(table, geo);
+  return { ids, poses: piled(poses, geo), handNo: -1 };
+}
+
 /** The moves from what is drawn to `table`, and what is drawn after them (turned as the moves left them). */
 export function transition(was: Cast, table: Table, geo: Geometry): { readonly cast: Cast; readonly steps: Step[] } {
   const list = sprites(table, geo);

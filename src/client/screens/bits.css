@@ -1,0 +1,165 @@
+/* The banners (banners.ts, layer 4) and the BONES button and drawer (bones-view.ts, layer 3). Hidden elements keep
+   their box (dom.ts shown()); a fade-out holds visibility until it ends, so nothing teleports. */
+
+.banners {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.bn-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  transition:
+    opacity 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.bn-dim.off {
+  transition:
+    opacity 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.bn-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.bn-card.off {
+  transform: translate(-50%, -50%) scale(0.96);
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.bn-dim:not(.off),
+.bn-card:not(.off) {
+  pointer-events: auto;
+}
+/* 19px bold is large text, so it reads on the gradient's lighter top. */
+.bn-text {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.btn.bn-light {
+  background: #fff;
+  color: var(--pop-bottom);
+  min-width: 120px;
+}
+.bn-pill {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    opacity 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.bn-pill.off {
+  transition:
+    opacity 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+
+.btn.bones-btn {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.bones-drawer {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(10, 40, 20, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.bones-drawer:not(.off) {
+  pointer-events: auto;
+}
+.bones-drawer.off {
+  transform: translateY(-8px);
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 220ms;
+}
+/* A tile lying flat: the upright 56x112 face turned a quarter, filling a 2:1 cell. */
+.bone {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  border-radius: 3px;
+}
+.bone svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50%;
+  height: 200%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  display: block;
+}
+.bone.played {
+  opacity: 0.25;
+}
+.bone.yours {
+  outline: 2px solid #fde68a;
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bn-dim,
+  .bn-dim.off,
+  .bn-card,
+  .bn-card.off,
+  .bn-pill,
+  .bn-pill.off,
+  .bones-drawer,
+  .bones-drawer.off {
+    transition: none;
+  }
+}

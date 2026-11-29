@@ -1,0 +1,61 @@
+// The banners over everything (layer 4): a card for a problem the host reported, a card when the game was taken back
+// on another screen, and a pill while an online game's link is down. Every element is made once; draw() only shows
+// and hides them, and a card keeps its last words while it fades out.
+
+import "./bits.css";
+import type { ClientState } from "../state/state.ts";
+import { button, el, shown } from "./dom.ts";
+
+export interface BannerActions {
+  dismiss(): void;
+  takeBack(): void;
+}
+
+export type Card = "problem" | "replaced" | null;
+
+export interface Showing {
+  readonly card: Card;
+  readonly pill: boolean;
+}
+
+/** Which banners a state shows. A problem comes first: once it is dismissed, the replaced card shows behind it. */
+export function showing(state: Pick<ClientState, "link" | "problem" | "replaced">, online: boolean): Showing {
+  const card: Card = state.problem !== null ? "problem" : state.replaced ? "replaced" : null;
+  return { card, pill: online && state.link !== "online" && !state.replaced };
+}
+
+export class Banners {
+  readonly #dim = el("div", "bn-dim off");
+  readonly #problem = el("div", "bn-card off");
+  readonly #message = el("p", "bn-text");
+  readonly #replaced = el("div", "bn-card off");
+  readonly #pill = el("div", "bn-pill off", "Reconnecting…");
+
+  constructor(root: HTMLElement, actions: BannerActions) {
+    this.#problem.append(
+      this.#message,
+      button("OK", "bn-light", () => actions.dismiss()),
+    );
+    this.#replaced.append(
+      el("p", "bn-text", "This game is open on another screen."),
+      button("Play here", "bn-light", () => actions.takeBack()),
+    );
+    this.#problem.setAttribute("role", "alertdialog");
+    this.#replaced.setAttribute("role", "alertdialog");
+    this.#pill.setAttribute("role", "status");
+    const layer = el("div", "banners");
+    layer.append(this.#dim, this.#pill, this.#problem, this.#replaced);
+    root.append(layer);
+  }
+
+  /** online: the player is in an online game (only then does a lost link show "Reconnecting…"). */
+  draw(state: ClientState, online: boolean): void {
+    const now = showing(state, online);
+    const message = state.problem?.message;
+    if (message !== undefined && this.#message.textContent !== message) this.#message.textContent = message;
+    shown(this.#dim, now.card !== null);
+    shown(this.#problem, now.card === "problem");
+    shown(this.#replaced, now.card === "replaced");
+    shown(this.#pill, now.pill);
+  }
+}

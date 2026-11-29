@@ -1,0 +1,408 @@
+/* Shared screen styles: buttons, hiding, the felt, the HUD and the choice card. Each screen adds its own file. */
+
+:root {
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --team0: #2b749d;
+  --team1: #9e5e42;
+  --pop-top: #3b82f6;
+  --pop-bottom: #1d4ed8;
+}
+
+/* Hidden but keeping its box, so nothing around it moves (dom.ts shown()). */
+.off {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  font-size: 16px;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  min-height: 44px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+  transition:
+    filter 150ms var(--ease),
+    opacity 150ms var(--ease);
+  white-space: nowrap;
+}
+.btn:active {
+  filter: brightness(0.85);
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.btn.go {
+  background: linear-gradient(#22c55e, #15803d);
+}
+.btn.no {
+  background: linear-gradient(#ef4444, #b91c1c);
+}
+.btn.nello {
+  background: linear-gradient(#a855f7, #7e22ce);
+}
+.btn.blue {
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+}
+.btn.plain {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Layers: felt 0, HUD 1, tiles 2, card / drawer / menu 3, banners 4. */
+.felt {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(ellipse at center, #1a8f37 0%, #0f6e2a 55%, #0a4f1d 100%);
+}
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.hud > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+.tiles {
+  z-index: 2;
+}
+
+.history {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+}
+.scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border-left: 4px solid var(--team0);
+  font-size: 14px;
+  overflow: hidden;
+}
+.score.team1 {
+  border-left-color: var(--team1);
+}
+.score .points {
+  font-weight: 700;
+  font-size: 18px;
+  min-width: 2ch;
+}
+.tally {
+  display: block;
+}
+
+.tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--team0);
+  transition:
+    box-shadow 250ms var(--ease),
+    opacity 250ms var(--ease);
+}
+.tag.team1 {
+  background: var(--team1);
+}
+.tag.turn {
+  box-shadow:
+    0 0 0 2px #fde68a,
+    0 0 12px #fde68a;
+}
+.tag.out,
+.tag.away {
+  opacity: 0.5;
+}
+
+.bidLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.55);
+}
+.bidLabel.high {
+  background: #b45309;
+}
+.bidLabel.pass {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.trump,
+.lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.lead {
+  border: 3px solid rgba(255, 255, 255, 0.4);
+  border-radius: 8px;
+}
+.caption {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.85);
+}
+.mark {
+  width: 70%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mark .pips {
+  width: 100%;
+  height: 100%;
+}
+.letter {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.letter.doubles {
+  background: #d97706;
+}
+.letter.noTrump {
+  background: #666;
+}
+.letter.nello {
+  background: #9333ea;
+}
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* The choice card (panel-view.ts). Sizes scale with --k. */
+.panel {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10px * var(--k, 1));
+  padding: calc(14px * var(--k, 1));
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-size: calc(15px * var(--k, 1));
+  text-align: center;
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.panel.off {
+  transform: scale(0.96);
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.panel.locked .btn {
+  pointer-events: none;
+  opacity: 0.6;
+}
+.panel .btn {
+  font-size: calc(15px * var(--k, 1));
+  min-height: calc(42px * var(--k, 1));
+  padding: calc(8px * var(--k, 1)) calc(16px * var(--k, 1));
+}
+.panel .head {
+  font-weight: 700;
+  font-size: calc(13px * var(--k, 1));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.panel .head.big {
+  font-size: calc(22px * var(--k, 1));
+  letter-spacing: 0;
+  text-transform: none;
+}
+.panel .detail,
+.panel .line {
+  font-size: calc(14px * var(--k, 1));
+}
+.panel .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(8px * var(--k, 1));
+}
+.panel .bidValue {
+  font-size: calc(32px * var(--k, 1));
+  font-weight: 800;
+}
+.panel .pips {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: calc(8px * var(--k, 1));
+}
+.panel .btn.pip {
+  width: calc(52px * var(--k, 1));
+  height: calc(52px * var(--k, 1));
+  padding: calc(4px * var(--k, 1));
+  border-radius: 10px;
+}
+.panel .btn.pip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: calc(14px * var(--k, 1));
+  border-radius: 999px;
+  background: linear-gradient(to right, #bfdbfe var(--pct, 0%), rgba(255, 255, 255, 0.25) var(--pct, 0%));
+  outline: none;
+  margin: calc(8px * var(--k, 1)) 0;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--pop-bottom);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.slider::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--pop-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel.off,
+  .tag,
+  .btn {
+    transition: none;
+  }
+}
+
+/* The game screen (game-screen.ts). */
+.game {
+  position: fixed;
+  inset: 0;
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s linear 0s;
+}
+.game.off {
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s linear 200ms;
+}
+.insetProbe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.menuBtn {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0 14px;
+  font-size: 14px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.menuSheet {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px;
+  min-width: 180px;
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform-origin: top left;
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 0s;
+}
+.menuSheet.off {
+  transform: scale(0.96);
+  transition:
+    opacity 150ms var(--ease),
+    transform 150ms var(--ease),
+    visibility 0s linear 150ms;
+}
+.menuAsk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.menuAsk.off {
+  display: none;
+}
+.menuQ {
+  font-size: 14px;
+  max-width: 200px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game,
+  .game.off,
+  .menuSheet,
+  .menuSheet.off {
+    transition: none;
+  }
+}

@@ -1,0 +1,106 @@
+// The panels through every view of real games, under each Nello and doubles option: a panel offers exactly the moves
+// the seat may make (no more, so it never sends a move the host refuses; no fewer, so no move is out of reach), only
+// on the latest frame, and the hand's and game's end read the right way round for each team.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SEATS, teamOf } from "../../../src/engine/seats.ts";
+import type { Bid } from "../../../src/engine/t42/bidding.ts";
+import type { Contract } from "../../../src/engine/t42/contract.ts";
+import type { Action } from "../../../src/engine/t42/state.ts";
+import { view } from "../../../src/engine/t42/view.ts";
+import type { BidMenu, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
+import { canLayDown, nelloFor, panelOf } from "../../../src/client/ui/panels.ts";
+import type { Table } from "../../../src/client/ui/table.ts";
+import { fromView } from "../../../src/client/ui/table.ts";
+import { randomGame } from "./games.ts";
+
+function* tables(): Generator<Table> {
+  for (let n = 1; n <= 16; n += 1) {
+    for (const move of randomGame(n)) for (const seat of SEATS) yield fromView(view(move.after, seat));
+  }
+}
+
+const key = (a: Action): string => JSON.stringify(a);
+const sorted = (actions: readonly Action[]): string[] => actions.map(key).sort();
+
+/** Every move a bid panel can send: a step, its Nello bid, or pass. */
+function bidMoves(menu: BidMenu): Action[] {
+  const bids: Bid[] = menu.steps.flatMap((step) => [step, ...[nelloFor(menu, step)].filter((b) => b !== null)]);
+  const moves: Action[] = bids.map((bid) => ({ type: "bid", bid }));
+  return menu.pass ? [...moves, { type: "pass" }] : moves;
+}
+
+function contractMoves(menu: ContractMenu): Action[] {
+  const pips: Contract[] = menu.pips.map((pip) => ({ kind: "pip", pip }));
+  const all = [...pips, ...menu.doubles, ...(menu.noTrump === null ? [] : [menu.noTrump]), ...menu.nello];
+  return all.map((contract) => ({ type: "contract", contract }));
+}
+
+function movesOf(panel: Panel | null): Action[] {
+  if (panel?.kind === "bid") return bidMoves(panel.menu);
+  if (panel?.kind === "contract") return contractMoves(panel.menu);
+  if (panel?.kind === "call") {
+    return [
+      { type: "callDouble", call: true },
+      { type: "callDouble", call: false },
+    ];
+  }
+  return [];
+}
+
+function checkSteps(menu: BidMenu): void {
+  const order = menu.steps.map((b) => (b.marks > 1 ? 100 + b.marks : b.points));
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+    "steps go lowest first",
+  );
+  assert.ok(
+    menu.steps.every((b) => !b.nello),
+    "Nello is a button, not a step",
+  );
+}
+
+test("every view of real games: a panel offers exactly the seat's moves, apart from tile plays and lay-down", () => {
+  const seen = new Set<string>();
+  for (const table of tables()) {
+    const panel = panelOf(table, null, true);
+    if (panel !== null) seen.add(panel.kind);
+    if (panel?.kind === "bid") checkSteps(panel.menu);
+    const offered = table.legal.filter((a) => a.type !== "play" && a.type !== "layDown");
+    assert.deepEqual(sorted(movesOf(panel)), sorted(offered), `${table.phase}, seat ${table.seat}`);
+    assert.equal(
+      canLayDown(table),
+      table.legal.some((a) => a.type === "layDown"),
+    );
+  }
+  for (const kind of ["bid", "contract", "call", "handEnd", "gameEnd"]) assert.ok(seen.has(kind), `never ${kind}`);
+});
+
+test("an earlier frame offers no move, but still shows how a hand or game ended", () => {
+  for (const table of tables()) {
+    const panel = panelOf(table, null, false);
+    if (table.phase === "handOver") assert.equal(panel?.kind, "handEnd");
+    else if (table.phase === "gameOver") assert.equal(panel?.kind, "gameEnd");
+    else assert.equal(panel, null);
+  }
+});
+
+test("a hand's and a game's end read the right way round for each team", () => {
+  let thrown = 0;
+  for (const table of tables()) {
+    const panel = panelOf(table, null, true);
+    if (panel?.kind === "gameEnd") assert.equal(panel.won, table.winner === teamOf(table.seat));
+    if (panel?.kind !== "handEnd") continue;
+    if (table.result === null) {
+      thrown += 1;
+      assert.equal(panel.end.title, "Everyone passed");
+      continue;
+    }
+    assert.equal(panel.end.good, table.result.team === teamOf(table.seat));
+    assert.deepEqual(panel.end.points, table.result.points);
+    assert.match(panel.end.detail, table.result.bidder === table.seat ? /^You / : /^Bot /);
+  }
+  assert.ok(thrown > 0, "no hand was thrown in");
+});

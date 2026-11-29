@@ -149,6 +149,12 @@ environment.
    reconnects.
 7. Client: home, create and join by code, lobby, table, bid and trump panels, hand-end and game-end screens,
    single player through the local transport, offline shell.
+   Step 7c finishes lean (Josh, 2026-11-29: playable first, polish later and only what he asks for after playing):
+   1. HUD and choice-card views, DOM helpers, sound (done, uncommitted at the time of writing).
+   2. In parallel: home screen with the rules card and the online lobby (agent); banners and the BONES drawer
+      (agent); the game screen that joins tiles, HUD, card and menu (me).
+   3. `app.ts` routes between screens; `main.ts` starts it. Old game files deleted.
+   4. tsc, tests, Palladium check, commit, then one review for the whole of step 7c.
 8. Hosting: tx42.joshparrott.com on MINI (host.ps1 job on port 8152, tunnel route, DNS, gate passes WebSocket
    upgrades and the webmanifest), then Playwright end-to-end with four phones, then a real-phone test.
 9. Later: TN51 and Moon on the same engine, then retire the old app.
