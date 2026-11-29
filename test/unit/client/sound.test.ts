@@ -130,6 +130,7 @@ class FakeGain {
 
 class FakeContext {
   currentTime = 2;
+  outputLatency = 0;
   state = "suspended";
   readonly destination = {};
   readonly sources: FakeSource[] = [];
@@ -217,4 +218,23 @@ test("a sound taken back never plays, or stops; one too late or with the context
   await tick();
   assert.equal(ctx.sources.length, 1);
   assert.equal(ended, 4, "every sound reports its end");
+});
+
+test("a press resumes a context the system held again; a sound starts early by the output's delay", async () => {
+  const { out, ctx } = webAudio();
+  out.unlock();
+  ctx.state = "suspended";
+  out.unlock();
+  assert.equal(ctx.state, "running", "back from the background, the next press resumes it");
+  ctx.outputLatency = 0.03;
+  out.start("a.mp3", 1, 2.5, () => undefined);
+  await tick();
+  ctx.outputLatency = 5;
+  out.start("a.mp3", 1, 2.5, () => undefined);
+  await tick();
+  assert.deepEqual(
+    ctx.sources.map((s) => Math.round((s.startedAt ?? 0) * 1000)),
+    [2470, 2300],
+    "the lead is capped",
+  );
 });

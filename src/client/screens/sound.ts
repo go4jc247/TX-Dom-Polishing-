@@ -11,6 +11,8 @@ const VOLUME: Partial<Record<SoundName, number>> = { click: 0.4, invalid: 0.8 };
 const KEY = "tx42.sound";
 /** A sound whose file was still loading this long after its time is dropped: it would no longer match anything. */
 export const LATE_S = 0.1;
+/** The most a sound is started early for the output's delay; a bigger reported delay is not trusted. */
+export const MAX_LEAD_S = 0.2;
 
 /** Where sounds are played. Times are in seconds on its clock. */
 export interface Output {
@@ -116,12 +118,21 @@ export class WebAudioOut implements Output {
     if (this.#unlocked) for (const url of urls) void this.#buffer(url);
   }
 
-  /** Resumes the context; iOS lets it run only from inside a touch or key press. Then loads the files wanted. */
+  /**
+   * Resumes the context when it isn't running; iOS lets it run only from inside a touch or key press, and holds it
+   * again when the app goes to the background, so every press calls this. The first one loads the files wanted.
+   */
   unlock(): void {
+    if (this.#ctx.state !== "running") this.#ctx.resume().catch(() => undefined);
     if (this.#unlocked) return;
     this.#unlocked = true;
-    this.#ctx.resume().catch(() => undefined);
     for (const url of this.#wanted) void this.#buffer(url);
+  }
+
+  /** How long after its clock time a sound is heard (the output's delay), so it can start that much earlier. */
+  #lead(): number {
+    const latency = this.#ctx.outputLatency;
+    return typeof latency === "number" && latency > 0 ? Math.min(latency, MAX_LEAD_S) : 0;
   }
 
   start(url: string, volume: number, at: number, ended: () => void): () => void {
@@ -139,7 +150,7 @@ export class WebAudioOut implements Output {
       gain.gain.value = volume;
       node.connect(gain).connect(this.#ctx.destination);
       node.onended = () => ended();
-      node.start(Math.max(at, now));
+      node.start(Math.max(at - this.#lead(), now));
       source = node;
     });
     return () => {
@@ -192,15 +203,11 @@ export class ElementOut implements Output {
   }
 }
 
-/** The page's sound output: Web Audio, unlocked by the first press or key anywhere, or HTMLAudio without it. */
+/** The page's sound output: Web Audio, resumed by any press or key while it isn't running, or HTMLAudio without it. */
 export function pageOutput(page: Window & typeof globalThis): Output {
   if (typeof page.AudioContext !== "function") return new ElementOut();
   const out = new WebAudioOut(new page.AudioContext(), (url) => fetch(url).then((r) => r.arrayBuffer()));
-  const unlock = (): void => {
-    out.unlock();
-    page.removeEventListener("pointerdown", unlock, true);
-    page.removeEventListener("keydown", unlock, true);
-  };
+  const unlock = (): void => out.unlock();
   page.addEventListener("pointerdown", unlock, true);
   page.addEventListener("keydown", unlock, true);
   return out;
