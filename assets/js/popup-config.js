@@ -15,6 +15,7 @@
     nelloBackdrop:         'Nel-O Selection',
     nelloDoublesBackdrop:  'Nello Doubles',
     dfmChoiceBackdrop:     'DFM Choice',
+    layDownBackdrop:       'Lay Down',
     gameSettingsBackdrop:  'Game Settings',
     gameLogBackdrop:       'Game Log',
     advLogBackdrop:        'Advanced AI Log',
@@ -34,6 +35,7 @@
     nelloBackdrop:         { maxW:95, maxH:31, top:null, ar:140 },
     nelloDoublesBackdrop:  { maxW:72, maxH:25, top:null, ar:136 },
     dfmChoiceBackdrop:     { maxW:72, maxH:25, top:null, ar:136 },
+    layDownBackdrop:       { maxW:90, maxH:30, top:null, ar:136 },
     gameSettingsBackdrop:  { maxW:77, maxH:90, top:null, ar:60 },
     gameLogBackdrop:       { maxW:95, maxH:80, top:null, ar:70 },
     advLogBackdrop:        { maxW:95, maxH:85, top:null, ar:70 },
@@ -65,7 +67,7 @@
   // size themselves: about 300pt wide on a phone (scaled up on tablets, never wider than the open
   // table), as tall as their content, and they sit in the open middle of the table - upright
   // between the score boxes and your hand, sideways inside the four player tags.
-  var GAME_CARDS = { bidBackdrop:1, trumpBackdrop:1, nelloBackdrop:1, nelloDoublesBackdrop:1, dfmChoiceBackdrop:1 };
+  var GAME_CARDS = { bidBackdrop:1, trumpBackdrop:1, nelloBackdrop:1, nelloDoublesBackdrop:1, dfmChoiceBackdrop:1, layDownBackdrop:1 };
   function _cardRegion(backdrop){
     var br = backdrop.getBoundingClientRect();
     var W = br.width, H = br.height;

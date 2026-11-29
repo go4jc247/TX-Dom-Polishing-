@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.10.2 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.10.3 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -416,6 +416,18 @@ function _lazyLoad(src, cb) {
    -> handoff -> bid -> play -> round end: all fine). Bug fixed: ppRepositionIndicators had no Moon branch
    (used TN51 tag spots), so rotated Moon tags were misplaced; rotation now also gives Moon tags their
    own player colours (team1/2/3). Test script idea: /tmp/pp.py (driver clicks handoff, bids, plays).
+   v14.10.3: MOON LAY-DOWN SCORING FIXED. acceptLayDown added points to team_points[seat%2] and never
+   added the remaining tricks, so in Moon hand_is_over() stayed false and Moon scoring was SKIPPED (scores
+   unchanged). Now Moon pushes one trick record per remaining tile to tricks_team[layer] (+ moonPlayerTricksWon)
+   and no team_points. Verified with /tmp/ld.py: accept result == expected rules (2 hands, incl. a failed
+   bid), and a contested (played-out) hand gave the same numbers.
+   Lay-down windows restyled: #layDownPanel is now a .modalPanel run by layoutGameCard (GAME_CARDS +
+   POPUP_DEFAULTS entry) - same blue card as bid/trump, title "P2 lays down", big "Takes every trick left",
+   plain reason ("Top 3 trumps and 1 sure winner"), Accept green / Contest red pills. The "you can lay down"
+   prompt (#layDownBtnGroup) is a small blue card: caption + Lay Down / No Thanks pills; min-dot blue.
+   Game-over: no emoji; "GAME OVER" caption, gold "You Win!/Your Team Wins!" title, pop-in, confetti
+   (span.geConfetti - a span because the skin styles every child div of #gameEndOverlay).
+   _openCenterRect now handles Moon sideways (end boxes were pushed off the bottom).
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.

@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.10.2'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.10.3'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -1005,6 +1005,15 @@ function _openCenterRect(){
     if(rr4 - l4 < 120 || b4 - t4 < 100) return null;
     return { left: l4, top: t4, width: rr4 - l4, height: b4 - t4 };
   }
+  if(GAME_MODE === 'MOON'){
+    // v14.10.3: Texas Moon sideways - between the P2 and P3 tags, above your tag
+    var SM = MOON_SETTINGS, rm = getRect(), WM = rm.width, HM = rm.height, TWM = 54, THM = 30, GM = 8;
+    if(SM.ind2x === undefined) return null;
+    var lm = SM.ind2x * WM + TWM / 2 + GM, rrm = SM.ind3x * WM - TWM / 2 - GM;
+    var tm = 6, bm = SM.ind1y * HM + THM / 2;
+    if(rrm - lm < 120 || bm - tm < 100) return null;
+    return { left: lm, top: tm, width: rrm - lm, height: bm - tm };
+  }
   if(GAME_MODE !== 'TN51') return null;
   var S = TN51_SETTINGS, r = getRect(), W = r.width, H = r.height, TW = 54, TH = 30, G = 8;
   if(S.ind2x === undefined) return null;
@@ -1085,8 +1094,13 @@ function showLayDownReveal(result, isAI) {
   const contestBtn = document.getElementById('btnContestLayDown');
 
   const playerNum = seatToPlayer(result.seat);
-  title.textContent = isAI ? `P${playerNum} Lays Down Hand!` : 'Lay Down Hand';
-  desc.textContent = result.reason;
+  title.textContent = isAI ? `P${playerNum} lays down` : 'You lay down';
+  // v14.10.3: plain words for why the hand can't lose
+  var _nT = (result.trumps || []).length, _nW = (result.winningNonTrumps || []).length, _why;
+  if(_nT > 0 && _nW > 0) _why = 'Top ' + (_nT === 1 ? 'trump' : _nT + ' trumps') + ' and ' + _nW + ' sure ' + (_nW === 1 ? 'winner' : 'winners');
+  else if(_nT > 0) _why = 'Holds the top ' + (_nT === 1 ? 'trump' : _nT + ' trumps');
+  else _why = 'Every tile left is a sure winner';
+  desc.innerHTML = '<div class="ldBig">' + (isAI ? 'Takes every trick left' : 'You take every trick left') + '</div><div class="ldWhy">' + _why + '</div>';
 
   // v14.2.1: show the hand with the real dominoes on the table (yours lift and glow,
   // another player's flip face-up where they sit) instead of copies in a popup
@@ -1106,8 +1120,8 @@ function showLayDownReveal(result, isAI) {
     acceptBtn.textContent = 'OK';
   }
 
-  backdrop.style.display = 'flex';
-  _fitOverlayToOpen(backdrop, panel);
+  acceptBtn.textContent = isAI ? 'Accept' : 'OK';
+  backdrop.style.display = 'flex';   // popup-config.js sizes and places it like the bid window
 }
 
 function acceptLayDown() {
@@ -1127,8 +1141,18 @@ function acceptLayDown() {
   let remainingPoints = 0;
 
   if (GAME_MODE === 'MOON') {
-    // Moon: 1 point per trick only, no count tiles
-    remainingPoints = remainingTricks;
+    // v14.10.3: Moon scores by TRICKS PER PLAYER, so credit every remaining trick to the player
+    // who laid down, exactly as if each one had been played out (before, the tricks were never
+    // counted - Moon then skipped its scoring - and the points went to the wrong seat).
+    const ldSeat = layDownState.seat;
+    const n = (gs.hands[ldSeat] || []).length;
+    for (let k = 0; k < n; k++) {
+      const record = Array.from({length: gs.player_count}, () => null);
+      for (let s = 0; s < gs.player_count; s++) record[s] = (gs.hands[s] || [])[k] || null;
+      gs.tricks_team[gs.team_of(ldSeat)].push(record);
+      if (typeof moonPlayerTricksWon !== 'undefined' && moonPlayerTricksWon) moonPlayerTricksWon[ldSeat]++;
+    }
+    remainingPoints = n;
   } else {
     // TN51/T42: 1 base point per trick + count tiles (pip sum 5 or 10) from ALL hands
     remainingPoints = remainingTricks;
@@ -1141,7 +1165,7 @@ function acceptLayDown() {
       }
     }
   }
-  gs.team_points[bidderTeam] += remainingPoints;
+  if (GAME_MODE !== 'MOON') gs.team_points[bidderTeam] += remainingPoints;
 
   // Log the lay down
   logEvent('LAY_DOWN', {
@@ -1158,7 +1182,9 @@ function acceptLayDown() {
   }
 
   // Force hand end
-  session.status = `P${seatToPlayer(layDownState.seat)} laid down hand! +${remainingPoints} points.`;
+  session.status = GAME_MODE === 'MOON'
+    ? `P${seatToPlayer(layDownState.seat)} laid down hand! +${remainingPoints} tricks.`
+    : `P${seatToPlayer(layDownState.seat)} laid down hand! +${remainingPoints} points.`;
   setStatus(session.status);
 
   layDownState = null;
@@ -10328,8 +10354,8 @@ function showGameEndSummary(){
   const _moonWin = _isMoon ? session.team_marks.indexOf(Math.max.apply(null, session.team_marks)) : -1;
   const _mySeat = MULTIPLAYER_MODE ? mpSeat : 0;
   const _youWon = _isMoon ? (_moonWin === _mySeat) : (_localTeam === winner);
-  const _endTitle = _isMoon ? (_youWon ? 'You Win! \u{1F389}' : 'P' + (_moonWin + 1) + ' Wins')
-                            : (_youWon ? 'Your Team Wins! \u{1F389}' : 'Your Team Lost');
+  const _endTitle = _isMoon ? (_youWon ? 'You Win!' : 'P' + (_moonWin + 1) + ' Wins')
+                            : (_youWon ? 'Your Team Wins!' : 'Your Team Lost');
   const _endBg = _youWon ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
   // Update tally
   if (MULTIPLAYER_MODE) {
@@ -10351,7 +10377,8 @@ function showGameEndSummary(){
 
   overlay.innerHTML = '<div class="' + (_youWon ? 'popWin' : 'popLose') + '" style="background:' + _endBg + ';border-radius:16px;padding:0;text-align:center;color:#fff;font-family:inherit;box-shadow:0 8px 32px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);pointer-events:auto;min-width:200px;max-width:80%;overflow:hidden;">'
     + '<div style="padding:14px 28px 10px;">'
-    + '<div style="font-size:20px;font-weight:900;margin-bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.3);">' + _endTitle + '</div>'
+    + '<div class="geKicker">Game Over</div>'
+    + '<div class="geTitle' + (_youWon ? ' geWin' : '') + '">' + _endTitle + '</div>'
     + (MULTIPLAYER_MODE ? '<div style="font-size:13px;opacity:0.85;margin-bottom:8px;font-weight:600;">' + _tallyText + '</div>' : '')
     + (_isMoon ? _moonEndCols() : '<div style="display:flex;gap:24px;justify-content:center;margin-bottom:4px;">'
     + '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">Team 1</div><div style="font-size:26px;font-weight:bold;color:#fff;">' + t1m + '</div><div style="font-size:10px;opacity:0.6;">marks</div><div style="font-size:13px;margin-top:2px;opacity:0.8;">' + t1p + ' pts</div></div>'
@@ -10360,6 +10387,20 @@ function showGameEndSummary(){
     + '</div>') + '</div>'
     + '<div style="border-top:1px solid rgba(255,255,255,0.15);padding:10px 28px;">' + _btnSection + '</div>'
     + '</div>';
+  // v14.10.3: a win gets falling confetti in the game's colours (no emoji)
+  if(_youWon){
+    var _cf = document.createElement('span'); _cf.className = 'geConfetti';   // a span: the card skin styles every child div
+    var _cc = ['#fbbf24', '#4ade80', '#60a5fa', '#f87171', '#a78bfa', '#ffffff'], _h = '';
+    for(var _i = 0; _i < 44; _i++){
+      var _w = 6 + Math.random() * 6, _round = Math.random() < 0.35;
+      _h += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + _w.toFixed(1) + 'px;height:' + (_round ? _w : _w * 0.45).toFixed(1) + 'px;'
+         + 'background:' + _cc[_i % _cc.length] + ';border-radius:' + (_round ? '50%' : '2px') + ';'
+         + 'animation-delay:' + (Math.random() * 1.6).toFixed(2) + 's;animation-duration:' + (2.6 + Math.random() * 1.8).toFixed(2) + 's;'
+         + '--rot:' + Math.round(360 + Math.random() * 720) + 'deg;--dx:' + Math.round(-40 + Math.random() * 80) + 'px;"></i>';
+    }
+    _cf.innerHTML = _h;
+    overlay.appendChild(_cf);
+  }
   overlay.style.display = 'flex';
   if(typeof fitOverlayContent === 'function') fitOverlayContent('gameEndOverlay');
 

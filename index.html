@@ -347,7 +347,7 @@ if ('serviceWorker' in navigator) {
     </div>
     <div style="text-align:center;">
       <div style="font-size:24px;font-weight:800;color:#fff;margin-bottom:4px;">TN51 / TX42 Dominoes</div>
-      <div style="font-size:16px;font-weight:700;color:#60a5fa;margin-bottom:12px;" id="aboutVersion">v14.10.2</div>
+      <div style="font-size:16px;font-weight:700;color:#60a5fa;margin-bottom:12px;" id="aboutVersion">v14.10.3</div>
       <div style="font-size:12px;color:#9ca3af;line-height:1.6;">
         <div>Built: February 2026</div>
         <div>Game modes: Tennessee 51, Texas 42</div>
@@ -1180,19 +1180,25 @@ if ('serviceWorker' in navigator) {
 
 <!-- Lay Down Hand UI -->
 <div id="layDownBtnGroup">
-  <button id="btnLayDown" onclick="showLayDownDialog()">Lay Down Hand</button>
-  <button id="btnDismissLayDown" onclick="dismissLayDown()">No Thanks</button>
+  <div id="layDownAsk">You can lay down your hand</div>
+  <div id="layDownBtnRow">
+    <button id="btnLayDown" onclick="showLayDownDialog()">Lay Down</button>
+    <button id="btnDismissLayDown" onclick="dismissLayDown()">No Thanks</button>
+  </div>
 </div>
 <div id="layDownMinDot" onclick="restoreLayDown()" title="Lay Down Hand"></div>
 <div id="layDownTraveler"></div>
 <div id="layDownBackdrop">
-  <div id="layDownPanel">
-    <h3 id="layDownTitle">Lay Down Hand</h3>
-    <p id="layDownDesc"></p>
-    <div id="layDownTiles"></div>
-    <div id="layDownActions">
-      <button id="btnAcceptLayDown" onclick="acceptLayDown()">Accept</button>
-      <button id="btnContestLayDown" onclick="contestLayDown()">Contest</button>
+  <!-- v14.10.3: same card as the bid / trump windows (sized and placed by popup-config.js) -->
+  <div id="layDownPanel" class="modalPanel">
+    <div class="modalHeader"><span id="layDownTitle">Lay Down Hand</span></div>
+    <div class="modalBody">
+      <div id="layDownDesc"></div>
+      <div id="layDownTiles"></div>
+    </div>
+    <div class="modalFooter" id="layDownActions">
+      <button class="glossBtn glossGreen" id="btnAcceptLayDown" onclick="acceptLayDown()">Accept</button>
+      <button class="glossBtn glossRed" id="btnContestLayDown" onclick="contestLayDown()">Contest</button>
     </div>
   </div>
 </div>

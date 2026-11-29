@@ -2371,3 +2371,36 @@ html.onHome #settingsBtn, html.onHome #settingsMenu{ display:none !important; }
 #ppPlayerGrid span{ color:#fff !important; }
 #ppPlayerGrid span + span{ color:rgba(255,255,255,0.7) !important; }
 #ppPlayerGrid > div{ background:rgba(255,255,255,0.12) !important; }
+
+/* ==================== v14.10.3: lay-down windows match the bid / trump cards ==================== */
+#layDownBackdrop{ padding-top:0 !important; }
+#layDownPanel.modalPanel{ padding:0 !important; max-width:none; text-align:center; }
+#layDownPanel .ldBig{ font-size:calc(20px * var(--k,1)); font-weight:900; line-height:1.2; margin:calc(4px * var(--k,1)) 0 2px; }
+#layDownPanel .ldWhy{ font-size:calc(12.5px * var(--k,1)); color:rgba(255,255,255,0.75); }
+.gameCard .glossRed{ background:linear-gradient(to bottom, #f87171, #ef4444) !important; }
+/* "you can lay down" prompt: a small blue card like the other in-play windows */
+#layDownBtnGroup{ flex-direction:column !important; gap:8px !important; padding:10px 12px 12px; border-radius:16px;
+  background:var(--popBg); border:1px solid var(--popEdge); box-shadow:0 10px 28px rgba(0,0,0,0.5);
+  min-width:250px; animation:ldAskPulse 2.4s ease-in-out infinite; }
+#layDownAsk{ font-size:11.5px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; color:rgba(255,255,255,0.88); text-align:center; }
+#layDownBtnRow{ display:flex; gap:8px; }
+#btnLayDown, #btnDismissLayDown{ flex:1 1 0; padding:10px 14px !important; border-radius:12px !important; font-size:15px !important; font-weight:800 !important;
+  border:none !important; color:#fff !important; box-shadow:0 2px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18) !important; animation:none !important; }
+#btnLayDown{ background:var(--popPrimary) !important; }
+#btnDismissLayDown{ background:rgba(255,255,255,0.2) !important; }
+#layDownMinDot, #layDownTraveler{ background:var(--popBg) !important; border:1px solid var(--popEdge); box-shadow:0 2px 8px rgba(0,0,0,0.45) !important; }
+@keyframes ldAskPulse{ 0%,100%{ box-shadow:0 10px 28px rgba(0,0,0,0.5), 0 0 0 0 rgba(191,219,254,0); } 50%{ box-shadow:0 10px 28px rgba(0,0,0,0.5), 0 0 0 4px rgba(191,219,254,0.35); } }
+
+/* ==================== v14.10.3: game-over window - more fun, no emoji ==================== */
+#gameEndOverlay > div{ animation:gePop .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes gePop{ from{ opacity:0; transform:scale(.7); } to{ opacity:1; transform:none; } }
+#gameEndOverlay .geKicker{ font-size:11.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:rgba(255,255,255,0.8); margin-bottom:2px; }
+#gameEndOverlay .geTitle{ font-size:26px; font-weight:900; margin-bottom:10px; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,0.3); }
+#gameEndOverlay .geTitle.geWin{ font-size:32px; background:linear-gradient(180deg, #fff7d6 0%, #fde68a 45%, #f59e0b 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:none;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,0.35)); animation:geShine 1.6s ease-in-out infinite alternate; }
+@keyframes geShine{ from{ transform:scale(1); } to{ transform:scale(1.06); } }
+#gameEndOverlay .popWin{ box-shadow:0 0 0 3px rgba(253,230,138,0.55), 0 14px 36px rgba(0,0,0,0.5) !important; }
+.geConfetti{ display:block; position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:2; }
+.geConfetti i{ position:absolute; top:-14px; opacity:0; animation-name:geFall; animation-timing-function:cubic-bezier(.3,.6,.6,1); animation-iteration-count:2; animation-fill-mode:both; }
+@keyframes geFall{ 0%{ opacity:1; transform:translate(0,0) rotate(0); } 85%{ opacity:1; } 100%{ opacity:0; transform:translate(var(--dx,0), 105vh) rotate(var(--rot,540deg)); } }
