@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.12.0'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.12.1'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -12898,15 +12898,44 @@ document.getElementById('btnResumeMP').addEventListener('click', () => {
   // Navigate
   var track = document.getElementById('gsLogoTrack');
 
-  function gsGoTo(idx, animate){
-    // Wrap around
-    if(idx < 0) idx = GAMES.length - 1;
-    if(idx >= GAMES.length) idx = 0;
-    gsIdx = idx;
-    if(animate === false) track.style.transition = 'none';
-    else track.style.transition = 'transform 0.35s cubic-bezier(0.25,0.46,0.45,0.94)';
-    track.style.transform = 'translateX(-' + (gsIdx * 100) + 'vw)';
+  // v14.12.1: a continuous loop. A copy of the last slide sits before the first and a copy of the first after
+  // the last; going past an end slides onto the copy, then jumps (unseen) to the real slide.
+  (function(){
+    var slides = track.querySelectorAll('.gsLogoSlide');
+    if(slides.length < 2 || track.querySelector('.gsClone')) return;
+    function cl(node){
+      var c = node.cloneNode(true); c.classList.add('gsClone');
+      var im = c.querySelector('.gsSlideImg'); if(im){ im.dataset.cloneOf = im.dataset.game; im.removeAttribute('data-game'); }
+      return c;
+    }
+    track.insertBefore(cl(slides[slides.length - 1]), slides[0]);
+    track.appendChild(cl(slides[0]));
+  })();
+  function gsSyncClones(){
+    track.querySelectorAll('.gsClone .gsSlideImg').forEach(function(im){
+      var real = document.querySelector('.gsSlideImg[data-game="' + im.dataset.cloneOf + '"]');
+      if(real) im.style.width = real.style.width;
+    });
+  }
+  var _gsJump = null;
+  function gsPlace(pos, animate){            // pos: 0 = copy of the last, 1..n = real slides, n+1 = copy of the first
+    track.style.transition = animate === false ? 'none' : 'transform 0.35s cubic-bezier(0.25,0.46,0.45,0.94)';
+    track.style.transform = 'translateX(-' + (pos * 100) + 'vw)';
     if(animate === false){ track.offsetHeight; }
+  }
+
+  function gsGoTo(idx, animate){
+    var n = GAMES.length, pos = idx + 1;
+    if(_gsJump){ clearTimeout(_gsJump); _gsJump = null; }
+    // past an end: slide onto the copy, then jump to the real slide without animation
+    if(idx < 0) idx = n - 1;
+    if(idx >= n) idx = 0;
+    gsIdx = idx;
+    gsSyncClones();
+    gsPlace(pos, animate);
+    if(pos !== idx + 1){
+      _gsJump = setTimeout(function(){ _gsJump = null; gsPlace(gsIdx + 1, false); }, animate === false ? 0 : 370);
+    }
     // Dots
     document.querySelectorAll('.gsDot').forEach(function(d,i){
       d.classList.toggle('active', i === gsIdx);
@@ -12931,7 +12960,7 @@ document.getElementById('btnResumeMP').addEventListener('click', () => {
     if(!swiping) return;
     dx = e.touches[0].clientX - startX;
     var dy = e.touches[0].clientY - (startX ? e.touches[0].clientY : 0);
-    var offset = -(gsIdx * window.innerWidth) + dx;
+    var offset = -((gsIdx + 1) * window.innerWidth) + dx;   // +1: the copy of the last slide comes first
     track.style.transform = 'translateX(' + offset + 'px)';
   }, {passive:true});
 

@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.12.0 — Moon score boxes, grouped trick history, widow card moved
+// Version: v14.12.1 — Game picker loops continuously
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.12.0';
+const CACHE_NAME = 'tx-dom-v14.12.1';
 const urlsToCache = [
   './index.html',
   './sw.js',
