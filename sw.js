@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.12.3 — Home burst behind the logo, no BONES on home, Moon notice removed
+// Version: v14.13.0 — Living sunburst
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.12.3';
+const CACHE_NAME = 'tx-dom-v14.13.0';
 const urlsToCache = [
   './index.html',
   './sw.js',
@@ -19,6 +19,7 @@ const urlsToCache = [
   './assets/js/orientation.js',
   './assets/js/domino-picker.js',
   './assets/js/popup-config.js',
+  './assets/js/living-burst.js',
   // JS — lazy-loaded modules (pre-cached for offline)
   './assets/js/monte-carlo.js',
   './assets/js/observer.js',

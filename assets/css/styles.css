@@ -2454,3 +2454,8 @@ body.landscapeLayout.moonMode #moonScoreBar .mInfo{ flex-direction:column; align
 
 /* v14.12.3: no BONES button on the home screen; the home burst is centred on the logo by _centerHomeBurst */
 html.onHome #boneyard2Toggle{ display:none !important; }
+
+/* ==================== v14.13.0: living sunburst (assets/js/living-burst.js) ====================
+   The old burst elements only mark the centre and on/off now; the canvas draws the moving slices. */
+#lightBurst, #gsBurst{ background:none !important; animation:none !important; }
+canvas.livingBurst{ position:absolute; left:0; top:0; pointer-events:none; z-index:0; }

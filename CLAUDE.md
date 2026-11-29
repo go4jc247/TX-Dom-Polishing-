@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.12.3 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.13.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -471,7 +471,12 @@ function _lazyLoad(src, cb) {
    button hidden on the home screen (html.onHome); Texas Moon "Under Construction" notice no longer shown (Moon
    goes straight to its settings; _gsShowMoonWarning kept, unused). Owner: the paintbrush (colour/burst editor)
    on the game picker and home screen is not wanted long-term - remove later when he says so.
-   IDEA (asked, not built): a "living" sunburst - rays that each grow/shrink and brighten on their own.
+   v14.13.0: LIVING SUNBURST - NEW FILE assets/js/living-burst.js (script tag after popup-config.js, in sw.js cache).
+   Full 360 pie slices 6-15 deg wide with gaps; each slice grows from ~0.5 to ~1.25x the distance to the farthest
+   screen corner and back at its own pace (7-18 s), brightness breathes, the whole burst turns once per 2 min;
+   slices pointing down (~4 to ~8 o'clock) fade out (downFade). A canvas.livingBurst is the first child of
+   #startScreenBackdrop and #gameSelectScreen; #lightBurst / #gsBurst now only give the centre (their rect) and
+   on/off (their opacity) - CSS removes their old conic background and rotation. ~30 fps, only while visible.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.
