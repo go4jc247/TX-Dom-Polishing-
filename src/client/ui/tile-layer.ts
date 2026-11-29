@@ -306,6 +306,11 @@ export class TileLayer {
     this.#booked = [];
   }
 
+  /** Marks one element as the hint (the menu's Hint), or none with null. */
+  mark(id: number | null): void {
+    this.#tiles.forEach((tile, i) => tile.el.classList.toggle("hint", i === id));
+  }
+
   /** The element a tap landed on, by its number, or null for none. */
   idOf(target: EventTarget | null): number | null {
     const el = target instanceof Element ? target.closest(".tile") : null;

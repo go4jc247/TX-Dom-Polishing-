@@ -123,3 +123,10 @@ html.standalone body {
     transition: none;
   }
 }
+
+/* The menu's Hint marks the tile it suggests for a moment (game-screen.ts). */
+.tile.hint > .front {
+  box-shadow:
+    0 0 0 3px #fde68a,
+    0 0 16px #fde68a;
+}

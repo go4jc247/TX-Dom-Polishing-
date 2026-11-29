@@ -22,6 +22,41 @@ export function button(label: string, className: string, onTap: () => void): HTM
   return node;
 }
 
+/** A row of chips for one choice; paint() marks the chosen one. */
+export interface ChipGroup {
+  readonly node: HTMLElement;
+  paint(chosen: number): void;
+}
+
+export function chipGroup(labels: readonly string[], onPick: (index: number) => void): ChipGroup {
+  const chips = labels.map((label, i) => button(label, "chip", () => onPick(i)));
+  const node = el("div", "chips");
+  node.append(...chips);
+  return {
+    node,
+    paint: (chosen) =>
+      chips.forEach((chip, i) => {
+        chip.classList.toggle("blue", i === chosen);
+        chip.classList.toggle("plain", i !== chosen);
+        chip.setAttribute("aria-pressed", String(i === chosen));
+      }),
+  };
+}
+
+/**
+ * Gives a button several labels in one place, sized to the widest, so changing the label moves nothing (UI-010).
+ * Returns the setter: which label shows.
+ */
+export function stackedLabels(node: HTMLElement, labels: readonly string[]): (index: number) => void {
+  const spans = labels.map((label) => el("span", "", label));
+  const stack = el("span", "stack");
+  stack.append(...spans);
+  node.replaceChildren(stack);
+  const pick = (index: number): void => spans.forEach((span, i) => shown(span, i === index));
+  pick(0);
+  return pick;
+}
+
 /** Puts an element over a box of the screen. */
 export function placeAt(node: HTMLElement, box: Box): void {
   node.style.left = `${box.x}px`;

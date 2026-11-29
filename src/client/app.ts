@@ -8,11 +8,12 @@ import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
-import { LocalStore } from "./net/local-store.ts";
+import { LocalStore, readKey, writeKey } from "./net/local-store.ts";
 import { LocalTransport } from "./net/local-transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
 import { Banners } from "./screens/banners.ts";
+import type { GameActions } from "./screens/game-screen.ts";
 import { GameScreen } from "./screens/game-screen.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
@@ -20,6 +21,7 @@ import { LobbyScreen } from "./screens/lobby.ts";
 import { FILES } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
 import { StatusTint } from "./screens/status-tint.ts";
+import type { UpdateResult } from "./screens/update-check.ts";
 import { GameClient } from "./state/client.ts";
 import { storedSeat } from "./state/memory.ts";
 import type { Change, ClientState } from "./state/state.ts";
@@ -28,11 +30,20 @@ import { plan } from "./ui/plan.ts";
 import { Playback } from "./ui/playback.ts";
 import type { Mode } from "./ui/route.ts";
 import { gone, screenOf } from "./ui/route.ts";
+import type { Speed } from "./ui/settings.ts";
+import { paceOf, speedFrom } from "./ui/settings.ts";
 
 const SOLO_ROOM = "tx42.solo.room";
 const SOLO_SEAT = "tx42.solo.seat";
 const ONLINE_SEAT = "tx42.online.seat";
 const SOLO_NAME = "You";
+const SPEED_KEY = "tx42.speed";
+
+/** What the page gives the app from outside it: its version stamp, and the check for a newer one. */
+export interface Site {
+  readonly version: string;
+  checkForUpdate(): Promise<UpdateResult>;
+}
 
 /** A way of playing: its client, the playback queue drawing it, and the view last drawn. */
 interface Play {
@@ -54,29 +65,14 @@ export class App {
   #mode: Mode = "home";
   #solo: Play | null = null;
   #online: Play | null = null;
+  #speed: Speed;
 
-  constructor(root: HTMLElement, storage: KeyValue) {
+  constructor(root: HTMLElement, storage: KeyValue, site: Site) {
     this.#storage = storage;
+    this.#speed = speedFrom(readKey(storage, SPEED_KEY));
     this.#sounds = new Sounds(storage, FILES, pageOutput(window));
     const layers = new Layers(document);
-    const app = this;
-    this.#game = new GameScreen(
-      root,
-      {
-        act: (action) => this.#front()?.client.act(action) ?? false,
-        ready: () => this.#front()?.client.ready() ?? false,
-        start: () => this.#front()?.client.start() ?? false,
-        get exitLabel() {
-          return app.#mode === "online" ? "Leave" : "Home";
-        },
-        get confirmExit() {
-          return app.#mode === "online";
-        },
-        exit: () => this.#exit(),
-      },
-      this.#sounds,
-      layers,
-    );
+    this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers);
     this.#home = new HomeScreen(
       root,
       {
@@ -85,6 +81,8 @@ export class App {
         create: (name, options) => this.#enter((c) => c.create(name, options)),
         join: (code, name) => this.#enter((c) => c.join(code, name)),
         cancel: () => this.#show("home"),
+        checkForUpdate: () => site.checkForUpdate(),
+        version: site.version,
       },
       storage,
       this.#sounds,
@@ -106,6 +104,33 @@ export class App {
     document.addEventListener("visibilitychange", () => this.#woke());
   }
 
+  /** What the game screen's card, menu and settings do. */
+  #gameActions(site: Site): GameActions {
+    const app = this;
+    return {
+      act: (action) => this.#front()?.client.act(action) ?? false,
+      ready: () => this.#front()?.client.ready() ?? false,
+      start: () => this.#front()?.client.start() ?? false,
+      get exitLabel() {
+        return app.#mode === "online" ? "Leave" : "Home";
+      },
+      get confirmExit() {
+        return app.#mode === "online";
+      },
+      exit: () => this.#exit(),
+      get canRestart() {
+        return app.#mode === "solo";
+      },
+      newGame: () => this.#restart(),
+      checkForUpdate: () => site.checkForUpdate(),
+      get speed() {
+        return app.#speed;
+      },
+      setSpeed: (speed) => this.#setSpeed(speed),
+      openPicker: null,
+    };
+  }
+
   /** Opens where the player left off: an online seat first, else home. */
   start(): void {
     if (storedSeat(this.#storage, ONLINE_SEAT).load() !== null) {
@@ -123,7 +148,9 @@ export class App {
 
   #play(transport: SocketTransport | LocalTransport, seatKey: string, mode: Mode): Play {
     const client = new GameClient(transport, storedSeat(this.#storage, seatKey));
-    const play: Play = { client, playback: new Playback(this.#game, timerLater), drawn: null, started: null };
+    const playback = new Playback(this.#game, timerLater);
+    playback.pace = paceOf(this.#speed);
+    const play: Play = { client, playback, drawn: null, started: null };
     client.subscribe((state, change) => this.#changed(play, mode, state, change));
     return play;
   }
@@ -172,6 +199,18 @@ export class App {
     if (play.client.state.seating !== null) play.client.leave();
     play.client.create(SOLO_NAME, options);
     this.#show("solo");
+  }
+
+  /** The menu's New Game: a new single-player game with the rules of the one being played. */
+  #restart(): void {
+    const options = this.#solo?.client.state.room?.options;
+    if (this.#mode === "solo" && options !== undefined) this.#newGame(options);
+  }
+
+  #setSpeed(speed: Speed): void {
+    this.#speed = speed;
+    writeKey(this.#storage, SPEED_KEY, speed);
+    for (const play of [this.#solo, this.#online]) if (play !== null) play.playback.pace = paceOf(speed);
   }
 
   #enter(ask: (client: GameClient) => boolean): void {

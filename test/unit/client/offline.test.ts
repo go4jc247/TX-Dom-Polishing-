@@ -5,6 +5,7 @@ import {
   PAGE_KEY,
   UPDATED,
   assetsOf,
+  checkPage,
   routeOf,
   serveAsset,
   servePage,
@@ -250,4 +251,22 @@ test("a bundle not yet saved is fetched and saved; a failed one is not saved", a
   assert.equal(r.cache.has("/assets/a-1.png"), true);
   assert.equal((await serveAsset(r.deps, new Request(`${ORIGIN}/assets/b-2.png`))).status, 404);
   assert.equal(r.cache.has("/assets/b-2.png"), false);
+});
+
+test("Check for Updates saves a newer page and answers its version; the same version saves nothing", async () => {
+  let version = "aa01";
+  const r = rig(() => html(page(version)));
+  await open(r);
+  assert.equal(await checkPage(r.deps, PAGE_URL), "aa01");
+  assert.deepEqual(r.told, [], "nothing new, nothing told");
+  version = "bb02";
+  assert.equal(await checkPage(r.deps, PAGE_URL), "bb02");
+  assert.equal(versionOf((await (await r.cache.match(PAGE_KEY))?.text()) ?? ""), "bb02", "the reload opens it");
+  assert.deepEqual(r.told, [UPDATED]);
+});
+
+test("Check for Updates answers null when the page can't be fetched", async () => {
+  const r = rig(() => html("down", 503));
+  assert.equal(await checkPage(r.deps, PAGE_URL), null);
+  assert.equal(r.cache.entries.size, 0);
 });

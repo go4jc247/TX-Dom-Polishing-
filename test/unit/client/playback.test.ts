@@ -139,3 +139,21 @@ test("clearing drops what waits and shows nothing more, so a mode that left the 
   playback.push([frame(500)]);
   assert.deepEqual(shown.at(-1), { ms: 500, speed: 1, latest: true });
 });
+
+test("a faster game speed plays every frame at that pace, and a bigger backlog still plays faster", () => {
+  const { playback, shown, waits, tick } = rig();
+  playback.pace = 2;
+  playback.push([frame(400), frame(600)]);
+  tick();
+  tick();
+  assert.deepEqual(
+    shown.map((s) => s.speed),
+    [2, 2],
+  );
+  assert.deepEqual(waits, [200, 300]);
+  playback.push(Array.from({ length: 20 }, () => frame(CATCH_UP_MS)));
+  assert.equal(shown.at(-1)?.speed, MAX_SPEED);
+  playback.pace = 99;
+  playback.skip();
+  assert.equal(shown.at(-1)?.speed, MAX_SPEED, "the pace is held to the limit");
+});

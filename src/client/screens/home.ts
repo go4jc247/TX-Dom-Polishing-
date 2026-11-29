@@ -1,14 +1,20 @@
 // The first screen: a new game against bots, back to the stored game, or a room to play online (make one or join one
-// by its code). The rules card picks the house rules for a new game. The rules and the player's name are kept.
+// by its code). The rules card picks the house rules for a new game. The rules and the player's name are kept. Quiet
+// About and Check for Updates links sit under the buttons (E7), and John's living sunburst turns behind the logo (G1).
 
 import logo from "../../../assets/images/home-logo.png";
 import type { Options } from "../../engine/t42/options.ts";
-import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES, parseOptions } from "../../engine/t42/options.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/parse.ts";
 import type { KeyValue } from "../net/local-store.ts";
+import { readKey, writeKey } from "../net/local-store.ts";
+import { AboutCard } from "./about-card.ts";
+import { BurstView } from "./burst-view.ts";
 import { button, el, shown } from "./dom.ts";
-import type { Layer, Layers } from "./layers.ts";
+import type { Layers } from "./layers.ts";
+import { RulesCard } from "./rules-card.ts";
 import type { Sounds } from "./sound.ts";
+import type { UpdateResult } from "./update-check.ts";
+import { updateButton } from "./update-check.ts";
 import "./home.css";
 
 export interface HomeActions {
@@ -17,174 +23,19 @@ export interface HomeActions {
   create(name: string, options: Options): void; // online room
   join(code: string, name: string): void;
   cancel(): void; // gives up a create or join still waiting
+  checkForUpdate(): Promise<UpdateResult>;
+  /** The build's version stamp, for About. */
+  readonly version: string;
 }
 
 const NAME_KEY = "tx42.name";
-const OPTIONS_KEY = "tx42.options";
 
 type Mode = "solo" | "online";
-type Choice = readonly [unknown, string];
-
-interface Rule {
-  readonly key: keyof Options;
-  readonly label: string;
-  readonly choices: readonly Choice[];
-}
-
-const ON_OFF: readonly Choice[] = [
-  [true, "On"],
-  [false, "Off"],
-];
-
-const RULES: readonly Rule[] = [
-  { key: "marksToWin", label: "Marks to win", choices: MARKS_TO_WIN_CHOICES.map((n) => [n, String(n)] as const) },
-  { key: "callForDouble", label: "Call for the double", choices: ON_OFF },
-  { key: "mustDeclareNello", label: "Nello only when bidding", choices: ON_OFF },
-  { key: "nelloRestrictFirst", label: "Nello is 1 mark until a 42 bid", choices: ON_OFF },
-  {
-    key: "nelloDoubles",
-    label: "Doubles in Nello",
-    choices: [
-      ["regular", "Regular"],
-      ["ownSuit", "Own suit"],
-      ["bidderPicks", "Bidder picks"],
-    ],
-  },
-  {
-    key: "doublesFollowMe",
-    label: "Doubles follow me",
-    choices: [
-      ["on", "On"],
-      ["off", "Off"],
-      ["bidderPicks", "Bidder picks"],
-    ],
-  },
-];
-
-function readKey(storage: KeyValue, key: string): string | null {
-  try {
-    return storage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeKey(storage: KeyValue, key: string, value: string): void {
-  try {
-    storage.setItem(key, value);
-  } catch {
-    // Storage is off: the choice lasts as long as the page.
-  }
-}
-
-function loadOptions(storage: KeyValue): Options {
-  const text = readKey(storage, OPTIONS_KEY);
-  if (text === null) return DEFAULT_OPTIONS;
-  try {
-    const parsed = parseOptions(JSON.parse(text));
-    return typeof parsed === "string" ? DEFAULT_OPTIONS : parsed;
-  } catch {
-    return DEFAULT_OPTIONS;
-  }
-}
 
 /** The name trimmed, or null when it is empty or too long. */
 function cleanName(text: string): string | null {
   const name = text.trim();
   return name.length > 0 && name.length <= NAME_MAX ? name : null;
-}
-
-interface RulesCardActions {
-  go(options: Options): void;
-}
-
-/** The sheet of house rules, as chips; each change is kept at once. A layer (layers.ts) with a scrim. */
-class RulesCard {
-  readonly scrim = el("div", "scrim off");
-  readonly sheet = el("div", "sheet off");
-  readonly #go: HTMLButtonElement;
-  readonly #chips = new Map<keyof Options, HTMLButtonElement[]>();
-  readonly #storage: KeyValue;
-  readonly #sounds: Sounds;
-  readonly #layer: Layer;
-  #options: Options;
-
-  constructor(storage: KeyValue, sounds: Sounds, actions: RulesCardActions, layers: Layers) {
-    this.#storage = storage;
-    this.#sounds = sounds;
-    this.#options = loadOptions(storage);
-    this.#go = button("Start", "go", () => {
-      sounds.play("click");
-      actions.go(this.#options);
-    });
-    const back = button("Back", "plain", () => {
-      sounds.play("click");
-      this.close();
-    });
-    const list = el("div", "rules");
-    for (const rule of RULES) list.append(this.#row(rule));
-    const buttons = el("div", "pair");
-    buttons.append(back, this.#go);
-    this.sheet.append(el("div", "sheetHead", "Rules"), list, buttons);
-    this.#paint();
-    this.#layer = layers.add({
-      parts: [this.sheet],
-      dismissable: true,
-      modal: true,
-      show: (open) => {
-        shown(this.scrim, open);
-        shown(this.sheet, open);
-      },
-    });
-  }
-
-  open(goLabel: string): void {
-    this.#go.textContent = goLabel;
-    this.#layer.open();
-  }
-
-  close(): void {
-    this.#layer.close();
-  }
-
-  lock(locked: boolean): void {
-    this.#go.disabled = locked;
-  }
-
-  #row(rule: Rule): HTMLElement {
-    const group = rule.choices.map(([value, label]) => button(label, "chip", () => this.#pick(rule.key, value)));
-    this.#chips.set(rule.key, group);
-    const chips = el("div", "chips");
-    chips.append(...group);
-    const row = el("div", "rule");
-    row.append(el("div", "ruleName", rule.label), chips);
-    return row;
-  }
-
-  #pick(key: keyof Options, value: unknown): void {
-    this.#sounds.play("click");
-    const next = parseOptions({ ...this.#options, [key]: value });
-    if (typeof next === "string") return;
-    this.#options = next;
-    writeKey(this.#storage, OPTIONS_KEY, JSON.stringify(next));
-    this.#paint();
-  }
-
-  #paint(): void {
-    for (const rule of RULES) {
-      const group = this.#chips.get(rule.key) ?? [];
-      rule.choices.forEach(([value], i) => {
-        const chip = group[i];
-        if (chip !== undefined) paintChip(chip, this.#options[rule.key] === value);
-      });
-    }
-  }
-}
-
-function paintChip(chip: HTMLButtonElement, on: boolean): void {
-  chip.classList.toggle("blue", on);
-  chip.classList.toggle("plain", !on);
-  chip.setAttribute("aria-pressed", String(on));
 }
 
 function textField(className: string, placeholder: string, maxLength: number): HTMLInputElement {
@@ -211,6 +62,12 @@ export class HomeScreen {
   readonly #create: HTMLButtonElement;
   readonly #join: HTMLButtonElement;
   readonly #rules: RulesCard;
+  readonly #about: AboutCard;
+  readonly #logo = el("img", "logo");
+  readonly #burst = new BurstView((canvas) => {
+    const box = this.#logo.getBoundingClientRect();
+    return { x: box.left + box.width / 2 - canvas.left, y: box.top + box.height / 2 - canvas.top };
+  });
   #mode: Mode = "solo";
   /** A create or join was sent: its buttons wait for reset() or hide(). */
   #busy = false;
@@ -223,16 +80,23 @@ export class HomeScreen {
     this.#create = button("Create Game", "go", () => this.#openRules("online"));
     this.#join = button("Join", "blue", () => this.#joinTapped());
     this.#rules = new RulesCard(storage, sounds, { go: (o) => this.#go(o) }, layers);
-    const img = el("img", "logo");
-    img.src = logo;
-    img.alt = "Texas Dominoes";
+    this.#about = new AboutCard(actions.version, layers);
+    this.#logo.src = logo;
+    this.#logo.alt = "Texas Dominoes";
     const stage = el("div", "stage");
     stage.append(this.#main, this.#online);
     const body = el("div", "homeBody");
-    body.append(img, stage);
+    body.append(this.#logo, stage);
     this.#buildMain();
     this.#buildOnline();
-    this.#layer.append(body, this.#rules.scrim, this.#rules.sheet);
+    this.#layer.append(
+      this.#burst.canvas,
+      body,
+      this.#rules.scrim,
+      this.#rules.sheet,
+      this.#about.scrim,
+      this.#about.card,
+    );
     root.append(this.#layer);
   }
 
@@ -248,12 +112,15 @@ export class HomeScreen {
     // Settle the hidden layer's insides first, so only the layer itself fades in.
     void this.#layer.offsetHeight;
     shown(this.#layer, true);
+    this.#burst.start();
   }
 
   hide(): void {
     shown(this.#layer, false);
+    this.#burst.stop();
     // A hidden screen leaves no layer open: the next press would only close it.
     this.#rules.close();
+    this.#about.close();
     this.reset();
   }
 
@@ -266,7 +133,14 @@ export class HomeScreen {
   #buildMain(): void {
     const newGame = button("New Game", "go", () => this.#openRules("solo"));
     const multiplayer = button("Multiplayer", "nello", () => this.#tap(() => this.#view(true)));
-    this.#main.append(newGame, this.#resume, multiplayer);
+    const about = button("About", "link", () => this.#tap(() => this.#about.open()));
+    const links = el("div", "homeLinks");
+    links.append(
+      about,
+      el("span", "dot", "·"),
+      updateButton("link", () => this.#actions.checkForUpdate(), this.#sounds),
+    );
+    this.#main.append(newGame, this.#resume, multiplayer, links);
   }
 
   #buildOnline(): void {
