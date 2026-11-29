@@ -223,3 +223,17 @@ environment.
   navigations to `/` that carry the join code, so the gate can still add the code to a bare address, and saves a
   copy that is never marked redirected and carries no cookie. The server answers `If-None-Match` with 304 and
   caches the hashed images and sounds for good. Manifest and icons sit at fixed addresses.
+
+## To do (Josh, 2026-11-29, after playing)
+
+Not started. Each is a requirement in REQUIREMENTS.md; fix by design, not one-off patches.
+
+- [ ] R-010: phone sideways, the score boxes wrap "Team 1" onto two lines.
+- [ ] R-009: the trump marker is still too small; model it on John's game (docs/OLD-LOOK.md, his CLAUDE.md).
+- [ ] R-011: the hand-end pop-up uses John's round-end layout, with our text size.
+- [ ] R-012: sounds timed exactly to what they belong to; design a timing system (sound cues carried with the
+      animation plan, not per-sound delays).
+- [ ] R-013: Menu, BONES and every layer like them close on a tap outside, through one shared layer model.
+- [ ] R-014: an orientation change sometimes doesn't lay the table out for the new shape; find the design flaw.
+- [ ] R-015: landscape right panel shows dominoes flat; use the regular upright orientation unless it breaks the layout.
+- [ ] R-016: the BONES drop-down is hard to see against the table.

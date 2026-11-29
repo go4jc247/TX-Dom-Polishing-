@@ -34,6 +34,33 @@ feedback:
     in the wrong orientation 3. on desktop the name tags are too long for left/right players 4. on mobile
     the name tags are too wide for top/bottom players 5. on desktop the trump icon in top left is too
     small'
+- id: F-010
+  date: 2026-11-29 12:04
+  said: Yes mark it down as needing fixing
+- id: F-011
+  date: 2026-11-29 12:04
+  said: Trump is still not large enough. Model after John's game
+- id: F-012
+  date: 2026-11-29 12:04
+  said: Use his round end pop up layout, but use our text size
+- id: F-013
+  date: 2026-11-29 12:04
+  said: Sounds need to be timed exactly and we will need to devise a system for this
+- id: F-014
+  date: 2026-11-29 12:04
+  said: Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object
+    model and not just one offs
+- id: F-015
+  date: 2026-11-29 12:04
+  said: Sometimes screen orientation change doesn't load the new properly (do not wackamole this, correct
+    design only)
+- id: F-016
+  date: 2026-11-29 12:04
+  said: Landscape view puts the dominoes horizontal in the right panel (intentional?  Prefer the regular
+    orientation unless it causes layout problems)
+- id: F-017
+  date: 2026-11-29 12:04
+  said: Bones drop down does not have good visibility
 requirements:
 - id: R-001
   status: active
@@ -122,9 +149,9 @@ requirements:
 - id: R-009
   status: active
   area: ui
-  text: 'The current screens work on desktop and phone until the redesign: BONES drawer draws above the
-    tiles, tiles lie in the right orientation on desktop, name tags fit their seat (not stretched across
-    the side or top/bottom), the trump marker is readable on desktop'
+  text: 'The current screens work on desktop and phone until the redesign: BONES drawer above the tiles,
+    tiles in the right orientation, name tags fit their seat, and the trump marker as large as in John''s
+    game (modelled on his)'
   history:
   - date: 2026-11-29 11:17
     change: added
@@ -132,3 +159,80 @@ requirements:
     text: 'The current screens work on desktop and phone until the redesign: BONES drawer draws above
       the tiles, tiles lie in the right orientation on desktop, name tags fit their seat (not stretched
       across the side or top/bottom), the trump marker is readable on desktop'
+  - date: 2026-11-29 12:04
+    change: clarified
+    feedback: F-011
+    text: 'The current screens work on desktop and phone until the redesign: BONES drawer above the tiles,
+      tiles in the right orientation, name tags fit their seat, and the trump marker as large as in John''s
+      game (modelled on his)'
+- id: R-010
+  status: active
+  area: ui
+  text: On a phone held sideways the score boxes keep 'Team 1' / 'Team 2' on one line
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-010
+    text: On a phone held sideways the score boxes keep 'Team 1' / 'Team 2' on one line
+- id: R-011
+  status: active
+  area: ui
+  text: The hand-end pop-up uses John's round-end layout, with our text size
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-012
+    text: The hand-end pop-up uses John's round-end layout, with our text size
+- id: R-012
+  status: active
+  area: ui
+  text: Sounds are timed exactly to what they belong to (a tile landing, a shuffle, a trick collected),
+    through a designed timing system, not per-sound delays
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-013
+    text: Sounds are timed exactly to what they belong to (a tile landing, a shuffle, a trick collected),
+      through a designed timing system, not per-sound delays
+- id: R-013
+  status: active
+  area: ui
+  text: Menu, BONES and every pop-up like them close on a tap or click outside, through one shared object
+    model for such layers, not one-off handlers
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-014
+    text: Menu, BONES and every pop-up like them close on a tap or click outside, through one shared object
+      model for such layers, not one-off handlers
+- id: R-014
+  status: active
+  area: ui
+  text: Changing screen orientation always lays the table out fully for the new shape; fixed by correct
+    design, not patches
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-015
+    text: Changing screen orientation always lays the table out fully for the new shape; fixed by correct
+      design, not patches
+- id: R-015
+  status: active
+  area: ui
+  text: In landscape the right panel shows dominoes in the regular (upright) orientation unless that causes
+    layout problems
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-016
+    text: In landscape the right panel shows dominoes in the regular (upright) orientation unless that
+      causes layout problems
+- id: R-016
+  status: active
+  area: ui
+  text: The BONES drop-down is clearly visible against the table
+  history:
+  - date: 2026-11-29 12:04
+    change: added
+    feedback: F-017
+    text: The BONES drop-down is clearly visible against the table

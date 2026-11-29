@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (9)
+## Active (16)
 
 ### Architecture
 
@@ -35,5 +35,19 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 - **R-008** Keep the current new screens for now: finish and test the back end and multiplayer first, then redo the front end to match the brother's look (his live site as the spec), on top of GameClient
   > "let's keep our screens for now and we will return to them afterwards"
-- **R-009** The current screens work on desktop and phone until the redesign: BONES drawer draws above the tiles, tiles lie in the right orientation on desktop, name tags fit their seat (not stretched across the side or top/bottom), the trump marker is readable on desktop
-  > "here are some other problems: 1. bones renders under the dominos 2. on desktop the dominoes render in the wrong orientation 3. on desktop the name tags are too long for left/right players 4. on mobile..."
+- **R-009** The current screens work on desktop and phone until the redesign: BONES drawer above the tiles, tiles in the right orientation, name tags fit their seat, and the trump marker as large as in John's game (modelled on his) _(clarified 2026-11-29)_
+  > "Trump is still not large enough. Model after John's game"
+- **R-010** On a phone held sideways the score boxes keep 'Team 1' / 'Team 2' on one line
+  > "Yes mark it down as needing fixing"
+- **R-011** The hand-end pop-up uses John's round-end layout, with our text size
+  > "Use his round end pop up layout, but use our text size"
+- **R-012** Sounds are timed exactly to what they belong to (a tile landing, a shuffle, a trick collected), through a designed timing system, not per-sound delays
+  > "Sounds need to be timed exactly and we will need to devise a system for this"
+- **R-013** Menu, BONES and every pop-up like them close on a tap or click outside, through one shared object model for such layers, not one-off handlers
+  > "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
+- **R-014** Changing screen orientation always lays the table out fully for the new shape; fixed by correct design, not patches
+  > "Sometimes screen orientation change doesn't load the new properly (do not wackamole this, correct design only)"
+- **R-015** In landscape the right panel shows dominoes in the regular (upright) orientation unless that causes layout problems
+  > "Landscape view puts the dominoes horizontal in the right panel (intentional? Prefer the regular orientation unless it causes layout problems)"
+- **R-016** The BONES drop-down is clearly visible against the table
+  > "Bones drop down does not have good visibility"
