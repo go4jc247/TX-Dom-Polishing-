@@ -75,10 +75,10 @@ no reaction from him. Josh's R-015 covers our version: our tiles stand only when
 
 | # | When · source | John's feedback | Our app | Status |
 |---|---|---|---|---|
-| F1 | 2026-11-27 · v14.6.1, 05a3bb6 | *"PREVIEWS ALWAYS STAY IN VIEW (owner's standing rule)"*. Any picker or settings window with a preview keeps the preview fixed at the top (at the side when sideways), and only the controls scroll. | No picker or preview window yet. The rule applies once one is built. R-017. | Not covered yet |
-| F2 | 2026-11-27 · v14.6.1 | Domino textures: *"(e.g. wood) could look more natural later - fine for now."* | No textures yet. R-017. | Not covered yet |
-| F3 | 2026-11-27 · v14.6.3 56ba095, v14.6.4 c62fe70 | The faces use his own texture images (ivory, white, cream, wood, navy, black), plus new faces he supplied: Marble and Flowers. | Not used yet. Our face is the flat Original (`domino.ts:110-122`). R-017. | Not covered yet |
-| F4 | 2026-11-27 · v14.6.3 | Classic's ivory texture came out yellower than the old #f5ecdd. *"asked owner if that's OK"*. No answer is recorded. | Open question for R-017. | Not covered yet |
+| F1 | 2026-11-27 · v14.6.1, 05a3bb6 | *"PREVIEWS ALWAYS STAY IN VIEW (owner's standing rule)"*. Any picker or settings window with a preview keeps the preview fixed at the top (at the side when sideways), and only the controls scroll. | The domino picker's preview sits above the controls upright and beside them sideways; only the controls scroll (`screens/picker.css`). R-017. | Met |
+| F2 | 2026-11-27 · v14.6.1 | Domino textures: *"(e.g. wood) could look more natural later - fine for now."* | His textures are used as he has them (`ui/dominoes.ts`); making them look more natural is still open. R-017. | Partly |
+| F3 | 2026-11-27 · v14.6.3 56ba095, v14.6.4 c62fe70 | The faces use his own texture images (ivory, white, cream, wood, navy, black), plus new faces he supplied: Marble and Flowers. | All eight faces, with his texture files, in the picker's presets and Custom (`ui/dominoes.ts`, `screens/texture-files.ts`). Original stays flat. R-017. | Met |
+| F4 | 2026-11-27 · v14.6.3 | Classic's ivory texture came out yellower than the old #f5ecdd. *"asked owner if that's OK"*. No answer is recorded. | Classic uses his ivory texture untinted, and it is yellower than #f5ecdd; a side-by-side is with Josh to decide. R-017. | Partly |
 | F5 | 2026-11-28 · v14.7.1, 4295b5a | "Original" was wrong on his phone because it picked up old saved tweaks. “look back to what the original default was” (his domino-picker.js:13). He wants the true built-in default. | Our tiles are the built-in Original, drawn from measured values with no saved tweaks: face rgba(245,236,221,.96), white when trump, border #d7d7d7, pip colours and centre line (`domino.ts:1-25, 97-131`). | Met |
 | F6 | 2026-11-27 · v14.6.0, 8004b3c | Developer mode: “remove it ... all traces”. | Ours has no developer mode or layout sliders. | Met |
 

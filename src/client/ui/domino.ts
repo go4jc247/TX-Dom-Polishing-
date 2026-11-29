@@ -1,6 +1,12 @@
 // A domino drawn as SVG markup, in the old game's "Original" style (docs/OLD-LOOK.md): a 56 x 112 tile standing
 // upright, the high end on top, pips coloured by number. The stage turns and scales it; the shadow and the glows are
-// CSS on the element that holds it. The gradients every tile shares are in DOMINO_DEFS, put on the page once.
+// CSS on the element that holds it. The gradients, patterns and clip every tile shares are in dominoDefs(), put on the
+// page once.
+//
+// The look the player picks (R-017, dominoes.ts) never changes this markup: every colour a look sets is a CSS custom
+// property (LOOK_VARS) read where it is drawn, falling back to its Original value. So a new look shows on every tile at
+// once, wherever it is, by setting those properties on an element above the tiles; with none set, a tile is Original.
+// A look with a texture fills the face with one of the shared patterns, each tile showing its own part of it.
 
 import type { Pip, Tile } from "../../engine/tiles.ts";
 import { high, low } from "../../engine/tiles.ts";
@@ -13,6 +19,12 @@ const PIP_R = 0.127 * W;
 const OFFSET = 0.27 * W;
 const LINE_W = Math.max(2, 0.6 * PIP_R);
 const DIM = 0.35;
+/** A texture's side on the tile: three quarters of the image is the tile's height (John's drawFace). */
+const TEX_SIDE = H / 0.75;
+/** The square of texture each tile shows: wide enough to cover the tile turned to any angle. */
+const TEX_CROP = Math.hypot(W, H);
+/** How far the glow (Neon's) spreads round a pip. */
+const GLOW = 0.8 * PIP_R;
 
 const PIP_COLOURS: Readonly<Record<Pip, string>> = {
   0: "rgba(20,20,22,.95)",
@@ -23,6 +35,42 @@ const PIP_COLOURS: Readonly<Record<Pip, string>> = {
   5: "rgba(155,89,182,.98)",
   6: "rgba(167,110,52,.98)",
 };
+
+/** The numbers that have pips: a blank has none. */
+export const DOT_PIPS = [1, 2, 3, 4, 5, 6] as const;
+export type DotPip = (typeof DOT_PIPS)[number];
+
+/** The CSS custom property holding pip `n`'s colour. */
+export function pipVar(n: DotPip): string {
+  return `--dm-p${n}`;
+}
+
+/**
+ * Every property a look sets, at its Original value (the tiles as measured, docs/OLD-LOOK.md): the face, its edge, the
+ * trump face and edge, the back and its edge, the centre line, the bevel's strength, the texture and whether it shows,
+ * which way each tile turns it (flip: some turned over; spin: any angle), the pips' glow, and the pip colours.
+ */
+export const LOOK_VARS: Readonly<Record<string, string>> = {
+  "--dm-face": "rgba(245,236,221,.96)",
+  "--dm-edge": "#d7d7d7",
+  "--dm-hi": "#fff",
+  "--dm-hi-edge": "#e8e8e8",
+  "--dm-back": "rgb(232,222,205)",
+  "--dm-back-edge": "rgb(224,224,224)",
+  "--dm-line": "rgba(0,0,0,.9)",
+  "--dm-bevel": ".4",
+  "--dm-tex": "none",
+  "--dm-tex-on": "0",
+  "--dm-flip": "0",
+  "--dm-spin": "0",
+  "--dm-glow": "none",
+  ...Object.fromEntries(DOT_PIPS.map((n) => [pipVar(n), PIP_COLOURS[n]])),
+};
+
+/** A look property where it is drawn, falling back to its Original value. */
+function v(name: string): string {
+  return `var(${name},${LOOK_VARS[name] ?? ""})`;
+}
 
 /** Where each pip sits in its half, in steps of OFFSET from the half's centre. */
 const LAYOUTS: Readonly<Record<Pip, readonly (readonly [number, number])[]>> = {
@@ -60,63 +108,138 @@ const LAYOUTS: Readonly<Record<Pip, readonly (readonly [number, number])[]>> = {
   ],
 };
 
-/** The gradients the tiles use: one hidden SVG on the page holds them all. */
-export const DOMINO_DEFS = [
-  `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>`,
-  `<linearGradient id="dmShade" x1="0" y1="0" x2="0" y2="1">`,
-  `<stop offset="0" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".02"/>`,
-  `</linearGradient>`,
-  `<linearGradient id="dmBack" x1="0" y1="0" x2="0" y2="1">`,
-  `<stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>`,
-  `</linearGradient>`,
-  `<radialGradient id="dmPip" cx=".35" cy=".3" r=".75">`,
-  `<stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>`,
-  `<stop offset="1" stop-color="#000" stop-opacity=".3"/>`,
-  `</radialGradient>`,
-  `</defs></svg>`,
-].join("");
+/** The id of a texture's shared pattern; a look's --dm-tex points at it. */
+export function textureId(name: string): string {
+  return `dmTex-${name}`;
+}
+
+const FACE_BOX = `x=".7" y=".7" width="${W - 1.4}" height="${H - 1.4}" rx="${RADIUS}"`;
+
+/**
+ * What the tiles share, in one hidden SVG on the page: the gradients, the face's clip, the glow, and a pattern for each
+ * texture, by name, from its file's address.
+ */
+export function dominoDefs(textures: Readonly<Record<string, string>>): string {
+  const patterns = Object.entries(textures).map(
+    ([name, url]) =>
+      `<pattern id="${textureId(name)}" patternUnits="userSpaceOnUse" width="${TEX_SIDE}" height="${TEX_SIDE}">` +
+      `<image href="${url}" width="${TEX_SIDE}" height="${TEX_SIDE}" preserveAspectRatio="none"/></pattern>`,
+  );
+  return [
+    `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>`,
+    `<linearGradient id="dmShade" x1="0" y1="0" x2="0" y2="1">`,
+    `<stop offset="0" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".02"/>`,
+    `</linearGradient>`,
+    `<linearGradient id="dmBack" x1="0" y1="0" x2="0" y2="1">`,
+    `<stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>`,
+    `</linearGradient>`,
+    `<radialGradient id="dmPip" cx=".35" cy=".3" r=".75">`,
+    `<stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>`,
+    `<stop offset="1" stop-color="#000" stop-opacity=".3"/>`,
+    `</radialGradient>`,
+    `<linearGradient id="dmTexShade" x1="0" y1="0" x2="0" y2="1">`,
+    `<stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".08"/>`,
+    `</linearGradient>`,
+    `<clipPath id="dmClip"><rect ${FACE_BOX}/></clipPath>`,
+    `<filter id="dmGlow" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="${GLOW}"/>`,
+    `<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`,
+    ...patterns,
+    `</defs></svg>`,
+  ].join("");
+}
 
 function svg(body: string): string {
   return `<svg class="domino" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${body}</svg>`;
 }
 
-function pip(cx: number, cy: number, colour: string): string {
+/** A pip's shine over its colour. */
+function pipShine(cx: number, cy: number): string {
   return (
-    `<circle class="pip" cx="${cx}" cy="${cy}" r="${PIP_R}" fill="${colour}"/>` +
     `<circle cx="${cx}" cy="${cy}" r="${PIP_R}" fill="url(#dmPip)"/>` +
     `<circle cx="${cx - PIP_R * 0.35}" cy="${cy - PIP_R * 0.4}" r="${PIP_R * 0.22}" fill="#fff" fill-opacity=".55"/>`
   );
 }
 
-/** The pips of one end: the top half (0) or the bottom half (1). */
-function end(n: Pip, half: 0 | 1): string {
-  const cy = H / 4 + (half * H) / 2;
-  return LAYOUTS[n].map(([dx, dy]) => pip(W / 2 + dx * OFFSET, cy + dy * OFFSET, PIP_COLOURS[n])).join("");
+/** Where the pips of both ends sit: the top half holds the high end. */
+function spots(t: Tile): { readonly n: Pip; readonly x: number; readonly y: number }[] {
+  return [high(t), low(t)].flatMap((n, half) => {
+    const cy = H / 4 + (half * H) / 2;
+    return LAYOUTS[n].map(([dx, dy]) => ({ n, x: W / 2 + dx * OFFSET, y: cy + dy * OFFSET }));
+  });
+}
+
+/** The pips: their colours in one group, so a look's glow lights them all, then their shine. */
+function pips(t: Tile): string {
+  const at = spots(t);
+  const colours = at
+    .map(({ n, x, y }) => {
+      const fill = n === 0 ? "none" : v(pipVar(n));
+      return `<circle class="pip" cx="${x}" cy="${y}" r="${PIP_R}" style="fill:${fill}"/>`;
+    })
+    .join("");
+  return `<g style="filter:${v("--dm-glow")}">${colours}</g>` + at.map(({ x, y }) => pipShine(x, y)).join("");
 }
 
 function centreLine(): string {
   const x1 = W / 2 - OFFSET - PIP_R;
   const x2 = W / 2 + OFFSET + PIP_R;
   const at = (y: number, colour: string, width: number): string =>
-    `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${colour}" stroke-width="${width}" stroke-linecap="round"/>`;
+    `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke-width="${width}" stroke-linecap="round" ` +
+    `style="stroke:${colour}"/>`;
   return (
     at(H / 2 - LINE_W / 2 - 0.5, "rgba(255,255,255,.35)", 1) +
     at(H / 2 + LINE_W / 2 + 0.5, "rgba(0,0,0,.2)", 1) +
-    at(H / 2, "rgba(0,0,0,.9)", LINE_W)
+    at(H / 2, v("--dm-line"), LINE_W)
   );
 }
 
-/** A tile face up: white when it is trump, its pips and line faded when you can't play it. */
+/**
+ * Which part of a texture tile `t` shows, and how far it turns it for each pattern direction, from John's per-tile seed
+ * (drawFace), so a hand looks natural rather than stamped.
+ */
+export function textureCut(t: Tile): {
+  readonly x: number;
+  readonly y: number;
+  readonly flip: number;
+  readonly spin: number;
+} {
+  const seed = ((high(t) * 8 + low(t) + 1) * 2654435761) >>> 0;
+  const room = TEX_SIDE - TEX_CROP;
+  return {
+    x: ((seed % 1000) / 1000) * room,
+    y: (((seed >>> 10) % 1000) / 1000) * room,
+    flip: (seed >>> 20) & 1 ? 180 : 0,
+    spin: (seed >>> 12) % 360,
+  };
+}
+
+/** The face's texture, its soft top-to-bottom shading and the edge over it; hidden unless the look has a texture. */
+function texture(t: Tile, trump: boolean, edge: string): string {
+  const { x, y, flip, spin } = textureCut(t);
+  const turn = `rotate(calc(${flip}deg * ${v("--dm-flip")} + ${spin}deg * ${v("--dm-spin")}))`;
+  const centre = `translate(${-x - TEX_CROP / 2}px,${-y - TEX_CROP / 2}px)`;
+  const on = v("--dm-tex-on");
+  return (
+    `<g clip-path="url(#dmClip)" style="opacity:${on}">` +
+    `<rect x="${x}" y="${y}" width="${TEX_CROP}" height="${TEX_CROP}" ` +
+    `style="fill:${v("--dm-tex")};transform:translate(${W / 2}px,${H / 2}px) ${turn} ${centre}"/>` +
+    `<rect ${FACE_BOX} fill="url(#dmTexShade)"/>` +
+    (trump ? `<rect ${FACE_BOX} fill="#fff" fill-opacity=".16"/>` : "") +
+    `</g><rect ${FACE_BOX} fill="none" stroke-width="1.4" style="stroke:${edge};stroke-opacity:${on}"/>`
+  );
+}
+
+/** A tile face up: the trump face when it is trump, its pips and line faded when you can't play it. */
 export function face(t: Tile, options: { readonly trump: boolean; readonly dim: boolean }): string {
-  const fill = options.trump ? "#fff" : "rgba(245,236,221,.96)";
-  const border = options.trump ? "#e8e8e8" : "#d7d7d7";
-  const marks = end(high(t), 0) + end(low(t), 1) + centreLine();
+  const fill = v(options.trump ? "--dm-hi" : "--dm-face");
+  const edge = v(options.trump ? "--dm-hi-edge" : "--dm-edge");
+  const marks = pips(t) + centreLine();
   return svg(
-    `<rect x=".7" y=".7" width="${W - 1.4}" height="${H - 1.4}" rx="${RADIUS}" fill="${fill}" stroke="${border}" ` +
-      `stroke-width="1.4"/>` +
-      `<rect x=".7" y=".7" width="${W - 1.4}" height="${H - 1.4}" rx="${RADIUS}" fill="url(#dmShade)"/>` +
+    `<rect ${FACE_BOX} stroke-width="1.4" style="fill:${fill};stroke:${edge}"/>` +
+      `<rect ${FACE_BOX} fill="url(#dmShade)"/>` +
+      texture(t, options.trump, edge) +
       `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="${RADIUS - 1}" fill="none" ` +
-      `stroke="rgba(255,255,255,.75)" stroke-opacity=".4" stroke-width="2"/>` +
+      `stroke="rgba(255,255,255,.75)" stroke-width="2" style="stroke-opacity:${v("--dm-bevel")}"/>` +
       (options.dim ? `<g opacity="${DIM}">${marks}</g>` : marks),
   );
 }
@@ -124,15 +247,21 @@ export function face(t: Tile, options: { readonly trump: boolean; readonly dim: 
 /** A tile face down. */
 export function back(): string {
   return svg(
-    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" fill="rgb(232,222,205)" ` +
-      `stroke="rgb(224,224,224)" stroke-width="2"/>` +
+    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" stroke-width="2" ` +
+      `style="fill:${v("--dm-back")};stroke:${v("--dm-back-edge")}"/>` +
       `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" fill="url(#dmBack)"/>`,
   );
 }
 
-/** One end's pips on a white square: the trump marker and the LEAD box show a suit this way. */
+/** One end's pips on a white square: the trump marker and the LEAD box show a suit this way, in Original colours. */
 export function pipSquare(n: Pip): string {
-  const pips = LAYOUTS[n].map(([dx, dy]) => pip(W / 2 + dx * OFFSET, W / 2 + dy * OFFSET, PIP_COLOURS[n])).join("");
+  const pips = LAYOUTS[n]
+    .map(([dx, dy]) => {
+      const cx = W / 2 + dx * OFFSET;
+      const cy = W / 2 + dy * OFFSET;
+      return `<circle class="pip" cx="${cx}" cy="${cy}" r="${PIP_R}" fill="${PIP_COLOURS[n]}"/>${pipShine(cx, cy)}`;
+    })
+    .join("");
   return (
     `<svg class="pips" viewBox="0 0 ${W} ${W}" aria-hidden="true">` +
     `<rect x="1" y="1" width="${W - 2}" height="${W - 2}" rx="${RADIUS}" fill="#fff" stroke="#d7d7d7" stroke-width="2"/>` +

@@ -18,6 +18,7 @@ import { GameScreen } from "./screens/game-screen.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
+import { DominoPicker, paintLook } from "./screens/picker-view.ts";
 import { FILES } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
 import { StatusTint } from "./screens/status-tint.ts";
@@ -26,6 +27,8 @@ import { GameClient } from "./state/client.ts";
 import { storedSeat } from "./state/memory.ts";
 import type { Change, ClientState } from "./state/state.ts";
 import { initialState } from "./state/state.ts";
+import type { Look } from "./ui/dominoes.ts";
+import { LOOK_KEY, lookFrom, lookText } from "./ui/dominoes.ts";
 import { plan } from "./ui/plan.ts";
 import { Playback } from "./ui/playback.ts";
 import type { Mode } from "./ui/route.ts";
@@ -61,15 +64,20 @@ export class App {
   readonly #home: HomeScreen;
   readonly #lobby: LobbyScreen;
   readonly #banners: Banners;
+  readonly #picker: DominoPicker;
   readonly #tint = new StatusTint(document);
   #mode: Mode = "home";
   #solo: Play | null = null;
   #online: Play | null = null;
   #speed: Speed;
+  /** The dominoes' look on this device (R-017): never sent to the server. */
+  #look: Look;
 
   constructor(root: HTMLElement, storage: KeyValue, site: Site) {
     this.#storage = storage;
     this.#speed = speedFrom(readKey(storage, SPEED_KEY));
+    this.#look = lookFrom(readKey(storage, LOOK_KEY));
+    paintLook(document.documentElement, this.#look);
     this.#sounds = new Sounds(storage, FILES, pageOutput(window));
     const layers = new Layers(document);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers);
@@ -101,6 +109,18 @@ export class App {
       dismiss: () => this.#front()?.client.dismiss(),
       takeBack: () => this.#front()?.client.takeBack(),
     });
+    const app = this;
+    this.#picker = new DominoPicker(
+      root,
+      {
+        get look() {
+          return app.#look;
+        },
+        choose: (look) => this.#setLook(look),
+      },
+      this.#sounds,
+      layers,
+    );
     document.addEventListener("visibilitychange", () => this.#woke());
   }
 
@@ -127,7 +147,7 @@ export class App {
         return app.#speed;
       },
       setSpeed: (speed) => this.#setSpeed(speed),
-      openPicker: null,
+      openPicker: () => this.#picker.open(),
     };
   }
 
@@ -213,6 +233,13 @@ export class App {
     for (const play of [this.#solo, this.#online]) if (play !== null) play.playback.pace = paceOf(speed);
   }
 
+  /** A new look shows on every tile at once, wherever it is (ui/domino.ts), and is kept for next time. */
+  #setLook(look: Look): void {
+    this.#look = look;
+    writeKey(this.#storage, LOOK_KEY, lookText(look));
+    paintLook(document.documentElement, look);
+  }
+
   #enter(ask: (client: GameClient) => boolean): void {
     this.#online ??= this.#play(new SocketTransport(socketUrl()), ONLINE_SEAT, "online");
     ask(this.#online.client);
@@ -259,6 +286,7 @@ export class App {
     else this.#home.hide();
     this.#showLobby(screen === "lobby" ? state : null);
     this.#game.visible = screen === "game";
+    if (screen !== "game") this.#picker.close();
     this.#banners.draw(state ?? initialState(null), this.#mode === "online");
   }
 
