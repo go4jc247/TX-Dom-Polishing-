@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (21)
+## Active (22)
 
 ### Architecture
 
@@ -59,11 +59,13 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
 - **R-014** Changing screen orientation always lays the table out fully for the new shape; fixed by correct design, not patches
   > "Sometimes screen orientation change doesn't load the new properly (do not wackamole this, correct design only)"
-- **R-015** In landscape the right panel shows dominoes in the regular (upright) orientation unless that causes layout problems
-  > "Landscape view puts the dominoes horizontal in the right panel (intentional? Prefer the regular orientation unless it causes layout problems)"
+- **R-015** In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying sideways, as before R-015's change); the upright arrangement is worse _(changed 2026-11-29)_
+  > "This is not what I meant about the fomioes organization. The other way is better Thant this."
 - **R-016** The BONES drop-down is clearly visible against the table
   > "Bones drop down does not have good visibility"
 - **R-017** The domino picker is implemented right after the current fixes, using the themes from John's repo (his presets, faces/textures, pip colours, pattern direction), with his fixed-preview rule _(clarified 2026-11-29)_
   > "yeah, you can implement the domino picker right after: Use the themes from his repo."
 - **R-019** An in-game Game Settings sheet holds what a player may change during play, chosen by our judgment (we design games; John's list is not the guide)
   > "We make games John doesn't. Use your judgment for the game settings what belongs there and what doesn't"
+- **R-022** In landscape the BONES drawer is much larger than the small box over the trick history
+  > "Then bones should be much larger than this in horizontal view"

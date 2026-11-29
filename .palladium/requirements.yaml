@@ -93,6 +93,12 @@ feedback:
   said: There are layout problems. First two show clear violation of the save margin at the bottom. After
     changing layout to horizontal and back I get the issue in the third (cutting off at the top and bones
     button gone
+- id: F-026
+  date: 2026-11-29 15:56
+  said: This is not what I meant about the fomioes organization. The other way is better Thant this.
+- id: F-027
+  date: 2026-11-29 15:56
+  said: Then bones should be much larger than this in horizontal view
 requirements:
 - id: R-001
   status: active
@@ -264,14 +270,19 @@ requirements:
 - id: R-015
   status: active
   area: ui
-  text: In landscape the right panel shows dominoes in the regular (upright) orientation unless that causes
-    layout problems
+  text: In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying
+    sideways, as before R-015's change); the upright arrangement is worse
   history:
   - date: 2026-11-29 12:04
     change: added
     feedback: F-016
     text: In landscape the right panel shows dominoes in the regular (upright) orientation unless that
       causes layout problems
+  - date: 2026-11-29 15:56
+    change: changed
+    feedback: F-026
+    text: In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying
+      sideways, as before R-015's change); the upright arrangement is worse
 - id: R-016
   status: active
   area: ui
@@ -345,3 +356,12 @@ requirements:
     text: On the installed iPhone app the table and the home screen stay inside the safe margins (nothing
       cut off at the bottom), and stay right after turning the phone sideways and back (nothing cut off
       at the top, BONES still there)
+- id: R-022
+  status: active
+  area: ui
+  text: In landscape the BONES drawer is much larger than the small box over the trick history
+  history:
+  - date: 2026-11-29 15:56
+    change: added
+    feedback: F-027
+    text: In landscape the BONES drawer is much larger than the small box over the trick history
