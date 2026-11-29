@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.13.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.13.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -477,6 +477,10 @@ function _lazyLoad(src, cb) {
    slices pointing down (~4 to ~8 o'clock) fade out (downFade). A canvas.livingBurst is the first child of
    #startScreenBackdrop and #gameSelectScreen; #lightBurst / #gsBurst now only give the centre (their rect) and
    on/off (their opacity) - CSS removes their old conic background and rotation. ~30 fps, only while visible.
+   v14.13.1: widow Confirm no longer rebuilds the hand (it reshuffled into the same order). _wtSettleHand turns the
+   widow sprite already in the hand into a normal hand domino (tile, click handlers) and keeps every sprite where it
+   is; _wtFinish saves the poses around afterWidowSwap (its refreshLayout) and re-applies the trump highlights.
+   _wtRebuildHand is now unused. Tested: positions/highlights identical before/after, then a tile plays.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.

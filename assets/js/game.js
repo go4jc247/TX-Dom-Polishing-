@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.13.0'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.13.1'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -5775,9 +5775,9 @@ function _wtConfirm(){
   _cleanupWidowSwap();
   var popup = document.getElementById('widowSwapPopup'); if(popup) popup.style.display = 'none';
 
-  if(!up){                                   // keep the hand
+  if(!up){                                   // keep the hand - nothing in the hand moves
     session.skipWidow();
-    _wtRebuildHand(seat, null);
+    _wtSettleHand(seat, null, -1);
     _wtFinish(keepTrump);
     return;
   }
@@ -5786,7 +5786,7 @@ function _wtConfirm(){
     var t = gameHand[i];
     if((t[0] === up.tile[0] && t[1] === up.tile[1]) || (t[0] === up.tile[1] && t[1] === up.tile[0])){ handIdx = i; break; }
   }
-  if(handIdx < 0){ session.skipWidow(); _wtRebuildHand(seat, null); _wtFinish(keepTrump); return; }
+  if(handIdx < 0){ session.skipWidow(); _wtSettleHand(seat, null, -1); _wtFinish(keepTrump); return; }
   session.swapWidow(handIdx);
   // the domino on the widow spot becomes the widow (the discard); the old widow sprite gets rebuilt in the hand
   widowSprite = up.sprite;
@@ -5795,22 +5795,51 @@ function _wtConfirm(){
   if(widowSprite.redrawCanvases) widowSprite.redrawCanvases();
   widowSprite.setPose(Object.assign({}, getWidowPose(), { ry: 180 }));
   var l2 = document.getElementById('moonWidowLabel'); if(l2) l2.textContent = 'Discard';
-  _wtRebuildHand(seat, oldWidow);
+  _wtSettleHand(seat, oldWidow, handIdx);
   _wtFinish(keepTrump);
+}
+
+// v14.13.1: keep the hand exactly where it is after Confirm (owner: no reshuffle, keep the highlights).
+// The widow sprite already sitting in the hand simply becomes an ordinary hand domino.
+function _wtSettleHand(seat, inHand, handIdx){
+  var list = sprites[seat] || [];
+  for(var i = 0; i < list.length; i++){
+    var d = list[i]; if(!d || !d.sprite) continue;
+    d.sprite.classList.remove('wtNew');
+    d.sprite.style.zIndex = '1100';
+    d.sprite.classList.add('clickable');
+    if(inHand && d.sprite === inHand){
+      d.isWidow = false;
+      d.tile = session.game.hands[seat][handIdx];
+      d.sprite._tile = d.tile;
+      d.sprite.dataset.tile = JSON.stringify(d.tile);
+      if(d.sprite.id === 'widowSpriteEl') d.sprite.removeAttribute('id');
+      if(!d.sprite._handClick){
+        d.sprite._handClick = true;
+        (function(sp){
+          sp.addEventListener('click', function(){ handlePlayer1Click(sp); });
+          sp.addEventListener('touchstart', function(e){ e.preventDefault(); e.stopPropagation(); handlePlayer1Click(sp); }, { passive: false });
+        })(d.sprite);
+      }
+    }
+    d.originalSlot = i;
+  }
+  if(widowSprite){ widowSprite.classList.remove('wtNew', 'clickable'); widowSprite.style.zIndex = ''; }
 }
 
 // fresh hand sprites from the real hand (as the old swap did), keeping the trump sort the player chose
 // v14.12.2: after the widow choice, carry the previewed trump into trump selection and keep the hand sorted by it
 function _wtFinish(keepTrump){
-  if(keepTrump !== null && keepTrump !== undefined){
+  var has = (keepTrump !== null && keepTrump !== undefined);
+  if(has){
     biddingPreviewedTrump = keepTrump;            // the Pick Trump window pre-selects it
     previewedTrump = keepTrump;
-    previewSortHandByTrump(keepTrump);
   }
+  // v14.13.1: remember where every domino sits, so the layout refresh can't move them
+  var seat = getLocalSeat(), list = sprites[seat] || [], poses = list.map(function(d){ return d && d.sprite ? d.sprite.getPose() : null; });
   afterWidowSwap();
-  if(keepTrump !== null && keepTrump !== undefined){
-    setTimeout(function(){ previewSortHandByTrump(keepTrump); }, 60);   // after the layout refresh
-  }
+  list.forEach(function(d, i){ if(d && d.sprite && poses[i]) d.sprite.setPose(poses[i]); });
+  if(has && typeof highlightTrumpDominoes === 'function') highlightTrumpDominoes(keepTrump);
 }
 
 function _wtRebuildHand(seat, extraToRemove){
