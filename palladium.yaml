@@ -3,6 +3,7 @@ prefix: TX_DOM
 frameworks:
 - coding
 - requirements
+- testing
 # opt_out:          {system-or-rule: reason}
 # file_exceptions:  {RULE-ID: {files: [glob], reason: why}}
 # exclude:          [glob]   files Palladium never checks (generated, data, vendored)

@@ -1,0 +1,26 @@
+{
+  "name": "tx-dom",
+  "private": true,
+  "type": "module",
+  "description": "Texas 42 dominoes: rules engine, game server and phone client",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/unit/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p .",
+    "build": "node tools/build.ts",
+    "start": "node src/server/main.ts",
+    "e2e": "node --test \"test/e2e/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.63.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}
