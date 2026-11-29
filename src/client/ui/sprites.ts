@@ -1,0 +1,115 @@
+// Every tile on the table, as a sprite with a key that stays the same while the tile moves: your tiles and every tile
+// shown face up are keyed by the tile itself, so a tile played from your hand slides to its spot and then to the trick
+// history as one sprite. Tiles not yet seen are keyed by seat and position ("h2-4"); when one of them turns into a seen
+// tile (played, or shown at a hand's end), `from` names the seat it came out of, so the stage can turn one of that
+// seat's hidden tiles it loses into the seen one instead of making a new one appear.
+
+import type { Seat } from "../../engine/seats.ts";
+import { SEATS, seatAt, teamOf } from "../../engine/seats.ts";
+import type { Tile } from "../../engine/tiles.ts";
+import { byHighFirst } from "../../engine/tiles.ts";
+import type { Geometry, Place, Point, Row } from "./layout.ts";
+import { historyCell, tileInRow } from "./layout.ts";
+import type { Table } from "./table.ts";
+
+export interface Sprite extends Point {
+  readonly key: string;
+  /** Turn in degrees (0 upright, 90 lying flat). */
+  readonly rot: number;
+  readonly scale: number;
+  /** The tile shown face up, or null for its back. */
+  readonly face: Tile | null;
+  /** A tile in your hand you can't play now. */
+  readonly dim: boolean;
+  /** A hand laid down. */
+  readonly glow: boolean;
+  /** The seat a face-up tile came from: whose hand it was in. */
+  readonly from: Seat | null;
+}
+
+const FLAT = 90;
+
+/** Where a seat sits on your screen. */
+export function placeOf(seat: Seat, me: Seat): Place {
+  return seatAt(seat - me);
+}
+
+/** All the tiles on the table, the trick history first and the trick being played last, so it lies on top. */
+export function sprites(table: Table, geo: Geometry): Sprite[] {
+  return [
+    ...history(table, geo),
+    ...SEATS.flatMap((seat) => (seat === table.seat ? yourHand(table, geo) : theirHand(table, geo, seat))),
+    ...table.trick.map(({ seat, tile }) => faceUp(tile, geo.spots[placeOf(seat, table.seat)], FLAT, geo.played, seat)),
+  ];
+}
+
+function faceUp(tile: Tile, p: Point, rot: number, scale: number, from: Seat): Sprite {
+  return { key: tile, x: p.x, y: p.y, rot, scale, face: tile, dim: false, glow: false, from };
+}
+
+function faceDown(seat: Seat, row: Row, n: number): Sprite[] {
+  return Array.from({ length: n }, (_, i) => ({
+    key: `h${seat}-${i}`,
+    ...tileInRow(row, i, n),
+    rot: row.rot,
+    scale: row.scale,
+    face: null,
+    dim: false,
+    glow: false,
+    from: null,
+  }));
+}
+
+/** The seat that laid its hand down, while that is shown. */
+function laidDown(table: Table, seat: Seat): boolean {
+  if (table.result !== null) return table.result.laidDown && table.result.bidder === seat;
+  return table.shown[seat] !== null;
+}
+
+/**
+ * Your hand, each tile in the place it was dealt to (the deal is sorted, and your hand plus the tiles you have played
+ * this hand is the deal), so a tile never moves when another is played.
+ */
+function yourHand(table: Table, geo: Geometry): Sprite[] {
+  const row = geo.rows[0];
+  const me = table.seat;
+  if (table.hand.length === 0) return faceDown(me, row, table.handCounts[me]);
+  const played = [...table.tricks.flatMap((t) => t.plays), ...table.trick].filter((p) => p.seat === me);
+  const dealt = [...table.hand, ...played.map((p) => p.tile)].sort(byHighFirst);
+  const playable = new Set(table.legal.flatMap((a) => (a.type === "play" ? [a.tile] : [])));
+  const glow = laidDown(table, me);
+  return dealt.flatMap((tile, i) =>
+    table.hand.includes(tile)
+      ? [
+          {
+            ...faceUp(tile, tileInRow(row, i, dealt.length), row.rot, row.scale, me),
+            dim: playable.size > 0 && !playable.has(tile),
+            glow,
+          },
+        ]
+      : [],
+  );
+}
+
+/** Another seat's tiles: face down, or face up once shown. */
+function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
+  const row = geo.rows[placeOf(seat, table.seat)];
+  const shown = table.shown[seat];
+  if (shown === null) return faceDown(seat, row, table.handCounts[seat]);
+  const glow = laidDown(table, seat);
+  return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row.rot, row.scale, seat), glow }));
+}
+
+/** The tricks taken, each in the next slot of the team that took it, one cell per seat. */
+function history(table: Table, geo: Geometry): Sprite[] {
+  const taken = [0, 0];
+  return table.tricks.flatMap((trick) => {
+    const team = teamOf(trick.winner);
+    const k = taken[team] ?? 0;
+    taken[team] = k + 1;
+    return trick.plays.map(({ seat, tile }) => {
+      const cell = historyCell(geo.history, team, k, placeOf(seat, table.seat));
+      return faceUp(tile, cell, FLAT, geo.history.scale, seat);
+    });
+  });
+}

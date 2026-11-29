@@ -1,0 +1,153 @@
+// The sprites through real games: all 28 tiles are always on the table under keys that never repeat, your tiles keep
+// the places they were dealt to, a played tile keeps its key from your hand, the tiles you can't play are dimmed, each
+// seat sits where turn order puts it, the history holds the tricks, and only a laid-down hand glows.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Seat } from "../../../src/engine/seats.ts";
+import { nextSeat, partnerOf, SEATS } from "../../../src/engine/seats.ts";
+import { view } from "../../../src/engine/t42/view.ts";
+import { layout } from "../../../src/client/ui/layout.ts";
+import type { Sprite } from "../../../src/client/ui/sprites.ts";
+import { sprites } from "../../../src/client/ui/sprites.ts";
+import type { Table } from "../../../src/client/ui/table.ts";
+import { fromView, step } from "../../../src/client/ui/table.ts";
+import { assertNoOverlaps, footprint, inside } from "./boxes.ts";
+import type { Move } from "./games.ts";
+import { GAMES, randomGame } from "./games.ts";
+
+const G = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
+
+function each(check: (before: Table, after: Table, label: string) => void): void {
+  for (let n = 1; n <= GAMES; n += 1) {
+    for (const move of randomGame(n)) {
+      for (const seat of SEATS) {
+        const label = `game ${n}, seat ${seat}, ${move.after.phase}`;
+        check(fromView(view(move.before, seat)), fromView(view(move.after, seat)), label);
+      }
+    }
+  }
+}
+
+function byKey(list: readonly Sprite[]): Map<string, Sprite> {
+  return new Map(list.map((s) => [s.key, s]));
+}
+
+test("all 28 tiles are on the table, each under its own key", () => {
+  each((_, table, label) => {
+    const keys = sprites(table, G).map((s) => s.key);
+    assert.equal(keys.length, 28, label);
+    assert.equal(new Set(keys).size, 28, label);
+  });
+});
+
+test("your tiles stay where they were dealt while the hand is played", () => {
+  each((before, after, label) => {
+    if (before.handNo !== after.handNo || before.hand.length === 0) return;
+    const was = byKey(sprites(before, G));
+    for (const s of sprites(after, G)) {
+      const old = was.get(s.key);
+      if (old === undefined || s.face === null || !after.hand.includes(s.face)) continue;
+      assert.deepEqual([s.x, s.y], [old.x, old.y], `${label}: ${s.key} moved`);
+    }
+  });
+});
+
+test("a played tile keeps its key, and says which seat it came from", () => {
+  each((before, after, label) => {
+    const was = byKey(sprites(before, G));
+    const now = byKey(sprites(after, G));
+    for (const { seat, tile } of after.trick) {
+      const sprite = now.get(tile);
+      assert.equal(sprite?.face, tile, label);
+      assert.equal(sprite?.from, seat, label);
+      if (seat === after.seat && before.hand.includes(tile))
+        assert.ok(was.has(tile), `${label}: ${tile} was not keyed`);
+    }
+  });
+});
+
+test("only your tiles you can't play now are dimmed, and only when you have a play", () => {
+  each((_, table, label) => {
+    const playable = new Set(table.legal.flatMap((a) => (a.type === "play" ? [a.tile] : [])));
+    for (const s of sprites(table, G)) {
+      const yours = s.face !== null && table.hand.includes(s.face);
+      assert.equal(s.dim, yours && playable.size > 0 && !playable.has(s.face), `${label}: ${s.key}`);
+    }
+  });
+});
+
+test("tiles not yet seen are face down, and other seats' tiles are only face up once shown or played", () => {
+  each((_, table, label) => {
+    const seen = new Set([
+      ...table.hand,
+      ...table.trick.map((p) => p.tile),
+      ...table.tricks.flatMap((t) => t.plays.map((p) => p.tile)),
+      ...table.shown.flatMap((s) => s ?? []),
+    ]);
+    for (const s of sprites(table, G)) {
+      if (s.face === null) assert.match(s.key, /^h[0-3]-\d$/, label);
+      else assert.ok(seen.has(s.face), `${label}: ${s.face} is face up`);
+    }
+  });
+});
+
+/** Which side of the LEAD box a seat's tiles are on, from turn order alone: you below, the next seat left. */
+function sideOf(seat: Seat, me: Seat): "below" | "left" | "above" | "right" {
+  if (seat === me) return "below";
+  if (seat === nextSeat(me)) return "left";
+  return seat === partnerOf(me) ? "above" : "right";
+}
+
+test("play goes round clockwise on screen: the next seat on your left, your partner across, the last on your right", () => {
+  each((_, table, label) => {
+    const { lead } = G;
+    const taken = new Set<string>(table.tricks.flatMap((t) => t.plays.map((p) => p.tile)));
+    for (const s of sprites(table, G)) {
+      if (taken.has(s.key)) continue;
+      const seat = s.from ?? Number(s.key.slice(1, 2));
+      const side = sideOf(seat as Seat, table.seat);
+      const ok = {
+        below: s.y > lead.y + lead.h,
+        left: s.x < lead.x,
+        above: s.y < lead.y,
+        right: s.x > lead.x + lead.w,
+      }[side];
+      assert.ok(ok, `${label}: ${s.key} of seat ${seat} is not ${side} the lead`);
+    }
+  });
+});
+
+test("the trick history holds the tricks taken, each tile in the box and none on another", () => {
+  each((_, table, label) => {
+    const taken = new Set<string>(table.tricks.flatMap((t) => t.plays.map((p) => p.tile)));
+    const boxes = sprites(table, G)
+      .filter((s) => taken.has(s.key))
+      .map(footprint);
+    assert.equal(boxes.length, taken.size, label);
+    for (const b of boxes) assert.ok(inside(b, G.history.box), `${label}: a tile is out of the history`);
+    assertNoOverlaps(boxes, label);
+  });
+});
+
+/** One seat through one move's events: after each, the glowing tiles are exactly the hand laid down, if any. */
+function assertGlow(move: Move, seat: Seat, label: string): void {
+  let table = fromView(view(move.before, seat));
+  let laid: { readonly seat: Seat; readonly hand: readonly string[] } | null = null;
+  for (const event of move.events) {
+    table = step(table, event);
+    if (event.type === "laidDown") laid = event;
+    const glowing = sprites(table, G).filter((s) => s.glow);
+    const where = `${label}, after ${event.type}`;
+    assert.deepEqual(glowing.map((s) => s.key).sort(), [...(laid?.hand ?? [])].sort(), where);
+    for (const s of glowing) assert.equal(s.from, laid?.seat, where);
+  }
+}
+
+test("a hand laid down glows while it is shown, through its hand end; nothing else ever glows", () => {
+  for (let n = 1; n <= GAMES; n += 1) {
+    for (const move of randomGame(n)) {
+      for (const seat of SEATS) assertGlow(move, seat, `game ${n}, seat ${seat}`);
+    }
+  }
+});
