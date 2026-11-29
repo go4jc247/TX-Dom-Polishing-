@@ -96,7 +96,7 @@ function mpStartRematch(acceptedSeats) {
   SFX.resumeBgmAfterResult();
 
   // Reset marks for new game
-  session.team_marks = [0, 0];
+  session.reset_marks();
   clearSavedGame();
 
   // Mark declined seats as AI
@@ -206,7 +206,7 @@ function mpHandleRematchStart(move) {
   }
   hideGameEndSummary();
   SFX.resumeBgmAfterResult();
-  session.team_marks = [0, 0];
+  session.reset_marks();
   clearSavedGame();
   setStatus('New game starting...');
   // The deal message will follow from the host

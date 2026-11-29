@@ -74,7 +74,10 @@ self.addEventListener('activate', e => {
   );
 });
 
-const NETWORK_TIMEOUT_MS = 3000; // on a weak signal, answer from the cache after this long
+const NETWORK_TIMEOUT_MS = 3000; // on a weak signal, answer images/audio from the cache after this long
+// The page and its code always come from one place: the network, or the cache only when the network fails.
+// A timeout here could mix a new index.html with old scripts after a deploy.
+const isCode = req => req.mode === 'navigate' || /\.(html|js|css|json|webmanifest)$/.test(new URL(req.url).pathname);
 
 // Our cached copy; a page load with no cached copy of its own gets the cached index.html
 function fromCache(req) {
@@ -82,12 +85,12 @@ function fromCache(req) {
 }
 
 // The network's answer, or the cached copy if the network fails or is slower than
-// NETWORK_TIMEOUT_MS (then it keeps waiting for the network only if nothing is cached)
+// NETWORK_TIMEOUT_MS for images/audio (then it keeps waiting for the network only if nothing is cached)
 function networkOrCache(req, net) {
   return new Promise((resolve, reject) => {
     let answered = false;
     const answer = r => { if (r && !answered) { answered = true; resolve(r); } return answered; };
-    const timer = setTimeout(() => fromCache(req).then(answer), NETWORK_TIMEOUT_MS);
+    const timer = isCode(req) ? null : setTimeout(() => fromCache(req).then(answer), NETWORK_TIMEOUT_MS);
     net.then(r => { clearTimeout(timer); answer(r); })
       .catch(err => { clearTimeout(timer); fromCache(req).then(m => answer(m) || reject(err)); });
   });
