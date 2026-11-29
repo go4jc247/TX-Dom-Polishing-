@@ -13,6 +13,7 @@
   let mcSelectedOrder = [];   // indices into P1's hand, in user-selected order
   let mcPlayerHand = [];      // copy of P1's hand tiles at time modal opened
   let mcRunning = false;
+  const MC_HAND_POINTS = { MOON: 7, T42: 42, TN51: 51 }; // points in a whole hand (Moon: 7 tricks, 1 point each)
 
   // --- Open Monte Carlo modal ---
   document.getElementById('menuMonteCarlo').addEventListener('click', () => {
@@ -277,7 +278,7 @@
     hands[0] = playerHand.map(t => [t[0], t[1]]);
     let pi = 0;
     for (let s = 1; s < _simPC; s++) {
-      if (contract === "NELLO" && (s === 2 || s === 4)) {
+      if (!activePlayers.includes(s)) { // sitting out (Nel-O partners, TN51 sit-out opponent)
         hands[s] = [];
       } else {
         hands[s] = pool.slice(pi, pi + _simHS);
@@ -373,7 +374,7 @@
           const bidderTeamIndex = isMoon ? bidWinnerSeat : (bidWinnerSeat % 2 === 0 ? 0 : 1);
           const bidderPoints = sim.team_points[bidderTeamIndex];
           const totalAwarded = sim.team_points.reduce((a,b) => a+b, 0);
-          const maxPts = isMoon ? 21 : 51;
+          const maxPts = MC_HAND_POINTS[GAME_MODE];
           const pointsRemaining = maxPts - totalAwarded;
           if (contract !== "NELLO" && bidderPoints + pointsRemaining < bid) break;
           if (contract !== "NELLO" && bidderPoints >= bid) break;
@@ -430,9 +431,8 @@
       if (bidWinnerSeat !== 0 && !isMoon) {
         const oppBidderTeam = bidderTeamIndex;
         const cumulOppBidder = existScores[oppBidderTeam] + simPts[oppBidderTeam];
-        const maxPts = 51;
         const totalSoFar = existScores.reduce((a,b) => a+b, 0) + simPts.reduce((a,b) => a+b, 0);
-        const remaining = maxPts - totalSoFar;
+        const remaining = MC_HAND_POINTS[GAME_MODE] - totalSoFar;
         if (cumulOppBidder + remaining < bid) results.setOppBidCount++;
       }
     }
@@ -459,7 +459,7 @@
         results.failedCount++;
         if (contract !== "NELLO") {
           const totalAwarded = sim.team_points.reduce((a,b) => a+b, 0);
-          const maxPts = isMoon ? 21 : 51;
+          const maxPts = MC_HAND_POINTS[GAME_MODE];
           if (bidderPoints + (maxPts - totalAwarded) < bid) results.setCount++;
         }
       }
@@ -599,7 +599,7 @@
         html += mcResultRow('Bid made', r.totalBidMade, r.total, '#4ade80');
         html += mcResultRow('Set (early loss)', r.setCount, r.total, '#f87171');
         html += '<div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.7);margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);">';
-        html += '<span>Avg when made: ' + Math.min(51, parseFloat(avg(r.scoreWhenMade, r.madeCount))).toFixed(1) + '</span>';
+        html += '<span>Avg when made: ' + Math.min(MC_HAND_POINTS[GAME_MODE], parseFloat(avg(r.scoreWhenMade, r.madeCount))).toFixed(1) + '</span>';
         html += '<span>Avg when failed: ' + avg(r.scoreWhenFailed, r.failedCount) + '</span>';
         html += '</div>';
         html += '</div>';
