@@ -4,3 +4,4 @@ data/
 test-results/
 *.log
 .env
+.claude/worktrees/

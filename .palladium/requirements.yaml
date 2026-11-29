@@ -78,6 +78,13 @@ feedback:
 - id: F-022
   date: 2026-11-29 13:03
   said: 'yeah, you can implement the domino picker right after: Use the themes from his repo.'
+- id: F-023
+  date: 2026-11-29 13:29
+  said: Document this design approach and when we are done at a later point, we can send it to Pallas.
+    One correction though we will be handing over the project to John.  We're not going to be running
+    full palladium on this. He will manage the repo going forward. As to where it's being hosted that
+    is not relevant right now so the handoff needs to be like a palladium light and also include project
+    specific guidelines
 requirements:
 - id: R-001
   status: active
@@ -294,3 +301,18 @@ requirements:
     feedback: F-021
     text: An in-game Game Settings sheet holds what a player may change during play, chosen by our judgment
       (we design games; John's list is not the guide)
+- id: R-020
+  status: active
+  area: process
+  text: 'The project is handed over to John, who manages the repo afterwards: no full Palladium and no
+    reviews from our side; the handoff is a ''Palladium Lite'' (checks that run without Palladium or Claude
+    usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the design is
+    documented now and sent to Pallas when we are done'
+  history:
+  - date: 2026-11-29 13:29
+    change: added
+    feedback: F-023
+    text: 'The project is handed over to John, who manages the repo afterwards: no full Palladium and
+      no reviews from our side; the handoff is a ''Palladium Lite'' (checks that run without Palladium
+      or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the
+      design is documented now and sent to Pallas when we are done'

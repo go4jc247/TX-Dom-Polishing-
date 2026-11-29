@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (19)
+## Active (20)
 
 ### Architecture
 
@@ -35,6 +35,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 - **R-005** Any change needed to fix the game is allowed, including removing or restructuring code, without per-item approval.
   > "we are fixing the game, you are free to make any changes needed."
+- **R-020** The project is handed over to John, who manages the repo afterwards: no full Palladium and no reviews from our side; the handoff is a 'Palladium Lite' (checks that run without Palladium or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the design is documented now and sent to Pallas when we are done
+  > "Document this design approach and when we are done at a later point, we can send it to Pallas. One correction though we will be handing over the project to John. We're not going to be running full pal..."
 
 ### Ui
 
