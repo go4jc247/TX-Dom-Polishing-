@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.11.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.12.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -449,6 +449,19 @@ function _lazyLoad(src, cb) {
    (_wtGestures: touchstart/touchend/mousedown/mouseup/click) only while window._widowTry is set - they block the
    sprites' own tap-on-touchstart handlers and decide tap (<12px) vs swipe up (dy < -28). Same in both
    orientations. Tested with /tmp/wt2.py (tap, swipe, re-swipe, undo, confirm) upright + sideways: correct.
+   v14.12.0 (owner's play-test notes, Moon):
+   - Widow card moved to the open middle of the table (was on top of the hand - "claustrophobic"); Confirm button
+     just says "Confirm"; gold WIDOW tag (#wtMarks) over the widow while it sits in your hand.
+   - Moon score boxes (.mBox): name left (big), score top right (biggest, player colour), bottom line by
+     _moonBoxInfo(): while bidding "Bid 5"/"Pass"/"Bidding..." (yellow, box outlined)/"Waiting"; after bidding the
+     winner's bid + "Tricks n", losing bids grey + crossed out. Refreshed after every bid (bid advance,
+     initBiddingRound, finalizeBidding). body.moonMode class set in initGameMode/applyMoonSettings.
+   - Trick history GROUPED BY WINNER AND CENTRED ON THAT PLAYER'S SCORE BOX (_moonGroupStarts: clusters pushed
+     apart just enough, each as close to its own centre as possible, kept inside the box). Groups snap (no
+     animation) and make room while the new trick flies. Colour strips follow the groups.
+   - Sideways Moon panel (_moonSidePanel): score boxes stacked down the left of the panel (a third of the height
+     each, CSS vars --moonBoxW/--moonBoxTop/--moonBoxH), history beside them: 3 dominoes across (P1,P2,P3),
+     tricks running down, each group centred on its player's box.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.

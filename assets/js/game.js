@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.11.1'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.12.0'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -2021,6 +2021,30 @@ const PLACEHOLDER_CONFIG_MOON = {
 })();
 
 // ============================================================
+// v14.12.0: the bottom line of a Moon score box.
+// While bidding: what each player has bid ("Bid 5", "Pass", "Moon"), "Bidding..." for the player whose turn it is,
+// "Waiting" for players still to bid. After bidding: the winner's bid + tricks; the others' bids greyed and crossed out.
+function _moonBoxInfo(seat){
+  if(!session) return '';
+  var tricks = session.game && session.game.tricks_team[seat] ? session.game.tricks_team[seat].length : 0;
+  var bids = (biddingState && biddingState.bids) ? biddingState.bids : [];
+  var last = null;
+  for(var i = 0; i < bids.length; i++) if(bids[i].seat === seat) last = bids[i].bid;
+  function bidText(v){ if(v === 'pass' || v === 'Pass') return 'Pass'; if(v === 'Moon') return 'Moon'; return 'Bid ' + v; }
+  if(session.phase === PHASE_NEED_BID && biddingState){
+    if(biddingState.currentBidder === seat) return '<b class="mNow">Bidding…</b>';
+    if(last === null) return '<span class="mWait">Waiting</span>';
+    return '<b>' + bidText(last) + '</b>';
+  }
+  var won = (session.bid_winner_seat === seat);
+  var bidPart;
+  if(won) bidPart = '<b>' + (session.moon_shoot ? 'Moon' : 'Bid ' + session.current_bid) + '</b>';
+  else if(last !== null && last !== 'pass' && last !== 'Pass') bidPart = '<s class="mLost">' + bidText(last) + '</s>';
+  else if(last !== null) bidPart = '<span class="mLost">Pass</span>';
+  else bidPart = '<span class="mWait">–</span>';
+  return bidPart + '<span class="mTr">Tricks <b>' + tricks + '</b></span>';
+}
+
 // v14.9.0: TEXAS MOON LAYOUT (cleaned up from ChatGPT's first pass, 2026-11-28)
 // Same approach as Texas 42: measure the screen, then place everything.
 //   Upright: Menu / BONES row, trick history box, the three-player score bar, then the table.
@@ -2070,7 +2094,7 @@ function computeMoonAutoLayout(){
 
   if(landscape){
     document.body.classList.remove('stackTop');
-    var panel = _landscapePanel(W, H, m, 3, S, n);   // 3 players across, 7 tricks down
+    var panel = _moonSidePanel(W, H, m, S);           // v14.12.0: score boxes stacked, trick history beside them
     tabL = ins.l + m; tabR = panel.panelX - m - 22;  // BONES tab just left of the panel
     tabT = Math.max(ins.t, 4);
     var tabB = H - 2;
@@ -2110,6 +2134,7 @@ function computeMoonAutoLayout(){
     S.thScale = sth;
     S.thBaseX = (thLeft + thPad + tW / 2) / W; S.thColSpacing = (tW + 1) / W;   // per trick slot
     S.thBaseY = (topY + thPad + tH / 2) / H;   S.thRowSpacing = (tH + 1) / H;   // per player row
+    S.thLo = thLeft + thPad; S.thHi = thLeft + boxW - thPad;                    // v14.12.0: room for the groups (px)
     _setTrickBoxPortrait(thLeft, topY, boxW, boxH, W, H);
     var scoreTop = topY + boxH + 4;
     document.body.style.setProperty('--scoreTop', scoreTop + 'px');
@@ -2172,6 +2197,81 @@ function computeMoonAutoLayout(){
   return _moonLastGeom = { W: W, H: H, landscape: landscape, sOpp: sOpp, s1: s1, sPlay: sp };
 }
 
+// v14.12.0: Texas Moon sideways side panel = the upright top turned on its side. The three score boxes are
+// stacked top to bottom (each a third of the height) next to the table; the trick history sits beside them,
+// each player's tricks centred on that player's box.
+function _moonSidePanel(W, H, m, S){
+  var ins = _getSafeInsets();
+  var panelW = Math.max(190, Math.min(270, W * 0.24));
+  var panelX = W - panelW - ins.r;
+  document.body.style.setProperty('--sidePanelW', (panelW + ins.r) + 'px');
+  var top = Math.max(ins.t, 4) + 2, bot = H - Math.max(ins.b, 6);
+  var boxW = Math.round(Math.min(96, panelW * 0.42));
+  document.body.style.setProperty('--moonBoxW', boxW + 'px');
+  document.body.style.setProperty('--moonBoxTop', top + 'px');
+  document.body.style.setProperty('--moonBoxH', (bot - top) + 'px');
+  // history column: three dominoes across (P1, P2, P3), tricks run down
+  var hx0 = panelX + boxW + 8, hx1 = W - ins.r - 6, GAP = 1;
+  var sth = Math.min((bot - top - 6 * GAP) / (112 * 7), (hx1 - hx0 - 2 * GAP) / (56 * 3), 0.6);
+  var tW = 56 * sth, tH = 112 * sth;
+  var gridW = 3 * tW + 2 * GAP, gx = hx0 + (hx1 - hx0 - gridW) / 2 + 4;   // room for the colour strip on the left
+  S.thTranspose = true; S.thScale = sth;
+  S.thBaseX = (gx + tW / 2) / W; S.thColSpacing = (tW + GAP) / W;          // P1 left, P2 middle, P3 right
+  S.thBaseY = (top + tH / 2) / H; S.thRowSpacing = (tH + GAP) / H;
+  S.thLo = top; S.thHi = bot;
+  S.moonBoxTop = top; S.moonBoxH = (bot - top) / 3;
+  var th = getSection('Trick_History');
+  if(th) th.dominoes.forEach(function(d){ d.rotZ = 0; });
+  var bg = document.getElementById('trickHistoryBg');
+  if(bg){
+    bg.style.setProperty('--th-left', (panelX / W * 100) + '%');
+    bg.style.setProperty('--th-top', '0%');
+    bg.style.setProperty('--th-width', ((panelW + ins.r) / W * 100) + '%');
+    bg.style.setProperty('--th-height', '100%');
+  }
+  return { panelX: panelX, panelW: panelW, insets: ins };
+}
+
+// v14.12.0: where each player's group of won tricks starts (px along the history), groups centred on their
+// own score box and pushed apart just enough when they would overlap (like springs: each stays as close to its
+// own centre as it can), all kept inside the history box. No animation - tiles snap.
+function _moonGroupStarts(){
+  var S = MOON_SETTINGS, r = getRect();
+  var c = (typeof moonPlayerTricksWon !== 'undefined' && moonPlayerTricksWon) ? moonPlayerTricksWon : [0, 0, 0];
+  var pitch = (S.thTranspose ? S.thRowSpacing * r.height : S.thColSpacing * r.width);
+  var lo = S.thLo || 0, hi = S.thHi || (S.thTranspose ? r.height : r.width);
+  var centers = [];
+  for(var k = 0; k < 3; k++){
+    if(S.thTranspose){ centers.push(S.moonBoxTop + (k + 0.5) * S.moonBoxH); continue; }
+    var bx = document.getElementById('moonBox' + (k + 1)), br = bx ? bx.getBoundingClientRect() : null;
+    centers.push(br && br.width > 0 ? (br.left + br.width / 2 - r.left) : (lo + (hi - lo) * (k + 0.5) / 3));
+  }
+  // clusters of touching groups, each placed at the average of its members' wishes
+  var groups = [0, 1, 2].map(function(k){ var w = (c[k] || 0) * pitch; return { k: k, w: w, want: centers[k] - w / 2 }; });
+  var clusters = [];
+  groups.forEach(function(g){
+    var cl = { gs: [g], w: g.w, start: g.want };
+    clusters.push(cl);
+    while(clusters.length > 1){
+      var a = clusters[clusters.length - 2], b2 = clusters[clusters.length - 1];
+      if(a.start + a.w <= b2.start + 0.01) break;
+      var merged = { gs: a.gs.concat(b2.gs), w: a.w + b2.w };
+      var off = 0, sum = 0;
+      merged.gs.forEach(function(x){ sum += x.want - off; off += x.w; });
+      merged.start = sum / merged.gs.length;
+      clusters.splice(clusters.length - 2, 2, merged);
+    }
+  });
+  // keep inside the box (left to right, then right to left)
+  var prevEnd = lo;
+  clusters.forEach(function(cl){ cl.start = Math.max(cl.start, prevEnd); prevEnd = cl.start + cl.w; });
+  var nextStart = hi;
+  for(var i = clusters.length - 1; i >= 0; i--){ var cl = clusters[i]; cl.start = Math.min(cl.start, nextStart - cl.w); nextStart = cl.start; }
+  var starts = [0, 0, 0];
+  clusters.forEach(function(cl){ var x = cl.start; cl.gs.forEach(function(g){ starts[g.k] = x; x += g.w; }); });
+  return { starts: starts, pitch: pitch, counts: c };
+}
+
 // Trick history slot for a Moon trick: tricks grouped by winner (P1's, then P2's, then P3's)
 function _moonThSlot(winner, idx){
   var c = (typeof moonPlayerTricksWon !== 'undefined' && moonPlayerTricksWon) ? moonPlayerTricksWon : [0, 0, 0];
@@ -2186,31 +2286,26 @@ function _moonThMarks(){
   if(GAME_MODE !== 'MOON' || !MOON_AUTO_LAYOUT){ if(box) box.innerHTML = ''; return; }
   var tm = document.getElementById('tableMain'); if(!tm) return;
   if(!box){ box = document.createElement('div'); box.id = 'moonThMarks'; tm.appendChild(box); }
-  var S = MOON_SETTINGS, r = getRect(), W = r.width, H = r.height;
-  var c = (typeof moonPlayerTricksWon !== 'undefined' && moonPlayerTricksWon) ? moonPlayerTricksWon : [0, 0, 0];
-  var html = '', start = 0, s = S.thScale || 0.3;
+  var S = MOON_SETTINGS, r = getRect(), W = r.width, H = r.height, s = S.thScale || 0.3;
+  var G = _moonGroupStarts(), html = '';
   for(var w = 0; w < 3; w++){
-    var k = Math.min(c[w] || 0, 7 - start); if(k <= 0) continue;
-    var st;
-    if(S.thTranspose){                                 // sideways: strip left of the three columns
-      var pitchY = S.thRowSpacing * H, tH = 112 * s;
-      var x = (S.thBaseX + 2 * S.thColSpacing) * W - 28 * s - 5;
-      var y0 = S.thBaseY * H - tH / 2 + start * pitchY;
-      st = 'left:' + x.toFixed(1) + 'px;top:' + y0.toFixed(1) + 'px;width:3px;height:' + (k * pitchY - 2).toFixed(1) + 'px;';
-    } else {                                           // upright: strip under the three rows
-      var pitchX = S.thColSpacing * W, tW = 112 * s;
-      var xx = S.thBaseX * W - tW / 2 + start * pitchX;
+    var k = G.counts[w] || 0; if(k <= 0) continue;
+    var st, len = Math.max(2, k * G.pitch - 2), a0 = G.starts[w] + 1;
+    if(S.thTranspose){        // sideways: strip on the left of the three columns
+      var x = S.thBaseX * W - 28 * s - 5;
+      st = 'left:' + x.toFixed(1) + 'px;top:' + a0.toFixed(1) + 'px;width:3px;height:' + len.toFixed(1) + 'px;';
+    } else {                  // upright: strip under the three rows
       var yy = (S.thBaseY + 2 * S.thRowSpacing) * H + 28 * s + 2;
-      st = 'left:' + xx.toFixed(1) + 'px;top:' + yy.toFixed(1) + 'px;height:3px;width:' + (k * pitchX - 2).toFixed(1) + 'px;';
+      st = 'left:' + a0.toFixed(1) + 'px;top:' + yy.toFixed(1) + 'px;height:3px;width:' + len.toFixed(1) + 'px;';
     }
     html += '<div style="position:absolute;border-radius:2px;background:' + MOON_SEAT_COLORS[w] + ';' + st + '"></div>';
-    start += k;
   }
   box.innerHTML = html;
 }
 
 function applyMoonSettings(){
   if(GAME_MODE !== 'MOON') return;
+  document.body.classList.add('moonMode');
   if(MOON_AUTO_LAYOUT){ try { computeMoonAutoLayout(); } catch(e){ console.warn('Moon auto layout failed', e); } }
   _applyTrumpSpot();
   var s = MOON_SETTINGS;
@@ -3166,6 +3261,7 @@ function getActiveLayout(){ return GAME_MODE === 'MOON' ? LAYOUT_MOON : (GAME_MO
 function getActivePlaceholderConfig(){ return GAME_MODE === 'MOON' ? PLACEHOLDER_CONFIG_MOON : (GAME_MODE === 'T42' ? PLACEHOLDER_CONFIG_T42 : PLACEHOLDER_CONFIG); }
 
 function initGameMode(mode){
+  document.body.classList.toggle('moonMode', mode === 'MOON');   // v14.12.0
   GAME_MODE = mode;
   if(mode === 'MOON'){
     session = new SessionV6_4g(3, 6, 7, 21); // 3 players, double-6, 7 tiles, 21 points to win
@@ -3742,6 +3838,7 @@ function initBiddingRound() {
 
   currentBidSelection = GAME_MODE === 'MOON' ? 4 : (GAME_MODE === 'T42' ? 30 : 34);
   bidMode = 'range';
+  if(GAME_MODE === 'MOON' && typeof updateScoreDisplay === 'function') setTimeout(updateScoreDisplay, 0);   // v14.12.0
 }
 
 function setupBidSlider() {
@@ -5441,13 +5538,12 @@ function updateScoreDisplay(){
       for(var s = 0; s < 3; s++){
         var el = document.getElementById('moonP'+(s+1)+'Score');
         if(el) el.textContent = session ? session.team_marks[s] : 0;
-        var tEl = document.getElementById('moonP'+(s+1)+'Tricks');
-        if(tEl) tEl.textContent = session && session.game ? session.game.tricks_team[s].length : 0;
-        var bEl = document.getElementById('moonP'+(s+1)+'Bid');
-        if(bEl){
-          if(session && session.bid_winner_seat === s) bEl.textContent = session.current_bid + (session.moon_shoot ? '\u2605' : '');
-          else bEl.textContent = '-';
-        }
+        var info = document.getElementById('moonP'+(s+1)+'Info');
+        if(info) info.innerHTML = _moonBoxInfo(s);
+        var bx = document.getElementById('moonBox'+(s+1));
+        if(bx) bx.classList.toggle('mTurn', !!(session && session.phase === PHASE_NEED_BID && biddingState && biddingState.currentBidder === s));
+        var nm = bx ? bx.querySelector('.mName') : null;
+        if(nm) nm.textContent = 'P' + (s + 1) + (s === getLocalSeat() && !PASS_AND_PLAY_MODE ? ' (You)' : '');
       }
     }
     var t1p = document.getElementById('team1Pill');
@@ -5544,6 +5640,7 @@ function showWidowSwap(){
   window._widowSwapClickHandler = function(slot){
     var d = (sprites[localSeat] || [])[slot];
     if(d && d.tile) handleBiddingDominoClick(d.tile);
+    setTimeout(_wtMarkWidow, 230);
   };
   _wtGestures(true);
 }
@@ -5622,7 +5719,7 @@ function _wtRefresh(){
   var lbl = document.getElementById('moonWidowLabel'); if(lbl) lbl.textContent = W.up ? 'Discard' : 'Widow';
   // keep the trump sort the player was looking at
   if(previewedTrump !== null && previewedTrump !== undefined){
-    var keep = previewedTrump; setTimeout(function(){ if(window._widowTry){ previewSortHandByTrump(keep); previewedTrump = keep; } }, 320);
+    var keep = previewedTrump; setTimeout(function(){ if(window._widowTry){ previewSortHandByTrump(keep); previewedTrump = keep; _wtMarkWidow(); } }, 320);
   }
   _wtUpdateCard();
 }
@@ -5631,21 +5728,43 @@ function _wtUpdateCard(){
   var W = window._widowTry; if(!W) return;
   var btn = document.getElementById('widowConfirmBtn'), txt = document.getElementById('wtText');
   if(!btn) return;
-  if(W.up){
-    btn.textContent = 'Swap ' + W.up.tile[0] + '-' + W.up.tile[1] + ' for the widow';
-    if(txt) txt.innerHTML = 'Trying it out. Swipe up another domino to trade that one instead, or swipe the widow up to undo.';
-  } else {
-    btn.textContent = 'Keep my hand';
-    if(txt) txt.innerHTML = 'Tap to sort as usual. <b>Swipe a domino up</b> to trade it for the widow and try it out.';
-  }
+  btn.textContent = 'Confirm';
+  if(txt) txt.innerHTML = W.up
+    ? 'Trying it out. Swipe up another domino to trade that one instead, or swipe the <b>widow</b> up to undo.'
+    : 'Tap to sort as usual. <b>Swipe a domino up</b> to trade it for the widow and try it out.';
+  _wtMarkWidow();
 }
 
+// v14.12.0: a gold WIDOW tag over the widow while it sits in your hand
+function _wtMarkWidow(){
+  var W = window._widowTry;
+  var box = document.getElementById('wtMarks');
+  if(!box){ box = document.createElement('div'); box.id = 'wtMarks'; document.body.appendChild(box); }
+  box.innerHTML = '';
+  if(!W || !W.up) return;
+  var list = sprites[W.seat] || [], i = list.indexOf(W.widowEntry);
+  var pos = i >= 0 ? getHandPosition(W.playerNum, i) : null; if(!pos) return;
+  var tr = getRect();
+  var tag = document.createElement('div');
+  tag.className = 'wtMark wtWidow';
+  tag.textContent = 'WIDOW';
+  tag.style.left = (tr.left + pos.x + 28) + 'px';
+  tag.style.top = (tr.top + pos.y + 56 - 56 * pos.s - 4) + 'px';
+  box.appendChild(tag);
+}
+
+// v14.12.0: the card sits in the open middle of the table, well clear of your hand (owner: "claustrophobic")
 function _wtPlaceCard(){
   var W = window._widowTry, popup = document.getElementById('widowSwapPopup');
   if(!W || !popup) return;
   var tr = getRect(), p0 = getHandPosition(W.playerNum, 0);
   var handTop = p0 ? tr.top + p0.y + 56 - 56 * p0.s : tr.top + tr.height * 0.75;
-  popup.style.bottom = (window.innerHeight - handTop + 12) + 'px';
+  var wp = getWidowPose(), widowBottom = tr.top + wp.y + 56 + 28 * wp.s * 2 + 14;
+  var h = popup.offsetHeight || 140;
+  var mid = (widowBottom + handTop - 40) / 2;            // leave room for the WIDOW tag over your hand
+  var top = Math.max(widowBottom + 8, Math.min(mid - h / 2, handTop - 40 - h - 24));
+  popup.style.bottom = 'auto';
+  popup.style.top = top + 'px';
 }
 
 function _wtConfirm(){
@@ -6677,9 +6796,11 @@ function getTrickHistoryPosition(teamTrickIndex, winningTeam, playerRowIndex){
     // playerRowIndex = seat of the player who played the tile
     if(MOON_AUTO_LAYOUT){
       // v14.9.0: 7 slots x 3 rows, tricks grouped by winner (see _moonThSlot)
-      var MS = MOON_SETTINGS, slot = _moonThSlot(winningTeam, teamTrickIndex), xN, yN;
-      if(MS.thTranspose){ xN = MS.thBaseX + playerRowIndex * MS.thColSpacing; yN = MS.thBaseY + slot * MS.thRowSpacing; }
-      else              { xN = MS.thBaseX + slot * MS.thColSpacing;           yN = MS.thBaseY + playerRowIndex * MS.thRowSpacing; }
+      // v14.12.0: each winner's tricks sit as a group centred on that player's score box (_moonGroupStarts)
+      var MS = MOON_SETTINGS, G = _moonGroupStarts(), rr = getRect(), xN, yN;
+      var along = G.starts[winningTeam] + (Math.min(teamTrickIndex, 6) + 0.5) * G.pitch;
+      if(MS.thTranspose){ xN = MS.thBaseX + playerRowIndex * MS.thColSpacing; yN = along / rr.height; }
+      else              { xN = along / rr.width;                              yN = MS.thBaseY + playerRowIndex * MS.thRowSpacing; }
       var mpx = normToPx(xN, yN);
       return { x: mpx.x - 28, y: mpx.y - 56, s: MS.thScale, rz: MS.thTranspose ? 0 : 270, ry: 180 };
     }
@@ -7352,14 +7473,14 @@ async function collectToHistory(){
   if(GAME_MODE === 'MOON'){
     teamTrickIndex = moonPlayerTricksWon[winningTeam] || 0;
     moonPlayerTricksWon[winningTeam]++;
-    // v14.9.0: tricks are grouped by winner, so later groups slide one slot to the right
+    // v14.12.0: the groups make room for the new trick while it flies (they snap, no animation)
     if(MOON_AUTO_LAYOUT){
       var _sl = document.getElementById('spriteLayer');
       if(_sl) for(var _ci = 0; _ci < _sl.children.length; _ci++){
         var _ch = _sl.children[_ci];
         if(_ch._inTrickHistory && _ch._thTeamTrickIndex !== undefined){
           var _np = getTrickHistoryPosition(_ch._thTeamTrickIndex, _ch._thWinningTeam, _ch._thPlayerRowIndex);
-          if(_np) animateSprite(_ch, _np, ANIM.COLLECT_DURATION);
+          if(_np) _ch.setPose(_np);    // owner: no animation, make room straight away
         }
       }
       _moonThMarks();
@@ -8488,11 +8609,13 @@ function advanceBidding() {
   }
 
   biddingState.currentBidder = biddingState.bidderOrder[nextIndex];
+  if(GAME_MODE === 'MOON' && typeof updateScoreDisplay === 'function') updateScoreDisplay();   // v14.12.0: show who bid what
   return { done: false, currentBidder: biddingState.currentBidder };
 }
 
 function finalizeBidding() {
   _clearBiddingTimers(); // V10_115: Cancel any pending bidding timers
+  if(GAME_MODE === 'MOON' && typeof updateScoreDisplay === 'function') setTimeout(updateScoreDisplay, 0);   // v14.12.0
   if (biddingState.highBidder === null) {
     session.status = "Everyone passed. Redealing...";
     setStatus(session.status);

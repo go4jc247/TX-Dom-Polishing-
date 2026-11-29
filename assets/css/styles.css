@@ -2353,12 +2353,8 @@ body.stackTop .settingsMenu{ top:calc(48px + var(--insT, 0px)) !important; }
   border-left:4px solid #3b82f6 !important; }
 #moonScoreBar > div:nth-child(2){ border-left-color:#ef4444 !important; }
 #moonScoreBar > div:nth-child(3){ border-left-color:#22c55e !important; }
-#moonScoreBar > div > div:nth-child(2){ font-size:20px !important; line-height:1.1; }
 body.landscapeLayout #moonScoreBar{ gap:3px; }
 body.landscapeLayout #moonScoreBar > div{ padding:2px 2px 3px; border-left-width:3px !important; }
-body.landscapeLayout #moonScoreBar > div > div:first-child{ font-size:9px !important; }
-body.landscapeLayout #moonScoreBar > div > div:nth-child(2){ font-size:15px !important; }
-body.landscapeLayout #moonScoreBar > div > div:nth-child(3){ font-size:8px !important; }
 #moonThMarks{ position:absolute; left:0; top:0; width:0; height:0; z-index:5; pointer-events:none; }
 
 /* ==================== v14.10.0: short in-game menu ====================
@@ -2427,3 +2423,31 @@ html.onHome #settingsBtn, html.onHome #settingsMenu{ display:none !important; }
 
 /* v14.11.1: the widow while it sits in your hand (trying it out) */
 .dominoSprite.wtNew{ filter:drop-shadow(0 0 4px #fbbf24) drop-shadow(0 0 2px #f59e0b); }
+
+/* ==================== v14.12.0: Texas Moon score boxes ====================
+   Name on the left (big), score top right (biggest), bid / tricks along the bottom. */
+#moonScoreBar[style*="flex"]{ display:grid !important; grid-template-columns:1fr 1fr 1fr; gap:6px; padding:0 !important; background:none !important; }
+#moonScoreBar .mBox{ display:grid !important; grid-template-columns:auto 1fr; grid-template-areas:"name score" "info info";
+  align-items:center; column-gap:6px; row-gap:1px; padding:5px 8px 6px 9px !important; text-align:left; }
+#moonScoreBar .mName{ grid-area:name; font-size:15px; font-weight:800; color:#fff; white-space:nowrap; }
+#moonScoreBar .mScore{ grid-area:score; text-align:right; font-size:28px; font-weight:900; line-height:1; }
+#moonBox1 .mScore{ color:#60a5fa; } #moonBox2 .mScore{ color:#f87171; } #moonBox3 .mScore{ color:#4ade80; }
+#moonScoreBar .mInfo{ grid-area:info; display:flex; justify-content:space-between; gap:6px; font-size:13px; color:rgba(255,255,255,0.85); white-space:nowrap; }
+#moonScoreBar .mInfo b{ color:#fff; }
+#moonScoreBar .mWait{ color:rgba(255,255,255,0.45); }
+#moonScoreBar .mLost{ color:rgba(255,255,255,0.45); }
+#moonScoreBar .mNow{ color:#fde68a !important; }
+#moonScoreBar .mBox.mTurn{ box-shadow:inset 0 0 0 2px rgba(253,230,138,0.75); }
+/* sideways: the three boxes stacked down the left of the side panel, each a third of the height */
+body.landscapeLayout.moonMode #topbar{ left:calc(100% - var(--sidePanelW)) !important; right:auto !important; width:var(--moonBoxW, 90px) !important;
+  top:var(--moonBoxTop, 4px) !important; height:var(--moonBoxH, 90vh) !important; padding:0 0 0 4px !important; }
+body.landscapeLayout.moonMode #moonScoreBar[style*="flex"]{ grid-template-columns:1fr !important; grid-template-rows:1fr 1fr 1fr; height:100%; gap:5px !important; }
+body.landscapeLayout.moonMode #moonScoreBar .mBox{ grid-template-columns:1fr; grid-template-areas:"name" "score" "info"; text-align:center; padding:4px 4px !important; align-content:center; }
+body.landscapeLayout.moonMode #moonScoreBar .mName{ font-size:13px; text-align:center; }
+body.landscapeLayout.moonMode #moonScoreBar .mScore{ text-align:center; font-size:26px; }
+body.landscapeLayout.moonMode #moonScoreBar .mInfo{ flex-direction:column; align-items:center; gap:0; font-size:11.5px; }
+
+/* v14.12.0: WIDOW tag over the widow in your hand */
+#wtMarks{ position:fixed; left:0; top:0; width:0; height:0; z-index:1150; pointer-events:none; }
+#wtMarks .wtMark{ position:fixed; transform:translate(-50%,-100%); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:900;
+  letter-spacing:1px; background:linear-gradient(to bottom, #fcd34d, #f59e0b); color:#3b2600; box-shadow:0 2px 5px rgba(0,0,0,0.4); }
