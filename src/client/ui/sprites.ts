@@ -26,7 +26,18 @@ export interface Sprite extends Point {
   readonly glow: boolean;
   /** The seat a face-up tile came from: whose hand it was in. */
   readonly from: Seat | null;
+  /** Where it lies, which says what kind of move takes it there (routes.ts). */
+  readonly area: Area;
 }
+
+/**
+ * Where a tile lies: in a hand (face down or up), in the trick being played, in the trick history, or on the pile a
+ * deal gathers to and deals from (the pile is the stage's: no sprite lies there).
+ */
+export type Area = "hand" | "trick" | "history" | "pile";
+
+/** How a tile lies: its turn and its size. */
+type Lie = Pick<Sprite, "rot" | "scale">;
 
 const FLAT = 90;
 
@@ -41,12 +52,14 @@ export function sprites(table: Table, geo: Geometry): Sprite[] {
   return [
     ...history(table, geo),
     ...SEATS.flatMap((seat) => (seat === table.seat ? yourHand(table, geo) : theirHand(table, geo, seat))),
-    ...table.trick.map(({ seat, tile }) => faceUp(tile, geo.spots[placeOf(seat, table.seat)], FLAT, geo.played, seat)),
+    ...table.trick.map(({ seat, tile }) =>
+      faceUp(tile, geo.spots[placeOf(seat, table.seat)], { rot: FLAT, scale: geo.played }, seat, "trick"),
+    ),
   ];
 }
 
-function faceUp(tile: Tile, p: Point, rot: number, scale: number, from: Seat): Sprite {
-  return { key: tile, x: p.x, y: p.y, rot, scale, face: tile, dim: false, glow: false, from };
+function faceUp(tile: Tile, p: Point, lie: Lie, from: Seat, area: Area): Sprite {
+  return { key: tile, x: p.x, y: p.y, rot: lie.rot, scale: lie.scale, face: tile, dim: false, glow: false, from, area };
 }
 
 function faceDown(seat: Seat, row: Row, n: number): Sprite[] {
@@ -59,6 +72,7 @@ function faceDown(seat: Seat, row: Row, n: number): Sprite[] {
     dim: false,
     glow: false,
     from: null,
+    area: "hand",
   }));
 }
 
@@ -84,7 +98,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
     table.hand.includes(tile)
       ? [
           {
-            ...faceUp(tile, tileInRow(row, i, dealt.length), row.rot, row.scale, me),
+            ...faceUp(tile, tileInRow(row, i, dealt.length), row, me, "hand"),
             dim: playable.size > 0 && !playable.has(tile),
             glow,
           },
@@ -99,7 +113,7 @@ function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
   const shown = atSeat(table.shown, seat);
   if (shown === null) return faceDown(seat, row, atSeat(table.handCounts, seat));
   const glow = laidDown(table, seat);
-  return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row.rot, row.scale, seat), glow }));
+  return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row, seat, "hand"), glow }));
 }
 
 /** The tricks taken, each in the next slot of the team that took it, one cell per seat, turned as the history says. */
@@ -111,7 +125,7 @@ function history(table: Table, geo: Geometry): Sprite[] {
     taken[team] = k + 1;
     return trick.plays.map(({ seat, tile }) => {
       const cell = historyCell(geo.history, team, k, placeOf(seat, table.seat));
-      return faceUp(tile, cell, geo.history.rot, geo.history.scale, seat);
+      return faceUp(tile, cell, geo.history, seat, "history");
     });
   });
 }

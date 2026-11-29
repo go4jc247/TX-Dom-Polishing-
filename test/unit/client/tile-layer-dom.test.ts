@@ -13,7 +13,7 @@ import { layout } from "../../../src/client/ui/layout.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
 import { cast, TILES, transition } from "../../../src/client/ui/stage.ts";
-import { placeOf, TileLayer, transform } from "../../../src/client/ui/tile-layer.ts";
+import { placeAt, placeOf, TileLayer, track, transform } from "../../../src/client/ui/tile-layer.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
 
@@ -301,14 +301,21 @@ test("a run's cues are booked once its animations start, each at its tile's land
     layer.run(change.steps, 1, false, change.cues);
     assert.equal(clock.booked.length, 0, `${sound}: nothing is booked before the animations start`);
     await startAll(tiles, 5);
-    const [timed] = cueTimes(change.steps, change.cues, 1, false);
-    const [cue] = change.cues;
-    const booked = clock.booked.pop();
-    if (timed === undefined || cue === undefined || booked === undefined) throw new Error(`${sound}: not booked`);
-    assert.equal(booked.sound, sound);
-    assert.ok(Math.abs(booked.at - (clock.time + (timed.ms - 5) / 1000)) < 1e-9, `${sound}: booked at its time`);
-    const lands = Math.max(...cue.ids.map((id) => landsAt(tiles[id] ?? new FakeElement())));
-    assert.ok(Math.abs(lands - timed.ms) < 1e-6, `${sound}: plays at ${timed.ms}, its tile lands at ${lands}`);
+    const times = cueTimes(change.steps, change.cues, 1, false);
+    const booked = clock.booked.splice(0);
+    assert.ok(booked.some((b) => b.sound === sound));
+    assert.deepEqual(
+      booked.map((b) => b.sound),
+      times.map((t) => t.sound),
+    );
+    change.cues.forEach((cue, i) => {
+      const timed = times[i];
+      const at = booked[i]?.at;
+      if (timed === undefined || at === undefined) throw new Error(`${sound}: not booked`);
+      assert.ok(Math.abs(at - (clock.time + (timed.ms - 5) / 1000)) < 1e-9, `${cue.sound}: booked at its time`);
+      const lands = Math.max(...cue.ids.map((id) => landsAt(tiles[id] ?? new FakeElement())));
+      assert.ok(Math.abs(lands - timed.ms) < 1e-6, `${cue.sound}: plays at ${timed.ms}, its tile lands at ${lands}`);
+    });
   }
 });
 
@@ -352,4 +359,28 @@ test("with reduced motion the cues play at once; at a faster speed they are book
   layer.run(change.steps, 2, false, change.cues);
   await startAll(tiles, 0);
   assert.equal(clock.booked.length, 2, "a faster run still makes its sounds");
+});
+
+test("a run cutting into a trick on its route starts each tile where it is drawn on that route", () => {
+  const { layer, tiles } = page();
+  const list = changes();
+  const i = list.findIndex((c) => c.cues.some((q) => q.sound === "collect"));
+  const before = list[i - 1];
+  const collect = list[i];
+  const cue = collect?.cues.find((q) => q.sound === "collect");
+  if (before === undefined || collect === undefined || cue === undefined) throw new Error("no trick taken");
+  layer.place(before.cast);
+  layer.run(collect.steps, 1, false, []);
+  const drawn = cue.ids.map((id) => {
+    const m = collect.steps[0]?.[id];
+    const a = tiles[id]?.anims.at(-1);
+    if (m?.route === undefined || a === undefined) throw new Error(`element ${id} is not on a route`);
+    const through = a.frames.map((f) => f.transform);
+    for (const w of m.route.via)
+      assert.ok(through.includes(transform(placeOf(w.pose))), `element ${id} passes its waypoints`);
+    a.currentTime = 250;
+    return transform(placeAt(track(collect.steps, id, placeOf(m.from), ""), 250));
+  });
+  layer.run(collect.steps, 1, false, []);
+  cue.ids.forEach((id, k) => assert.equal(tiles[id]?.anims.at(-1)?.frames[0]?.transform, drawn[k], `element ${id}`));
 });

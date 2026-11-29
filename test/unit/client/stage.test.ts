@@ -8,9 +8,10 @@ import { test } from "node:test";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Geometry } from "../../../src/client/ui/layout.ts";
-import { layout } from "../../../src/client/ui/layout.ts";
+import { layout, TILE_W, tagBox } from "../../../src/client/ui/layout.ts";
+import { DROP_TILES, EXTRA_MS, LAND_GAP_MS, TOWARD_WINNER } from "../../../src/client/ui/routes.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
-import { sprites } from "../../../src/client/ui/sprites.ts";
+import { placeOf, sprites } from "../../../src/client/ui/sprites.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
 import {
   BASE_MS,
@@ -170,4 +171,55 @@ test("a move takes longer the further it goes, up to a limit, and long enough to
   assert.equal(duration(AT, { ...AT, rot: 90 }), BASE_MS);
   assert.equal(duration(AT, { ...AT, face: null }), FLIP_MS);
   assert.equal(duration(AT, { ...AT, x: 3000, face: null }), MAX_MS);
+});
+
+function near(a: number, b: number, label: string): void {
+  assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} is not ${b}`);
+}
+
+/** A trick taken's moves: each heads a third of the way toward the winner's tag, then drops into its cell. */
+function checkCollect({ table, cast: drawn, steps, label }: Change, geo: Geometry): void {
+  const trick = table.tricks.at(-1);
+  if (trick === undefined) throw new Error(`${label}: no trick`);
+  const spot = geo.tags[placeOf(trick.winner, table.seat)];
+  const tag = tagBox(spot, spot.minW);
+  const point = { x: tag.x + tag.w / 2, y: tag.y + tag.h / 2 };
+  const depth = DROP_TILES * TILE_W * geo.history.scale;
+  const moves = trick.plays.map((p) => ({
+    place: placeOf(p.seat, table.seat),
+    m: steps[0]?.[drawn.ids.get(p.tile) ?? -1],
+  }));
+  const leaves = new Set<number>();
+  for (const { m } of moves) {
+    const [out, over] = m?.route?.via ?? [];
+    if (m === undefined || out === undefined || over === undefined)
+      throw new Error(`${label}: a trick tile goes straight`);
+    near(out.pose.x, m.from.x + (point.x - m.from.x) * TOWARD_WINNER, `${label}: toward the tag`);
+    near(out.pose.y, m.from.y + (point.y - m.from.y) * TOWARD_WINNER, `${label}: toward the tag`);
+    assert.deepEqual(over.pose, { ...m.to, y: m.to.y - depth }, `${label}: just above its cell, as it lies there`);
+    leaves.add(Math.round(out.share * m.ms * 1000));
+  }
+  assert.equal(leaves.size, 1, `${label}: the tiles head off together`);
+  const straight = Math.max(...moves.map(({ m }) => (m === undefined ? 0 : duration(m.from, m.to))));
+  const ends = moves.sort((a, b) => a.place - b.place).map(({ m }) => (m?.delay ?? 0) + (m?.ms ?? 0));
+  near(ends.at(-1) ?? 0, straight + EXTRA_MS, `${label}: the last lands a little after a straight move would`);
+  ends.slice(1).forEach((end, i) => near(end - (ends[i] ?? 0), LAND_GAP_MS, `${label}: landing in seat order`));
+}
+
+test("a trick taken heads toward the winner's tag, then each tile drops into its cell; every other move is straight", () => {
+  for (const geo of [G, WIDE]) {
+    let tricks = 0;
+    each(geo, (change) => {
+      const collected = change.label.endsWith("(trickWon)");
+      if (collected) checkCollect(change, geo);
+      tricks += collected ? 1 : 0;
+      const trickTiles = new Set<string>(collected ? (change.table.tricks.at(-1)?.plays.map((p) => p.tile) ?? []) : []);
+      for (const [key, id] of change.cast.ids) {
+        if (trickTiles.has(key)) continue;
+        for (const step of change.steps)
+          assert.equal(step[id]?.route, undefined, `${change.label}: ${key} goes straight`);
+      }
+    });
+    assert.ok(tricks > 100, `only ${tricks} tricks`);
+  }
 });

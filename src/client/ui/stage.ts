@@ -10,7 +10,9 @@ import type { Seat } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { isTrump } from "../../engine/core/contract.ts";
 import type { Geometry, Point } from "./layout.ts";
-import type { Sprite } from "./sprites.ts";
+import type { Route } from "./routes.ts";
+import { routed } from "./routes.ts";
+import type { Area, Sprite } from "./sprites.ts";
 import { sprites } from "./sprites.ts";
 import type { Table } from "./table.ts";
 
@@ -27,22 +29,27 @@ export interface Pose extends Point {
   readonly z: number;
 }
 
-/** One element's move: from its pose now to its new one, starting after `delay`. */
+/**
+ * One element's move: from its pose now to its new one, starting after `delay`; straight there, or along a route
+ * (routes.ts), in `ms` all told either way.
+ */
 export interface Move {
   readonly id: number;
   readonly from: Pose;
   readonly to: Pose;
   readonly ms: number;
   readonly delay: number;
+  readonly route?: Route;
 }
 
 /** Moves that run together. A transition is one step, or two for a new deal (gather, then deal). */
 export type Step = readonly Move[];
 
-/** What is drawn: the element showing each sprite's key, every element's pose, and the hand drawn. */
+/** What is drawn: the element showing each sprite's key, every element's pose and where its tile lies, and the hand. */
 export interface Cast {
   readonly ids: ReadonlyMap<string, number>;
   readonly poses: readonly Pose[];
+  readonly areas: readonly Area[];
   readonly handNo: number;
 }
 
@@ -55,12 +62,14 @@ export const MAX_MS = 450;
 export const FLIP_MS = 320;
 /** Dealt tiles leave the pile this far apart. */
 export const DEAL_GAP_MS = 12;
+/** Every element's tile on the pile. */
+const PILED: readonly Area[] = Array.from({ length: TILES }, () => "pile");
 
 /** The table drawn as it is, with elements in sprite order. */
 export function cast(table: Table, geo: Geometry): Cast {
   const list = sprites(table, geo);
   const ids = new Map(list.map((s, i) => [s.key, i]));
-  return { ids, poses: posesOf(list, ids, table), handNo: table.handNo };
+  return { ids, poses: posesOf(list, ids, table), areas: list.map((s) => s.area), handNo: table.handNo };
 }
 
 /**
@@ -69,7 +78,7 @@ export function cast(table: Table, geo: Geometry): Cast {
  */
 export function pile(table: Table, geo: Geometry): Cast {
   const { ids, poses } = cast(table, geo);
-  return { ids, poses: piled(poses, geo), handNo: -1 };
+  return { ids, poses: piled(poses, geo), areas: PILED, handNo: -1 };
 }
 
 /** The moves from what is drawn to `table`, and what is drawn after them (turned as the moves left them). */
@@ -77,22 +86,31 @@ export function transition(was: Cast, table: Table, geo: Geometry): { readonly c
   const list = sprites(table, geo);
   const ids = assign(was.ids, list);
   const poses = posesOf(list, ids, table);
+  const shows = new Map(list.map((s) => [ids.get(s.key) ?? -1, s]));
+  const areas = Array.from({ length: TILES }, (_, id) => shows.get(id)?.area ?? "pile");
+  const scene = { table, geo, shows };
   const steps: Step[] = [];
-  if (table.handNo === was.handNo) steps.push(moves(was.poses, poses, () => 0));
+  if (table.handNo === was.handNo)
+    steps.push(
+      routed(
+        moves(was.poses, poses, () => 0),
+        was.areas,
+        areas,
+        scene,
+      ),
+    );
   else {
     const gather = moves(was.poses, piled(was.poses, geo), () => 0);
     const order = dealOrder(list, ids);
-    steps.push(
-      gather,
-      moves(
-        gather.map((m) => m.to),
-        poses,
-        (id) => order.get(id) ?? 0,
-      ),
+    const deal = moves(
+      gather.map((m) => m.to),
+      poses,
+      (id) => order.get(id) ?? 0,
     );
+    steps.push(routed(gather, was.areas, PILED, scene), routed(deal, PILED, areas, scene));
   }
   const last = steps.at(-1) ?? [];
-  return { cast: { ids, poses: last.map((m) => m.to), handNo: table.handNo }, steps };
+  return { cast: { ids, poses: last.map((m) => m.to), areas, handNo: table.handNo }, steps };
 }
 
 /** Every element's pose, by element. */

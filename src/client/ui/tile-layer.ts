@@ -19,12 +19,11 @@
 import type { Booked, Cue, Scheduler, Timed } from "./cues.ts";
 import { cueTimes, takeBack } from "./cues.ts";
 import { back, face } from "./domino.ts";
+import type { Curve } from "./routes.ts";
+import { EMPHASIZED, easedAt } from "./routes.ts";
 import type { Cast, Move, Pose, Step } from "./stage.ts";
 import { stepMs, TILES } from "./stage.ts";
 
-/** The emphasized easing every move uses, as numbers for working out where an element is mid-move. */
-const EASE_POINTS = [0.2, 0, 0, 1] as const;
-const EASE = `cubic-bezier(${EASE_POINTS.join(",")})`;
 /** How long an element cut short on its way takes to reach a place the next run leaves it at. */
 export const SETTLE_MS = 180;
 
@@ -37,11 +36,14 @@ export interface Place {
   readonly flip: number;
 }
 
-/** One point on an element's path: where it is at `at` milliseconds into the run; `ease` says it moves from here. */
+/**
+ * One point on an element's path: where it is at `at` milliseconds into the run, and the curve it moves on from here
+ * to the next point (null: it holds still, or this is the last point).
+ */
 export interface Key {
   readonly at: number;
   readonly place: Place;
-  readonly ease: boolean;
+  readonly ease: Curve | null;
 }
 
 /** An element's whole run: its path, and the faces it shows. */
@@ -108,40 +110,37 @@ function path(steps: readonly Step[], id: number, drawn: Place): Pick<Track, "ke
   const list = movesOf(steps, id);
   const aim = (list.find(({ m }) => m.ms > 0) ?? list.at(-1))?.m.to.rot ?? drawn.rot;
   const start = { ...drawn, rot: drawn.rot + 360 * Math.round((aim - drawn.rot) / 360) };
-  const keys: Key[] = [{ at: 0, place: start, ease: false }];
+  const keys: Key[] = [{ at: 0, place: start, ease: null }];
   let end = start;
   for (const { m, t } of list) {
-    if (m.ms > 0) {
-      const from = t + m.delay;
-      keys.push({ at: from, place: keys.length === 1 ? start : placeOf(m.from), ease: true });
-      keys.push({ at: from + m.ms, place: placeOf(m.to), ease: false });
-    }
+    if (m.ms > 0) keys.push(...legKeys(m, t + m.delay, keys.length === 1 ? start : placeOf(m.from)));
     end = placeOf(m.to);
   }
   const total = steps.reduce((sum, step) => sum + stepMs(step), 0);
   if (keys.length > 1 || transform(start) === transform(end)) return { keys, total };
   return {
     keys: [
-      { at: 0, place: start, ease: true },
-      { at: SETTLE_MS, place: end, ease: false },
+      { at: 0, place: start, ease: EMPHASIZED },
+      { at: SETTLE_MS, place: end, ease: null },
     ],
     total: Math.max(total, SETTLE_MS),
   };
 }
 
-/** The x for which the easing curve's x is `x`, then its y: the eased share of a move done at time share `x`. */
-function eased(x: number): number {
-  if (x <= 0 || x >= 1) return Math.min(1, Math.max(0, x));
-  const [x1, y1, x2, y2] = EASE_POINTS;
-  const at = (a: number, b: number, s: number): number => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 30; i += 1) {
-    const mid = (lo + hi) / 2;
-    if (at(x1, x2, mid) < x) lo = mid;
-    else hi = mid;
-  }
-  return at(y1, y2, (lo + hi) / 2);
+/**
+ * The points of one move that starts `from` milliseconds into the run at `first`: through its route's waypoints, each
+ * leg on its own curve, or straight on the emphasized curve.
+ */
+function legKeys(m: Move, from: number, first: Place): Key[] {
+  const via = m.route?.via ?? [];
+  const keys: Key[] = [{ at: from, place: first, ease: via[0]?.curve ?? m.route?.last ?? EMPHASIZED }];
+  let at = from;
+  via.forEach((w, i) => {
+    at += w.share * m.ms;
+    keys.push({ at, place: placeOf(w.pose), ease: via[i + 1]?.curve ?? m.route?.last ?? EMPHASIZED });
+  });
+  keys.push({ at: from + m.ms, place: placeOf(m.to), ease: null });
+  return keys;
 }
 
 /** Where the track has the element at `ms` into the run. */
@@ -155,7 +154,7 @@ export function placeAt(tr: Track, ms: number): Place {
   const b = keys[next];
   if (a === undefined || b === undefined) return keys[0]?.place ?? last.place;
   const share = (ms - a.at) / (b.at - a.at);
-  const s = a.ease ? eased(share) : share;
+  const s = a.ease === null ? share : easedAt(a.ease, share);
   const mix = (p: number, q: number): number => p + (q - p) * s;
   return {
     x: mix(a.place.x, b.place.x),
@@ -255,7 +254,7 @@ export class TileLayer {
     if (last === undefined) return 0;
     const times = cueTimes(steps, cues, speed, reduced);
     if (reduced) {
-      this.place({ ids: new Map(), poses: last.map((m) => m.to), handNo: 0 });
+      this.place({ ids: new Map(), poses: last.map((m) => m.to), areas: [], handNo: 0 });
       this.#book(times, null);
       return 0;
     }
@@ -373,7 +372,7 @@ export class TileLayer {
     const frames: Keyframe[] = tr.keys.map((k) => ({
       offset: k.at / tr.total,
       transform: transform(k.place),
-      easing: k.ease ? EASE : "linear",
+      easing: k.ease === null ? "linear" : `cubic-bezier(${k.ease.join(",")})`,
     }));
     if ((tr.keys.at(-1)?.at ?? 0) < tr.total) frames.push({ offset: 1, transform: transform(placeOf(end)) });
     return tile.el.animate(frames, tr.total / speed);

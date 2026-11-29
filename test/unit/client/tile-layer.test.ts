@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { dropInto, EMPHASIZED, route, toward } from "../../../src/client/ui/routes.ts";
 import type { Move, Pose } from "../../../src/client/ui/stage.ts";
 import type { Track } from "../../../src/client/ui/tile-layer.ts";
 import { markupOf, placeAt, placeOf, SETTLE_MS, track, transform } from "../../../src/client/ui/tile-layer.ts";
@@ -24,11 +25,11 @@ test("a deal's track goes to the pile and out again, and swaps the face once it 
   assert.deepEqual(
     tr.keys.map((k) => [k.at, k.place, k.ease]),
     [
-      [0, placeOf(HAND), false],
-      [0, placeOf(HAND), true],
-      [300, placeOf(PILE), false],
-      [324, placeOf(PILE), true],
-      [524, placeOf(DEALT), false],
+      [0, placeOf(HAND), null],
+      [0, placeOf(HAND), EMPHASIZED],
+      [300, placeOf(PILE), null],
+      [324, placeOf(PILE), EMPHASIZED],
+      [524, placeOf(DEALT), null],
     ],
   );
   assert.equal(tr.face, null, "the old face stays on until the pile");
@@ -56,8 +57,8 @@ test("an element cut short on its way settles from where it is to where the stag
   const tr = track([[move(DEALT, DEALT, 0)]], 0, halfway, markupOf(DEALT));
   assert.equal(tr.total, SETTLE_MS);
   assert.deepEqual(tr.keys, [
-    { at: 0, place: halfway, ease: true },
-    { at: SETTLE_MS, place: placeOf(DEALT), ease: false },
+    { at: 0, place: halfway, ease: EMPHASIZED },
+    { at: SETTLE_MS, place: placeOf(DEALT), ease: null },
   ]);
   const still = track([[move(DEALT, DEALT, 0)]], 0, placeOf(DEALT), markupOf(DEALT));
   assert.deepEqual([still.keys.length, still.total], [1, 0], "an element already in place does not move");
@@ -113,8 +114,8 @@ test("a move that does not ease goes at an even pace", () => {
   const b = placeOf(DEALT);
   const tr: Track = {
     keys: [
-      { at: 0, place: a, ease: false },
-      { at: 100, place: b, ease: false },
+      { at: 0, place: a, ease: null },
+      { at: 100, place: b, ease: null },
     ],
     face: null,
     swap: null,
@@ -130,4 +131,51 @@ test("the transform draws the place: centred, turned, scaled and flipped", () =>
   );
   assert.equal(markupOf(PILE), "");
   assert.notEqual(markupOf(HAND), markupOf({ ...HAND, trump: true }));
+});
+
+const CELL: Pose = { ...DEALT, x: 300, y: 80, rot: 0, scale: 0.4 };
+/** A trick tile's way to its cell: a third of the way toward a tag below, then up to just above the cell, and down. */
+const COLLECT = route(move(DEALT, CELL, 400), [toward({ x: 120, y: 900 }, 1 / 3, 100), ...dropInto(10, 200, 100)]);
+
+test("a routed move's track passes each waypoint at its share of the time, each leg on its own curve", () => {
+  const tr = track([[COLLECT]], 0, placeOf(DEALT), markupOf(DEALT));
+  const [out, over] = COLLECT.route?.via ?? [];
+  const last = COLLECT.route?.last;
+  if (out === undefined || over === undefined || last === undefined) throw new Error("not routed");
+  assert.equal(tr.total, 400);
+  assert.deepEqual(
+    tr.keys.map((k) => [k.at, k.place, k.ease]),
+    [
+      [0, placeOf(DEALT), null],
+      [0, placeOf(DEALT), out.curve],
+      [100, placeOf(out.pose), over.curve],
+      [300, placeOf(over.pose), last],
+      [400, placeOf(CELL), null],
+    ],
+  );
+  assert.deepEqual(placeAt(tr, 100), placeOf(out.pose));
+  assert.deepEqual(placeAt(tr, 300), placeOf(over.pose));
+  let y = over.pose.y;
+  for (let ms = 300; ms <= 400; ms += 10) {
+    const at = placeAt(tr, ms);
+    assert.equal(at.x, CELL.x, `it falls straight down (${ms}ms)`);
+    assert.ok(at.y >= y, `and never back up (${ms}ms)`);
+    y = at.y;
+  }
+});
+
+test("a run cut short mid-route starts from where the element is drawn on the route", () => {
+  const drawn = placeAt(track([[COLLECT]], 0, placeOf(DEALT), ""), 200);
+  const [out, over] = COLLECT.route?.via ?? [];
+  if (out === undefined || over === undefined) throw new Error("not routed");
+  assert.ok(drawn.y < out.pose.y && drawn.y > over.pose.y, "between the waypoints");
+  const again = track([[COLLECT]], 0, drawn, "");
+  assert.deepEqual(again.keys[1]?.place, drawn);
+  assert.deepEqual(again.keys[2]?.place, placeOf(out.pose), "then on along the route");
+  const settle = track([[move(CELL, CELL, 0)]], 0, drawn, "");
+  assert.deepEqual(
+    settle.keys.map((k) => k.place),
+    [drawn, placeOf(CELL)],
+    "or settles from there",
+  );
 });
