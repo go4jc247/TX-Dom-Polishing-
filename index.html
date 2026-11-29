@@ -40,6 +40,7 @@
 // v14.1.1: check for updates only when the app starts, or when the player taps
 // "Check for Updates" in the settings menu. Never pops up in the middle of a game.
 var _swReg = null;
+var _swUpdateRequested = false; // set when the player taps Update
 function _onStartScreen() {
   var sb = document.getElementById('startScreenBackdrop');
   return !sb || getComputedStyle(sb).display !== 'none';
@@ -52,7 +53,7 @@ function _showUpdateBox(mode, worker) {
   if (mode === 'update') {
     title.textContent = 'Update available';
     msg.textContent = 'A new version of the game is ready. Would you like to update now? The app will restart.';
-    now.onclick = function() { now.textContent = 'Updating...'; now.disabled = true; worker.postMessage({ type: 'SKIP_WAITING' }); };
+    now.onclick = function() { now.textContent = 'Updating...'; now.disabled = true; _swUpdateRequested = true; worker.postMessage({ type: 'SKIP_WAITING' }); };
   } else if (mode === 'checking') {
     title.textContent = 'Checking for updates...'; msg.textContent = 'One moment.';
     now.style.display = 'none'; later.textContent = 'Close';
@@ -89,8 +90,11 @@ function checkForUpdatesNow() {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
     var reloading = false;
+    // The first install also fires controllerchange (clients.claim): only reload when this page
+    // already had a worker (an update took over) or the player tapped Update.
+    var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function() {
-      if (reloading) return; reloading = true; window.location.reload();
+      if (reloading || !(hadController || _swUpdateRequested)) return; reloading = true; window.location.reload();
     });
     navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function(reg) {
       _swReg = reg;
