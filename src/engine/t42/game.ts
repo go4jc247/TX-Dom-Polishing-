@@ -7,7 +7,7 @@ import { isSeed, next, seedRng, shuffle } from "../rng.ts";
 import type { PerSeat, Seat } from "../seats.ts";
 import { nextSeat, partnerOf, seatAt } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
-import { DOUBLE_SIX } from "../tiles.ts";
+import { byHighFirst, DOUBLE_SIX } from "../tiles.ts";
 import type { Bid } from "./bidding.ts";
 import type { Contract } from "./contract.ts";
 import { findMove, openContracts } from "./moves.ts";
@@ -15,12 +15,6 @@ import type { Options } from "./options.ts";
 import { callDouble, layDown, playTile, TRICKS_PER_HAND } from "./play.ts";
 import type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction, Phase } from "./state.ts";
 import { fail, ok } from "./state.ts";
-
-/** Highest tile first. Tiles are two digits, so comparing the text compares the tiles. */
-function byHighFirst(a: Tile, b: Tile): number {
-  if (a === b) return 0;
-  return a > b ? -1 : 1;
-}
 
 function dealHands(rng: RngState): PerSeat<readonly Tile[]> {
   const [deck] = shuffle(DOUBLE_SIX, rng);

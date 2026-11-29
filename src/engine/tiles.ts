@@ -44,6 +44,12 @@ export function countPoints(t: Tile): number {
   return 0;
 }
 
+/** Highest tile first, the order hands are dealt in. Tiles are two digits, so comparing the text compares the tiles. */
+export function byHighFirst(a: Tile, b: Tile): number {
+  if (a === b) return 0;
+  return a > b ? -1 : 1;
+}
+
 export function isTile(value: unknown): value is Tile {
   return typeof value === "string" && (DOUBLE_SIX as readonly string[]).includes(value);
 }
