@@ -155,8 +155,8 @@ export const EXTRA_MS = 150;
 /** The tiles land this far apart, in seat order from yours. */
 export const LAND_GAP_MS = 40;
 /** Each falls the last part of its way, from this many tile widths (at the history's size) above its cell. */
-export const DROP_TILES = 0.45;
-export const FALL_MS = 110;
+export const DROP_TILES = 1;
+export const FALL_MS = 130;
 /** However many tiles a trick has, each takes at least this long between leaving and falling. */
 const MIN_TRAVEL_MS = 120;
 
