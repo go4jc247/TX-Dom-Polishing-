@@ -5,7 +5,7 @@
 import { partnerOf, seatAt } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints } from "../tiles.ts";
-import { isTrump } from "../t42/contract.ts";
+import { isTrump } from "../core/contract.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { onMyTeam, seatsAfterMe, weBid, winningSoFar } from "./knowledge.ts";
 import { countOn, couldBeTaken, keepValue, lowest, mightHoldTrump, withMine, wouldLead } from "./reading.ts";

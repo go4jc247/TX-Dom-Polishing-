@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Contract } from "../../../../src/engine/t42/contract.ts";
-import { follows, ledSuit, legalPlays, rankIn, trickWinner } from "../../../../src/engine/t42/contract.ts";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
+import { follows, ledSuit, legalPlays, rankIn, trickWinner } from "../../../../src/engine/core/contract.ts";
 
 const SIXES: Contract = { kind: "pip", pip: 6 };
 const NO_TRUMP: Contract = { kind: "noTrump" };

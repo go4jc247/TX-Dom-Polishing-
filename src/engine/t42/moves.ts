@@ -4,7 +4,7 @@
 
 import type { Seat } from "../seats.ts";
 import { bidChoices, contractChoices } from "./bidding.ts";
-import type { Contract } from "./contract.ts";
+import type { Contract } from "../core/contract.ts";
 import { canLayDown, playableTiles } from "./play.ts";
 import type { Action, GameState } from "./state.ts";
 

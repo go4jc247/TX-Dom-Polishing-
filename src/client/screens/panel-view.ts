@@ -4,7 +4,7 @@
 // twice: once one is sent, the card waits for the frame it brings.
 
 import type { Bid } from "../../engine/t42/bidding.ts";
-import type { Contract } from "../../engine/t42/contract.ts";
+import type { Contract } from "../../engine/core/contract.ts";
 import type { Action } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import type { Pip } from "../../engine/tiles.ts";

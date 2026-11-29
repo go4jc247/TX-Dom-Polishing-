@@ -4,8 +4,8 @@
 
 import type { Pip, Tile } from "../tiles.ts";
 import { countPoints, DOUBLE_SIX, hasPip, high, isDouble, DOUBLE_SIX_PIPS, tile } from "../tiles.ts";
-import type { Contract, Suit } from "../t42/contract.ts";
-import { follows, isTrump, ledSuit, rankIn } from "../t42/contract.ts";
+import type { Contract, Suit } from "../core/contract.ts";
+import { follows, isTrump, ledSuit, rankIn } from "../core/contract.ts";
 
 export interface Shape {
   readonly trumps: number;

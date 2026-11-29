@@ -8,7 +8,7 @@
 
 import type { Seat } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
-import { isTrump } from "../../engine/t42/contract.ts";
+import { isTrump } from "../../engine/core/contract.ts";
 import type { Geometry, Point } from "./layout.ts";
 import type { Sprite } from "./sprites.ts";
 import { sprites } from "./sprites.ts";

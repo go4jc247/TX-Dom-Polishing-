@@ -6,7 +6,7 @@ import { partnerOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { tile } from "../tiles.ts";
 import type { Bid } from "../t42/bidding.ts";
-import type { Contract } from "../t42/contract.ts";
+import type { Contract } from "../core/contract.ts";
 import type { Action } from "../t42/state.ts";
 import type { SeatView } from "../t42/view.ts";
 import { chooseBid, chooseContract } from "./bidding.ts";

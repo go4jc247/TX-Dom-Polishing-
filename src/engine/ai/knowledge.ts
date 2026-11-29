@@ -6,8 +6,8 @@ import type { PerSeat, Seat } from "../seats.ts";
 import { nextSeat, partnerOf, teamOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { DOUBLE_SIX } from "../tiles.ts";
-import type { Contract, Play, Suit } from "../t42/contract.ts";
-import { follows, ledSuit, trickWinner } from "../t42/contract.ts";
+import type { Contract, Play, Suit } from "../core/contract.ts";
+import { follows, ledSuit, trickWinner } from "../core/contract.ts";
 import type { SeatView } from "../t42/view.ts";
 
 export interface Knowledge {

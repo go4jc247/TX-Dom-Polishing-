@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { SEATS, teamOf } from "../../../src/engine/seats.ts";
 import type { Bid } from "../../../src/engine/t42/bidding.ts";
 import { bidChoices } from "../../../src/engine/t42/bidding.ts";
-import type { Contract } from "../../../src/engine/t42/contract.ts";
+import type { Contract } from "../../../src/engine/core/contract.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Action } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";

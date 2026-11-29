@@ -5,7 +5,7 @@
 import { SEATS } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { high, low } from "../tiles.ts";
-import { follows, ledSuit, rankIn } from "../t42/contract.ts";
+import { follows, ledSuit, rankIn } from "../core/contract.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { couldHold, seatsAfterMe, winningSoFar } from "./knowledge.ts";
 import type { PlayStrategy } from "./play.ts";

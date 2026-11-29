@@ -5,7 +5,7 @@
 // bid, so "Nello declared" belongs to the bid that wins, never to whoever declared it last.
 
 import { DOUBLE_SIX_PIPS } from "../tiles.ts";
-import type { Contract } from "./contract.ts";
+import type { Contract } from "../core/contract.ts";
 import type { Options } from "./options.ts";
 
 export interface Bid {

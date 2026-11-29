@@ -7,7 +7,7 @@ import { teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
 import { ALL_POINTS, MIN_BID } from "../../engine/t42/bidding.ts";
-import type { Contract } from "../../engine/t42/contract.ts";
+import type { Contract } from "../../engine/core/contract.ts";
 import type { Action } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { bidText, nameOf, teamName } from "./hud.ts";

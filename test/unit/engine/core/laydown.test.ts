@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
-import type { Contract } from "../../../../src/engine/t42/contract.ts";
-import { layDownIsCertain } from "../../../../src/engine/t42/laydown.ts";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
+import { layDownIsCertain } from "../../../../src/engine/core/laydown.ts";
 
 const SIXES: Contract = { kind: "pip", pip: 6 };
 const certain = (hand: Tile[], c: Contract = SIXES): boolean =>

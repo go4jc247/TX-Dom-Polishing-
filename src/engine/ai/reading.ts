@@ -5,8 +5,8 @@
 import type { Seat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints, isDouble } from "../tiles.ts";
-import type { Play } from "../t42/contract.ts";
-import { follows, isTrump, ledSuit, rankIn, trickWinner } from "../t42/contract.ts";
+import type { Play } from "../core/contract.ts";
+import { follows, isTrump, ledSuit, rankIn, trickWinner } from "../core/contract.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { onMyTeam, possibleTiles, seatsAfterMe } from "./knowledge.ts";
 

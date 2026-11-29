@@ -5,8 +5,8 @@
 import type { Tile } from "../tiles.ts";
 import type { Bid } from "../t42/bidding.ts";
 import { ALL_POINTS } from "../t42/bidding.ts";
-import type { Contract } from "../t42/contract.ts";
-import { layDownIsCertain } from "../t42/laydown.ts";
+import type { Contract } from "../core/contract.ts";
+import { layDownIsCertain } from "../core/laydown.ts";
 import { DOUBLE_SIX, DOUBLE_SIX_PIPS } from "../tiles.ts";
 import type { Shape } from "./shape.ts";
 import { nelloExposure, shapeOf } from "./shape.ts";

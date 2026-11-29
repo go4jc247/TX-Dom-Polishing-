@@ -9,7 +9,7 @@ import { nextSeat, partnerOf, seatAt } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { byHighFirst, DOUBLE_SIX } from "../tiles.ts";
 import type { Bid } from "./bidding.ts";
-import type { Contract } from "./contract.ts";
+import type { Contract } from "../core/contract.ts";
 import { findMove, openContracts } from "./moves.ts";
 import type { Options } from "./options.ts";
 import { callDouble, layDown, playTile, TRICKS_PER_HAND } from "./play.ts";

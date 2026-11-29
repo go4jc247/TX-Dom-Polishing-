@@ -5,7 +5,7 @@ import type { Seed } from "../rng.ts";
 import type { PerSeat, PerTeam, Seat, Team } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import type { Bid } from "./bidding.ts";
-import type { Contract, Play } from "./contract.ts";
+import type { Contract, Play } from "../core/contract.ts";
 import type { Options } from "./options.ts";
 
 /** handOver: the hand ended or was thrown in, and the host deals the next one. */

@@ -10,7 +10,7 @@ import type { Seat } from "../../../../src/engine/seats.ts";
 import { SEATS, teamOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX, isTile } from "../../../../src/engine/tiles.ts";
-import { isTrump, rankIn } from "../../../../src/engine/t42/contract.ts";
+import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import { legalActions } from "../../../../src/engine/t42/moves.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
