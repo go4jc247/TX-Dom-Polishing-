@@ -48,8 +48,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "Yes mark it down as needing fixing"
 - **R-011** The hand-end pop-up uses John's round-end layout, with our text size
   > "Use his round end pop up layout, but use our text size"
-- **R-012** Sounds are timed exactly to what they belong to (a tile landing, a shuffle, a trick collected), through a designed timing system, not per-sound delays
-  > "Sounds need to be timed exactly and we will need to devise a system for this"
+- **R-012** Sounds are timed exactly: each animation move carries its sound cue (start, landing, trick gathered), scheduled on the Web Audio clock for the moment the tile lands, re-checked if the animation is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap; no audio library _(clarified 2026-11-29)_
+  > "alright yeah build it"
 - **R-013** Menu, BONES and every pop-up like them close on a tap or click outside, through one shared object model for such layers, not one-off handlers
   > "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
 - **R-014** Changing screen orientation always lays the table out fully for the new shape; fixed by correct design, not patches

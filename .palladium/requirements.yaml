@@ -85,6 +85,9 @@ feedback:
     full palladium on this. He will manage the repo going forward. As to where it's being hosted that
     is not relevant right now so the handoff needs to be like a palladium light and also include project
     specific guidelines
+- id: F-024
+  date: 2026-11-29 14:09
+  said: alright yeah build it
 requirements:
 - id: R-001
   status: active
@@ -215,14 +218,22 @@ requirements:
 - id: R-012
   status: active
   area: ui
-  text: Sounds are timed exactly to what they belong to (a tile landing, a shuffle, a trick collected),
-    through a designed timing system, not per-sound delays
+  text: 'Sounds are timed exactly: each animation move carries its sound cue (start, landing, trick gathered),
+    scheduled on the Web Audio clock for the moment the tile lands, re-checked if the animation is cancelled
+    or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap; no audio library'
   history:
   - date: 2026-11-29 12:04
     change: added
     feedback: F-013
     text: Sounds are timed exactly to what they belong to (a tile landing, a shuffle, a trick collected),
       through a designed timing system, not per-sound delays
+  - date: 2026-11-29 14:09
+    change: clarified
+    feedback: F-024
+    text: 'Sounds are timed exactly: each animation move carries its sound cue (start, landing, trick
+      gathered), scheduled on the Web Audio clock for the moment the tile lands, re-checked if the animation
+      is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap;
+      no audio library'
 - id: R-013
   status: active
   area: ui
