@@ -99,10 +99,7 @@ export class HudView {
     const below = geo.lead.y + geo.lead.h + 6;
     placeAt(this.#note, { x: geo.lead.x + geo.lead.w / 2 - 90, y: below, w: 180, h: TAG_H });
     for (const place of PLACES) placeTag(this.#tags[place], geo.tags[place]);
-    for (const place of PLACES) {
-      const p = geo.spots[place];
-      placeAt(this.#labels[place], { x: p.x - 40, y: p.y - TAG_H / 2, w: 80, h: TAG_H });
-    }
+    for (const place of PLACES) placeAt(this.#labels[place], geo.labels[place]);
   }
 
   draw(hud: Hud): void {

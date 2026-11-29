@@ -282,7 +282,30 @@
   justify-content: center;
   gap: calc(8px * var(--k, 1));
 }
+/* Wide enough for any bid ("Bid 30", "Bid 2x"), so the row doesn't shift as the slider moves. Grey while the value
+   is under the high bid (D2). */
+.panel .btn.bid {
+  min-width: calc(92px * var(--k, 1));
+}
+.panel .btn.bid:disabled {
+  background: #4b5563;
+  opacity: 1;
+}
+/* The value beside the slider keeps the card short enough to sit clear of the bid labels; its fixed width keeps the
+   slider still as the value changes. A card too narrow for a usable slider beside it puts the value above. */
+.panel .bidRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: calc(10px * var(--k, 1));
+  width: 100%;
+}
+.panel .bidRow .slider {
+  flex: 1 1 calc(110px * var(--k, 1));
+}
 .panel .bidValue {
+  min-width: 2em;
   font-size: calc(32px * var(--k, 1));
   font-weight: 800;
 }

@@ -6,11 +6,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEATS, teamOf } from "../../../src/engine/seats.ts";
 import type { Bid } from "../../../src/engine/t42/bidding.ts";
+import { bidChoices } from "../../../src/engine/t42/bidding.ts";
 import type { Contract } from "../../../src/engine/t42/contract.ts";
+import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Action } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";
+import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
 import type { BidMenu, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
-import { canLayDown, currentMarks, NO_MARKS, nelloFor, panelOf } from "../../../src/client/ui/panels.ts";
+import {
+  bidMenu,
+  canBid,
+  canLayDown,
+  currentMarks,
+  highLine,
+  NO_MARKS,
+  nelloFor,
+  panelOf,
+} from "../../../src/client/ui/panels.ts";
+import { bidText } from "../../../src/client/ui/hud.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
@@ -24,9 +37,10 @@ function* tables(): Generator<Table> {
 const key = (a: Action): string => JSON.stringify(a);
 const sorted = (actions: readonly Action[]): string[] => actions.map(key).sort();
 
-/** Every move a bid panel can send: a step, its Nello bid, or pass. */
+/** Every move a bid panel can send: a step it lets you bid, its Nello bid, or pass. */
 function bidMoves(menu: BidMenu): Action[] {
-  const bids: Bid[] = menu.steps.flatMap((step) => [step, ...[nelloFor(menu, step)].filter((b) => b !== null)]);
+  const biddable = menu.steps.filter((_, i) => canBid(menu, i));
+  const bids: Bid[] = biddable.flatMap((step) => [step, ...[nelloFor(menu, step)].filter((b) => b !== null)]);
   const moves: Action[] = bids.map((bid) => ({ type: "bid", bid }));
   return menu.pass ? [...moves, { type: "pass" }] : moves;
 }
@@ -60,6 +74,7 @@ function checkSteps(menu: BidMenu): void {
     menu.steps.every((b) => !b.nello),
     "Nello is a button, not a step",
   );
+  assert.deepEqual(menu.steps[0], { points: 30, marks: 1, nello: false }, "the card opens on the opening bid");
 }
 
 test("every view of real games: a panel offers exactly the seat's moves, apart from tile plays and lay-down", () => {
@@ -113,4 +128,60 @@ test("Next Hand and a refused lay-down hold only in the hand and phase they were
   const later = currentMarks(currentMarks(marks, { phase: "bidding", handNo: 0 }), { phase: "handOver", handNo: 3 });
   assert.deepEqual(later, NO_MARKS);
   assert.deepEqual(currentMarks(marks, { phase: "handOver", handNo: 4 }), NO_MARKS);
+});
+
+/** The bid card over a high bid, from the engine's own legal bids, with pass. */
+function menuOver(high: Bid | null): BidMenu {
+  const bids: Action[] = bidChoices(high, DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
+  return bidMenu([...bids, { type: "pass" }]);
+}
+
+const one = (points: number): Bid => ({ points, marks: 1, nello: false });
+const markBid = (n: number): Bid => ({ points: 42, marks: n, nello: false });
+
+test("the bid card opens on the opening bid, not raised to the lowest legal one (D2)", () => {
+  const first = menuOver(null);
+  assert.deepEqual(first.steps[0], one(30));
+  assert.equal(first.firstLegal, 0, "first to bid: the opening bid may be bid");
+  assert.ok(canBid(first, 0));
+
+  const over34 = menuOver(one(34));
+  assert.deepEqual(over34.steps.map(bidText), [
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40",
+    "41",
+    "42",
+    "2x",
+  ]);
+  assert.equal(over34.firstLegal, 5);
+  assert.ok(!canBid(over34, 0), "the card opens on 30, which can't be bid over 34");
+  assert.ok(!canBid(over34, 4), "nor can 34 itself");
+  assert.ok(canBid(over34, 5) && canBid(over34, 13));
+  assert.ok(!canBid(over34, 14), "nothing past the last step");
+
+  const over2x = menuOver(markBid(2));
+  assert.deepEqual(over2x.steps.at(-2), markBid(2), "2x shows, under the high bid");
+  assert.deepEqual(over2x.steps.at(-1), markBid(3));
+  assert.equal(over2x.firstLegal, over2x.steps.length - 1, "only 3x may be bid over 2x");
+  assert.equal(nelloFor(over2x, markBid(2)), null, "no Nel-O under the high bid");
+});
+
+test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
+  const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
+  const seats: RoomInfo["seats"] = [player("Ann"), { kind: "bot" }, player("Ben"), { kind: "bot" }];
+  const room: RoomInfo = { code: "WXYZ", phase: "playing", leader: null, options: DEFAULT_OPTIONS, seats };
+  assert.equal(highLine({ high: null, seat: 0 }, room), "No bids yet");
+  assert.equal(highLine({ high: { seat: 2, bid: one(34) }, seat: 0 }, room), "High bid: 34 by Ben");
+  assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by Bot");
+  assert.equal(highLine({ high: { seat: 0, bid: one(30) }, seat: 0 }, room), "High bid: 30 by You");
+  assert.equal(highLine({ high: { seat: 2, bid: one(31) }, seat: 0 }, null), "High bid: 31 by Bot");
 });

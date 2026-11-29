@@ -6,15 +6,21 @@ import type { Seat, Team } from "../../engine/seats.ts";
 import { teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
+import { ALL_POINTS, MIN_BID } from "../../engine/t42/bidding.ts";
 import type { Contract } from "../../engine/t42/contract.ts";
 import type { Action, HandResult } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { bidText, nameOf } from "./hud.ts";
 import type { Table } from "./table.ts";
 
-/** The bids on offer, lowest first, without Nello; a step's Nello bid, where it may be declared with it. */
+/**
+ * The bid card's steps, lowest first and without Nello: from the opening bid up, so the card opens there and nobody
+ * bids high without noticing (John's safety filter, D2). Steps below `firstLegal` are under the high bid and can't be
+ * bid. A step's Nello bid, where it may be declared with it.
+ */
 export interface BidMenu {
   readonly steps: readonly Bid[];
+  readonly firstLegal: number;
   readonly nello: ReadonlyMap<number, Bid>;
   readonly pass: boolean;
 }
@@ -38,7 +44,7 @@ export interface HandEnd {
 }
 
 export type Panel =
-  | { readonly kind: "bid"; readonly menu: BidMenu }
+  | { readonly kind: "bid"; readonly menu: BidMenu; readonly high: string }
   | { readonly kind: "contract"; readonly menu: ContractMenu }
   | { readonly kind: "call" }
   | { readonly kind: "handEnd"; readonly end: HandEnd }
@@ -54,13 +60,37 @@ function stepKey(bid: Bid): number {
   return bid.marks > 1 ? 100 + bid.marks : bid.points;
 }
 
+/** The bids from the opening bid up to just under `lowest`: points, then marks. */
+function under(lowest: Bid): Bid[] {
+  const bids: Bid[] = [];
+  for (let points = MIN_BID; points <= ALL_POINTS; points++) bids.push({ points, marks: 1, nello: false });
+  for (let marks = 2; marks < lowest.marks; marks++) bids.push({ points: ALL_POINTS, marks, nello: false });
+  return bids.filter((b) => stepKey(b) < stepKey(lowest));
+}
+
 export function bidMenu(legal: readonly Action[]): BidMenu {
   const bids = legal.flatMap((a) => (a.type === "bid" ? [a.bid] : []));
+  const offered = bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b));
+  const lowest = offered[0];
+  const below = lowest === undefined ? [] : under(lowest);
   return {
-    steps: bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b)),
+    steps: [...below, ...offered],
+    firstLegal: below.length,
     nello: new Map(bids.filter((b) => b.nello).map((b) => [stepKey(b), b])),
     pass: legal.some((a) => a.type === "pass"),
   };
+}
+
+/** Whether the step at `index` may be bid: it beats the high bid. */
+export function canBid(menu: BidMenu, index: number): boolean {
+  return index >= menu.firstLegal && index < menu.steps.length;
+}
+
+/** Who holds the high bid, for the bid card (D3): "High bid: 34 by Bot", or "No bids yet". */
+export function highLine(table: Pick<Table, "high" | "seat">, room: RoomInfo | null): string {
+  const high = table.high;
+  if (high === null || high.bid === null) return "No bids yet";
+  return `High bid: ${bidText(high.bid)} by ${nameOf(high.seat, table.seat, room?.seats[high.seat])}`;
 }
 
 /** The Nello bid that goes with a step, if one may be declared there. */
@@ -125,7 +155,8 @@ export function panelOf(table: Table, room: RoomInfo | null, latest: boolean): P
   }
   if (table.phase === "handOver") return { kind: "handEnd", end: handEnd(table, room) };
   if (!latest) return null;
-  if (table.phase === "bidding" && table.legal.length > 0) return { kind: "bid", menu: bidMenu(table.legal) };
+  if (table.phase === "bidding" && table.legal.length > 0)
+    return { kind: "bid", menu: bidMenu(table.legal), high: highLine(table, room) };
   if (table.phase === "contract" && table.legal.length > 0)
     return { kind: "contract", menu: contractMenu(table.legal) };
   if (table.legal.some((a) => a.type === "callDouble")) return { kind: "call" };
