@@ -17,3 +17,4 @@
 {"date": "2026-11-28T21:42", "change": "49cdca56a4d6e2a4", "files": 2, "decision": "skipped", "note": "Batch fix 15 of REVIEW.md item App shell 7; independent review of the whole batch follows"}
 {"date": "2026-11-28T21:44", "change": "bb521d56f8ca4f6b", "files": 1, "decision": "skipped", "note": "Batch fix 16 of REVIEW.md item Multiplayer 18; independent review of the whole batch follows"}
 {"date": "2026-11-28T21:45", "change": "e26c318e7aceb970", "files": 4, "decision": "skipped", "note": "Batch fix 17: version bump to v14.9.1; independent review of the whole batch follows"}
+{"date": "2026-11-28T21:47", "change": "887ffde99a3714f8", "files": 1, "decision": "skipped", "note": "docs and requirements log only, no code"}
