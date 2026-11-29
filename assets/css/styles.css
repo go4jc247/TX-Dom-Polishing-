@@ -2360,3 +2360,14 @@ body.landscapeLayout #moonScoreBar > div > div:first-child{ font-size:9px !impor
 body.landscapeLayout #moonScoreBar > div > div:nth-child(2){ font-size:15px !important; }
 body.landscapeLayout #moonScoreBar > div > div:nth-child(3){ font-size:8px !important; }
 #moonThMarks{ position:absolute; left:0; top:0; width:0; height:0; z-index:5; pointer-events:none; }
+
+/* ==================== v14.10.0: short in-game menu ====================
+   Retired items stay in the page (their code still attaches) but never show. No menu on the home screen. */
+.menuRetired, .menuRetired *{ display:none !important; }
+html.onHome #settingsBtn, html.onHome #settingsMenu{ display:none !important; }
+#menuDiagItems .settingsItem{ padding-left:30px; font-size:0.95em; opacity:0.9; }
+#menuDiagArrow{ float:right; opacity:0.7; }
+/* Pass & Play seat labels: readable on the blue card (team colour kept as a dot-like underline) */
+#ppPlayerGrid span{ color:#fff !important; }
+#ppPlayerGrid span + span{ color:rgba(255,255,255,0.7) !important; }
+#ppPlayerGrid > div{ background:rgba(255,255,255,0.12) !important; }

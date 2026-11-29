@@ -204,19 +204,10 @@ if ('serviceWorker' in navigator) {
 <div id="landscapeClock" aria-hidden="true"></div>
 <button class="settingsBtn" id="settingsBtn" aria-label="Menu"><span class="menuIcon" aria-hidden="true">&#9776;</span><span class="menuBtnLabel">Menu</span></button>
 <div class="settingsMenu" id="settingsMenu">
-  <div class="settingsItem" id="menuResumeGame" style="display:none;">Resume Saved Game</div>
-  <div class="settingsItem" id="menuNewHand">New Hand (Random)</div>
-  <div class="settingsItem" id="menuPassPlay">Pass & Play: OFF</div>
+  <!-- v14.10.0: short menu for everyday players (owner, Nov 28 2026). Home on top. -->
+  <div class="settingsItem" id="menuHome">&#127968; Home</div>
+  <div class="settingsDivider"></div>
   <div class="settingsItem" id="menuHint">Hint: OFF</div>
-  <div class="settingsItem" id="menuBones">Bones</div>
-  <div class="settingsDivider"></div>
-  <div class="settingsItem" id="menuNotes">Notes</div>
-  <div class="settingsItem" id="menuReplay">Replay Hand</div>
-  <div class="settingsItem" id="menuGameLog">Game Log</div>
-  <div class="settingsItem" id="menuAdvancedLog">Advanced AI Log</div>
-  <div class="settingsItem" id="menuMonteCarlo">Monte Carlo</div>
-  <div class="settingsItem" id="menuMPLog" style="display:none;">Export MP Log</div>
-  <div class="settingsDivider"></div>
   <div class="settingsItem" id="menuSoundSettings" style="padding:8px 16px;font-weight:bold;">⚙️ Game Settings</div>
   <div id="soundSettingsPanel" style="display:none;padding:4px 16px 8px;">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
@@ -322,13 +313,30 @@ if ('serviceWorker' in navigator) {
       </div>
     </div>
   </div>
+  <div class="settingsItem" id="menuRestart">New Game</div>
   <div class="settingsDivider"></div>
-  <div class="settingsItem" id="menuRestart">Restart Game</div>
-  <div class="settingsItem" id="menuHome">Home</div>
-  <div class="settingsItem" id="menuChangeName">Change Name</div>
-  <div class="settingsDivider"></div>
-  <div class="settingsItem" id="menuAbout">About</div>
+  <div class="settingsItem" id="menuDiagToggle">&#128295; Diagnostics &amp; Training <span id="menuDiagArrow">&#9656;</span></div>
+  <div id="menuDiagItems" style="display:none;">
+    <div class="settingsItem" id="menuGameLog">Game Log</div>
+    <div class="settingsItem" id="menuAdvancedLog">Advanced AI Log</div>
+    <div class="settingsItem" id="menuMonteCarlo">Monte Carlo</div>
+    <div class="settingsItem" id="menuMPLog" style="display:none;">Export MP Log</div>
+  </div>
   <div class="settingsItem" id="menuCheckUpdates" onclick="checkForUpdatesNow()">Check for Updates</div>
+  <!-- Taken out of the menu (code kept, items hidden so their handlers still attach):
+       Resume Saved Game (home screen has Resume), New Hand (testing only), Pass & Play (now chosen
+       when setting up a game), Bones (own button), Notes (old feedback tool), Replay Hand (disabled),
+       Change Name (set on the home screen), About (home screen link). -->
+  <div class="menuRetired">
+    <div class="settingsItem" id="menuResumeGame">Resume Saved Game</div>
+    <div class="settingsItem" id="menuNewHand">New Hand (Random)</div>
+    <div class="settingsItem" id="menuPassPlay">Pass & Play: OFF</div>
+    <div class="settingsItem" id="menuBones">Bones</div>
+    <div class="settingsItem" id="menuNotes">Notes</div>
+    <div class="settingsItem" id="menuReplay">Replay Hand</div>
+    <div class="settingsItem" id="menuChangeName">Change Name</div>
+    <div class="settingsItem" id="menuAbout">About</div>
+  </div>
 </div>
 
 
@@ -341,7 +349,7 @@ if ('serviceWorker' in navigator) {
     </div>
     <div style="text-align:center;">
       <div style="font-size:24px;font-weight:800;color:#fff;margin-bottom:4px;">TN51 / TX42 Dominoes</div>
-      <div style="font-size:16px;font-weight:700;color:#60a5fa;margin-bottom:12px;" id="aboutVersion">v14.9.1</div>
+      <div style="font-size:16px;font-weight:700;color:#60a5fa;margin-bottom:12px;" id="aboutVersion">v14.10.0</div>
       <div style="font-size:12px;color:#9ca3af;line-height:1.6;">
         <div>Built: February 2026</div>
         <div>Game modes: Tennessee 51, Texas 42</div>
@@ -960,6 +968,7 @@ if ('serviceWorker' in navigator) {
     </div><!-- end scrollable modalBody -->
     <div class="modalFooter" style="border-top:1px solid rgba(255,255,255,0.15);padding:12px 16px;text-align:center;display:flex;gap:12px;justify-content:center;flex-shrink:0;">
       <button class="glossBtn" id="btnGameSettingsBack" style="padding:10px 24px;font-size:14px;font-weight:600;border-radius:10px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;">Back</button>
+      <button class="glossBtn" id="btnGameSettingsPassPlay" title="Several people sharing this device" style="padding:10px 16px;font-size:14px;font-weight:700;border-radius:10px;background:linear-gradient(to bottom, #a78bfa, #7c3aed);">Pass &amp; Play</button>
       <button class="glossBtn glossGreen" id="btnGameSettingsStart" style="padding:10px 32px;font-size:15px;font-weight:700;border-radius:10px;">Start Game</button>
     </div>
   </div>
@@ -1058,6 +1067,11 @@ if ('serviceWorker' in navigator) {
         <button class="glossBtn glossBlue startScreenBtn" id="btnStartResumeGame" style="display:none;width:100%;padding:14px 32px;font-size:18px;">Resume Game</button>
         <button class="glossBtn startScreenBtn" id="btnStartMultiplayer" style="background:linear-gradient(to bottom, #a78bfa, #7c3aed);width:100%;padding:14px 32px;font-size:18px;">Multiplayer</button>
         <button class="glossBtn startScreenBtn" id="btnResumeMP" style="display:none; background:linear-gradient(to bottom, #f59e0b, #d97706); color:#fff;width:100%;padding:14px 32px;font-size:18px;">Resume MP Game</button>
+      </div>
+      <div id="homeLinks" style="margin-top:18px;text-align:center;font-size:13px;">
+        <a href="#" id="homeAboutLink" style="color:rgba(255,255,255,0.55);text-decoration:none;">About</a>
+        <span style="color:rgba(255,255,255,0.3);margin:0 8px;">&middot;</span>
+        <a href="#" id="homeUpdateLink" style="color:rgba(255,255,255,0.55);text-decoration:none;">Check for Updates</a>
       </div>
     </div>
   </div>

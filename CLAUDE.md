@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.9.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.10.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -402,21 +402,18 @@ function _lazyLoad(src, cb) {
    - Stage 3: T42 and Moon, then landscape
    - Stage 4: slim top bar (Team 1 | marks | Team 2) + Menu button replacing the gear
    - Stage 5: lay-down / show hands using the tiles on the table (lift + glow yours, flip others)
-4c. IN-GAME MENU CLEANUP (owner, Nov 28 2026 - backlogged, not started). Owner: the menu was built for his
-   diagnostics; make it simple for mainstream players.
-   - Home: stays, at the TOP of the menu with a home icon
-   - Hint: stays
-   - Game Settings: stays (owner unsure what else - ask)
-   - Check for Updates: stays
-   - Pass & Play: OUT of the in-game menu - choose it when setting up the game
-   - New Hand (random): REMOVE entirely (testing only)
-   - Bones: OUT of the menu (it has its own button)
-   - Notes: REMOVE (old feedback tool, no longer wanted)
-   - Replay Hand: DISABLE (keep the code, no way to reach it)
-   - Game Log, Advanced AI Log, Monte Carlo: move into a submenu, e.g. "Diagnostics & Training"
-   - Restart Game: if it starts a whole new game, rename it "New Game" (check what it does first)
-   - Change Name: tapping it did nothing on the owner's phone - find out what it is; fix or remove (ask)
-   - About: move to the home screen, somewhere subtle. No menu button needed on the home screen.
+4c. IN-GAME MENU CLEANUP - DONE in v14.10.0 (owner, Nov 28 2026: simple menu for mainstream players).
+   Menu now: 🏠 Home (top) | Hint | ⚙️ Game Settings | New Game (was "Restart Game" - it resets the score
+   and deals: a whole new game) | 🔧 Diagnostics & Training (opens in place: Game Log, Advanced AI Log,
+   Monte Carlo, Export MP Log) | Check for Updates.
+   Retired items sit in .menuRetired (display:none !important) so their handlers still attach - code kept:
+   Resume Saved Game, New Hand, Pass & Play, Bones, Notes, Replay Hand, Change Name (it opened the home-screen
+   name box, invisible in a game), About. Owner said New Hand / Notes could be removed entirely - they are
+   only hidden; delete the code only if he asks again.
+   Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
+   Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
+   (_ppOffQuiet) - before, only the menu could.
+   Home screen: no menu button; quiet "About · Check for Updates" links under the buttons (#homeLinks).
 5. On hold: multiplayer and observer testing (brother may take multiplayer later)
 6. Later / optional: tutorial redo, physics shuffle as an optional extra, Pure 42 mode,
    3D table as a separate interface

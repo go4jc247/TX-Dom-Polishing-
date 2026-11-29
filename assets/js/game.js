@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.9.1'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.10.0'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -11271,6 +11271,18 @@ document.getElementById('aboutCloseBtn').addEventListener('click', () => {
     });
   }
 
+// v14.10.0: Diagnostics & Training submenu (Game Log, AI Log, Monte Carlo) opens in place
+document.getElementById('menuDiagToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  var box = document.getElementById('menuDiagItems'), arr = document.getElementById('menuDiagArrow');
+  var open = box.style.display === 'none';
+  box.style.display = open ? 'block' : 'none';
+  if(arr) arr.innerHTML = open ? '&#9662;' : '&#9656;';
+});
+// v14.10.0: About and Check for Updates as quiet links on the home screen
+document.getElementById('homeAboutLink').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('menuAbout').click(); });
+document.getElementById('homeUpdateLink').addEventListener('click', (e) => { e.preventDefault(); if(typeof checkForUpdatesNow === 'function') checkForUpdatesNow(); });
+
 document.getElementById('menuChangeName').addEventListener('click', () => {
   document.getElementById('settingsMenu').classList.remove('open');
   promptForName();
@@ -11284,6 +11296,7 @@ document.getElementById('menuMPLog').addEventListener('click', () => {
 
 document.getElementById('menuHome').addEventListener('click', () => {
   document.getElementById('settingsMenu').classList.remove('open');
+  _ppOffQuiet();
   // Stop MP if running
   if (MULTIPLAYER_MODE && mpIsHost) mpMarkHostStateCompleted();
   if (mpSocket && mpSocket.readyState <= 1) {
@@ -11752,6 +11765,7 @@ function ppCloseSetupModal() {
 }
 
 function ppActivateFromModal(startNew) {
+  _ppFromSetup = false;
   // Read selected human seats
   ppHumanSeats = new Set();
   for (let seat = 0; seat < session.game.player_count; seat++) {
@@ -11874,7 +11888,10 @@ function ppDeactivate() {
 }
 
 // Event listeners for PP modal
-document.getElementById('ppCloseBtn').addEventListener('click', ppCloseSetupModal);
+document.getElementById('ppCloseBtn').addEventListener('click', () => {
+  ppCloseSetupModal();
+  if(_ppFromSetup){ _ppFromSetup = false; startNewHand(); }   // closed without choosing: normal game
+});
 document.getElementById('ppNewGame').addEventListener('click', () => ppActivateFromModal(true));
 document.getElementById('ppContinue').addEventListener('click', () => ppActivateFromModal(false));
 
@@ -12534,7 +12551,33 @@ function updateGameSettingsForMode(mode){
   }
 }
 
+// v14.10.0: turn Pass & Play off quietly (it used to be switched off only from the menu)
+function _ppOffQuiet(){
+  if(typeof PASS_AND_PLAY_MODE === 'undefined' || !PASS_AND_PLAY_MODE) return;
+  PASS_AND_PLAY_MODE = false;
+  try { ppResetRotation(); ppHideHandoff(); } catch(e){}
+  var mi = document.getElementById('menuPassPlay'); if(mi) mi.textContent = 'Pass & Play: OFF';
+}
+var _ppFromSetup = false;
+
+// v14.10.0: Pass & Play is chosen when setting up a game (owner: not an in-game option)
+document.getElementById('btnGameSettingsPassPlay').addEventListener('click', () => {
+  hideGameSettings();
+  document.getElementById('gameSelectScreen').style.display = 'none';
+  if(typeof _gsHideCarousel === 'function') _gsHideCarousel();
+  hideStartScreen();
+  clearSavedGame();
+  _ppOffQuiet();
+  initGameMode(selectedGameType);
+  session.marks_to_win = selectedMarksToWin;
+  _ppFromSetup = true;
+  ppOpenSetupModal();
+  var cont = document.getElementById('ppContinue'); if(cont) cont.style.display = 'none';
+  var ng = document.getElementById('ppNewGame'); if(ng) ng.textContent = 'Start Game';
+});
+
 document.getElementById('btnGameSettingsStart').addEventListener('click', () => {
+  _ppOffQuiet();
   hideGameSettings();
   // V12.10.27c: Also hide carousel and color picker
   document.getElementById('gameSelectScreen').style.display = 'none';

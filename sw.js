@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.9.1 — Moon round-end and game-over show three players
+// Version: v14.10.0 — Short in-game menu
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.9.1';
+const CACHE_NAME = 'tx-dom-v14.10.0';
 const urlsToCache = [
   './index.html',
   './sw.js',
