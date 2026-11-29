@@ -2,7 +2,7 @@
 // its dangerous high tiles whenever it can't follow. The defenders want the bidder to take a trick: they lead low,
 // play under the bidder, and never take a trick the bidder is winning if they can help it.
 
-import { SEATS } from "../seats.ts";
+import { SEATS } from "../t42/table.ts";
 import type { Tile } from "../tiles.ts";
 import { high, low } from "../tiles.ts";
 import { follows, ledSuit, rankIn } from "../core/contract.ts";

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEATS } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../src/engine/tiles.ts";
 import { DOUBLE_SIX, high, low } from "../../../src/engine/tiles.ts";
 import { view } from "../../../src/engine/t42/view.ts";

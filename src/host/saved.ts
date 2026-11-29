@@ -5,7 +5,8 @@
 import type { Seed } from "../engine/rng.ts";
 import { isSeed } from "../engine/rng.ts";
 import type { PerSeat, Seat } from "../engine/seats.ts";
-import { isSeat } from "../engine/seats.ts";
+import { isSeatAt } from "../engine/seats.ts";
+import { TABLE } from "../engine/t42/table.ts";
 import type { Options } from "../engine/t42/options.ts";
 import { parseOptions } from "../engine/t42/options.ts";
 import { JOIN_CODE_PATTERN, NAME_MAX, TOKEN_PATTERN } from "../protocol/parse.ts";
@@ -62,22 +63,21 @@ function loadPlayer(value: unknown): Player | null | string {
 }
 
 function loadPlayers(value: unknown): PerSeat<Player | null> | string {
-  if (!Array.isArray(value) || value.length !== 4) return "players must be four seats";
+  if (!Array.isArray(value) || value.length !== TABLE.seats) return `players must be ${TABLE.seats} seats`;
   const loaded = value.map(loadPlayer);
   const problem = loaded.find((p) => typeof p === "string");
   if (problem !== undefined) return problem;
-  const [a = null, b = null, c = null, d = null] = loaded.filter((p) => typeof p !== "string");
-  return [a, b, c, d];
+  return loaded.filter((p) => typeof p !== "string");
 }
 
 function loadSeats(value: unknown): readonly Seat[] | null {
-  return Array.isArray(value) && value.every(isSeat) ? value : null;
+  return Array.isArray(value) && value.every((seat) => isSeatAt(TABLE, seat)) ? value : null;
 }
 
 function loadTable(raw: Fields): Table | string {
   const players = loadPlayers(raw.players);
   if (typeof players === "string") return players;
-  const leader = raw.leader === null ? null : isSeat(raw.leader) ? raw.leader : undefined;
+  const leader = raw.leader === null ? null : isSeatAt(TABLE, raw.leader) ? raw.leader : undefined;
   if (leader === undefined || (leader !== null && players[leader] === null)) return "the leader is not a player";
   const ready = loadSeats(raw.ready);
   if (ready === null) return "the ready seats are wrong";
@@ -87,7 +87,7 @@ function loadTable(raw: Fields): Table | string {
 function loadMove(value: unknown): SavedMove | null {
   if (!isFields(value)) return null;
   if (isSeed(value.deal)) return { deal: value.deal };
-  return isSeat(value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
+  return isSeatAt(TABLE, value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
 }
 
 function loadMatch(value: unknown, options: Options): Match | null | string {

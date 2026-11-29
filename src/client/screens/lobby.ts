@@ -2,7 +2,8 @@
 // Styles are in home.css, which home.ts loads.
 
 import type { Seat } from "../../engine/seats.ts";
-import { SEATS, teamOf } from "../../engine/seats.ts";
+import { atSeat, teamOf } from "../../engine/seats.ts";
+import { SEATS } from "../../engine/t42/table.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
 import { leaderName } from "../ui/panels.ts";
 import { button, el, shown } from "./dom.ts";
@@ -56,7 +57,7 @@ export class LobbyScreen {
   /** Called on every room change while shown. */
   draw(room: RoomInfo, me: Seat): void {
     this.#code.textContent = room.code;
-    for (const seat of SEATS) this.#drawSeat(seat, room.seats[seat], seat === me);
+    for (const seat of SEATS) this.#drawSeat(seat, atSeat(room.seats, seat), seat === me);
     const leading = room.leader === me;
     this.#start.disabled = !leading;
     this.#start.textContent = leading ? "Start Game" : `Waiting for ${leaderName(room, me) ?? "the leader"}…`;

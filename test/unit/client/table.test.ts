@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEATS } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import { newGame } from "../../../src/engine/t42/game.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { GameEvent, GameState } from "../../../src/engine/t42/state.ts";

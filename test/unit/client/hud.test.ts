@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
-import { SEATS, teamOf } from "../../../src/engine/seats.ts";
+import { teamOf } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo } from "../../../src/protocol/messages.ts";

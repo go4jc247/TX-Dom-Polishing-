@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEATS } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Geometry } from "../../../src/client/ui/layout.ts";
 import { layout } from "../../../src/client/ui/layout.ts";

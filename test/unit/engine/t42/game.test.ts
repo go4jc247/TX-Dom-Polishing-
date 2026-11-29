@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PerSeat } from "../../../../src/engine/seats.ts";
-import { nextSeat, partnerOf } from "../../../../src/engine/seats.ts";
+import { atSeat } from "../../../../src/engine/seats.ts";
+import { partnerOf, seatAfter } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
@@ -30,7 +31,7 @@ test("a new game deals seven different tiles to each seat; the dealer's left bid
   assert.deepEqual([...state.hands.flat()].sort(), [...DOUBLE_SIX].sort());
   assert.ok(state.hands.every((h) => h.length === 7));
   assert.equal(state.phase, "bidding");
-  assert.equal(state.turn, nextSeat(state.dealer));
+  assert.equal(state.turn, seatAfter(state.dealer));
   assert.deepEqual(events, [{ type: "dealt", handNo: 1, dealer: state.dealer }]);
 });
 
@@ -86,9 +87,9 @@ test("a seed that isn't four 32-bit words is refused", () => {
 
 test("moves out of turn or out of phase are refused", () => {
   const { state } = newGame(DEFAULT_OPTIONS, testSeed(3));
-  const other = nextSeat(state.turn);
+  const other = seatAfter(state.turn);
   assert.equal(apply(state, other, pass).ok, false);
-  const play = apply(state, state.turn, { type: "play", tile: state.hands[state.turn][0] ?? "00" });
+  const play = apply(state, state.turn, { type: "play", tile: atSeat(state.hands, state.turn)[0] ?? "00" });
   assert.deepEqual(play.ok ? null : play.code, "wrongPhase");
   const low = apply(state, state.turn, { type: "bid", bid: { points: 29, marks: 1, nello: false } });
   assert.deepEqual(low.ok ? null : low.code, "illegal");
@@ -104,7 +105,7 @@ test("when everyone passes the hand is thrown in and the table deals the next fr
   assert.deepEqual(applied.state.marks, [0, 0]);
   const next = accepted(applyHost(applied.state, { type: "nextHand", seed: testSeed(40) })).state;
   assert.equal(next.handNo, 2);
-  assert.equal(next.dealer, nextSeat(start.dealer));
+  assert.equal(next.dealer, seatAfter(start.dealer));
   assert.equal(next.phase, "bidding");
 });
 
@@ -161,8 +162,8 @@ test("Call for the Double: the bidder decides, then the double's holder must pla
   const hands: PerSeat<readonly Tile[]> = [
     ["44", "65", "64", "63", "62", "55", "54"],
     ["66", "61", "60", "53", "52", "51", "50"],
-    HANDS[2],
-    HANDS[3],
+    atSeat(HANDS, 2),
+    atSeat(HANDS, 3),
   ];
   const led = must(inPlay({ hands, bidder: 0, bid: BID_30, contract: SIXES }), 0, { type: "play", tile: "64" });
   assert.equal(led.state.callPending, true);
@@ -183,8 +184,8 @@ test("Call for the Double never shows who holds the double", () => {
     const hands: PerSeat<readonly Tile[]> = [
       [mine, "65", "64", "63", "62", "55", "54"],
       [theirs, "61", "60", "53", "52", "51", "50"],
-      HANDS[2],
-      HANDS[3],
+      atSeat(HANDS, 2),
+      atSeat(HANDS, 3),
     ];
     return must(inPlay({ hands, bidder: 0, bid: BID_30, contract: SIXES }), 0, { type: "play", tile: "64" });
   };
@@ -202,7 +203,7 @@ test("the hand ends as soon as the bid is made, scoring the bid's marks", () => 
   assert.deepEqual(end.state.points, [32, 0]);
   assert.equal(end.state.result?.outcome, "made");
   assert.deepEqual(end.state.marks, [1, 0]);
-  assert.equal(end.state.result?.unplayed[0].length, 5);
+  assert.equal(end.state.result?.unplayed[0]?.length, 5);
 });
 
 test("the hand ends as soon as the bid can't be made, giving the marks to the other team", () => {
@@ -241,7 +242,7 @@ test("the table deals the next hand only after a hand is over, keeping the marks
   assert.equal(applyHost(state, { type: "nextHand", seed: testSeed(1) }).ok, false);
   const over = must(state, 0, { type: "layDown" }).state;
   const next = accepted(applyHost(over, { type: "nextHand", seed: testSeed(1) }));
-  assert.equal(next.state.dealer, nextSeat(over.dealer));
+  assert.equal(next.state.dealer, seatAfter(over.dealer));
   assert.equal(next.state.handNo, over.handNo + 1);
   assert.deepEqual(next.state.marks, [1, 0]);
   assert.equal(next.state.result, null);

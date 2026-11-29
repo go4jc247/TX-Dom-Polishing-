@@ -90,7 +90,7 @@ test("a stored seat that isn't one loads as no seat", () => {
     "null",
     "7",
     stored({ seat: undefined }),
-    stored({ seat: 4 }),
+    stored({ seat: 6 }),
     stored({ code: "bcdfg" }),
     stored({ code: "ABCDEF" }),
     stored({ token: "t" }),

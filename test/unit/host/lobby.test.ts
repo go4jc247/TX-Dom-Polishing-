@@ -95,12 +95,21 @@ test("a player moves to an empty seat and keeps their token; a taken seat is ref
   assert.equal(bo.seat, 3);
   assert.equal(bo.token, token);
   assert.deepEqual(ann.room.seats[1], { kind: "empty" });
-  assert.equal(ann.room.seats[3].kind, "human");
+  assert.equal(ann.room.seats[3]?.kind, "human");
   bo.say({ t: "sit", seat: 0 });
   assert.equal(lastError(bo), "seatTaken");
 
   ann.say({ t: "sit", seat: 2 });
   assert.equal(ann.room.leader, 2, "the leader stays leader in their new seat");
+});
+
+test("a seat the room's table doesn't have is refused: Texas 42 has seats 0 to 3", () => {
+  const t = table();
+  const ann = host(t);
+  ann.say({ t: "sit", seat: 4 });
+  assert.equal(lastError(ann), "badMessage");
+  assert.equal(ann.seat, 0);
+  assert.equal(ann.room.seats.length, 4);
 });
 
 test("seats are fixed once a game starts, and empty seats become bots", () => {
@@ -159,7 +168,7 @@ test("a player who drops in the lobby keeps the seat through the grace period, t
   bo.drop();
   assert.deepEqual(ann.room.seats[1], { kind: "human", name: "Bo", connected: false, covered: false });
   t.clock.advance(PACING.graceMs - 1);
-  assert.equal(ann.room.seats[1].kind, "human");
+  assert.equal(ann.room.seats[1]?.kind, "human");
   t.clock.advance(1);
   assert.deepEqual(ann.room.seats[1], { kind: "empty" });
 

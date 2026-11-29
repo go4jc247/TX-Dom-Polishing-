@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEATS } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import type { GameEvent, GameState } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Frame } from "../../../src/client/ui/plan.ts";

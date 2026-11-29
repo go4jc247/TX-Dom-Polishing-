@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import type { RngState, Seed } from "../../../../src/engine/rng.ts";
 import { next, seedRng } from "../../../../src/engine/rng.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
-import { SEATS, teamOf } from "../../../../src/engine/seats.ts";
+import { atSeat, teamOf } from "../../../../src/engine/seats.ts";
+import { SEATS } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX, isTile } from "../../../../src/engine/tiles.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
@@ -147,7 +148,7 @@ function checkViews(state: GameState): void {
     const seatView = view(state, seat);
     assert.ok(!("hands" in seatView), "a view never carries the hands");
     const seen = tilesIn(seatView, new Set());
-    const others = SEATS.filter((s) => s !== seat).flatMap((s) => state.hands[s]);
+    const others = SEATS.filter((s) => s !== seat).flatMap((s) => atSeat(state.hands, s));
     assert.ok(!others.some((t) => seen.has(t)), `seat ${seat}'s view shows another seat's tile`);
   }
 }

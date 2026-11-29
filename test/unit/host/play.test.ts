@@ -160,11 +160,9 @@ test("taking a seat back on a second connection closes the first", () => {
   ann.say({ t: "chat", text: "still here?" });
   assert.equal(ann.last("error").reason, "notInRoom");
   ann.drop();
-  assert.equal(second.room.seats[0].kind, "human");
-  assert.ok(
-    second.room.seats[0].kind === "human" && second.room.seats[0].connected,
-    "the old connection closing changes nothing",
-  );
+  const seat = second.room.seats[0];
+  assert.equal(seat?.kind, "human");
+  assert.ok(seat?.kind === "human" && seat.connected, "the old connection closing changes nothing");
 });
 
 test("a player resuming with no events (a reloaded page) is sent only the view, numbered from the next event", () => {

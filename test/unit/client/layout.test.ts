@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Team } from "../../../src/engine/seats.ts";
-import { SEATS } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout.ts";
 import { historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout.ts";

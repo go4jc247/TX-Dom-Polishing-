@@ -5,7 +5,8 @@
 import type { RngState, Seed } from "../rng.ts";
 import { isSeed, next, seedRng, shuffle } from "../rng.ts";
 import type { PerSeat, Seat } from "../seats.ts";
-import { nextSeat, partnerOf, seatAt } from "../seats.ts";
+import { seatAt } from "../seats.ts";
+import { TABLE, partnerOf, seatAfter } from "./table.ts";
 import type { Tile } from "../tiles.ts";
 import { byHighFirst, DOUBLE_SIX } from "../tiles.ts";
 import type { Bid } from "./bidding.ts";
@@ -32,7 +33,7 @@ function deal(state: GameState, dealer: Seat, rng: RngState): Applied {
     phase: "bidding",
     handNo,
     dealer,
-    turn: nextSeat(dealer),
+    turn: seatAfter(dealer),
     hands,
     bids: [],
     high: null,
@@ -74,7 +75,7 @@ export function newGame(options: Options, seed: Seed): Applied {
     result: null,
     winner: null,
   };
-  return deal(blank, seatAt(draw), rng);
+  return deal(blank, seatAt(TABLE, draw), rng);
 }
 
 function startPlay(state: GameState, bidder: Seat, contract: Contract, events: GameEvent[]): Applied {
@@ -105,7 +106,7 @@ function bidOrPass(state: GameState, seat: Seat, bid: Bid | null): ApplyResult {
   const bids = [...state.bids, entry];
   const high = bid === null ? state.high : entry;
   const event: GameEvent = bid === null ? { type: "passed", seat } : { type: "bid", seat, bid };
-  if (bids.length < 4) return ok({ ...state, bids, high, turn: nextSeat(seat) }, [event]);
+  if (bids.length < 4) return ok({ ...state, bids, high, turn: seatAfter(seat) }, [event]);
   return endAuction({ ...state, bids, high }, [event]);
 }
 
@@ -163,5 +164,5 @@ export function apply(state: GameState, seat: Seat, action: unknown): ApplyResul
 export function applyHost(state: GameState, action: HostAction): ApplyResult {
   if (action.type !== "nextHand" || state.phase !== "handOver") return fail("wrongPhase", "No hand to deal now");
   if (!isSeed(action.seed)) return fail("illegal", "A deal needs four 32-bit seed words");
-  return deal(state, nextSeat(state.dealer), seedRng(action.seed));
+  return deal(state, seatAfter(state.dealer), seedRng(action.seed));
 }

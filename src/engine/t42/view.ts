@@ -3,6 +3,7 @@
 // hand's result shows them to everyone. The server sends each player only their own view.
 
 import type { PerSeat, Seat } from "../seats.ts";
+import { atSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { legalActions } from "./moves.ts";
 import type { Action, GameState } from "./state.ts";
@@ -24,8 +25,8 @@ export function view(state: GameState, seat: Seat): SeatView {
   return {
     ...rest,
     seat,
-    hand: hands[seat],
-    handCounts: [hands[0].length, hands[1].length, hands[2].length, hands[3].length],
+    hand: atSeat(hands, seat),
+    handCounts: hands.map((hand) => hand.length),
     legal: legalActions(state, seat),
   };
 }

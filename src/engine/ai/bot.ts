@@ -2,7 +2,7 @@
 // moves listed in that view, so a bot can never cheat or make an illegal move. The same view always gets the same
 // move: bots hold no state and use no randomness, which keeps games replayable from their event log.
 
-import { partnerOf } from "../seats.ts";
+import { partnerOf } from "../t42/table.ts";
 import type { Tile } from "../tiles.ts";
 import { tile } from "../tiles.ts";
 import type { Bid } from "../t42/bidding.ts";

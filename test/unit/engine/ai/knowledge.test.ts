@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PerSeat } from "../../../../src/engine/seats.ts";
+import { atSeat } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { ledSuit } from "../../../../src/engine/core/contract.ts";
@@ -22,7 +23,7 @@ test("doubles trump, following doubles: a seat that plays an off on a double lea
   const start = inPlay({ hands, bidder: 0, bid: { points: 30, marks: 1, nello: false }, contract: doubles });
   const state = playAll(start, ["66", "65"]).state;
   const k = know(view(state, 2));
-  assert.ok(k.voids[1].has(ledSuit("66", doubles)));
+  assert.ok(atSeat(k.voids, 1).has(ledSuit("66", doubles)));
   assert.equal(couldHold(k, 1, "11"), false);
   assert.equal(couldHold(k, 3, "53"), false, "nobody else holds a tile seat 2 holds");
   assert.equal(couldHold(k, 3, "11"), true);
@@ -42,8 +43,8 @@ test("Nello with doubles their own suit: an off on a double lead shows no double
   const start = inPlay({ hands: NELLO_HANDS, bidder: 0, bid: nelloBid, contract: NELLO_DOUBLES });
   const state = playAll(start, ["00", "60"]).state;
   const k = know(view(state, 3));
-  assert.ok(k.voids[1].has("doubles"));
-  assert.equal(k.voids[1].has(0), false);
+  assert.ok(atSeat(k.voids, 1).has("doubles"));
+  assert.equal(atSeat(k.voids, 1).has(0), false);
 });
 
 test("the seat sitting out is never counted among those still to play", () => {

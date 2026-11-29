@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chooseAction } from "../../../src/engine/ai/bot.ts";
-import { SEATS } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import { canHint, hintOf, moveKey } from "../../../src/client/ui/hint.ts";
 import { fromView } from "../../../src/client/ui/table.ts";

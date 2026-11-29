@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
-import { nextSeat, partnerOf, SEATS } from "../../../src/engine/seats.ts";
+import { SEATS, partnerOf, seatAfter } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import { layout } from "../../../src/client/ui/layout.ts";
 import type { Sprite } from "../../../src/client/ui/sprites.ts";
@@ -95,7 +95,7 @@ test("tiles not yet seen are face down, and other seats' tiles are only face up 
 /** Which side of the LEAD box a seat's tiles are on, from turn order alone: you below, the next seat left. */
 function sideOf(seat: Seat, me: Seat): "below" | "left" | "above" | "right" {
   if (seat === me) return "below";
-  if (seat === nextSeat(me)) return "left";
+  if (seat === seatAfter(me)) return "left";
   return seat === partnerOf(me) ? "above" : "right";
 }
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
-import { partnerOf } from "../../../../src/engine/seats.ts";
+import { partnerOf } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Bid } from "../../../../src/engine/t42/bidding.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";

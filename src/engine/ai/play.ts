@@ -2,7 +2,8 @@
 // winners; everyone takes tricks with the cheapest tile that is sure to hold, gives count to a partner whose trick is
 // safe, and otherwise throws the tile it needs least. Nello is played differently (nello.ts).
 
-import { partnerOf, seatAt } from "../seats.ts";
+import { seatAt } from "../seats.ts";
+import { TABLE, partnerOf } from "../t42/table.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints } from "../tiles.ts";
 import { isTrump } from "../core/contract.ts";
@@ -31,7 +32,10 @@ function winScore(k: Knowledge, t: Tile): number {
 }
 
 function opponentsMayHoldTrump(k: Knowledge): boolean {
-  return k.contract.kind !== "noTrump" && [seatAt(k.me + 1), seatAt(k.me + 3)].some((s) => mightHoldTrump(k, s));
+  return (
+    k.contract.kind !== "noTrump" &&
+    [seatAt(TABLE, k.me + 1), seatAt(TABLE, k.me + 3)].some((s) => mightHoldTrump(k, s))
+  );
 }
 
 function sureWinners(k: Knowledge, legal: readonly Tile[]): Tile[] {

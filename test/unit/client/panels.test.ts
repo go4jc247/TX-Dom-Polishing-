@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEATS, teamOf } from "../../../src/engine/seats.ts";
+import { teamOf } from "../../../src/engine/seats.ts";
+import { SEATS } from "../../../src/engine/t42/table.ts";
 import type { Bid } from "../../../src/engine/t42/bidding.ts";
 import { bidChoices } from "../../../src/engine/t42/bidding.ts";
 import type { Contract } from "../../../src/engine/core/contract.ts";

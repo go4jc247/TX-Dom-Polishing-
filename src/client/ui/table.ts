@@ -7,7 +7,8 @@
 // but its tiles are in no event: the stepped hand stays empty until the view the batch ends on brings it.
 
 import type { PerSeat, PerTeam, Seat, Team } from "../../engine/seats.ts";
-import { nextSeat, partnerOf, teamOf } from "../../engine/seats.ts";
+import { atSeat, teamOf } from "../../engine/seats.ts";
+import { partnerOf, seatAfter } from "../../engine/t42/table.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { offersCall, TRICKS_PER_HAND } from "../../engine/t42/play.ts";
 import type { Action, BidEntry, GameEvent } from "../../engine/t42/state.ts";
@@ -37,9 +38,7 @@ export function fromView(view: SeatView): Table {
 }
 
 function withSeat<T>(values: PerSeat<T>, seat: Seat, value: T): PerSeat<T> {
-  const copy: PerSeat<T> = [...values];
-  copy[seat] = value;
-  return copy;
+  return values.map((old, at) => (at === seat ? value : old));
 }
 
 function withTeam(values: PerTeam<number>, team: Team, add: number): PerTeam<number> {
@@ -60,21 +59,22 @@ function leadOffersCall(table: Table, tile: Tile): boolean {
 function played(table: Table, seat: Seat, tile: Tile): Table {
   const fromHand = seat === table.seat;
   const callPending = leadOffersCall(table, tile);
+  const shown = atSeat(table.shown, seat);
   return {
     ...table,
     hand: fromHand ? table.hand.filter((t) => t !== tile) : table.hand,
-    handCounts: withSeat(table.handCounts, seat, table.handCounts[seat] - 1),
+    handCounts: withSeat(table.handCounts, seat, atSeat(table.handCounts, seat) - 1),
     shown:
-      table.shown[seat] === null
+      shown === null
         ? table.shown
         : withSeat(
             table.shown,
             seat,
-            table.shown[seat].filter((t) => t !== tile),
+            shown.filter((t) => t !== tile),
           ),
     trick: [...table.trick, { seat, tile }],
     callPending,
-    turn: callPending ? seat : nextSeat(seat, table.sittingOut),
+    turn: callPending ? seat : seatAfter(seat, table.sittingOut),
   };
 }
 
@@ -85,7 +85,7 @@ function played(table: Table, seat: Seat, tile: Tile): Table {
 function bidOrPass(table: Table, entry: BidEntry): Table {
   const bids = [...table.bids, entry];
   const high = entry.bid === null ? table.high : entry;
-  if (bids.length < 4) return { ...table, bids, high, turn: nextSeat(entry.seat) };
+  if (bids.length < 4) return { ...table, bids, high, turn: seatAfter(entry.seat) };
   if (high === null) return { ...table, bids, high };
   return { ...table, bids, high, phase: "contract", turn: high.seat };
 }
@@ -110,7 +110,7 @@ const STEPS: { readonly [K in GameEvent["type"]]: (table: Table, event: EventOf<
     phase: "bidding",
     handNo,
     dealer,
-    turn: nextSeat(dealer),
+    turn: seatAfter(dealer),
     hand: [],
     handCounts: FULL_HANDS,
     shown: NONE_SHOWN,
@@ -137,7 +137,7 @@ const STEPS: { readonly [K in GameEvent["type"]]: (table: Table, event: EventOf<
     ...table,
     callPending: false,
     doubleCalled: call,
-    turn: nextSeat(seat, table.sittingOut),
+    turn: seatAfter(seat, table.sittingOut),
   }),
   played: (table, { seat, tile }) => played(table, seat, tile),
   trickWon: (table, { seat, points }) => trickWon(table, seat, points),

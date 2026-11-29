@@ -56,7 +56,7 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
     if (after !== null && !isEventNumber) return "after must be an event number or null";
     return { t: "resume", code, token: m.token, after };
   },
-  sit: (m) => (isSeat(m.seat) ? { t: "sit", seat: m.seat } : "seat must be 0 to 3"),
+  sit: (m) => (isSeat(m.seat) ? { t: "sit", seat: m.seat } : "seat must be 0 to 5"),
   start: () => ({ t: "start" }),
   act: (m) => (m.action === undefined ? "act needs an action" : { t: "act", action: m.action }),
   ready: () => ({ t: "ready" }),

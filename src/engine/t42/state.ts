@@ -4,8 +4,9 @@
 import type { Seed } from "../rng.ts";
 import type { PerSeat, PerTeam, Seat, Team } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
-import type { Bid } from "./bidding.ts";
 import type { Contract, Play } from "../core/contract.ts";
+import type { Trick } from "../core/trick.ts";
+import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
 
 /** handOver: the hand ended or was thrown in, and the host deals the next one. */
@@ -15,12 +16,6 @@ export interface BidEntry {
   readonly seat: Seat;
   /** null: the seat passed. */
   readonly bid: Bid | null;
-}
-
-export interface Trick {
-  readonly plays: readonly Play[];
-  readonly winner: Seat;
-  readonly points: number;
 }
 
 export type HandOutcome = "made" | "set" | "nelloMade" | "nelloCaught";

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
-import { teamOf } from "../../../../src/engine/seats.ts";
+import { atSeat, teamOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { isTrump } from "../../../../src/engine/core/contract.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
@@ -35,7 +35,7 @@ function playGame(seed: number, players: PerSeat<Chooser>): Finished {
       continue;
     }
     const seat = state.turn;
-    const action = players[seat](view(state, seat));
+    const action = atSeat(players, seat)(view(state, seat));
     assert.ok(action !== null, `seat ${seat} found no move in phase ${state.phase}`);
     const applied = accepted(apply(state, seat, action), `seat ${seat}'s ${JSON.stringify(action)}`);
     events.push(...applied.events);
@@ -94,7 +94,7 @@ test("a hand that can lay down bids marks, and a hand with nothing to fear bids 
   const allSixes: readonly Tile[] = ["66", "65", "64", "63", "62", "61", "60"];
   assert.deepEqual(chooseBid(allSixes, top, null), { points: 42, marks: 2, nello: false });
   const nello = { points: 42, marks: 1, nello: true };
-  assert.deepEqual(chooseBid(NELLO_DEAL[0], [...OPENING_BIDS, nello], null), nello);
+  assert.deepEqual(chooseBid(atSeat(NELLO_DEAL, 0), [...OPENING_BIDS, nello], null), nello);
 });
 
 test("a bot takes its partner's bid only with points to spare", () => {

@@ -5,7 +5,8 @@
 
 import type { Seed } from "../src/engine/rng.ts";
 import type { Seat } from "../src/engine/seats.ts";
-import { nextSeat, partnerOf, SEATS, teamOf } from "../src/engine/seats.ts";
+import { atSeat, teamOf } from "../src/engine/seats.ts";
+import { SEATS, TABLE, partnerOf, seatAfter } from "../src/engine/t42/table.ts";
 import type { Tile } from "../src/engine/tiles.ts";
 import { countPoints } from "../src/engine/tiles.ts";
 import type { Kind } from "../src/engine/ai/bidding.ts";
@@ -14,7 +15,7 @@ import { chooseAction } from "../src/engine/ai/bot.ts";
 import type { Shape } from "../src/engine/ai/shape.ts";
 import { nelloExposure, shapeOf } from "../src/engine/ai/shape.ts";
 import type { Contract } from "../src/engine/core/contract.ts";
-import { trickWinner } from "../src/engine/core/contract.ts";
+import { takenTrick, trickIsComplete, withPlay } from "../src/engine/core/trick.ts";
 import { newGame } from "../src/engine/t42/game.ts";
 import { trickPoints } from "../src/engine/t42/play.ts";
 import { DEFAULT_OPTIONS } from "../src/engine/t42/options.ts";
@@ -58,7 +59,8 @@ function playOut(start: GameState): [number, number] {
     const action = chooseAction(view(state, state.turn));
     if (action?.type === "layDown") {
       const rest = state.hands.flat();
-      points[teamOf(state.turn)] += rest.reduce((sum, t) => sum + countPoints(t), 0) + state.hands[state.turn].length;
+      points[teamOf(state.turn)] +=
+        rest.reduce((sum, t) => sum + countPoints(t), 0) + atSeat(state.hands, state.turn).length;
       return points;
     }
     if (action?.type !== "play") throw new Error(`bot made no play: ${JSON.stringify(action)}`);
@@ -69,17 +71,14 @@ function playOut(start: GameState): [number, number] {
 
 function afterPlay(state: GameState, tile: Tile, points: [number, number]): GameState {
   const seat = state.turn;
-  const hands = [...state.hands] as GameState["hands"];
-  hands[seat] = hands[seat].filter((t) => t !== tile);
-  const trick = [...state.trick, { seat, tile }];
-  if (trick.length < (state.sittingOut === null ? 4 : 3)) {
-    return { ...state, hands, trick, turn: nextSeat(seat, state.sittingOut) };
+  const { hands, trick } = withPlay(state.hands, state.trick, { seat, tile });
+  if (!trickIsComplete(trick, state.sittingOut === null ? TABLE.seats : TABLE.seats - 1)) {
+    return { ...state, hands, trick, turn: seatAfter(seat, state.sittingOut) };
   }
   if (state.contract === null) throw new Error("no contract");
-  const winner = trickWinner(trick, state.contract).seat;
-  const won = trickPoints(trick.map((p) => p.tile));
-  points[teamOf(winner)] += won;
-  return { ...state, hands, trick: [], tricks: [...state.tricks, { plays: trick, winner, points: won }], turn: winner };
+  const taken = takenTrick(trick, state.contract, trickPoints);
+  points[teamOf(taken.winner)] += taken.points;
+  return { ...state, hands, trick: [], tricks: [...state.tricks, taken], turn: taken.winner };
 }
 
 /** Solves the least-squares fit of `ys` against `rows` (each with a leading 1) by the normal equations. */
@@ -184,7 +183,7 @@ function main(): void {
     const seed: Seed = [d + 1, 0x42, 0x7e, 0x51];
     const dealt = newGame(DEFAULT_OPTIONS, seed).state;
     for (const bidder of SEATS) {
-      const hand = dealt.hands[bidder];
+      const hand = atSeat(dealt.hands, bidder);
       for (const c of PLAIN_CONTRACTS) {
         if (c.kind === "nello") continue;
         const shape = shapeOf(hand, c);

@@ -3,7 +3,8 @@
 // module only decides what it says, from the table and the room's seats.
 
 import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
-import { SEATS, teamOf } from "../../engine/seats.ts";
+import { teamOf } from "../../engine/seats.ts";
+import { SEATS } from "../../engine/t42/table.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
 import type { Contract } from "../../engine/core/contract.ts";

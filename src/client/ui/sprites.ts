@@ -5,7 +5,8 @@
 // seat's hidden tiles it loses into the seen one instead of making a new one appear.
 
 import type { Seat } from "../../engine/seats.ts";
-import { SEATS, seatAt, teamOf } from "../../engine/seats.ts";
+import { atSeat, seatAt, teamOf } from "../../engine/seats.ts";
+import { SEATS, TABLE } from "../../engine/t42/table.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { byHighFirst } from "../../engine/tiles.ts";
 import type { Geometry, Place, Point, Row } from "./layout.ts";
@@ -31,7 +32,8 @@ const FLAT = 90;
 
 /** Where a seat sits on your screen. */
 export function placeOf(seat: Seat, me: Seat): Place {
-  return seatAt(seat - me);
+  // Texas 42 has four seats, so this is a place 0 to 3.
+  return seatAt(TABLE, seat - me) as Place;
 }
 
 /** All the tiles on the table, the trick history first and the trick being played last, so it lies on top. */
@@ -73,7 +75,7 @@ function laidDown(table: Table, seat: Seat): boolean {
 function yourHand(table: Table, geo: Geometry): Sprite[] {
   const row = geo.rows[0];
   const me = table.seat;
-  if (table.hand.length === 0) return faceDown(me, row, table.handCounts[me]);
+  if (table.hand.length === 0) return faceDown(me, row, atSeat(table.handCounts, me));
   const played = [...table.tricks.flatMap((t) => t.plays), ...table.trick].filter((p) => p.seat === me);
   const dealt = [...table.hand, ...played.map((p) => p.tile)].sort(byHighFirst);
   const playable = new Set(table.legal.flatMap((a) => (a.type === "play" ? [a.tile] : [])));
@@ -94,8 +96,8 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
 /** Another seat's tiles: face down, or face up once shown. */
 function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
   const row = geo.rows[placeOf(seat, table.seat)];
-  const shown = table.shown[seat];
-  if (shown === null) return faceDown(seat, row, table.handCounts[seat]);
+  const shown = atSeat(table.shown, seat);
+  if (shown === null) return faceDown(seat, row, atSeat(table.handCounts, seat));
   const glow = laidDown(table, seat);
   return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row.rot, row.scale, seat), glow }));
 }

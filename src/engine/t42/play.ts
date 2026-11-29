@@ -2,14 +2,16 @@
 // its result is decided (docs/RULES-T42.md sections 3.5, 4 and 5).
 
 import type { PerTeam, Seat } from "../seats.ts";
-import { nextSeat, teamOf } from "../seats.ts";
+import { atSeat, teamOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints, DOUBLE_SIX, isDouble } from "../tiles.ts";
+import type { Contract } from "../core/contract.ts";
+import { isTrump, legalPlays } from "../core/contract.ts";
+import { layDownIsCertain } from "../core/laydown.ts";
+import { playedTiles, takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import { ALL_POINTS } from "./bidding.ts";
-import type { Contract } from "../core/contract.ts";
-import { isTrump, legalPlays, trickWinner } from "../core/contract.ts";
-import { layDownIsCertain } from "../core/laydown.ts";
+import { seatAfter, TABLE } from "./table.ts";
 import type { Options } from "./options.ts";
 import type { ApplyResult, GameEvent, GameState, HandOutcome } from "./state.ts";
 import { fail, ok } from "./state.ts";
@@ -33,20 +35,17 @@ function bidding(state: GameState): Bidding {
 export function playableTiles(state: GameState, seat: Seat): Tile[] {
   if (state.phase !== "play" || seat !== state.turn || state.callPending) return [];
   const lead = state.trick[0]?.tile ?? null;
-  return legalPlays(state.hands[seat], lead, bidding(state).contract, { forceTrumpDouble: state.doubleCalled });
-}
-
-function playedTiles(state: GameState): Tile[] {
-  return [...state.tricks.flatMap((t) => t.plays), ...state.trick].map((p) => p.tile);
+  const hand = atSeat(state.hands, seat);
+  return legalPlays(hand, lead, bidding(state).contract, { forceTrumpDouble: state.doubleCalled });
 }
 
 /** Whether `seat` may lay down now: the bidder, about to lead, with a claim that is certain. */
 export function canLayDown(state: GameState, seat: Seat): boolean {
   if (state.phase !== "play" || state.trick.length > 0 || state.callPending || seat !== state.turn) return false;
   const { bidder, contract } = bidding(state);
-  const hand = state.hands[bidder];
+  const hand = atSeat(state.hands, bidder);
   if (seat !== bidder || hand.length < 2) return false;
-  const seen = new Set([...hand, ...playedTiles(state)]);
+  const seen = new Set([...hand, ...playedTiles(state.tricks, state.trick)]);
   return layDownIsCertain(
     hand,
     DOUBLE_SIX.filter((t) => !seen.has(t)),
@@ -65,21 +64,21 @@ export function offersCall(options: Options, contract: Contract, tricksTaken: nu
 }
 
 function seatsInPlay(state: GameState): number {
-  return state.sittingOut === null ? 4 : 3;
+  return state.sittingOut === null ? TABLE.seats : TABLE.seats - 1;
 }
 
 export function playTile(state: GameState, seat: Seat, tile: Tile): ApplyResult {
   if (state.callPending) return fail("illegal", "Decide whether to call for the double first");
   if (!playableTiles(state, seat).includes(tile)) return fail("illegal", "You can't play that tile now");
-  const hands = [...state.hands] as GameState["hands"];
-  hands[seat] = state.hands[seat].filter((t) => t !== tile);
-  const trick = [...state.trick, { seat, tile }];
+  const { hands, trick } = withPlay(state.hands, state.trick, { seat, tile });
   const after: GameState = { ...state, hands, trick };
   const events: GameEvent[] = [{ type: "played", seat, tile }];
   const { contract } = bidding(state);
   if (trick.length === 1 && offersCall(state.options, contract, state.tricks.length, tile))
     return ok({ ...after, callPending: true }, events);
-  if (trick.length < seatsInPlay(state)) return ok({ ...after, turn: nextSeat(seat, state.sittingOut) }, events);
+  if (!trickIsComplete(trick, seatsInPlay(state))) {
+    return ok({ ...after, turn: seatAfter(seat, state.sittingOut) }, events);
+  }
   return takeTrick(after, events);
 }
 
@@ -89,7 +88,7 @@ export function callDouble(state: GameState, seat: Seat, call: boolean): ApplyRe
     ...state,
     callPending: false,
     doubleCalled: call,
-    turn: nextSeat(seat, state.sittingOut),
+    turn: seatAfter(seat, state.sittingOut),
   };
   return ok(after, [{ type: "doubleCall", seat, call }]);
 }
@@ -111,11 +110,11 @@ export function trickPoints(tiles: readonly Tile[]): number {
 
 function takeTrick(state: GameState, events: GameEvent[]): ApplyResult {
   const { contract } = bidding(state);
-  const winner = trickWinner(state.trick, contract).seat;
-  const points = trickPoints(state.trick.map((p) => p.tile));
+  const taken = takenTrick(state.trick, contract, trickPoints);
+  const { winner, points } = taken;
   const after: GameState = {
     ...state,
-    tricks: [...state.tricks, { plays: state.trick, winner, points }],
+    tricks: [...state.tricks, taken],
     trick: [],
     points: addPoints(state.points, winner, points),
     doubleCalled: false,
@@ -143,14 +142,14 @@ export function layDown(state: GameState, seat: Seat): ApplyResult {
   if (!canLayDown(state, seat)) return fail("illegal", "A lay-down isn't certain to win every trick");
   const tricksLeft = TRICKS_PER_HAND - state.tricks.length;
   const points = addPoints(state.points, seat, tricksLeft + countOf(state.hands.flat()));
-  const events: GameEvent[] = [{ type: "laidDown", seat, hand: state.hands[seat] }];
+  const events: GameEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat) }];
   return endHand({ ...state, points }, "made", true, events);
 }
 
 function endHand(state: GameState, outcome: HandOutcome, laidDown: boolean, events: GameEvent[]): ApplyResult {
   const { bidder, bid, contract } = bidding(state);
   const bidderWon = outcome === "made" || outcome === "nelloMade";
-  const team = bidderWon ? teamOf(bidder) : teamOf(nextSeat(bidder));
+  const team = bidderWon ? teamOf(bidder) : teamOf(seatAfter(bidder));
   const marks: PerTeam<number> = [...state.marks];
   marks[team] += bid.marks;
   const result = {

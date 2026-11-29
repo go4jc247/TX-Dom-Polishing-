@@ -5,7 +5,8 @@
 
 import { chooseAction } from "../engine/ai/bot.ts";
 import type { Seat } from "../engine/seats.ts";
-import { SEATS } from "../engine/seats.ts";
+import { isSeatAt } from "../engine/seats.ts";
+import { SEATS, TABLE } from "../engine/t42/table.ts";
 import { view } from "../engine/t42/view.ts";
 import type { ClientMessage, Reason, ServerMessage } from "../protocol/messages.ts";
 import type { LoggedEvent, Match, Step } from "./match.ts";
@@ -19,6 +20,7 @@ import {
   movePlayer,
   openSeat,
   phaseOf,
+  playerAt,
   readyToDeal,
   roomInfo,
   seatOfToken,
@@ -95,8 +97,8 @@ export class Room {
       idle: () => this.close(),
     });
     this.#loadedAt = rec.match?.nextEvent ?? 0;
-    for (const seat of SEATS) if (rec.players[seat] !== null) this.#presence.away(seat);
-    for (const seat of SEATS) if (rec.players[seat] !== null) this.#unsure.add(seat);
+    for (const seat of SEATS) if (playerAt(rec, seat) !== null) this.#presence.away(seat);
+    for (const seat of SEATS) if (playerAt(rec, seat) !== null) this.#unsure.add(seat);
   }
 
   /** A new player takes the first open seat. False if the room refused them (it told them why). */
@@ -124,7 +126,7 @@ export class Room {
    */
   resume(conn: Connection, token: string, after: number | null): boolean {
     const seat = seatOfToken(this.#rec, token);
-    const player = seat === null ? null : this.#rec.players[seat];
+    const player = seat === null ? null : playerAt(this.#rec, seat);
     if (seat === null || player === null) {
       refuse(conn, "badToken", "that seat token is not in this room");
       return false;
@@ -178,9 +180,10 @@ export class Room {
 
   #sit(conn: Connection, from: Seat, to: Seat): void {
     if (from === to) return;
+    if (!isSeatAt(TABLE, to)) return refuse(conn, "badMessage", `this table has no seat ${to}`);
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "seats can't change during a game");
-    if (this.#rec.players[to] !== null) return refuse(conn, "seatTaken", "someone sits there");
-    const token = this.#rec.players[from]?.token ?? "";
+    if (playerAt(this.#rec, to) !== null) return refuse(conn, "seatTaken", "someone sits there");
+    const token = playerAt(this.#rec, from)?.token ?? "";
     this.#update(movePlayer(this.#rec, from, to));
     this.#presence.move(from, to, conn);
     conn.send({ t: "joined", code: this.#rec.code, token, seat: to });
@@ -210,7 +213,7 @@ export class Room {
   }
 
   #chat(seat: Seat, text: string): void {
-    const name = this.#rec.players[seat]?.name ?? "";
+    const name = playerAt(this.#rec, seat)?.name ?? "";
     for (const [, conn] of this.#presence.entries()) conn.send({ t: "chat", seat, name, text });
   }
 
@@ -270,7 +273,7 @@ export class Room {
 
   /** A dropped player didn't come back in time: a bot covers them in a game, and outside one their seat opens. */
   #graceOver(seat: Seat): void {
-    const player = this.#rec.players[seat];
+    const player = playerAt(this.#rec, seat);
     if (player === null || this.#presence.connectionAt(seat) !== undefined) return;
     const covering = phaseOf(this.#rec) === "playing";
     this.#update(withPlayer(this.#rec, seat, covering ? { ...player, covered: true } : null));

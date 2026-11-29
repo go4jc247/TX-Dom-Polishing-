@@ -69,7 +69,7 @@ test("malformed messages are refused with a reason", () => {
     { t: "resume", code: "BCDFG", token: TOKEN, after: -1 },
     { t: "resume", code: "BCDFG", token: TOKEN, after: 1.5 },
     { t: "resume", code: "BCDFG", token: TOKEN },
-    { t: "sit", seat: 4 },
+    { t: "sit", seat: 6 },
     { t: "sit", seat: "1" },
     { t: "act" },
     { t: "chat", text: "x".repeat(CHAT_MAX + 1) },
