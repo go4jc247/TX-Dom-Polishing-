@@ -73,6 +73,13 @@ export interface Geometry {
    * cover the other seats' tiles and tags and the trump marker, never your hand, the buttons, the scores or the history.
    */
   readonly open: Box;
+  /** The bids lying at the played spots while bidding (hud-view.ts draws them). */
+  readonly labels: PerPlace<Box>;
+  /**
+   * Where the bid card may go: the parts of the open middle above, below, left and right of the bid labels, so the
+   * card never covers a bid (D3). Parts with no room are left out.
+   */
+  readonly bidRooms: readonly Box[];
   readonly rows: PerPlace<Row>;
   /** Played tiles' centres; they lie flat at `played` scale. */
   readonly spots: PerPlace<Point>;
@@ -91,6 +98,7 @@ export const TILE_H = 112;
 /** Tiles in a row are this many tile widths apart. */
 export const PITCH = 1.08;
 export const TAG_H = 22;
+const LABEL_W = 80;
 const SIDE_TAG = 44;
 const WIDE_TAG = 140;
 const TAG_MIN = 56;
@@ -391,6 +399,27 @@ function trumpCorners(area: Box, margin: number, below: number, sideways: boolea
 
 type CrossPart = Omit<Geometry, "w" | "h" | "menu" | "bones" | "drawer" | "history" | "scores">;
 
+/** A bid label's box, centred on its played spot. */
+function labelBox(spot: Point): Box {
+  return { x: spot.x - LABEL_W / 2, y: spot.y - TAG_H / 2, w: LABEL_W, h: TAG_H };
+}
+
+/** The parts of `open` above, below, left and right of the labels, a gap clear of them, that have room. */
+function roomsBeside(open: Box, labels: readonly Box[]): Box[] {
+  const left = Math.min(...labels.map((b) => b.x)) - GAP;
+  const right = Math.max(...labels.map((b) => b.x + b.w)) + GAP;
+  const top = Math.min(...labels.map((b) => b.y)) - GAP;
+  const bottom = Math.max(...labels.map((b) => b.y + b.h)) + GAP;
+  const openRight = open.x + open.w;
+  const openBottom = open.y + open.h;
+  return [
+    { x: open.x, y: open.y, w: open.w, h: top - open.y },
+    { x: open.x, y: bottom, w: open.w, h: openBottom - bottom },
+    { x: open.x, y: open.y, w: left - open.x, h: open.h },
+    { x: right, y: open.y, w: openRight - right, h: open.h },
+  ].filter((room) => room.w > 0 && room.h > 0);
+}
+
 /**
  * The cross, for the trump corner that lets it be biggest (the first on a tie, and one where it fits before one where
  * it doesn't). Upright (no menu on the table) it hangs below the scores; sideways the menu is on the table, the
@@ -413,9 +442,18 @@ function fitCross(area: Box, top: number, margin: number, menu: Box | null): Cro
   const { size, columns } = cross;
   const step = PITCH * TILE_W * size.scale;
   const openTop = Math.max(top, below);
+  const open: Box = { x: area.x + margin, y: openTop, w: area.w - 2 * margin, h: handTop - margin - openTop };
+  const labels: PerPlace<Box> = [
+    labelBox(cross.spots[0]),
+    labelBox(cross.spots[1]),
+    labelBox(cross.spots[2]),
+    labelBox(cross.spots[3]),
+  ];
   return {
     table: { x: area.x, y: top, w: area.w, h: handTop - top },
-    open: { x: area.x + margin, y: openTop, w: area.w - 2 * margin, h: handTop - margin - openTop },
+    open,
+    labels,
+    bidRooms: roomsBeside(open, labels),
     rows: [
       hand,
       { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },

@@ -73,6 +73,26 @@ test("the open middle is on the safe area and clear of your full hand, the butto
   }
 });
 
+test("the bid rooms are parts of the open middle clear of every bid label, which sit on the played spots (D3)", () => {
+  for (const { g } of GEOMETRIES) {
+    const label = `${g.w}x${g.h}`;
+    for (const place of PLACES) {
+      const box = g.labels[place];
+      const spot = g.spots[place];
+      const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+      assert.ok(Math.hypot(centre.x - spot.x, centre.y - spot.y) < 0.01, `${label}: label ${place} off its spot`);
+    }
+    assert.ok(g.bidRooms.length > 0, `${label}: no bid room`);
+    for (const room of g.bidRooms) {
+      assert.ok(inside(room, g.open), `${label}: a bid room is off the open middle`);
+      for (const box of g.labels) assert.ok(!overlap(room, box), `${label}: a bid room covers a label`);
+    }
+  }
+  // Upright, a phone's card has the whole width above the labels; sideways, the room beside them.
+  const tall = GEOMETRIES.map(({ g }) => g).find((g) => g.w === 390);
+  assert.ok(tall?.bidRooms.some((room) => room.w === tall.open.w && room.y === tall.open.y));
+});
+
 /** One seat's table on every screen: its tiles are on the safe area and nothing covers anything else. */
 function assertFits(table: Table, label: string): void {
   const taken = new Set<string>(table.tricks.flatMap((t) => t.plays.map((p) => p.tile)));

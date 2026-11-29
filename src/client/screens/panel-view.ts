@@ -12,7 +12,7 @@ import { pipSquare } from "../ui/domino.ts";
 import { bidText } from "../ui/hud.ts";
 import type { Box, Geometry } from "../ui/layout.ts";
 import type { BidMenu, ContractMenu, HandEnd, Marks, Panel } from "../ui/panels.ts";
-import { canLayDown, currentMarks, leaderName, NO_MARKS, nelloFor, panelOf } from "../ui/panels.ts";
+import { canBid, canLayDown, currentMarks, leaderName, NO_MARKS, nelloFor, panelOf } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
@@ -40,6 +40,8 @@ const MAX_K = 1.45;
 /** How far the card may shrink to fit, and by how much at a time. */
 const FLOOR_K = 0.6;
 const K_STEP = 0.05;
+/** A card narrowed to fit beside the bid labels keeps at least this share of its width: room for a usable slider. */
+const NARROWEST = 0.55;
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
@@ -54,6 +56,10 @@ export class PanelView {
   readonly #actions: PanelActions;
   readonly #sounds: Sounds;
   #open: Box | null = null;
+  /** Where the bid card may go, clear of the bid labels. */
+  #bidRooms: readonly Box[] = [];
+  /** The card shows a bid, so it keeps to the bid rooms. */
+  #bidding = false;
   #k = 1;
   /** What the card was last built from: rebuilt only when this changes, so a slider keeps its place. */
   #key = "";
@@ -73,6 +79,7 @@ export class PanelView {
 
   place(geo: Geometry): void {
     this.#open = geo.open;
+    this.#bidRooms = geo.bidRooms;
     this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
     this.#fit();
   }
@@ -130,9 +137,10 @@ export class PanelView {
   }
 
   #build(content: Content, table: Table, room: RoomInfo | null, latest: boolean): HTMLElement[] {
+    this.#bidding = content.kind === "bid";
     switch (content.kind) {
       case "bid":
-        return this.#bid(content.menu);
+        return this.#bid(content.menu, content.high);
       case "contract":
         return this.#contract(content.menu);
       case "call":
@@ -146,11 +154,14 @@ export class PanelView {
     }
   }
 
-  #bid(menu: BidMenu): HTMLElement[] {
+  /** Opens on the opening bid; a step under the high bid shows on a grey Bid button that can't be pressed (D2). */
+  #bid(menu: BidMenu, high: string): HTMLElement[] {
     const pass = menu.pass ? [this.#move("Pass", "no", { type: "pass" })] : [];
+    const heading = [el("div", "head", "Your bid"), el("div", "line", high)];
     const first = menu.steps[0];
-    if (first === undefined) return [el("div", "head", "Your bid"), row(pass)];
+    if (first === undefined) return [...heading, row(pass)];
     let step: Bid = first;
+    let legal = false;
     const value = el("div", "bidValue");
     const slider = el("input", "slider");
     slider.type = "range";
@@ -158,23 +169,29 @@ export class PanelView {
     slider.max = String(menu.steps.length - 1);
     slider.step = "1";
     slider.value = "0";
-    const bid = this.#tap("", "go", () => this.#send({ type: "bid", bid: step }));
+    const bid = this.#tap("", "go bid", () => {
+      if (legal) this.#send({ type: "bid", bid: step });
+    });
     const hasNello = menu.nello.size > 0;
     const nello = this.#tap("Nel-O", "nello", () => {
       const declared = nelloFor(menu, step);
       if (declared !== null) this.#send({ type: "bid", bid: declared });
     });
     const update = (): void => {
-      step = menu.steps[Number(slider.value)] ?? first;
+      const index = Number(slider.value);
+      step = menu.steps[index] ?? first;
+      legal = canBid(menu, index);
       value.textContent = bidText(step);
       bid.textContent = `Bid ${bidText(step)}`;
+      bid.disabled = !legal;
       shown(nello, nelloFor(menu, step) !== null);
       const span = Math.max(1, menu.steps.length - 1);
-      slider.style.setProperty("--pct", `${(Number(slider.value) / span) * 100}%`);
+      slider.style.setProperty("--pct", `${(index / span) * 100}%`);
     };
     slider.addEventListener("input", update);
     update();
-    return [el("div", "head", "Your bid"), value, slider, row([bid, ...(hasNello ? [nello] : []), ...pass])];
+    const choose = withChildren(el("div", "bidRow"), [value, slider]);
+    return [...heading, choose, row([bid, ...(hasNello ? [nello] : []), ...pass])];
   }
 
   #contract(menu: ContractMenu): HTMLElement[] {
@@ -309,20 +326,46 @@ export class PanelView {
     this.#card.classList.toggle("locked", !this.#latest || this.#busy);
   }
 
-  /** Sizes the card to the screen, shrinks it until it fits the open space, and centres it there. */
+  /**
+   * Sizes the card to the screen and centres it in the open space, shrunk until it fits. A bid card goes beside the
+   * bid labels: in the first room where it fits at full size, or else the one where it shrinks least; only where none
+   * holds it (the smallest phones on their side) does it cover them.
+   */
   #fit(): void {
     const open = this.#open;
     if (open === null) return;
+    const rooms = this.#bidding ? this.#bidRooms : [];
+    const fitted = rooms.flatMap((room) => {
+      const k = this.#shrink(room);
+      return k === null ? [] : [{ room, k }];
+    });
+    const biggest = fitted.reduce<(typeof fitted)[number] | undefined>(
+      (a, b) => (a !== undefined && a.k >= b.k ? a : b),
+      undefined,
+    );
+    const best = fitted.find((f) => f.k >= this.#k) ?? biggest ?? { room: open, k: this.#shrink(open) ?? FLOOR_K };
+    const { room } = best;
+    this.#size(best.k, room);
     const card = this.#card;
-    let k = this.#k;
-    for (;;) {
-      card.style.setProperty("--k", String(k));
-      card.style.width = `${Math.round(CARD_W * k)}px`;
-      if (card.offsetHeight <= open.h || k <= FLOOR_K) break;
-      k = Math.max(FLOOR_K, k - K_STEP);
+    card.style.left = `${Math.round(room.x + (room.w - card.offsetWidth) / 2)}px`;
+    card.style.top = `${Math.round(room.y + Math.max(0, room.h - card.offsetHeight) / 2)}px`;
+  }
+
+  /** The biggest scale, down to FLOOR_K, at which the card fits the room both ways; null if it never does. */
+  #shrink(room: Box): number | null {
+    const card = this.#card;
+    for (let k = this.#k; ; k = Math.max(FLOOR_K, k - K_STEP)) {
+      this.#size(k, room);
+      const wideEnough = room.w >= NARROWEST * CARD_W * k;
+      if (wideEnough && card.offsetHeight <= room.h && card.scrollWidth <= card.clientWidth) return k;
+      if (k <= FLOOR_K) return null;
     }
-    card.style.left = `${Math.round(open.x + (open.w - card.offsetWidth) / 2)}px`;
-    card.style.top = `${Math.round(open.y + Math.max(0, open.h - card.offsetHeight) / 2)}px`;
+  }
+
+  /** The card at scale k: CARD_W wide at scale 1, never wider than the room. */
+  #size(k: number, room: Box): void {
+    this.#card.style.setProperty("--k", String(k));
+    this.#card.style.width = `${Math.min(Math.round(CARD_W * k), Math.floor(room.w))}px`;
   }
 }
 
