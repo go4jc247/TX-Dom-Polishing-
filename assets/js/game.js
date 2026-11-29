@@ -8997,13 +8997,8 @@ function showHandEndPopup(){
 
   // Check for game win - change button text accordingly
   if(status.includes('wins the game')){
-    // Determine if LOCAL player's team won
-    const localTeam = MULTIPLAYER_MODE ? ((mpSeat % 2 === 0) ? 1 : 2) : 1;
-    const t1m = session.team_marks[0];
-    const t2m = session.team_marks[1];
-    const winningTeam = t1m > t2m ? 1 : 2;
-    const localWon = (localTeam === winningTeam);
-    SFX.playResultSong(localWon ? 'win' : 'lose');
+    // Did the LOCAL player (Moon) or the local player's team win
+    SFX.playResultSong(localPlayerWonGame() ? 'win' : 'lose');
     // Show final scores summary (has its own New Game button inside)
     showGameEndSummary();
   } else {
@@ -10266,6 +10261,12 @@ var BY2_OUTER_COLOR = '#00deff';
 var BY2_PLAYED_OPACITY = 0.71;
 let boneyard2Visible = false;
 
+// The winner is the side with the most: in Moon a player (seat), otherwise a team (0 or 1)
+function localPlayerWonGame(){
+  const marks = session.team_marks;
+  return marks.indexOf(Math.max(...marks)) === session.game.team_of(MULTIPLAYER_MODE ? mpSeat : 0);
+}
+
 function showGameEndSummary(){
   triggerHaptic([100, 50, 100, 50, 200]); // V11.4: Haptic for game end
   // Mark host state as completed so it won't try to resume
@@ -10278,14 +10279,13 @@ function showGameEndSummary(){
     overlay.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:1001;display:flex;align-items:center;justify-content:center;pointer-events:none;padding-top:25%;';
     document.getElementById('tableMain').appendChild(overlay);
   }
-  const t1m = session.team_marks[0];
-  const t2m = session.team_marks[1];
-  const t1p = session.game.team_points[0];
-  const t2p = session.game.team_points[1];
-  const winner = t1m > t2m ? 1 : 2;
-  const _localTeam = MULTIPLAYER_MODE ? ((mpSeat % 2 === 0) ? 1 : 2) : 1;
-  const _youWon = (_localTeam === winner);
-  const _endTitle = _youWon ? 'Your Team Wins! \u{1F389}' : 'Your Team Lost';
+  // Moon is scored per player (team_marks holds each player's points), the other games per team
+  const _text = GAME_MODE === 'MOON'
+    ? { sides: ['P1', 'P2', 'P3'], unit: 'points', win: 'You Win!', lose: 'You Lost' }
+    : { sides: ['Team 1', 'Team 2'], unit: 'marks', win: 'Your Team Wins!', lose: 'Your Team Lost' };
+  const _scoreCols = _text.sides.map((side, i) => '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">' + side + '</div><div style="font-size:26px;font-weight:bold;color:#fff;">' + session.team_marks[i] + '</div><div style="font-size:10px;opacity:0.6;">' + _text.unit + '</div><div style="font-size:13px;margin-top:2px;opacity:0.8;">' + session.game.team_points[i] + ' pts</div></div>');
+  const _youWon = localPlayerWonGame();
+  const _endTitle = _youWon ? _text.win + ' \u{1F389}' : _text.lose;
   const _endBg = _youWon ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
   // Update tally
   if (MULTIPLAYER_MODE) {
@@ -10310,9 +10310,7 @@ function showGameEndSummary(){
     + '<div style="font-size:20px;font-weight:900;margin-bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.3);">' + _endTitle + '</div>'
     + (MULTIPLAYER_MODE ? '<div style="font-size:13px;opacity:0.85;margin-bottom:8px;font-weight:600;">' + _tallyText + '</div>' : '')
     + '<div style="display:flex;gap:24px;justify-content:center;margin-bottom:4px;">'
-    + '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">Team 1</div><div style="font-size:26px;font-weight:bold;color:#fff;">' + t1m + '</div><div style="font-size:10px;opacity:0.6;">marks</div><div style="font-size:13px;margin-top:2px;opacity:0.8;">' + t1p + ' pts</div></div>'
-    + '<div style="width:1px;background:rgba(255,255,255,0.2);"></div>'
-    + '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">Team 2</div><div style="font-size:26px;font-weight:bold;color:#fff;">' + t2m + '</div><div style="font-size:10px;opacity:0.6;">marks</div><div style="font-size:13px;margin-top:2px;opacity:0.8;">' + t2p + ' pts</div></div>'
+    + _scoreCols.join('<div style="width:1px;background:rgba(255,255,255,0.2);"></div>')
     + '</div></div>'
     + '<div style="border-top:1px solid rgba(255,255,255,0.15);padding:10px 28px;">' + _btnSection + '</div>'
     + '</div>';
