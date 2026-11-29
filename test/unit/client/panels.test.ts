@@ -8,6 +8,7 @@ import { teamOf } from "../../../src/engine/seats.ts";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import type { Bid } from "../../../src/engine/t42/bidding.ts";
 import { bidChoices } from "../../../src/engine/t42/bidding.ts";
+import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import type { Contract } from "../../../src/engine/core/contract.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Action } from "../../../src/engine/t42/state.ts";
@@ -167,7 +168,7 @@ test("Next Hand and a refused lay-down hold only in the hand and phase they were
 
 /** The bid card over a high bid, from the engine's own legal bids, with pass. */
 function menuOver(high: Bid | null): BidMenu {
-  const bids: Action[] = bidChoices(high, DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
+  const bids: Action[] = bidChoices(T42, high, DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
   return bidMenu([...bids, { type: "pass" }]);
 }
 

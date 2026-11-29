@@ -5,6 +5,7 @@
 import { next, seedRng } from "../../../src/engine/rng.ts";
 import type { RngState } from "../../../src/engine/rng.ts";
 import { apply, applyHost, newGame } from "../../../src/engine/t42/game.ts";
+import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import { legalActions } from "../../../src/engine/t42/moves.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Action, GameEvent, GameState } from "../../../src/engine/t42/state.ts";
@@ -67,5 +68,5 @@ export function* randomGame(n: number): Generator<Move> {
 
 /** The opening deal of game `n`: its events and the state they lead to. */
 export function opening(n: number): { readonly events: readonly GameEvent[]; readonly state: GameState } {
-  return newGame({ ...DEFAULT_OPTIONS, marksToWin: 3 }, [n, 1, 0, 0]);
+  return newGame(T42, { ...DEFAULT_OPTIONS, marksToWin: 3 }, [n, 1, 0, 0]);
 }

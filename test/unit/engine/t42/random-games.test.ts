@@ -13,6 +13,7 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX, isTile } from "../../../../src/engine/tiles.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import { legalActions } from "../../../../src/engine/t42/moves.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES } from "../../../../src/engine/t42/options.ts";
@@ -263,7 +264,7 @@ function step(state: GameState, dice: Dice): [GameState, Move] {
 }
 
 function replay(options: Options, first: Seed, moves: readonly Move[]): GameState {
-  let state = newGame(options, first).state;
+  let state = newGame(T42, options, first).state;
   for (const move of moves) {
     const result = move.seat === "host" ? applyHost(state, move.action) : apply(state, move.seat, move.action);
     state = accepted(result, "a replayed move").state;
@@ -275,7 +276,7 @@ function playGame(seed: number): void {
   const dice = new Dice(seed);
   const options = seed === 0 ? DEFAULT_OPTIONS : randomOptions(dice);
   const first = dice.seed();
-  let state = newGame(options, first).state;
+  let state = newGame(T42, options, first).state;
   const moves: Move[] = [];
   while (state.phase !== "gameOver") {
     assert.ok(moves.length < 20000, "the game ends");

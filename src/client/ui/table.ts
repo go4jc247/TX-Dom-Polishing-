@@ -8,10 +8,12 @@
 
 import type { PerSeat, PerTeam, Seat, Team } from "../../engine/seats.ts";
 import { atSeat, teamOf } from "../../engine/seats.ts";
-import { partnerOf, seatAfter } from "../../engine/t42/table.ts";
+import { seatAfter } from "../../engine/t42/table.ts";
+import { T42 } from "../../engine/t42/ruleset.ts";
 import type { Tile } from "../../engine/tiles.ts";
-import { offersCall, TRICKS_PER_HAND } from "../../engine/t42/play.ts";
+import { offersCall } from "../../engine/t42/play.ts";
 import type { Action, BidEntry, GameEvent } from "../../engine/t42/state.ts";
+import { NEW_HAND } from "../../engine/t42/state.ts";
 import type { SeatView } from "../../engine/t42/view.ts";
 
 /**
@@ -27,7 +29,7 @@ export type Table = SeatView & {
 
 const NONE_SHOWN: PerSeat<null> = [null, null, null, null];
 const NO_MOVES: readonly Action[] = [];
-const FULL_HANDS: PerSeat<number> = [TRICKS_PER_HAND, TRICKS_PER_HAND, TRICKS_PER_HAND, TRICKS_PER_HAND];
+const FULL_HANDS: PerSeat<number> = [T42.handSize, T42.handSize, T42.handSize, T42.handSize];
 
 export function fromView(view: SeatView): Table {
   return {
@@ -115,24 +117,18 @@ const STEPS: { readonly [K in GameEvent["type"]]: (table: Table, event: EventOf<
     handCounts: FULL_HANDS,
     shown: NONE_SHOWN,
     thrownIn: false,
-    bids: [],
-    high: null,
-    contract: null,
-    sittingOut: null,
-    trick: [],
-    tricks: [],
-    points: [0, 0],
-    callPending: false,
-    doubleCalled: false,
-    result: null,
+    ...NEW_HAND,
   }),
   bid: (table, { seat, bid }) => bidOrPass(table, { seat, bid }),
   passed: (table, { seat }) => bidOrPass(table, { seat, bid: null }),
   thrownIn: (table) => ({ ...table, phase: "handOver", thrownIn: true }),
-  contractSet: (table, { seat, contract }) => {
-    const sittingOut = contract.kind === "nello" ? partnerOf(seat) : null;
-    return { ...table, phase: "play", contract, sittingOut, turn: seat };
-  },
+  contractSet: (table, { seat, contract, sittingOut }) => ({
+    ...table,
+    phase: "play",
+    contract,
+    sittingOut,
+    turn: seat,
+  }),
   doubleCall: (table, { seat, call }) => ({
     ...table,
     callPending: false,

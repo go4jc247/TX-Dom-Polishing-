@@ -1,100 +1,89 @@
-// The Texas 42 rules engine: start a game, then apply one move at a time. `apply` is pure: it never changes the state
-// it is given, uses no clock and no Math.random (every deal comes from a seed the host supplies), and refuses any
-// illegal move with a reason, so the same seeds and moves always give the same game.
+// The partnership games' rules engine (Texas 42, Tennessee 51): start a game by its ruleset, then apply one move at a
+// time. `apply` is pure: it never changes the state it is given, uses no clock and no Math.random (every deal comes
+// from a seed the host supplies), and refuses any illegal move with a reason, so the same seeds and moves always give
+// the same game.
 
 import type { RngState, Seed } from "../rng.ts";
 import { isSeed, next, seedRng, shuffle } from "../rng.ts";
 import type { PerSeat, Seat } from "../seats.ts";
-import { seatAt } from "../seats.ts";
-import { TABLE, partnerOf, seatAfter } from "./table.ts";
+import { nextSeat, seatAt, seatsOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
-import { byHighFirst, DOUBLE_SIX } from "../tiles.ts";
+import { byHighFirst } from "../tiles.ts";
 import type { Bid } from "./bidding.ts";
-import type { Contract } from "../core/contract.ts";
-import { findMove, openContracts } from "./moves.ts";
+import type { ContractMove } from "./moves.ts";
+import { contractMoves, findMove } from "./moves.ts";
 import type { Options } from "./options.ts";
-import { callDouble, layDown, playTile, TRICKS_PER_HAND } from "./play.ts";
+import { callDouble, layDown, playTile } from "./play.ts";
+import type { Ruleset } from "./ruleset.ts";
+import { teamMatesOf } from "./ruleset.ts";
+import { rulesetOf } from "./rulesets.ts";
 import type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction, Phase } from "./state.ts";
-import { fail, ok } from "./state.ts";
+import { fail, NEW_HAND, ok } from "./state.ts";
 
-function dealHands(rng: RngState): PerSeat<readonly Tile[]> {
-  const [deck] = shuffle(DOUBLE_SIX, rng);
-  const hand = (seat: number): Tile[] =>
-    deck.slice(seat * TRICKS_PER_HAND, (seat + 1) * TRICKS_PER_HAND).sort(byHighFirst);
-  return [hand(0), hand(1), hand(2), hand(3)];
+/** The whole set shuffled and dealt, an equal hand to each seat. */
+function dealHands(rules: Ruleset, rng: RngState): PerSeat<readonly Tile[]> {
+  const [deck] = shuffle(rules.tiles, rng);
+  const { handSize } = rules;
+  return seatsOf(rules.table).map((seat) => deck.slice(seat * handSize, (seat + 1) * handSize).sort(byHighFirst));
 }
 
 /** A fresh hand dealt by `dealer`; the seat to the dealer's left bids first and the dealer bids last. */
 function deal(state: GameState, dealer: Seat, rng: RngState): Applied {
-  const hands = dealHands(rng);
+  const rules = rulesetOf(state.game);
+  const hands = dealHands(rules, rng);
   const handNo = state.handNo + 1;
   const dealt: GameState = {
     ...state,
     phase: "bidding",
     handNo,
     dealer,
-    turn: seatAfter(dealer),
+    turn: nextSeat(rules.table, dealer),
     hands,
-    bids: [],
-    high: null,
-    contract: null,
-    sittingOut: null,
-    trick: [],
-    tricks: [],
-    points: [0, 0],
-    callPending: false,
-    doubleCalled: false,
-    result: null,
+    ...NEW_HAND,
   };
   return ok(dealt, [{ type: "dealt", handNo, dealer }]);
 }
 
-/** A new game: the first dealer is drawn from the seed, which then deals the first hand. */
-export function newGame(options: Options, seed: Seed): Applied {
+/** A new game of `rules`: the first dealer is drawn from the seed, which then deals the first hand. */
+export function newGame(rules: Ruleset, options: Options, seed: Seed): Applied {
   // Only the host calls this, so a bad seed is a host bug: fail loudly rather than deal from a shrunken seed.
   if (!isSeed(seed)) throw new RangeError("A game needs four 32-bit seed words");
   const [draw, rng] = next(seedRng(seed));
-  const empty: PerSeat<readonly Tile[]> = [[], [], [], []];
   const blank: GameState = {
-    game: "t42",
+    game: rules.game,
     options,
     phase: "bidding",
     marks: [0, 0],
     handNo: 0,
     dealer: 0,
     turn: 0,
-    hands: empty,
-    bids: [],
-    high: null,
-    contract: null,
-    sittingOut: null,
-    trick: [],
-    tricks: [],
-    points: [0, 0],
-    callPending: false,
-    doubleCalled: false,
-    result: null,
+    hands: seatsOf(rules.table).map(() => []),
+    ...NEW_HAND,
     winner: null,
   };
-  return deal(blank, seatAt(TABLE, draw), rng);
+  return deal(blank, seatAt(rules.table, draw), rng);
 }
 
-function startPlay(state: GameState, bidder: Seat, contract: Contract, events: GameEvent[]): Applied {
-  const after: GameState = {
-    ...state,
-    phase: "play",
-    contract,
-    sittingOut: contract.kind === "nello" ? partnerOf(bidder) : null,
-    turn: bidder,
-  };
-  return ok(after, [...events, { type: "contractSet", seat: bidder, contract }]);
+/** Who sits out the hand `bidder` plays as `contract`: in Nello their team-mates, and the opponent they chose. */
+function sitOuts(state: GameState, bidder: Seat, move: ContractMove): Seat[] {
+  if (move.contract.kind !== "nello") return [];
+  const out = teamMatesOf(rulesetOf(state.game), bidder);
+  if (move.opponentOut !== undefined) out.push(move.opponentOut);
+  return out.sort((a, b) => a - b);
+}
+
+function startPlay(state: GameState, bidder: Seat, move: ContractMove, events: GameEvent[]): Applied {
+  const { contract } = move;
+  const sittingOut = sitOuts(state, bidder, move);
+  const after: GameState = { ...state, phase: "play", contract, sittingOut, turn: bidder };
+  return ok(after, [...events, { type: "contractSet", seat: bidder, contract, sittingOut }]);
 }
 
 /** After the last bid: throw the hand in if everyone passed (the host deals the next), else the winner names the contract. */
 function endAuction(state: GameState, events: GameEvent[]): Applied {
   const high = state.high;
   if (high === null || high.bid === null) return ok({ ...state, phase: "handOver" }, [...events, { type: "thrownIn" }]);
-  const choices = openContracts(state);
+  const choices = contractMoves(state);
   const [only] = choices;
   if (choices.length === 1 && only !== undefined) return startPlay(state, high.seat, only, events);
   return ok({ ...state, phase: "contract", turn: high.seat }, events);
@@ -103,11 +92,12 @@ function endAuction(state: GameState, events: GameEvent[]): Applied {
 // The moves below come from `findMove`, so they are already known to be legal.
 
 function bidOrPass(state: GameState, seat: Seat, bid: Bid | null): ApplyResult {
+  const { table } = rulesetOf(state.game);
   const entry = { seat, bid };
   const bids = [...state.bids, entry];
   const high = bid === null ? state.high : entry;
   const event: GameEvent = bid === null ? { type: "passed", seat } : { type: "bid", seat, bid };
-  if (bids.length < 4) return ok({ ...state, bids, high, turn: seatAfter(seat) }, [event]);
+  if (bids.length < table.seats) return ok({ ...state, bids, high, turn: nextSeat(table, seat) }, [event]);
   return endAuction({ ...state, bids, high }, [event]);
 }
 
@@ -127,7 +117,7 @@ function dispatch(state: GameState, seat: Seat, action: Action): ApplyResult {
     case "pass":
       return bidOrPass(state, seat, null);
     case "contract":
-      return startPlay(state, seat, action.contract, []);
+      return startPlay(state, seat, action, []);
     case "callDouble":
       return callDouble(state, seat, action.call);
     case "play":
@@ -165,5 +155,5 @@ export function apply(state: GameState, seat: Seat, action: unknown): ApplyResul
 export function applyHost(state: GameState, action: HostAction): ApplyResult {
   if (action.type !== "nextHand" || state.phase !== "handOver") return fail("wrongPhase", "No hand to deal now");
   if (!isSeed(action.seed)) return fail("illegal", "A deal needs four 32-bit seed words");
-  return deal(state, seatAfter(state.dealer), seedRng(action.seed));
+  return deal(state, nextSeat(rulesetOf(state.game).table, state.dealer), seedRng(action.seed));
 }

@@ -1,4 +1,4 @@
-// The shape of a Texas 42 game: its state (plain JSON, so it can be saved, sent and replayed), the actions players
+// The shape of a partnership game (Texas 42, Tennessee 51): its state (plain JSON, so it can be saved, sent and replayed), the actions players
 // take, the events an action produces, and the result of applying one.
 
 import type { Seed } from "../rng.ts";
@@ -8,6 +8,7 @@ import type { Contract, Play } from "../core/contract.ts";
 import type { Trick } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
+import type { PartnershipGameId } from "./ruleset.ts";
 
 /** handOver: the hand ended or was thrown in, and the host deals the next one. */
 export type Phase = "bidding" | "contract" | "play" | "handOver" | "gameOver";
@@ -36,7 +37,7 @@ export interface HandResult {
 
 export interface GameState {
   /** Which game this is, so a saved or sent state finds its rules (engine/games.ts). */
-  readonly game: "t42";
+  readonly game: PartnershipGameId;
   readonly options: Options;
   readonly phase: Phase;
   readonly marks: PerTeam<number>;
@@ -50,8 +51,11 @@ export interface GameState {
   /** The winning bid so far, and who made it. */
   readonly high: BidEntry | null;
   readonly contract: Contract | null;
-  /** The bidder's partner during a Nello hand. */
-  readonly sittingOut: Seat | null;
+  /**
+   * The seats out of a Nello hand, lowest first: the bidder's team-mates, and the opponent the bidder chose where the
+   * game has one sit out (Tennessee 51). Empty in any other hand.
+   */
+  readonly sittingOut: readonly Seat[];
   readonly trick: readonly Play[];
   readonly tricks: readonly Trick[];
   readonly points: PerTeam<number>;
@@ -67,7 +71,8 @@ export interface GameState {
 export type Action =
   | { readonly type: "bid"; readonly bid: Bid }
   | { readonly type: "pass" }
-  | { readonly type: "contract"; readonly contract: Contract }
+  /** `opponentOut`: in a Nello where the bidder picks an opponent to sit out (Tennessee 51), that opponent. */
+  | { readonly type: "contract"; readonly contract: Contract; readonly opponentOut?: Seat }
   | { readonly type: "callDouble"; readonly call: boolean }
   | { readonly type: "play"; readonly tile: Tile }
   | { readonly type: "layDown" };
@@ -84,7 +89,12 @@ export type GameEvent =
   | { readonly type: "bid"; readonly seat: Seat; readonly bid: Bid }
   | { readonly type: "passed"; readonly seat: Seat }
   | { readonly type: "thrownIn" }
-  | { readonly type: "contractSet"; readonly seat: Seat; readonly contract: Contract }
+  | {
+      readonly type: "contractSet";
+      readonly seat: Seat;
+      readonly contract: Contract;
+      readonly sittingOut: readonly Seat[];
+    }
   | { readonly type: "doubleCall"; readonly seat: Seat; readonly call: boolean }
   | { readonly type: "played"; readonly seat: Seat; readonly tile: Tile }
   | { readonly type: "trickWon"; readonly seat: Seat; readonly points: number }
@@ -101,6 +111,32 @@ export interface Applied {
 }
 
 export type ApplyResult = Applied | { readonly ok: false; readonly code: ErrorCode; readonly message: string };
+
+/** What a new deal clears, in the state and in a client following it: no bids, contract, tricks or points yet. */
+export const NEW_HAND: Pick<
+  GameState,
+  | "bids"
+  | "high"
+  | "contract"
+  | "sittingOut"
+  | "trick"
+  | "tricks"
+  | "points"
+  | "callPending"
+  | "doubleCalled"
+  | "result"
+> = {
+  bids: [],
+  high: null,
+  contract: null,
+  sittingOut: [],
+  trick: [],
+  tricks: [],
+  points: [0, 0],
+  callPending: false,
+  doubleCalled: false,
+  result: null,
+};
 
 export function ok(state: GameState, events: readonly GameEvent[]): Applied {
   return { ok: true, state, events };

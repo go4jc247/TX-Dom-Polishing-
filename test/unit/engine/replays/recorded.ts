@@ -29,11 +29,35 @@ function canonical(value: unknown): unknown {
 }
 
 /**
- * A short digest of a step. The top-level `game` field of the state and the view is left out: it names the game and
- * came in with the games registry, after these games were recorded.
+ * The seats sitting out as they were written when these games were recorded: one seat (the Nello partner) or null.
+ * They became a list for Tennessee 51; a list of more than one seat is left as it is, so it can't match a recording.
  */
+function asRecorded(sittingOut: unknown): unknown {
+  if (!Array.isArray(sittingOut) || sittingOut.length > 1) return sittingOut;
+  return sittingOut[0] ?? null;
+}
+
+/**
+ * A state or view as recorded. The top-level `game` field is left out: it names the game and came in with the games
+ * registry, after these games were recorded.
+ */
+function recordedShape(whole: object): unknown {
+  const kept = Object.entries(whole).filter(([key]) => key !== "game");
+  return Object.fromEntries(kept.map(([key, value]) => [key, key === "sittingOut" ? asRecorded(value) : value]));
+}
+
+/**
+ * An event as recorded: `contractSet` gained the seats sitting out with Tennessee 51 (the same list the state holds,
+ * which the digest checks), so it is left out of the event.
+ */
+function recordedEvent(event: unknown): unknown {
+  if (typeof event !== "object" || event === null || !("type" in event) || event.type !== "contractSet") return event;
+  return Object.fromEntries(Object.entries(event).filter(([key]) => key !== "sittingOut"));
+}
+
+/** A short digest of a step, of the state, events and view in the shape they were recorded in. */
 export function stepDigest(state: object, events: readonly unknown[], view: object): string {
-  const strip = (whole: object): unknown => Object.fromEntries(Object.entries(whole).filter(([key]) => key !== "game"));
-  const text = JSON.stringify(canonical({ state: strip(state), events, view: strip(view) }));
+  const step = { state: recordedShape(state), events: events.map(recordedEvent), view: recordedShape(view) };
+  const text = JSON.stringify(canonical(step));
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }

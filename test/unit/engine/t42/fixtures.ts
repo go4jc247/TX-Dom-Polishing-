@@ -8,6 +8,7 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Bid } from "../../../../src/engine/t42/bidding.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { apply, newGame } from "../../../../src/engine/t42/game.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { Action, Applied, ApplyResult, GameState } from "../../../../src/engine/t42/state.ts";
@@ -42,13 +43,13 @@ export function inPlay(setup: PlaySetup): GameState {
   const options = { ...DEFAULT_OPTIONS, ...setup.options };
   const entry = { seat: setup.bidder, bid: setup.bid };
   return {
-    ...newGame(options, testSeed(1)).state,
+    ...newGame(T42, options, testSeed(1)).state,
     phase: "play",
     hands: setup.hands,
     bids: [entry],
     high: entry,
     contract: setup.contract,
-    sittingOut: setup.contract.kind === "nello" ? partnerOf(setup.bidder) : null,
+    sittingOut: setup.contract.kind === "nello" ? [partnerOf(setup.bidder)] : [],
     turn: setup.bidder,
     marks: setup.marks ?? [0, 0],
   };

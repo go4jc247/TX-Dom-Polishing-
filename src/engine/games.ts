@@ -9,7 +9,7 @@ import { findMove } from "./t42/moves.ts";
 import type { Options } from "./t42/options.ts";
 import { parseOptions } from "./t42/options.ts";
 import type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction } from "./t42/state.ts";
-import { TABLE } from "./t42/table.ts";
+import { T42 } from "./t42/ruleset.ts";
 import type { SeatView } from "./t42/view.ts";
 import { view } from "./t42/view.ts";
 
@@ -40,7 +40,15 @@ export interface Game {
 }
 
 export const GAMES: { readonly [Id in GameId]: Game } = {
-  t42: { table: TABLE, parseOptions, newGame, apply, applyHost, view, findMove },
+  t42: {
+    table: T42.table,
+    parseOptions,
+    newGame: (options, seed) => newGame(T42, options, seed),
+    apply,
+    applyHost,
+    view,
+    findMove,
+  },
 };
 
 export function isGameId(value: unknown): value is GameId {

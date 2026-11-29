@@ -12,6 +12,6 @@ export function partnerOf(seat: Seat): Seat {
 }
 
 /** The next seat to the left, passing over `sittingOut` (the partner who sits out a Nello hand). */
-export function seatAfter(seat: Seat, sittingOut: Seat | null = null): Seat {
-  return nextSeat(TABLE, seat, sittingOut === null ? [] : [sittingOut]);
+export function seatAfter(seat: Seat, sittingOut: readonly Seat[] = []): Seat {
+  return nextSeat(TABLE, seat, sittingOut);
 }

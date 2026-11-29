@@ -6,6 +6,7 @@ import { partnerOf, seatAfter } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { GameState } from "../../../../src/engine/t42/state.ts";
 import { legalActions } from "../../../../src/engine/t42/moves.ts";
@@ -27,7 +28,7 @@ function bidRound(state: GameState, actions: Parameters<typeof must>[2][]): Game
 }
 
 test("a new game deals seven different tiles to each seat; the dealer's left bids first", () => {
-  const { state, events } = newGame(DEFAULT_OPTIONS, testSeed(7));
+  const { state, events } = newGame(T42, DEFAULT_OPTIONS, testSeed(7));
   assert.deepEqual([...state.hands.flat()].sort(), [...DOUBLE_SIX].sort());
   assert.ok(state.hands.every((h) => h.length === 7));
   assert.equal(state.phase, "bidding");
@@ -36,16 +37,16 @@ test("a new game deals seven different tiles to each seat; the dealer's left bid
 });
 
 test("the same seed gives the same game, and the first dealer varies with the seed", () => {
-  assert.deepEqual(newGame(DEFAULT_OPTIONS, testSeed(9)), newGame(DEFAULT_OPTIONS, testSeed(9)));
+  assert.deepEqual(newGame(T42, DEFAULT_OPTIONS, testSeed(9)), newGame(T42, DEFAULT_OPTIONS, testSeed(9)));
   const dealers = new Set(
-    Array.from({ length: 20 }, (_, seed) => newGame(DEFAULT_OPTIONS, testSeed(seed)).state.dealer),
+    Array.from({ length: 20 }, (_, seed) => newGame(T42, DEFAULT_OPTIONS, testSeed(seed)).state.dealer),
   );
   assert.ok(dealers.size > 1);
 });
 
 test("every word of the 128-bit seed changes the deal", () => {
   const hands = (seed: readonly [number, number, number, number]): GameState["hands"] =>
-    newGame(DEFAULT_OPTIONS, seed).state.hands;
+    newGame(T42, DEFAULT_OPTIONS, seed).state.hands;
   const base = hands([1, 1, 1, 1]);
   for (const changed of [
     [2, 1, 1, 1],
@@ -58,7 +59,7 @@ test("every word of the 128-bit seed changes the deal", () => {
 });
 
 test("a fixed seed always deals the same hands, so saved games replay", () => {
-  const { state } = newGame(DEFAULT_OPTIONS, [0x12345678, 0x9abcdef0, 0x0fedcba9, 0x87654321]);
+  const { state } = newGame(T42, DEFAULT_OPTIONS, [0x12345678, 0x9abcdef0, 0x0fedcba9, 0x87654321]);
   assert.equal(state.dealer, 1);
   assert.deepEqual(state.hands, [
     ["64", "60", "54", "50", "43", "21", "11"],
@@ -81,12 +82,12 @@ test("a seed that isn't four 32-bit words is refused", () => {
     const asSeed = seed as unknown as readonly [number, number, number, number];
     const dealt = applyHost(over, { type: "nextHand", seed: asSeed });
     assert.deepEqual(dealt.ok ? null : dealt.code, "illegal", JSON.stringify(seed));
-    assert.throws(() => newGame(DEFAULT_OPTIONS, asSeed), RangeError);
+    assert.throws(() => newGame(T42, DEFAULT_OPTIONS, asSeed), RangeError);
   }
 });
 
 test("moves out of turn or out of phase are refused", () => {
-  const { state } = newGame(DEFAULT_OPTIONS, testSeed(3));
+  const { state } = newGame(T42, DEFAULT_OPTIONS, testSeed(3));
   const other = seatAfter(state.turn);
   assert.equal(apply(state, other, pass).ok, false);
   const play = apply(state, state.turn, { type: "play", tile: atSeat(state.hands, state.turn)[0] ?? "00" });
@@ -96,7 +97,7 @@ test("moves out of turn or out of phase are refused", () => {
 });
 
 test("when everyone passes the hand is thrown in and the table deals the next from a new seed", () => {
-  const start = newGame(DEFAULT_OPTIONS, testSeed(4)).state;
+  const start = newGame(T42, DEFAULT_OPTIONS, testSeed(4)).state;
   let applied = must(start, start.turn, pass);
   for (let i = 0; i < 3; i++) applied = must(applied.state, applied.state.turn, pass);
   assert.deepEqual(applied.events.at(-1), { type: "thrownIn" });
@@ -117,7 +118,7 @@ test("each deal comes from the seed the table gives it", () => {
 });
 
 test("anything that isn't a move is refused, never thrown on", () => {
-  const { state } = newGame(DEFAULT_OPTIONS, testSeed(3));
+  const { state } = newGame(T42, DEFAULT_OPTIONS, testSeed(3));
   for (const junk of [null, undefined, "pass", 42, [], {}, { type: "toString" }, { type: "__proto__" }]) {
     const result = apply(state, state.turn, junk);
     assert.deepEqual(result.ok ? null : result.code, "illegal", JSON.stringify(junk));
@@ -125,7 +126,7 @@ test("anything that isn't a move is refused, never thrown on", () => {
 });
 
 test("the auction's winner names a contract allowed for the bid, then leads", () => {
-  const start = newGame(DEFAULT_OPTIONS, testSeed(5)).state;
+  const start = newGame(T42, DEFAULT_OPTIONS, testSeed(5)).state;
   const bidder = start.turn;
   const named = bidRound(start, [points(30), pass, pass, pass]);
   assert.equal(named.phase, "contract");
@@ -138,12 +139,12 @@ test("the auction's winner names a contract allowed for the bid, then leads", ()
 });
 
 test("a declared Nello goes straight to play with the bidder's partner sitting out", () => {
-  const start = newGame(DEFAULT_OPTIONS, testSeed(6)).state;
+  const start = newGame(T42, DEFAULT_OPTIONS, testSeed(6)).state;
   const bidder = start.turn;
   const state = bidRound(start, [{ type: "bid", bid: { points: 42, marks: 1, nello: true } }, pass, pass, pass]);
   assert.equal(state.phase, "play");
   assert.deepEqual(state.contract, { kind: "nello", doublesOwnSuit: false });
-  assert.equal(state.sittingOut, partnerOf(bidder));
+  assert.deepEqual(state.sittingOut, [partnerOf(bidder)]);
 });
 
 test("Nello skips the partner and ends the moment the bidder takes a trick", () => {

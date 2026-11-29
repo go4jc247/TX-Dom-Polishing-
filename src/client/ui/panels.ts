@@ -6,7 +6,7 @@ import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
 import { teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
-import { ALL_POINTS, MIN_BID } from "../../engine/t42/bidding.ts";
+import { T42 } from "../../engine/t42/ruleset.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import type { Action } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
@@ -72,8 +72,8 @@ function stepKey(bid: Bid): number {
 /** The bids from the opening bid up to just under `lowest`: points, then marks. */
 function under(lowest: Bid): Bid[] {
   const bids: Bid[] = [];
-  for (let points = MIN_BID; points <= ALL_POINTS; points++) bids.push({ points, marks: 1, nello: false });
-  for (let marks = 2; marks < lowest.marks; marks++) bids.push({ points: ALL_POINTS, marks, nello: false });
+  for (let points = T42.minBid; points <= T42.allPoints; points++) bids.push({ points, marks: 1, nello: false });
+  for (let marks = 2; marks < lowest.marks; marks++) bids.push({ points: T42.allPoints, marks, nello: false });
   return bids.filter((b) => stepKey(b) < stepKey(lowest));
 }
 

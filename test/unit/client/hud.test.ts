@@ -44,7 +44,7 @@ function checkTags(table: Table, out: Hud): void {
     const tag = out.tags[placeOf(seat, table.seat)];
     assert.equal(tag.team, teamOf(seat));
     assert.equal(tag.turn, live && table.turn === seat);
-    assert.equal(tag.out, table.sittingOut === seat);
+    assert.equal(tag.out, table.sittingOut.includes(seat));
   }
   assert.equal(out.tags[0].name, "You");
   assert.equal(out.tags.filter((t) => t.turn).length, live ? 1 : 0);
