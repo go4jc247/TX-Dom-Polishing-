@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.13.2 — Moon trick history: gap between players' groups
+// Version: v14.13.3 — Sunburst streaks soft-edged like the original, visibly grow and shrink
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.13.2';
+const CACHE_NAME = 'tx-dom-v14.13.3';
 const urlsToCache = [
   './index.html',
   './sw.js',

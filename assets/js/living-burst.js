@@ -1,4 +1,4 @@
-// v14.13.0: LIVING SUNBURST (owner's design, Nov 29 2026)
+// v14.13.0: LIVING SUNBURST (v14.13.3: soft edges like the original, visible shrinking) (owner's design, Nov 29 2026)
 // A full 360-degree burst of pie slices of different widths (about 2-4% of the circle each). Every slice
 // slowly stretches out past the edge of the screen and shrinks back to about half, at its own pace, and
 // gently brightens and fades; the whole burst turns slowly. Slices pointing down (roughly 4 o'clock round to
@@ -18,7 +18,8 @@
       if(a + w > 360) break;
       out.push({
         a0: a, w: w,
-        alpha: 0.07 + rnd() * 0.15,          // base brightness
+        alpha: 0.09 + rnd() * 0.24,          // peak brightness (each streak fades across its width, so peaks run a bit above the original's 0.04-0.22)
+        rise: 0.08 + rnd() * 0.22,           // how quickly the streak lights up across its width
         speed: TWO_PI / (7 + rnd() * 11),    // one grow/shrink every 7-18 s
         phase: rnd() * TWO_PI,
         aSpeed: TWO_PI / (5 + rnd() * 9),    // brightness breathing
@@ -76,23 +77,36 @@
     var t = (now - this.t0) / 1000;
     var spin = (t * 360 / 120) % 360;        // one full turn every 2 minutes
     ctx.globalAlpha = Math.min(1, on);
+    var SUB = 7;
     for(var i = 0; i < this.slices.length; i++){
       var s = this.slices[i];
       var mid = s.a0 + s.w / 2 + spin;
       var fade = downFade(mid);
       if(fade < 0.02) continue;
-      // length: from about half the way out to well past the screen edge
+      // v14.13.3: length is measured to the screen edge in this streak's own direction, so the shrink shows:
+      // from about 40% of the way to the edge out to well past it
+      var dir = (mid - 90) * Math.PI / 180, ux = Math.cos(dir), uy = Math.sin(dir);
+      var tx = ux > 0 ? (W - cx) / ux : (ux < 0 ? -cx / ux : 1e9);
+      var ty = uy > 0 ? (H - cy) / uy : (uy < 0 ? -cy / uy : 1e9);
+      var edge = Math.max(40, Math.min(tx, ty, far));
       var grow = 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
-      var len = far * (0.5 + grow * 0.75);
-      var a = s.alpha * (0.75 + 0.25 * Math.sin(t * s.aSpeed + s.aPhase)) * fade;
-      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, len);
-      g.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')');
-      g.addColorStop(0.7, 'rgba(255,255,255,' + (a * 0.6).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      // canvas angles: 0 = 3 o'clock; ours: 0 = 12 o'clock
-      var a0 = (s.a0 + spin - 90) * Math.PI / 180, a1 = a0 + s.w * Math.PI / 180;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, len, a0, a1); ctx.closePath(); ctx.fill();
+      var len = edge * (0.4 + grow * 0.95);
+      var a = s.alpha * (0.7 + 0.3 * Math.sin(t * s.aSpeed + s.aPhase)) * fade;
+      // like the original: each streak lights up quickly on one side and fades away across its width,
+      // and it softens toward its tip
+      for(var k = 0; k < SUB; k++){
+        var f0 = k / SUB, f1 = (k + 1) / SUB, fm = (f0 + f1) / 2;
+        var prof = fm < s.rise ? fm / s.rise : 1 - (fm - s.rise) / (1 - s.rise);
+        var ak = a * Math.max(0, prof);
+        if(ak < 0.004) continue;
+        var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, len);
+        g.addColorStop(0, 'rgba(255,255,255,' + ak.toFixed(3) + ')');
+        g.addColorStop(0.65, 'rgba(255,255,255,' + (ak * 0.85).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        var a0 = (s.a0 + spin + s.w * f0 - 90) * Math.PI / 180, a1 = (s.a0 + spin + s.w * f1 - 90) * Math.PI / 180 + 0.002;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, len, a0, a1); ctx.closePath(); ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
   };

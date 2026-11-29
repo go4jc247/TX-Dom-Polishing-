@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.13.2 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.13.3 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -483,6 +483,10 @@ function _lazyLoad(src, cb) {
    _wtRebuildHand is now unused. Tested: positions/highlights identical before/after, then a tile plays.
    v14.13.2: Moon trick history keeps a gap of 10% of a domino between players' groups (_moonGroupStarts GAP);
    the history is sized for 7.2 dominoes (7 tricks + 2 gaps) upright and sideways. Checked 6 splits x 3 sizes.
+   v14.13.3: living sunburst looked like solid streaks that always ran off the screen. Now each streak is drawn in 7
+   thin strips: lights up quickly on one side (rise 8-30% of its width) and fades across the rest, like the old
+   conic burst, and softens toward its tip; length is measured to the screen edge in its own direction
+   (40% .. 135% of that), so the shrinking shows. Peak alpha 0.09-0.33.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.
