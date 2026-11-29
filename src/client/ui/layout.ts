@@ -4,6 +4,7 @@
 // table; sideways they move to a panel on the right. Pure geometry in CSS pixels: sprites.ts puts the tiles on it.
 
 import type { Team } from "../../engine/seats.ts";
+import { drawerHeight, drawerIn } from "./bones.ts";
 
 /** The screen's safe-area insets: what the notch, the clock and the home bar cover. */
 export interface Insets {
@@ -64,8 +65,11 @@ export interface Geometry {
   readonly sideways: boolean;
   readonly menu: Box;
   readonly bones: Box;
-  /** The BONES drawer's top-left corner and width: over the history upright, across the side panel sideways. */
-  readonly drawer: Point & { readonly w: number };
+  /**
+   * The BONES drawer: over the history upright; sideways, from under the BONES button down to the bottom margin,
+   * reaching left over the table (R-022). The page sets its width; its height follows (drawerHeight).
+   */
+  readonly drawer: Box;
   readonly history: History;
   readonly scores: Box;
   /** The felt, from the scores (or the top) down to your hand. */
@@ -185,13 +189,16 @@ export function layout(w: number, h: number, insets: Insets): Geometry {
   const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: scoresH };
   const menu: Box = { x: safe.x + margin, y: buttonsY, w: 96, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
+  const bones: Box = { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H };
+  // Sideways the drawer may take from under the BONES button to the bottom margin, and left to the left margin (R-022).
+  const room: Box = { x: menu.x, y: top, w: bones.x + bones.w - menu.x, h: safe.y + safe.h - margin - top };
   return {
     w,
     h,
     sideways,
     menu,
-    bones: { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H },
-    drawer: { x: column.x, y: column.y, w: column.w },
+    bones,
+    drawer: sideways ? drawerIn(room) : { ...column, h: drawerHeight(column.w) },
     history,
     scores,
     ...fitCross(area, tableTop, margin, sideways ? menu : null),
@@ -210,25 +217,24 @@ function topHistory(column: Box): History {
 }
 
 /**
- * Sideways: in the panel on the right, the tiles stand, as your hand does (R-015). The seven slots run down the panel
- * (a slot is a row of four, team 2's filled from the bottom) or, where the panel is short (a phone on its side),
- * across it as upright (a slot is a column of four), whichever keeps the tiles bigger. Never bigger than the other
- * seats' tiles.
+ * Sideways: the box turned a quarter, in the panel on the right: seven slots (rows) of four tiles, team 2's filled
+ * from the bottom. Turned with the box, the tiles stand, as your hand does; where the panel is too short for that
+ * (a phone on its side) they lie flat, which keeps them bigger (R-015). Never bigger than the other seats' tiles.
  */
 function sideHistory(column: Box): History {
-  const fit = (across: boolean): History => {
-    const slots = SLOTS + TEAM_GAP;
-    const [alongW, alongH] = across ? [slots, 4] : [4, slots];
-    const wide = (column.w - 2 * HISTORY_PAD - (across ? SLOTS - 1 : 3)) / alongW;
-    const tall = (column.h - 2 * HISTORY_PAD - (across ? 3 : SLOTS - 1)) / (2 * alongH);
+  const fit = (rot: number): History => {
+    const per = cellSize({ scale: 1 / TILE_W, rot });
+    const wide = (column.w - 2 * HISTORY_PAD - 3) / (4 * per.w);
+    const tall = (column.h - 2 * HISTORY_PAD - (SLOTS - 1)) / ((SLOTS + TEAM_GAP) * per.h);
     const unit = Math.min(wide, tall, MAX_OPPONENT * TILE_W);
-    const w = alongW * unit + (across ? SLOTS - 1 : 3) + 2 * HISTORY_PAD;
-    const h = 2 * alongH * unit + (across ? 3 : SLOTS - 1) + 2 * HISTORY_PAD;
-    return { box: { x: column.x + (column.w - w) / 2, y: column.y, w, h }, scale: unit / TILE_W, across, rot: 0 };
+    const cell = cellSize({ scale: unit / TILE_W, rot });
+    const w = 4 * cell.w + 3 + 2 * HISTORY_PAD;
+    const h = (SLOTS + TEAM_GAP) * cell.h + SLOTS - 1 + 2 * HISTORY_PAD;
+    return { box: { x: column.x + (column.w - w) / 2, y: column.y, w, h }, scale: unit / TILE_W, across: false, rot };
   };
-  const down = fit(false);
-  const across = fit(true);
-  return down.scale >= across.scale ? down : across;
+  const standing = fit(0);
+  const flat = fit(90);
+  return standing.scale >= flat.scale ? standing : flat;
 }
 
 /** The sizes the cross is built from, for an opponent scale. */

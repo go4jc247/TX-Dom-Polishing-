@@ -1,7 +1,7 @@
 // The BONES button and its drawer: all 28 tiles lying flat in the triangle ui/bones.ts gives (a row per high end, a
 // column per low end), faded once played and outlined when in your hand. The tiles are made once; draw() only
-// changes their classes. The drawer covers the trick history and what lies under it, tiles included (it is on the
-// card layer, above the tiles); it never pushes anything. It is a layer (layers.ts): a tap outside it closes it.
+// changes their classes. The drawer covers the trick history and what lies under it (sideways, the table too), tiles
+// included (it is on the card layer, above the tiles); it never pushes anything. It is a layer (layers.ts): a tap outside it closes it.
 
 import "./bits.css";
 import type { Tile } from "../../engine/tiles.ts";

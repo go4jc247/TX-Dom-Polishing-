@@ -11,6 +11,7 @@ import { SEATS } from "../../../src/engine/seats.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout.ts";
 import { historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout.ts";
+import { drawerHeight } from "../../../src/client/ui/bones.ts";
 import { sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
@@ -19,6 +20,9 @@ import { randomGame } from "./games.ts";
 
 const NOTCH: Insets = { top: 47, right: 0, bottom: 34, left: 0 };
 const NOTCH_SIDEWAYS: Insets = { top: 0, right: 47, bottom: 21, left: 47 };
+/** A phone on its side with its notch on one side only, as iOS gives the insets. */
+const NOTCH_LEFT: Insets = { top: 0, right: 0, bottom: 21, left: 47 };
+const NOTCH_RIGHT: Insets = { top: 0, right: 47, bottom: 21, left: 0 };
 const BAR: Insets = { top: 20, right: 0, bottom: 0, left: 0 };
 const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -31,7 +35,10 @@ const SCREENS: readonly (readonly [number, number, Insets])[] = [
   [568, 320, NONE],
   [667, 375, NONE],
   [844, 390, NOTCH_SIDEWAYS],
+  [932, 430, NOTCH_LEFT],
+  [932, 430, NOTCH_RIGHT],
   [1180, 820, BAR],
+  [1280, 800, NONE],
   [1440, 900, NONE],
   [1920, 1080, NONE],
 ];
@@ -183,16 +190,23 @@ test("the trump marker grows with the LEAD box, and desktop's is half as big aga
   assert.ok(desk.trump.w >= 1.5 * phone.trump.w, `desktop trump ${desk.trump.w} vs phone ${phone.trump.w}`);
 });
 
-test("the history's tiles stand on every screen held sideways (R-015) and lie flat upright", () => {
-  for (const { g } of GEOMETRIES) {
-    assert.equal(g.history.rot, g.sideways ? 0 : 90, `${g.w}x${g.h}`);
-    if (g.sideways) assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
+test("the history's tiles lie sideways on a phone turned sideways or held upright, and stand on a desktop (R-015)", () => {
+  assert.equal(layout(1440, 900, NONE).history.rot, 0);
+  assert.equal(layout(1920, 1080, NONE).history.rot, 0);
+  for (const insets of [NOTCH_SIDEWAYS, NOTCH_LEFT, NOTCH_RIGHT]) {
+    for (const [w, h] of [
+      [844, 390],
+      [932, 430],
+    ] as const) {
+      const { history } = layout(w, h, insets);
+      assert.equal(history.rot, 90, `${w}x${h}`);
+      // The slots run down the panel, one trick to a row, as before R-015's change.
+      assert.equal(history.across, false, `${w}x${h}`);
+    }
   }
-  // A phone on its side runs the slots across its short panel, which keeps standing tiles bigger than flat ones were
-  // (27.6px tall lying flat before R-015); a desktop runs them down its tall one.
-  const phone = layout(844, 390, NOTCH_SIDEWAYS).history;
-  assert.ok(phone.across && phone.scale * TILE_W >= 28, `phone sideways history ${phone.scale * TILE_W}px wide`);
-  assert.equal(layout(1440, 900, NONE).history.across, false);
+  assert.equal(layout(390, 844, NOTCH).history.rot, 90);
+  for (const { g } of GEOMETRIES.filter(({ g }) => !g.history.across))
+    assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
 });
 
 test("upright the buttons sit 16px under the top safe area, clear of iOS's blur under the clock (I6)", () => {
@@ -233,13 +247,48 @@ test("the trump marker's square is at least as big as John's 34px one on every s
   }
 });
 
-test("the BONES drawer starts at the history's top and spans it, inside the safe area", () => {
-  for (const { g, safe } of GEOMETRIES) {
+test("upright the BONES drawer starts at the history's top and spans it, inside the safe area", () => {
+  for (const { g, safe } of GEOMETRIES.filter(({ g }) => !g.sideways)) {
     const label = `${g.w}x${g.h}`;
     const box = g.history.box;
     assert.equal(g.drawer.y, box.y, label);
     assert.ok(g.drawer.x <= box.x + 0.01 && g.drawer.x + g.drawer.w >= box.x + box.w - 0.01, label);
-    assert.ok(g.drawer.x >= safe.x && g.drawer.x + g.drawer.w <= safe.x + safe.w, label);
+    assert.ok(inside(g.drawer, safe), label);
     assert.ok(Math.abs(g.scores.w - g.drawer.w) < 0.01, `${label}: the scores span the drawer's width`);
+  }
+});
+
+test("sideways the BONES drawer runs from under the BONES button to the bottom margin, inside the safe area (R-022)", () => {
+  for (const { g, safe } of GEOMETRIES.filter(({ g }) => g.sideways)) {
+    const label = `${g.w}x${g.h}`;
+    const { drawer, bones } = g;
+    assert.ok(inside(drawer, safe), `${label}: ${JSON.stringify(drawer)} is off the safe area`);
+    assert.ok(drawer.y >= bones.y + bones.h, `${label}: the drawer covers the BONES button`);
+    assert.ok(Math.abs(drawer.x + drawer.w - (bones.x + bones.w)) < 0.01, `${label}: not right-aligned under BONES`);
+    assert.ok(drawer.x >= g.menu.x - 0.01, `${label}: past the left margin`);
+    // As tall as the room under the button, unless the screen is too narrow for the grid at that height.
+    const room = safe.y + safe.h - (bones.y + bones.h + 2);
+    const tallest = drawer.h >= room - 24 - 0.01;
+    const widest = Math.abs(drawer.x - g.menu.x) < 0.01;
+    assert.ok(tallest || widest, `${label}: drawer ${drawer.h}px tall in ${room}px, and not as wide as it may be`);
+  }
+});
+
+test("held sideways, a phone's BONES drawer is much larger than the panel-wide box it was", () => {
+  for (const [w, h, insets] of [
+    [844, 390, NOTCH_SIDEWAYS],
+    [844, 390, NOTCH_LEFT],
+    [932, 430, NOTCH_LEFT],
+    [932, 430, NOTCH_RIGHT],
+  ] as const) {
+    const g = layout(w, h, insets);
+    // It was as wide as the side panel (the scores' width), with the height that gives.
+    const was = g.scores.w;
+    assert.ok(g.drawer.w >= 2.2 * was, `${w}x${h}: drawer ${g.drawer.w}px wide, was ${was}px`);
+    const area = g.drawer.w * g.drawer.h;
+    assert.ok(area >= 5 * was * drawerHeight(was), `${w}x${h}: drawer ${g.drawer.w}x${g.drawer.h}px`);
+    // Its tiles at least as big as the played tiles lying flat on the table: 2:1 cells, seven to a row.
+    const tileW = (g.drawer.w - 44) / 7;
+    assert.ok(tileW >= 2 * g.played * TILE_W, `${w}x${h}: drawer tiles ${tileW}px wide`);
   }
 });
