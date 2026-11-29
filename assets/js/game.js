@@ -515,6 +515,22 @@ function seatToVisual(seat) {
   return seatToPlayer(seat);
 }
 
+// Nel-O with partners (TN51): the bidder plays alone against the opponents, minus one opponent
+// picked at random. Sets the game's active players, empties the hands of those who sit out
+// (partners + that opponent) and returns the seats.
+function seatNelloWithRandomSitOut(game, bidderSeat){
+  const partners = [], opponents = [];
+  for(let s = 0; s < game.player_count; s++){
+    if(s % 2 !== bidderSeat % 2) opponents.push(s);
+    else if(s !== bidderSeat) partners.push(s);
+  }
+  const sitOutOpponent = opponents[Math.floor(Math.random() * opponents.length)];
+  const seats = { active: [bidderSeat].concat(opponents.filter(s => s !== sitOutOpponent)), sittingOut: partners.concat([sitOutOpponent]), sitOutOpponent };
+  game.set_active_players(seats.active);
+  for(const s of seats.sittingOut) game.hands[s] = [];
+  return seats;
+}
+
 // Session management
 class SessionV6_4g{
   constructor(playerCount=6,maxPip=7,handSize=6,marksToWin=7){
@@ -665,10 +681,8 @@ class SessionV6_4g{
           this.game.set_active_players(activePlayers);
           this.game.hands[partnerSeat] = [];
         } else {
-          // TN51: remove 2 players (seats 2 and 4)
-          this.game.set_active_players([0,1,3,5]);
-          this.game.hands[2]=[];
-          this.game.hands[4]=[];
+          // TN51: the bidder's partners and one opponent sit out, counted from the bidder
+          seatNelloWithRandomSitOut(this.game, bidderSeat);
         }
         this.phase=PHASE_PLAYING;
         this.status=`Nel-O: Lose all tricks to win.`;
@@ -4956,32 +4970,8 @@ function cancelNelloOpponent(){
 
 // AI Nello setup - AI picks an opponent to sit out
 function setupAINello(bidderSeat, marks = 1){
-  // Bidder's teammates (same parity, not bidder)
-  const teammates = [];
-  for(let s = 0; s < session.game.player_count; s++){
-    if(s !== bidderSeat && (s % 2) === (bidderSeat % 2)){
-      teammates.push(s);
-    }
-  }
-
-  // Opponents are on the opposite team (different parity)
-  const opponentSeats = [];
-  for(let s = 0; s < session.game.player_count; s++){
-    if((s % 2) !== (bidderSeat % 2)){
-      opponentSeats.push(s);
-    }
-  }
-
-  // AI picks randomly which opponent sits out
-  const sitOutOpponent = opponentSeats[Math.floor(Math.random() * opponentSeats.length)];
-
-  // Active players: bidder + 2 remaining opponents (3 players total)
-  const activePlayers = [bidderSeat];
-  for(let s = 0; s < session.game.player_count; s++){
-    if((s % 2) !== (bidderSeat % 2) && s !== sitOutOpponent){
-      activePlayers.push(s);
-    }
-  }
+  // Bidder + 2 remaining opponents play; the AI picks at random which opponent sits out
+  const sitOutOpponent = seatNelloWithRandomSitOut(session.game, bidderSeat).sitOutOpponent;
 
   // Set up Nello game state
   session.contract = 'NELLO';
@@ -5001,13 +4991,6 @@ function setupAINello(bidderSeat, marks = 1){
     nelloDoublesSuitActive = false;
     session.game.nello_doubles_suit = false;
   }
-  session.game.set_active_players(activePlayers);
-
-  // Clear hands of sitting-out players (both teammates + chosen opponent)
-  for(const t of teammates){
-    session.game.hands[t] = [];
-  }
-  session.game.hands[sitOutOpponent] = [];
 
   // Set leader to bidder
   session.game.leader = bidderSeat;
@@ -8595,7 +8578,7 @@ function finalizeBidding() {
 
       // Handle Nello with AI opponent selection
       if(trump === "NELLO"){
-        setupAINello(winnerSeat, 1);
+        setupAINello(winnerSeat, session.bid_marks); // the winning bid's marks, set from biddingState above
       } else {
         // Set trump (this changes phase to PLAYING)
         session.set_trump(trump);
