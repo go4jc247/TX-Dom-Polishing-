@@ -1,110 +1,121 @@
 # Written by `palladium lock`. Do not edit.
-engine: 1.12.0
-release: '1.12'
-manifest_sha: d302cf9607cdc031
+engine: 1.13.0
+release: '1.13'
+manifest_sha: 92d3a54576fa126e
 units:
   core:
     version: '2.0'
-    source: release 1.12
+    source: release 1.13
   coding:
     version: '1.2'
-    source: release 1.12
+    source: release 1.13
   requirements:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   testing:
     version: '1.2'
-    source: release 1.12
+    source: release 1.13
   core/project-template:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   core/manifest:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   core/briefing:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   core/context:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   core/version-control:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   core/config-and-secrets:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   core/exceptions-and-baseline:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   coding/code-conventions:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   coding/formatting:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   coding/static-checks:
     version: '1.2'
-    source: release 1.12
+    source: release 1.13
   coding/duplication:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   coding/architecture:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   coding/object-design:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   coding/planning:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   coding/review:
     version: '2.0'
-    source: release 1.12
+    source: release 1.13
   requirements/log:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   testing/unit:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   testing/end-to-end:
     version: '1.0'
-    source: release 1.12
+    source: release 1.13
   javascript:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
+  typescript:
+    version: '1.1'
+    source: release 1.13
   suppression-scan:
     version: '1.4'
-    source: release 1.12
+    source: release 1.13
   eslint:
     version: '1.3'
-    source: release 1.12
+    source: release 1.13
   prettier:
     version: '1.2'
-    source: release 1.12
+    source: release 1.13
   line-count:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
   dup-finder:
     version: '1.2'
-    source: release 1.12
+    source: release 1.13
   import-cycles:
     version: '1.4'
-    source: release 1.12
+    source: release 1.13
   node-test:
-    version: '1.3'
-    source: release 1.12
+    version: '1.4'
+    source: release 1.13
+  tsc:
+    version: '1.1'
+    source: release 1.13
+  claude-mod-test:
+    version: '1.0'
+    source: release 1.13
   project-files:
-    version: '3.2'
-    source: release 1.12
+    version: '3.3'
+    source: release 1.13
   secret-scan:
     version: '1.3'
-    source: release 1.12
+    source: release 1.13
   requirements-ledger:
     version: '1.1'
-    source: release 1.12
+    source: release 1.13
 languages:
 - javascript
+- typescript
 tools:
+- claude-mod-test
 - dup-finder
 - eslint
 - import-cycles
@@ -115,6 +126,7 @@ tools:
 - requirements-ledger
 - secret-scan
 - suppression-scan
+- tsc
 tool_files:
   claude-mod:
     run/adapter.py: 33018a6dcdca5f0534d820fca4428bcc1ff99180e010a307da28d32ff27d6557
@@ -126,7 +138,7 @@ tool_files:
     run/adapter.py: 1feb0c81d25a255ad51bcd4f44d00ad941b6228ecde92581354604996327bd3f
   complexipy:
     run/adapter.py: 55e42d90b018f1bb81b079fa45e2d1a3ef1ad9046d29a873b1b4a67912fe8eac
-    run/complexipy_shim.py: 4c732b5c823eb2162e264c45715e88918bd215e392d2c56e24dda0645ff855a7
+    run/complexipy_shim.py: 7bb430c078322da05febb43c93b32229386b99a5c582d63914bb429539542200
   dup-finder:
     run/adapter.py: 7e4f6a8eba829e428e785cdecee7179c3ef59a705206dbb5fb62f5258b38d445
     run/matcher.py: 769044e11da44d68166c683dbcfdfa5ffe5bd6c2363ec2cb47daf0e30cb6bba6
@@ -140,10 +152,10 @@ tool_files:
   line-count:
     run/adapter.py: aaf36c4934e92daae634d2d31771ac5fa22d3e13e6d149b7def5002c66a46135
   lizard:
-    run/adapter.py: 9d0d92644fd2f4d9fcefe27ef8091d98fd8bf938e46c9e3cfc839100fc3579d7
-    run/lizard_shim.py: c6a5a7c26dd51f9d5f4f0a10699c6738047c9068a072ac5809c2ce48a597a28a
+    run/adapter.py: 2ed10ff258ef357322d5529babf0a657388c36af5a7ab8358ce48131f323c6f3
+    run/lizard_shim.py: 642691246c5dd0df2dc122b4df5ff1e1a23dd6f0aa0e8d005b032d74818bd45a
   node-test:
-    run/adapter.py: 2267f46eb56f5f16c8d0baf422ef6176b3b5f3a6a6ff03adb83d6eda0d4ed14f
+    run/adapter.py: 462b0780cef8dab32c0fac0872dc106dc94576eacf224bece64c8657e634c807
   object-scan:
     run/adapter.py: 913cf3227eca54a172c9a0533cdaa54f100b5e431057882f0ddeeb862ad79eae
     run/csharp_types.py: 2b52e498e0831b46beba88b159dc2b04277c26fcd40b9f4dc2c2e1b266de1a6e
@@ -155,7 +167,7 @@ tool_files:
     run/adapter.py: 2b0b6e98980541095af51701d23d4a37a2af41ddb15066da5a34a50635035efc
     config/prettierrc.json: 952c5977dfdbd01a1d232704db271f2dda3fb887802b063baedf3b40875d313c
   project-files:
-    run/adapter.py: 5ecdfecd7ea419402c078d88794cf591da768e2b2c06e4d043fd9269a65e216e
+    run/adapter.py: bb9af25c4f06322014a704c025b2f8a9678f6440a7fa2832648b0abc6be306eb
   ps-metrics:
     run/adapter.py: 2bbcd2d6108cede99f911e616ee2b5dd8b30646f4c5068c1160f9dee7b95fc55
     run/ps-metrics.ps1: e23e829b199172e119e2ad3396faa443cde4325a42640c78520e7172c68d88b4
@@ -176,11 +188,11 @@ tool_files:
     run/adapter.py: d2be71085143290fa62673f36ce216dbc573ce9d732e2278b19b151b11c631c7
   shell-metrics:
     run/adapter.py: c906b313fe97c16a33d6b3f46885dc2ac5271fecddf4919cb842cf8d9c77b92d
-    run/shell_tree.py: e9068f2e6a41ebe4afa0bfabcf9e80f4a843ea57d469eebc45e2fa95e41df0b3
+    run/shell_tree.py: ec2c1d256e7cbd41250f54caa21268208376c25d89c839071d6b25dc2bf600ba
   shellcheck:
-    run/adapter.py: e7c6a418d0f0c440b19077d669c3b074cdad4202b576f65619cd3616971b1499
+    run/adapter.py: 373c772946719a2b04ebbca9e598bd2c792cd884d11280c004c579634fd8048d
   shfmt:
-    run/adapter.py: e6b4a656fed34f8ef039f735ed23256555a93c48e344616ee4f5fb501aafda67
+    run/adapter.py: 38d79cf181032b25324d5cbf14c615a9ee2373f3bded7782204dd35209a6dfab
   suppression-scan:
     run/adapter.py: 027b149b3e4f697876ff55a5ec8f4210439308c1586bbae5c2faa4be1be7e273
   tsc:
