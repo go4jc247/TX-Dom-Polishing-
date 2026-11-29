@@ -9,7 +9,7 @@ import { DOUBLE_SIX, DOUBLE_SIX_PIPS } from "../tiles.ts";
 import { TABLE } from "./table.ts";
 
 /** The games played by these rules. */
-export type PartnershipGameId = "t42";
+export type PartnershipGameId = "t42" | "tn51";
 
 export interface Ruleset {
   readonly game: PartnershipGameId;

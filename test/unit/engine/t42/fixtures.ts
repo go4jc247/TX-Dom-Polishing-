@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
-import { partnerOf } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Bid } from "../../../../src/engine/t42/bidding.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { apply, newGame } from "../../../../src/engine/t42/game.ts";
-import { T42 } from "../../../../src/engine/t42/ruleset.ts";
+import type { Ruleset } from "../../../../src/engine/t42/ruleset.ts";
+import { T42, teamMatesOf } from "../../../../src/engine/t42/ruleset.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { Action, Applied, ApplyResult, GameState } from "../../../../src/engine/t42/state.ts";
@@ -36,20 +36,33 @@ export interface PlaySetup {
   readonly contract: Contract;
   readonly options?: Partial<Options>;
   readonly marks?: [number, number];
+  /** The game; Texas 42 when not given. */
+  readonly rules?: Ruleset;
+  /** In a Tennessee 51 Nello, the opponent the bidder chose to sit out. */
+  readonly opponentOut?: Seat;
+}
+
+/** Who sits out the hand set up: in Nello the bidder's team-mates and the chosen opponent, lowest first. */
+function sittingOutIn(rules: Ruleset, setup: PlaySetup): Seat[] {
+  if (setup.contract.kind !== "nello") return [];
+  const out = teamMatesOf(rules, setup.bidder);
+  if (setup.opponentOut !== undefined) out.push(setup.opponentOut);
+  return out.sort((a, b) => a - b);
 }
 
 /** A hand ready for the bidder's first lead. */
 export function inPlay(setup: PlaySetup): GameState {
   const options = { ...DEFAULT_OPTIONS, ...setup.options };
   const entry = { seat: setup.bidder, bid: setup.bid };
+  const rules = setup.rules ?? T42;
   return {
-    ...newGame(T42, options, testSeed(1)).state,
+    ...newGame(rules, options, testSeed(1)).state,
     phase: "play",
     hands: setup.hands,
     bids: [entry],
     high: entry,
     contract: setup.contract,
-    sittingOut: setup.contract.kind === "nello" ? [partnerOf(setup.bidder)] : [],
+    sittingOut: sittingOutIn(rules, setup),
     turn: setup.bidder,
     marks: setup.marks ?? [0, 0],
   };

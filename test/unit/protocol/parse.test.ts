@@ -20,6 +20,10 @@ test("well-formed messages come back typed and cleaned", () => {
       { t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS },
     ],
     [
+      { t: "create", game: "tn51", name: "Ann", options: { marksToWin: 3 } },
+      { t: "create", game: "tn51", name: "Ann", options: { ...DEFAULT_OPTIONS, marksToWin: 3 } },
+    ],
+    [
       { t: "join", code: " bcdfg ", name: "Bo" },
       { t: "join", code: "BCDFG", name: "Bo" },
     ],
@@ -62,7 +66,7 @@ test("malformed messages are refused with a reason", () => {
     {},
     { t: "toString" },
     { t: "create", name: "Ann", options: "fast" },
-    { t: "create", game: "tn51", name: "Ann", options: DEFAULT_OPTIONS },
+    { t: "create", game: "moon", name: "Ann", options: DEFAULT_OPTIONS },
     { t: "create", game: null, name: "Ann", options: DEFAULT_OPTIONS },
     { t: "create", name: "Ann", options: { nelloDoubles: "sometimes" } },
     { t: "create", name: "", options: DEFAULT_OPTIONS },

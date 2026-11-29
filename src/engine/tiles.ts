@@ -7,7 +7,8 @@ export type Tile = `${PipChar}${PipChar}`;
 
 /** The pips of the double-six set, 0 to 6: the suits and pip trumps of Texas 42 and Texas Moon. */
 export const DOUBLE_SIX_PIPS: readonly Pip[] = [0, 1, 2, 3, 4, 5, 6];
-const DOUBLE_SEVEN_PIPS: readonly Pip[] = [...DOUBLE_SIX_PIPS, 7];
+/** The pips of the double-seven set, 0 to 7: the suits and pip trumps of Tennessee 51. */
+export const DOUBLE_SEVEN_PIPS: readonly Pip[] = [...DOUBLE_SIX_PIPS, 7];
 
 /** Every tile with both ends among `pips`, highest high end last, in a fixed order. */
 function setOf(pips: readonly Pip[]): Tile[] {
