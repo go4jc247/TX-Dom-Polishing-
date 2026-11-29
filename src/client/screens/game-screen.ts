@@ -15,6 +15,8 @@ import type { Cast } from "../ui/stage.ts";
 import { cast, pile, transition } from "../ui/stage.ts";
 import type { Table } from "../ui/table.ts";
 import { TileLayer } from "../ui/tile-layer.ts";
+import type { Reading } from "../ui/viewport.ts";
+import { ScreenWatch } from "../ui/viewport.ts";
 import { BonesView } from "./bones-view.ts";
 import { button, el, placeAt, reducedMotion, shown } from "./dom.ts";
 import { HudView } from "./hud-view.ts";
@@ -42,6 +44,9 @@ export class GameScreen implements Screen {
   readonly #bones: BonesView;
   readonly #menu: Menu;
   readonly #probe = el("div", "insetProbe");
+  readonly #watch = new ScreenWatch();
+  /** A frame is booked to read the screen. */
+  #watching = false;
   #geo: Geometry;
   #cast: Cast | null = null;
   #table: Table | null = null;
@@ -50,7 +55,6 @@ export class GameScreen implements Screen {
   #frameLatest = false;
   /** Its moves may be made: the latest, and no move sent from it yet. */
   #latest = false;
-  #frameQueued = false;
 
   constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
@@ -66,10 +70,10 @@ export class GameScreen implements Screen {
     this.#panel = new PanelView(this.#root, actions, sounds);
     this.#bones = new BonesView(this.#root, layers);
     this.#menu = new Menu(this.#root, actions, sounds, layers);
-    this.#geo = this.#measure();
+    this.#geo = this.#layOut(this.#read());
     tileLayer.addEventListener("click", (e) => this.#tapped(e.target));
-    addEventListener("resize", () => this.#relayout());
     this.#place();
+    this.#watchScreen();
   }
 
   /**
@@ -179,8 +183,42 @@ export class GameScreen implements Screen {
     if (table.phase === "play") this.#sounds.play("invalid");
   }
 
-  /** The screen's size and safe areas, read from a probe padded by env(safe-area-inset-*). */
-  #measure(): Geometry {
+  /**
+   * The table is laid out again whenever the screen's size or safe areas change (R-014, ui/viewport.ts). Each of
+   * these says they may have: the table's own box changing size (it covers the screen), the inset probe's padding
+   * changing, a resize, a turn of the phone (which may move the insets with no resize), the page coming back.
+   */
+  #watchScreen(): void {
+    const changed = (): void => this.#changed();
+    const observer = new ResizeObserver(changed);
+    observer.observe(this.#root);
+    observer.observe(this.#probe, { box: "border-box" });
+    addEventListener("resize", changed);
+    // Safari before 16.4 has no screen.orientation; its resize and the observers still say most changes.
+    if ("orientation" in screen) screen.orientation.addEventListener("change", changed);
+    visualViewport?.addEventListener("resize", changed);
+    addEventListener("pageshow", changed);
+    document.addEventListener("visibilitychange", changed);
+  }
+
+  /** Reads the screen every frame until the readings hold still, laying the table out for each new one. */
+  #changed(): void {
+    this.#watch.poke();
+    if (this.#watching) return;
+    this.#watching = true;
+    requestAnimationFrame(() => this.#frame());
+  }
+
+  #frame(): void {
+    const reading = this.#read();
+    const verdict = this.#watch.frame(reading);
+    if (verdict.relayout) this.#relayout(reading);
+    if (verdict.done) this.#watching = false;
+    else requestAnimationFrame(() => this.#frame());
+  }
+
+  /** The screen's size (the table's own box: it covers the screen) and safe areas, from the probe's padding. */
+  #read(): Reading {
     const style = getComputedStyle(this.#probe);
     const px = (v: string): number => Number.parseFloat(v) || 0;
     const insets: Insets = {
@@ -189,21 +227,27 @@ export class GameScreen implements Screen {
       bottom: px(style.paddingBottom),
       left: px(style.paddingLeft),
     };
-    return layout(innerWidth, innerHeight, insets);
+    return { w: this.#root.clientWidth || innerWidth, h: this.#root.clientHeight || innerHeight, insets };
   }
 
-  #relayout(): void {
-    if (this.#frameQueued) return;
-    this.#frameQueued = true;
-    requestAnimationFrame(() => {
-      this.#frameQueued = false;
-      this.#geo = this.#measure();
-      this.#place();
-      if (this.#table !== null && this.#cast !== null) {
-        this.#cast = cast(this.#table, this.#geo);
-        this.#tiles.place(this.#cast);
-      }
-    });
+  #layOut(reading: Reading): Geometry {
+    this.#watch.frame(reading);
+    return layout(reading.w, reading.h, reading.insets);
+  }
+
+  /**
+   * Everything placed from the new geometry: the HUD, the card, the BONES button and drawer, the menu and its sheets
+   * (open or not), and the tiles. The tiles are drawn at once where the frame showing leaves them on the new layout:
+   * a tile part way along a move was crossing the old shape of the screen, so it lands rather than finish that path.
+   * Playback keeps its own clock, so the next frame comes when it would have.
+   */
+  #relayout(reading: Reading): void {
+    this.#geo = layout(reading.w, reading.h, reading.insets);
+    this.#place();
+    if (this.#table !== null && this.#cast !== null) {
+      this.#cast = cast(this.#table, this.#geo);
+      this.#tiles.place(this.#cast);
+    }
   }
 
   #place(): void {

@@ -183,13 +183,54 @@ test("the trump marker grows with the LEAD box, and desktop's is half as big aga
   assert.ok(desk.trump.w >= 1.5 * phone.trump.w, `desktop trump ${desk.trump.w} vs phone ${phone.trump.w}`);
 });
 
-test("the history's tiles stand sideways on a desktop and lie flat on a phone turned sideways or held upright", () => {
-  assert.equal(layout(1440, 900, NONE).history.rot, 0);
-  assert.equal(layout(1920, 1080, NONE).history.rot, 0);
-  assert.equal(layout(844, 390, NOTCH_SIDEWAYS).history.rot, 90);
-  assert.equal(layout(390, 844, NOTCH).history.rot, 90);
-  for (const { g } of GEOMETRIES.filter(({ g }) => !g.history.across))
-    assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
+test("the history's tiles stand on every screen held sideways (R-015) and lie flat upright", () => {
+  for (const { g } of GEOMETRIES) {
+    assert.equal(g.history.rot, g.sideways ? 0 : 90, `${g.w}x${g.h}`);
+    if (g.sideways) assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
+  }
+  // A phone on its side runs the slots across its short panel, which keeps standing tiles bigger than flat ones were
+  // (27.6px tall lying flat before R-015); a desktop runs them down its tall one.
+  const phone = layout(844, 390, NOTCH_SIDEWAYS).history;
+  assert.ok(phone.across && phone.scale * TILE_W >= 28, `phone sideways history ${phone.scale * TILE_W}px wide`);
+  assert.equal(layout(1440, 900, NONE).history.across, false);
+});
+
+test("upright the buttons sit 16px under the top safe area, clear of iOS's blur under the clock (I6)", () => {
+  for (const [w, h, insets] of SCREENS) {
+    const g = layout(w, h, insets);
+    const below = g.sideways ? 0 : 16;
+    assert.equal(g.menu.y, insets.top + below, `${w}x${h} menu`);
+    assert.equal(g.bones.y, insets.top + below, `${w}x${h} BONES`);
+  }
+});
+
+test("held sideways the score boxes are taller, with room for 'Team 1' and the points on one line (R-010, B7)", () => {
+  // A box's border, padding, name, gap and two-digit points, at their CSS sizes (screens.css).
+  const oneLine = 4 + 14 + 44 + 6 + 22;
+  for (const { g } of GEOMETRIES) {
+    const label = `${g.w}x${g.h}`;
+    assert.equal(g.scores.h, g.sideways ? 62 : 44, label);
+    assert.ok((g.scores.w - 6) / 2 >= oneLine, `${label}: a score box ${(g.scores.w - 6) / 2}px wide`);
+  }
+});
+
+test("no bid label covers a seat's tag at its widest: a side seat's label keeps to its tile", () => {
+  for (const { g } of GEOMETRIES) {
+    const label = `${g.w}x${g.h}`;
+    const tags = g.tags.map((t) => tagBox(t));
+    for (const box of g.labels) for (const tag of tags) assert.ok(!overlap(box, tag), `${label}: a label covers a tag`);
+    for (const place of [1, 3] as const)
+      assert.ok(g.labels[place].w <= Math.min(80, 112 * g.played) + 1e-9, `${label}: side label ${place} too wide`);
+    assert.ok(g.labels[1].w >= 36, `${label}: a side label only ${g.labels[1].w}px wide`);
+  }
+});
+
+test("the trump marker's square is at least as big as John's 34px one on every screen (R-009)", () => {
+  for (const { g } of GEOMETRIES) {
+    assert.ok(g.trump.w >= 34, `${g.w}x${g.h}: trump ${g.trump.w}px wide`);
+    // Its caption goes under the square: the box is the square plus 14px.
+    assert.ok(Math.abs(g.trump.h - g.trump.w * (48 / 34)) < 0.01, `${g.w}x${g.h}`);
+  }
 });
 
 test("the BONES drawer starts at the history's top and spans it, inside the safe area", () => {

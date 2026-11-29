@@ -12,7 +12,7 @@ import { pipSquare } from "../ui/domino.ts";
 import { bidText } from "../ui/hud.ts";
 import type { Box, Geometry } from "../ui/layout.ts";
 import type { BidMenu, ContractMenu, HandEnd, Marks, Panel } from "../ui/panels.ts";
-import { canBid, canLayDown, currentMarks, leaderName, NO_MARKS, nelloFor, panelOf } from "../ui/panels.ts";
+import { canBid, canLayDown, currentMarks, leaderName, NO_MARKS, nelloFor, panelOf, pinnedFrom } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
@@ -315,8 +315,11 @@ export class PanelView {
     this.draw(last.table, last.room, last.latest);
   }
 
+  /** The card's parts: its rows of buttons at the foot stay pinned, the parts above them go in a body that scrolls. */
   #fill(nodes: readonly HTMLElement[]): void {
-    this.#card.replaceChildren(...nodes);
+    const start = pinnedFrom(nodes.map((node) => node.classList.contains("row")));
+    const body = withChildren(el("div", "body"), nodes.slice(0, start));
+    this.#card.replaceChildren(body, ...nodes.slice(start));
     this.#enable();
     this.#fit();
   }
@@ -329,7 +332,8 @@ export class PanelView {
   /**
    * Sizes the card to the screen and centres it in the open space, shrunk until it fits. A bid card goes beside the
    * bid labels: in the first room where it fits at full size, or else the one where it shrinks least; only where none
-   * holds it (the smallest phones on their side) does it cover them.
+   * holds it (the smallest phones on their side) does it cover them. A card that still doesn't fit at its smallest is
+   * held to the room's height: its body scrolls and its buttons stay in view (D5).
    */
   #fit(): void {
     const open = this.#open;
@@ -347,6 +351,7 @@ export class PanelView {
     const { room } = best;
     this.#size(best.k, room);
     const card = this.#card;
+    card.style.maxHeight = `${Math.floor(room.h)}px`;
     card.style.left = `${Math.round(room.x + (room.w - card.offsetWidth) / 2)}px`;
     card.style.top = `${Math.round(room.y + Math.max(0, room.h - card.offsetHeight) / 2)}px`;
   }
@@ -362,8 +367,9 @@ export class PanelView {
     }
   }
 
-  /** The card at scale k: CARD_W wide at scale 1, never wider than the room. */
+  /** The card at scale k: CARD_W wide at scale 1, never wider than the room, as tall as its parts. */
   #size(k: number, room: Box): void {
+    this.#card.style.maxHeight = "";
     this.#card.style.setProperty("--k", String(k));
     this.#card.style.width = `${Math.min(Math.round(CARD_W * k), Math.floor(room.w))}px`;
   }

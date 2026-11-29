@@ -112,3 +112,34 @@ export function hud(table: Table, room: RoomInfo | null): Hud {
     note: table.doubleCalled && table.phase === "play" ? "Called for the double" : null,
   };
 }
+
+/** Marks in a row of the tally; more start a second row, each row half as tall. */
+const TALLY_ROW = 10;
+/** John's spacing (game.js _drawTallyRow): strokes 5px apart, groups 23px apart. */
+const STROKE_GAP = 5;
+const GROUP_GAP = 23;
+
+/**
+ * A score box's tally marks as SVG markup: fives of four strokes and one across, as tall as the box they sit in (A4).
+ * Across, the SVG works in pixels, so the strokes stay 2px wide; down, in shares of its height. The team's colour
+ * comes from the CSS.
+ */
+export function tally(count: number): string {
+  const rows = Math.max(1, Math.ceil(count / TALLY_ROW));
+  const strokes: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const top = (100 * Math.floor(i / TALLY_ROW)) / rows;
+    const share = (p: number): number => Math.round((top + (p * 100) / rows) * 100) / 100;
+    const inRow = i % TALLY_ROW;
+    const x0 = 3 + Math.floor(inRow / 5) * GROUP_GAP;
+    const n = inRow % 5;
+    const x = x0 + n * STROKE_GAP;
+    strokes.push(n < 4 ? line(x, share(0.07), x, share(0.93)) : line(x0 - 1, share(0.82), x0 + 16, share(0.18)));
+  }
+  const width = 6 + Math.ceil(Math.min(Math.max(count, 1), TALLY_ROW) / 5) * GROUP_GAP;
+  return `<svg class="tally" width="${width}" aria-hidden="true">${strokes.join("")}</svg>`;
+}
+
+function line(x1: number, y1: number, x2: number, y2: number): string {
+  return `<line x1="${x1}" y1="${y1}%" x2="${x2}" y2="${y2}%" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+}

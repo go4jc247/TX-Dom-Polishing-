@@ -190,3 +190,14 @@ export function currentMarks(marks: Marks, table: Pick<Table, "phase" | "handNo"
     declined: table.phase === "play" && marks.declined === table.handNo ? marks.declined : null,
   };
 }
+
+/**
+ * Where a card's pinned part starts, given which of its parts are rows of buttons: the rows at its foot stay in view
+ * while the parts above them scroll, when the card is taller than its room (D5). A card with no rows at its foot
+ * pins nothing (the result is its length).
+ */
+export function pinnedFrom(isRow: readonly boolean[]): number {
+  let start = isRow.length;
+  while (start > 0 && isRow[start - 1] === true) start -= 1;
+  return start;
+}

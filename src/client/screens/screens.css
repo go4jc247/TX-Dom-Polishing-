@@ -101,13 +101,45 @@
 .score.team1 {
   border-left-color: var(--team1);
 }
+.score .name {
+  white-space: nowrap;
+}
 .score .points {
   font-weight: 700;
   font-size: 18px;
   min-width: 2ch;
 }
+/* The marks fill the rest of the box, its full height (A4); team-coloured as John's (his game.js drawTallyMarks). The
+   tally lies over its box, so the box's size comes from the score box alone. */
+.score .marks {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  color: rgba(59, 130, 246, 0.9);
+}
+.score.team1 .marks {
+  color: rgba(239, 68, 68, 0.9);
+}
 .tally {
-  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+}
+/* Sideways the boxes are taller: name and points on the first line, the marks under them (B7, R-010). */
+.scores.stacked .score {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 6px;
+  row-gap: 3px;
+  align-items: center;
+  padding: 5px 7px 6px;
+}
+.scores.stacked .marks {
+  grid-column: 1 / -1;
 }
 
 /* As wide as the name, within the min and max widths hud-view.ts sets from the layout. */
@@ -148,6 +180,8 @@
   border-radius: 6px;
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
   background: rgba(0, 0, 0, 0.55);
 }
 .bidLabel.high {
@@ -169,15 +203,26 @@
   border: 3px solid rgba(255, 255, 255, 0.4);
   border-radius: 8px;
 }
-/* The trump marker's writing grows with it: --k is its size against a phone's (hud-view.ts). */
+/* The trump marker, modelled on John's (R-009): a white square as wide as the marker, shadowed, its TRUMP caption
+   under it. Its writing grows with it: --k is its size against a phone's (hud-view.ts). */
 .trump {
+  justify-content: flex-start;
   gap: calc(2px * var(--k, 1));
+}
+.trump .mark {
+  width: 100%;
+  box-sizing: border-box;
+  padding: calc(1px * var(--k, 1));
+  border-radius: calc(8px * var(--k, 1));
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .trump .caption {
   font-size: calc(10px * var(--k, 1));
+  line-height: 1.2;
 }
 .trump .letter {
-  font-size: calc(14px * var(--k, 1));
+  font-size: calc(16px * var(--k, 1));
   border-radius: calc(6px * var(--k, 1));
 }
 .caption {
@@ -251,6 +296,22 @@
     opacity 180ms var(--ease),
     transform 180ms var(--ease),
     visibility 0s linear 180ms;
+}
+/* Everything above the buttons: it scrolls when the card is held to its room's height, and the buttons stay pinned
+   under it (D5, panel-view.ts). */
+.panel .body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10px * var(--k, 1));
+  width: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.panel > .row {
+  flex: none;
 }
 .panel.locked .btn {
   pointer-events: none;

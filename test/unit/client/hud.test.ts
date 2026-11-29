@@ -10,7 +10,7 @@ import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo } from "../../../src/protocol/messages.ts";
 import type { Hud } from "../../../src/client/ui/hud.ts";
-import { bidText, hud, trumpMark } from "../../../src/client/ui/hud.ts";
+import { bidText, hud, tally, trumpMark } from "../../../src/client/ui/hud.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
@@ -123,4 +123,24 @@ test("names come from the room: players by name, bots as Bot, a dropped player i
     seatOf(0).tags.map((t) => t.name),
     ["You", "Bot", "Ben", "Cy"],
   );
+});
+
+test("tally marks come in fives, team-coloured by the CSS, 2px strokes filling the box's height (A4)", () => {
+  const strokes = (svg: string): string[] => svg.match(/<line [^>]*>/g) ?? [];
+  assert.equal(strokes(tally(0)).length, 0);
+  const seven = tally(7);
+  assert.equal(strokes(seven).length, 7);
+  for (const s of strokes(seven)) {
+    assert.match(s, /stroke="currentColor"/);
+    assert.match(s, /stroke-width="2"/);
+  }
+  // No viewBox: the SVG works in pixels across, so the strokes are never scaled thicker, and its height is the CSS's.
+  assert.doesNotMatch(seven, /viewBox|height=/);
+  // Upright strokes run from 7% to 93% of the height; the fifth goes across.
+  assert.match(strokes(seven)[0] ?? "", /y1="7%" x2="3" y2="93%"/);
+  assert.match(strokes(seven)[4] ?? "", /y1="82%" x2="19" y2="18%"/);
+  // Past ten marks a second row starts, each row half the height.
+  const twelve = strokes(tally(12));
+  assert.match(twelve[0] ?? "", /y1="3.5%" x2="3" y2="46.5%"/);
+  assert.match(twelve[10] ?? "", /y1="53.5%" x2="3" y2="96.5%"/);
 });

@@ -4,6 +4,7 @@
 
 import type { Team } from "../../engine/seats.ts";
 import type { Hud, Mark, Score } from "../ui/hud.ts";
+import { tally } from "../ui/hud.ts";
 import type { Geometry, PerPlace, Place, TagSpot } from "../ui/layout.ts";
 import { TAG_H } from "../ui/layout.ts";
 import { pipSquare } from "../ui/domino.ts";
@@ -20,23 +21,6 @@ const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = { doub
 export function markMarkup(mark: Mark): string {
   if (mark.kind === "pip") return pipSquare(mark.pip);
   return `<span class="letter ${mark.kind}">${LETTERS[mark.kind]}</span>`;
-}
-
-/** Tally marks in fives: four strokes and one across. */
-export function tally(count: number): string {
-  const strokes: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const group = Math.floor(i / 5);
-    const x0 = 2 + group * 22;
-    const n = i % 5;
-    strokes.push(n < 4 ? line(x0 + n * 4, 2, x0 + n * 4, 18) : line(x0 - 2, 16, x0 + 15, 4));
-  }
-  const width = 4 + Math.ceil(Math.max(count, 1) / 5) * 22;
-  return `<svg class="tally" viewBox="0 0 ${width} 20" width="${width}" height="20" aria-hidden="true">${strokes.join("")}</svg>`;
-}
-
-function line(x1: number, y1: number, x2: number, y2: number): string {
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
 }
 
 interface ScoreBox {
@@ -62,6 +46,17 @@ function placeTag(node: HTMLElement, tag: TagSpot): void {
   node.style.minWidth = `${tag.minW}px`;
   node.style.maxWidth = `${tag.maxW}px`;
   node.style.transform = `translateX(${SHIFT[tag.align]})`;
+}
+
+/** A bid label's writing, biggest first: a side seat's label is only as wide as the tile at its spot. */
+const LABEL_FONTS = [14, 12, 10] as const;
+
+/** Sets the biggest writing at which the text fits its box on one line. */
+function fitText(node: HTMLElement): void {
+  for (const px of LABEL_FONTS) {
+    node.style.fontSize = `${px}px`;
+    if (node.scrollWidth <= node.clientWidth) return;
+  }
 }
 
 function four<T>(make: (place: number) => T): PerPlace<T> {
@@ -93,13 +88,17 @@ export class HudView {
   place(geo: Geometry): void {
     placeAt(this.#history, geo.history.box);
     placeAt(this.#scores, geo.scores);
+    this.#scores.classList.toggle("stacked", geo.sideways);
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));
     placeAt(this.#lead, geo.lead);
     const below = geo.lead.y + geo.lead.h + 6;
     placeAt(this.#note, { x: geo.lead.x + geo.lead.w / 2 - 90, y: below, w: 180, h: TAG_H });
     for (const place of PLACES) placeTag(this.#tags[place], geo.tags[place]);
-    for (const place of PLACES) placeAt(this.#labels[place], geo.labels[place]);
+    for (const place of PLACES) {
+      placeAt(this.#labels[place], geo.labels[place]);
+      fitText(this.#labels[place]);
+    }
   }
 
   draw(hud: Hud): void {
@@ -117,7 +116,10 @@ export class HudView {
       const label = hud.labels[place];
       const node = this.#labels[place];
       node.className = `bidLabel ${label?.kind ?? "off"}`;
-      if (label !== null) node.textContent = label.text;
+      if (label !== null && node.textContent !== label.text) {
+        node.textContent = label.text;
+        fitText(node);
+      }
     }
     this.#marker("trump", this.#trump, this.#trumpMark, hud.trump);
     this.#marker("lead", this.#lead, this.#leadMark, hud.lead, true);

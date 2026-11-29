@@ -22,6 +22,7 @@ import {
   NO_MARKS,
   nelloFor,
   panelOf,
+  pinnedFrom,
 } from "../../../src/client/ui/panels.ts";
 import { bidText } from "../../../src/client/ui/hud.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
@@ -184,4 +185,12 @@ test("the bid card says who holds the high bid, as the tags name them (D3)", () 
   assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by Bot");
   assert.equal(highLine({ high: { seat: 0, bid: one(30) }, seat: 0 }, room), "High bid: 30 by You");
   assert.equal(highLine({ high: { seat: 2, bid: one(31) }, seat: 0 }, null), "High bid: 31 by Bot");
+});
+
+test("a card pins the rows of buttons at its foot and lets the parts above them scroll (D5)", () => {
+  assert.equal(pinnedFrom([false, false, false, true]), 3);
+  assert.equal(pinnedFrom([false, true, true]), 1);
+  assert.equal(pinnedFrom([false, true, false]), 3);
+  assert.equal(pinnedFrom([false, false]), 2);
+  assert.equal(pinnedFrom([]), 0);
 });

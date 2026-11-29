@@ -60,6 +60,8 @@ export interface TagSpot extends Point {
 export interface Geometry {
   readonly w: number;
   readonly h: number;
+  /** Wider than tall: the history and the scores sit in a panel on the right, and the score boxes stack (B7). */
+  readonly sideways: boolean;
   readonly menu: Box;
   readonly bones: Box;
   /** The BONES drawer's top-left corner and width: over the history upright, across the side panel sideways. */
@@ -73,7 +75,10 @@ export interface Geometry {
    * cover the other seats' tiles and tags and the trump marker, never your hand, the buttons, the scores or the history.
    */
   readonly open: Box;
-  /** The bids lying at the played spots while bidding (hud-view.ts draws them). */
+  /**
+   * The bids lying at the played spots while bidding (hud-view.ts draws them). A side seat's is no wider than the tile
+   * that lies there, so it stays clear of the seat's tag.
+   */
   readonly labels: PerPlace<Box>;
   /**
    * Where the bid card may go: the parts of the open middle above, below, left and right of the bid labels, so the
@@ -104,9 +109,16 @@ const WIDE_TAG = 140;
 const TAG_MIN = 56;
 const GAP = 6;
 const BUTTON_H = 40;
+/** Upright, the buttons sit this far under the top safe area, so iOS's blur under the clock clears them (I6). */
+const CLOCK_ROOM = 16;
 const SCORES_H = 44;
+/** Sideways a score box holds its name and points on one line and its marks under them (B7). */
+const SCORES_TALL = 62;
 const HISTORY_PAD = 4;
-/** The trump marker at its smallest, when the LEAD box is at its smallest. */
+/**
+ * The trump marker at its smallest, when the LEAD box is at its smallest: a square as wide as the marker (John's is
+ * 34px, R-009) with its TRUMP caption under it.
+ */
 const TRUMP_W = 34;
 const TRUMP_H = 48;
 const LEAD_MIN = 40;
@@ -158,24 +170,27 @@ export function layout(w: number, h: number, insets: Insets): Geometry {
     w: w - insets.left - insets.right,
     h: h - insets.top - insets.bottom,
   };
-  const top = safe.y + BUTTON_H + 2;
   const sideways = w > h;
+  const buttonsY = sideways ? safe.y : safe.y + CLOCK_ROOM;
+  const top = buttonsY + BUTTON_H + 2;
   const panelW = sideways ? Math.min(340, Math.max(200, Math.round(0.32 * safe.w))) : 0;
   const area: Box = { ...safe, w: safe.w - panelW };
+  const scoresH = sideways ? SCORES_TALL : SCORES_H;
   // What sits above the table: across the top upright; sideways, the panel on the right, from its left edge to the
   // margin. Its height is all that is left for the history once the scores are under it.
   const column: Box = sideways
-    ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top - SCORES_H - 4 }
+    ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top - scoresH - 4 }
     : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
   const history = sideways ? sideHistory(column) : topHistory(column);
-  const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: SCORES_H };
-  const menu: Box = { x: safe.x + margin, y: safe.y, w: 96, h: BUTTON_H };
+  const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: scoresH };
+  const menu: Box = { x: safe.x + margin, y: buttonsY, w: 96, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
   return {
     w,
     h,
+    sideways,
     menu,
-    bones: { x: safe.x + safe.w - margin - 104, y: safe.y, w: 104, h: BUTTON_H },
+    bones: { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H },
     drawer: { x: column.x, y: column.y, w: column.w },
     history,
     scores,
@@ -195,24 +210,25 @@ function topHistory(column: Box): History {
 }
 
 /**
- * Sideways: the box turned a quarter, in the panel on the right: seven slots (rows) of four tiles, team 2's filled
- * from the bottom. Turned with the box, the tiles stand, as your hand does; where the panel is too short for that
- * (a phone on its side) they lie flat, which keeps them bigger. Never bigger than the other seats' tiles.
+ * Sideways: in the panel on the right, the tiles stand, as your hand does (R-015). The seven slots run down the panel
+ * (a slot is a row of four, team 2's filled from the bottom) or, where the panel is short (a phone on its side),
+ * across it as upright (a slot is a column of four), whichever keeps the tiles bigger. Never bigger than the other
+ * seats' tiles.
  */
 function sideHistory(column: Box): History {
-  const fit = (rot: number): History => {
-    const per = cellSize({ scale: 1 / TILE_W, rot });
-    const wide = (column.w - 2 * HISTORY_PAD - 3) / (4 * per.w);
-    const tall = (column.h - 2 * HISTORY_PAD - (SLOTS - 1)) / ((SLOTS + TEAM_GAP) * per.h);
+  const fit = (across: boolean): History => {
+    const slots = SLOTS + TEAM_GAP;
+    const [alongW, alongH] = across ? [slots, 4] : [4, slots];
+    const wide = (column.w - 2 * HISTORY_PAD - (across ? SLOTS - 1 : 3)) / alongW;
+    const tall = (column.h - 2 * HISTORY_PAD - (across ? 3 : SLOTS - 1)) / (2 * alongH);
     const unit = Math.min(wide, tall, MAX_OPPONENT * TILE_W);
-    const cell = cellSize({ scale: unit / TILE_W, rot });
-    const w = 4 * cell.w + 3 + 2 * HISTORY_PAD;
-    const h = (SLOTS + TEAM_GAP) * cell.h + SLOTS - 1 + 2 * HISTORY_PAD;
-    return { box: { x: column.x + (column.w - w) / 2, y: column.y, w, h }, scale: unit / TILE_W, across: false, rot };
+    const w = alongW * unit + (across ? SLOTS - 1 : 3) + 2 * HISTORY_PAD;
+    const h = 2 * alongH * unit + (across ? 3 : SLOTS - 1) + 2 * HISTORY_PAD;
+    return { box: { x: column.x + (column.w - w) / 2, y: column.y, w, h }, scale: unit / TILE_W, across, rot: 0 };
   };
-  const standing = fit(0);
-  const flat = fit(90);
-  return standing.scale >= flat.scale ? standing : flat;
+  const down = fit(false);
+  const across = fit(true);
+  return down.scale >= across.scale ? down : across;
 }
 
 /** The sizes the cross is built from, for an opponent scale. */
@@ -397,11 +413,11 @@ function trumpCorners(area: Box, margin: number, below: number, sideways: boolea
   return sideways ? [topLeft, bottomLeft] : [topLeft];
 }
 
-type CrossPart = Omit<Geometry, "w" | "h" | "menu" | "bones" | "drawer" | "history" | "scores">;
+type CrossPart = Omit<Geometry, "w" | "h" | "sideways" | "menu" | "bones" | "drawer" | "history" | "scores">;
 
 /** A bid label's box, centred on its played spot. */
-function labelBox(spot: Point): Box {
-  return { x: spot.x - LABEL_W / 2, y: spot.y - TAG_H / 2, w: LABEL_W, h: TAG_H };
+function labelBox(spot: Point, w = LABEL_W): Box {
+  return { x: spot.x - w / 2, y: spot.y - TAG_H / 2, w, h: TAG_H };
 }
 
 /** The parts of `open` above, below, left and right of the labels, a gap clear of them, that have room. */
@@ -443,11 +459,13 @@ function fitCross(area: Box, top: number, margin: number, menu: Box | null): Cro
   const step = PITCH * TILE_W * size.scale;
   const openTop = Math.max(top, below);
   const open: Box = { x: area.x + margin, y: openTop, w: area.w - 2 * margin, h: handTop - margin - openTop };
+  // A side seat's tag ends a gap short of the tile lying at its spot; its label keeps within that tile.
+  const sideLabelW = Math.min(LABEL_W, TILE_H * size.scale);
   const labels: PerPlace<Box> = [
     labelBox(cross.spots[0]),
-    labelBox(cross.spots[1]),
+    labelBox(cross.spots[1], sideLabelW),
     labelBox(cross.spots[2]),
-    labelBox(cross.spots[3]),
+    labelBox(cross.spots[3], sideLabelW),
   ];
   return {
     table: { x: area.x, y: top, w: area.w, h: handTop - top },
