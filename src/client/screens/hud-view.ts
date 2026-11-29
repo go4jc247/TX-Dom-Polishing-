@@ -4,12 +4,14 @@
 
 import type { Team } from "../../engine/seats.ts";
 import type { Hud, Mark, Score } from "../ui/hud.ts";
-import type { Geometry, PerPlace, Place } from "../ui/layout.ts";
+import type { Geometry, PerPlace, Place, TagSpot } from "../ui/layout.ts";
 import { TAG_H } from "../ui/layout.ts";
 import { pipSquare } from "../ui/domino.ts";
 import { el, placeAt, shown } from "./dom.ts";
 
 const PLACES: readonly Place[] = [0, 1, 2, 3];
+/** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
+const SHIFT: { readonly [A in TagSpot["align"]]: string } = { start: "0", middle: "-50%", end: "-100%" };
 const TEAMS: readonly Team[] = [0, 1];
 
 const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = { doubles: "D", noTrump: "NT", nello: "N" };
@@ -52,6 +54,16 @@ function scoreBox(team: Team): ScoreBox {
   return { root, points, marks, count: -1 };
 }
 
+/** A tag as wide as its name, within its limits, its anchor point where the layout says. */
+function placeTag(node: HTMLElement, tag: TagSpot): void {
+  node.style.left = `${tag.x}px`;
+  node.style.top = `${tag.y - TAG_H / 2}px`;
+  node.style.height = `${TAG_H}px`;
+  node.style.minWidth = `${tag.minW}px`;
+  node.style.maxWidth = `${tag.maxW}px`;
+  node.style.transform = `translateX(${SHIFT[tag.align]})`;
+}
+
 function four<T>(make: (place: number) => T): PerPlace<T> {
   return [make(0), make(1), make(2), make(3)];
 }
@@ -82,14 +94,11 @@ export class HudView {
     placeAt(this.#history, geo.history.box);
     placeAt(this.#scores, geo.scores);
     placeAt(this.#trump, geo.trump);
+    this.#trump.style.setProperty("--k", String(geo.trumpScale));
     placeAt(this.#lead, geo.lead);
     const below = geo.lead.y + geo.lead.h + 6;
     placeAt(this.#note, { x: geo.lead.x + geo.lead.w / 2 - 90, y: below, w: 180, h: TAG_H });
-    for (const place of PLACES) {
-      const p = geo.tags[place];
-      const w = geo.tagWidths[place];
-      placeAt(this.#tags[place], { x: p.x - w / 2, y: p.y - TAG_H / 2, w, h: TAG_H });
-    }
+    for (const place of PLACES) placeTag(this.#tags[place], geo.tags[place]);
     for (const place of PLACES) {
       const p = geo.spots[place];
       placeAt(this.#labels[place], { x: p.x - 40, y: p.y - TAG_H / 2, w: 80, h: TAG_H });

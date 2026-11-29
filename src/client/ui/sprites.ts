@@ -100,7 +100,7 @@ function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
   return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row.rot, row.scale, seat), glow }));
 }
 
-/** The tricks taken, each in the next slot of the team that took it, one cell per seat. */
+/** The tricks taken, each in the next slot of the team that took it, one cell per seat, turned as the history says. */
 function history(table: Table, geo: Geometry): Sprite[] {
   const taken = [0, 0];
   return table.tricks.flatMap((trick) => {
@@ -109,7 +109,7 @@ function history(table: Table, geo: Geometry): Sprite[] {
     taken[team] = k + 1;
     return trick.plays.map(({ seat, tile }) => {
       const cell = historyCell(geo.history, team, k, placeOf(seat, table.seat));
-      return faceUp(tile, cell, FLAT, geo.history.scale, seat);
+      return faceUp(tile, cell, geo.history.rot, geo.history.scale, seat);
     });
   });
 }

@@ -37,11 +37,24 @@ export interface Row extends Point {
   readonly scale: number;
 }
 
-/** The trick history: tricks in slots, one cell per seat. Upright a slot is a column, sideways a row. */
+/**
+ * The trick history: tricks in slots, one cell per seat. Upright the slots run across the screen (a slot is a column);
+ * sideways they run down it (a slot is a row).
+ */
 export interface History {
   readonly box: Box;
   readonly scale: number;
-  readonly upright: boolean;
+  readonly across: boolean;
+  /** The tiles' turn: 90 lying flat, 0 standing. */
+  readonly rot: number;
+}
+
+/** A seat's name tag: sized to its name, between `minW` and `maxW`, growing from its anchor point toward `align`. */
+export interface TagSpot extends Point {
+  readonly minW: number;
+  readonly maxW: number;
+  /** Which part of the tag sits at the point: its left end, its middle or its right end. */
+  readonly align: "start" | "middle" | "end";
 }
 
 export interface Geometry {
@@ -49,6 +62,8 @@ export interface Geometry {
   readonly h: number;
   readonly menu: Box;
   readonly bones: Box;
+  /** The BONES drawer's top-left corner and width: over the history upright, across the side panel sideways. */
+  readonly drawer: Point & { readonly w: number };
   readonly history: History;
   readonly scores: Box;
   /** The felt, from the scores (or the top) down to your hand. */
@@ -62,11 +77,12 @@ export interface Geometry {
   /** Played tiles' centres; they lie flat at `played` scale. */
   readonly spots: PerPlace<Point>;
   readonly played: number;
-  readonly tags: PerPlace<Point>;
-  /** The widest each seat's tag may be. */
-  readonly tagWidths: PerPlace<number>;
+  readonly tags: PerPlace<TagSpot>;
   readonly lead: Box;
+  /** The trump marker; it grows with the LEAD box. */
   readonly trump: Box;
+  /** The trump marker's size against a phone's, for its writing. */
+  readonly trumpScale: number;
 }
 
 /** A tile at scale 1, upright. */
@@ -77,12 +93,15 @@ export const PITCH = 1.08;
 export const TAG_H = 22;
 const SIDE_TAG = 44;
 const WIDE_TAG = 140;
+const TAG_MIN = 56;
 const GAP = 6;
 const BUTTON_H = 40;
 const SCORES_H = 44;
 const HISTORY_PAD = 4;
+/** The trump marker at its smallest, when the LEAD box is at its smallest. */
 const TRUMP_W = 34;
 const TRUMP_H = 48;
+const LEAD_MIN = 40;
 const MAX_OPPONENT = 0.9;
 const MIN_OPPONENT = 0.15;
 /** Tricks in a hand: slots in the history, and tiles in a row. */
@@ -107,14 +126,20 @@ export function tileInRow(row: Row, i: number, n: number): Point {
  * in place order.
  */
 export function historyCell(history: History, team: Team, k: number, place: Place): Point {
-  const { box, scale, upright } = history;
-  const unit = TILE_W * scale;
+  const { box, across } = history;
+  const cell = cellSize(history);
   const slot = team === 0 ? k : SLOTS - 1 - k + TEAM_GAP;
-  const size = upright ? 2 * unit : unit;
+  const size = across ? cell.w : cell.h;
   const along = HISTORY_PAD + Math.floor(slot) * (size + 1) + (slot % 1) * size;
-  return upright
-    ? { x: box.x + along + unit, y: box.y + HISTORY_PAD + place * (unit + 1) + unit / 2 }
-    : { x: box.x + HISTORY_PAD + place * (2 * unit + 1) + unit, y: box.y + along + unit / 2 };
+  return across
+    ? { x: box.x + along + cell.w / 2, y: box.y + HISTORY_PAD + place * (cell.h + 1) + cell.h / 2 }
+    : { x: box.x + HISTORY_PAD + place * (cell.w + 1) + cell.w / 2, y: box.y + along + cell.h / 2 };
+}
+
+/** The box one tile of the history covers, lying flat or standing. */
+function cellSize(history: Pick<History, "scale" | "rot">): { readonly w: number; readonly h: number } {
+  const unit = TILE_W * history.scale;
+  return history.rot === 0 ? { w: unit, h: 2 * unit } : { w: 2 * unit, h: unit };
 }
 
 export function layout(w: number, h: number, insets: Insets): Geometry {
@@ -129,11 +154,13 @@ export function layout(w: number, h: number, insets: Insets): Geometry {
   const sideways = w > h;
   const panelW = sideways ? Math.min(340, Math.max(200, Math.round(0.32 * safe.w))) : 0;
   const area: Box = { ...safe, w: safe.w - panelW };
-  const history = sideways ? sideHistory(safe, panelW, top, margin) : topHistory(safe, top, margin);
-  const scoresY = history.box.y + history.box.h + 4;
-  const scores: Box = sideways
-    ? { x: history.box.x, y: scoresY, w: history.box.w, h: SCORES_H }
-    : { x: safe.x + margin, y: scoresY, w: safe.w - 2 * margin, h: SCORES_H };
+  // What sits above the table: across the top upright; sideways, the panel on the right, from its left edge to the
+  // margin. Its height is all that is left for the history once the scores are under it.
+  const column: Box = sideways
+    ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top - SCORES_H - 4 }
+    : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
+  const history = sideways ? sideHistory(column) : topHistory(column);
+  const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: SCORES_H };
   const menu: Box = { x: safe.x + margin, y: safe.y, w: 96, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
   return {
@@ -141,6 +168,7 @@ export function layout(w: number, h: number, insets: Insets): Geometry {
     h,
     menu,
     bones: { x: safe.x + safe.w - margin - 104, y: safe.y, w: 104, h: BUTTON_H },
+    drawer: { x: column.x, y: column.y, w: column.w },
     history,
     scores,
     ...fitCross(area, tableTop, margin, sideways ? menu : null),
@@ -148,28 +176,35 @@ export function layout(w: number, h: number, insets: Insets): Geometry {
 }
 
 /** Upright: a box across the top, seven slots (columns) of four flat tiles, team 2's filled from the right. */
-function topHistory(safe: Box, top: number, margin: number): History {
-  const w = safe.w - 2 * margin;
-  const unit = (w - 2 * HISTORY_PAD - (SLOTS - 1)) / (2 * (SLOTS + TEAM_GAP));
+function topHistory(column: Box): History {
+  const unit = (column.w - 2 * HISTORY_PAD - (SLOTS - 1)) / (2 * (SLOTS + TEAM_GAP));
   return {
-    box: { x: safe.x + margin, y: top, w, h: 4 * unit + 3 + 2 * HISTORY_PAD },
+    box: { x: column.x, y: column.y, w: column.w, h: 4 * unit + 3 + 2 * HISTORY_PAD },
     scale: unit / TILE_W,
-    upright: true,
+    across: true,
+    rot: 90,
   };
 }
 
-/** Sideways: the box turned a quarter, in a panel on the right: seven slots (rows) of four flat tiles. */
-function sideHistory(safe: Box, panelW: number, top: number, margin: number): History {
-  const room = safe.y + safe.h - margin - top - SCORES_H - 4 - 2 * HISTORY_PAD - (SLOTS - 1);
-  const unit = Math.min((panelW - margin - 2 * HISTORY_PAD - 3) / 8, room / (SLOTS + TEAM_GAP));
-  const w = 8 * unit + 3 + 2 * HISTORY_PAD;
-  const box: Box = {
-    x: safe.x + safe.w - margin - w,
-    y: top,
-    w,
-    h: unit * (SLOTS + TEAM_GAP) + SLOTS - 1 + 2 * HISTORY_PAD,
+/**
+ * Sideways: the box turned a quarter, in the panel on the right: seven slots (rows) of four tiles, team 2's filled
+ * from the bottom. Turned with the box, the tiles stand, as your hand does; where the panel is too short for that
+ * (a phone on its side) they lie flat, which keeps them bigger. Never bigger than the other seats' tiles.
+ */
+function sideHistory(column: Box): History {
+  const fit = (rot: number): History => {
+    const per = cellSize({ scale: 1 / TILE_W, rot });
+    const wide = (column.w - 2 * HISTORY_PAD - 3) / (4 * per.w);
+    const tall = (column.h - 2 * HISTORY_PAD - (SLOTS - 1)) / ((SLOTS + TEAM_GAP) * per.h);
+    const unit = Math.min(wide, tall, MAX_OPPONENT * TILE_W);
+    const cell = cellSize({ scale: unit / TILE_W, rot });
+    const w = 4 * cell.w + 3 + 2 * HISTORY_PAD;
+    const h = (SLOTS + TEAM_GAP) * cell.h + SLOTS - 1 + 2 * HISTORY_PAD;
+    return { box: { x: column.x + (column.w - w) / 2, y: column.y, w, h }, scale: unit / TILE_W, across: false, rot };
   };
-  return { box, scale: unit / TILE_W, upright: false };
+  const standing = fit(0);
+  const flat = fit(90);
+  return standing.scale >= flat.scale ? standing : flat;
 }
 
 /** The sizes the cross is built from, for an opponent scale. */
@@ -204,13 +239,19 @@ function handRow(area: Box, margin: number): Row {
   return { x: area.x + area.w / 2, y, dx: PITCH * TILE_W * scale, dy: 0, rot: 0, scale };
 }
 
+/** The trump marker at a cross's size, in one of the corners it may go to. */
+type Corner = (size: Sizes) => Box;
+
 /** What the cross is fitted into: the table from `top` down to your hand, round the boxes already placed. */
 interface Room {
   readonly area: Box;
   readonly top: number;
   readonly handTop: number;
   readonly margin: number;
-  /** Boxes no part of the cross may come near: the trump marker, and sideways the menu. */
+  /** Your full hand of seven, which the trump marker may not come near. */
+  readonly hand: Box;
+  readonly trump: Corner;
+  /** Boxes no part of the cross may come near: sideways the menu. */
   readonly blockers: readonly Box[];
 }
 
@@ -223,8 +264,18 @@ interface Cross {
   readonly partner: Box;
   readonly lead: Box;
   readonly spots: PerPlace<Point>;
-  readonly tags: PerPlace<Point>;
-  readonly tagWidths: PerPlace<number>;
+  readonly tags: PerPlace<TagSpot>;
+}
+
+/** A tag's box at width `w` (its widest unless given), from its anchor point. */
+export function tagBox(tag: TagSpot, w = tag.maxW): Box {
+  const left = { start: tag.x, middle: tag.x - w / 2, end: tag.x - w }[tag.align];
+  return { x: left, y: tag.y - TAG_H / 2, w, h: TAG_H };
+}
+
+/** A tag that may be `maxW` wide, at least TAG_MIN (or all of `maxW` when that is less). */
+function tagSpot(x: number, y: number, maxW: number, align: TagSpot["align"]): TagSpot {
+  return { x, y, minW: Math.min(TAG_MIN, maxW), maxW, align };
 }
 
 function build(size: Sizes, room: Room): Cross {
@@ -244,9 +295,9 @@ function build(size: Sizes, room: Room): Cross {
     { x: cx, y: playY - size.across },
     { x: cx + size.beside, y: playY },
   ];
+  // A side seat's tag sits beside its column, between it and the seat's played tile.
   const leftInner = columns[0].x + columnW;
   const spotLeft = spots[1].x - columnW / 2;
-  const sideTagX = (leftInner + spotLeft) / 2;
   const sideTagW = spotLeft - leftInner - 2 * GAP;
   const flat = (TILE_W / 2) * size.scale;
   return {
@@ -258,25 +309,17 @@ function build(size: Sizes, room: Room): Cross {
     lead: { x: cx - size.leadW / 2, y: playY - size.leadH / 2, w: size.leadW, h: size.leadH },
     spots,
     tags: [
-      { x: cx, y: (spots[0].y + flat + room.handTop) / 2 },
-      { x: sideTagX, y: playY },
-      { x: cx, y: (spots[2].y - flat + rowBottom) / 2 },
-      { x: 2 * cx - sideTagX, y: playY },
+      tagSpot(cx, (spots[0].y + flat + room.handTop) / 2, WIDE_TAG, "middle"),
+      tagSpot(leftInner + GAP, playY, sideTagW, "start"),
+      tagSpot(cx, (spots[2].y - flat + rowBottom) / 2, WIDE_TAG, "middle"),
+      tagSpot(2 * cx - leftInner - GAP, playY, sideTagW, "end"),
     ],
-    tagWidths: [WIDE_TAG, sideTagW, WIDE_TAG, sideTagW],
   };
 }
 
 /** Whether two boxes come closer than the gap. */
 function near(a: Box, b: Box): boolean {
   return a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
-}
-
-function tagBoxes(cross: Cross): Box[] {
-  return cross.tags.map((t, i) => {
-    const w = cross.tagWidths[i] ?? 0;
-    return { x: t.x - w / 2, y: t.y - TAG_H / 2, w, h: TAG_H };
-  });
 }
 
 /** A played tile, lying flat. */
@@ -287,69 +330,86 @@ function playedBoxes(cross: Cross): Box[] {
 }
 
 /**
- * Whether the cross fits: room for every tag, the columns between the top and your hand and clear of the partner's row
- * and the wide tags, and no part of the cross near a blocker.
+ * Whether the cross fits: room for every tag at its widest, the columns between the top and your hand and clear of
+ * the partner's row and the wide tags, the trump marker clear of your hand, and no part of the cross near the trump
+ * marker or a blocker.
  */
 function fits(cross: Cross, room: Room): boolean {
   const { size, columns } = cross;
   const acrossRoom = cross.playY - size.across - (TILE_W / 2) * size.scale - cross.rowBottom;
-  const tags = tagBoxes(cross);
+  const tags = cross.tags.map((t) => tagBox(t));
   const wideTags = [tags[0], tags[2]].filter((t) => t !== undefined);
   const parts = [...columns, cross.partner, cross.lead, ...playedBoxes(cross), ...tags];
+  const trump = room.trump(size);
+  const blockers = [...room.blockers, trump];
   return (
-    (cross.tagWidths[1] ?? 0) >= SIDE_TAG &&
+    cross.tags[1].maxW >= SIDE_TAG &&
     acrossRoom >= TAG_H + 2 * GAP &&
     columns[0].y >= room.top &&
     columns[0].y + columns[0].h <= room.handTop - GAP &&
+    !near(trump, room.hand) &&
     !columns.some((column) => near(column, cross.partner) || wideTags.some((t) => near(column, t))) &&
-    !parts.some((part) => room.blockers.some((b) => near(part, b)))
+    !parts.some((part) => blockers.some((b) => near(part, b)))
   );
 }
 
 /**
- * The biggest cross that fits, its opponent scale to a hundredth. When even the smallest scale does not fit, it is
- * used anyway: the screen is too small for the table, and a cramped cross beats none.
+ * The biggest cross that fits, its opponent scale to a hundredth, and whether it fits at all. When even the smallest
+ * scale does not fit, it is used anyway: the screen is too small for the table, and a cramped cross beats none.
  */
-function biggest(room: Room): Cross {
+function biggest(room: Room): { readonly cross: Cross; readonly ok: boolean } {
   const at = (s: number): Cross => build(sizes(s), room);
   let low = MIN_OPPONENT;
   let high = MAX_OPPONENT;
-  if (fits(at(high), room)) return at(high);
+  if (fits(at(high), room)) return { cross: at(high), ok: true };
   while (high - low > 0.005) {
     const mid = (low + high) / 2;
     if (fits(at(mid), room)) low = mid;
     else high = mid;
   }
-  return at(low);
+  return { cross: at(low), ok: fits(at(low), room) };
+}
+
+/** The trump marker's size against its smallest: the LEAD box's width against its smallest. */
+function trumpScale(size: Sizes): number {
+  return size.leadW / LEAD_MIN;
 }
 
 /**
  * Where the trump marker may go: the table's top-left corner, under the menu; sideways also the bottom-left corner,
- * beside your hand, when the hand leaves room for it.
+ * beside your hand.
  */
-function trumpSpots(area: Box, hand: Row, margin: number, below: number, sideways: boolean): Box[] {
-  const topLeft: Box = { x: area.x + margin, y: below, w: TRUMP_W, h: TRUMP_H };
-  const bottomLeft: Box = { x: area.x + margin, y: area.y + area.h - margin - TRUMP_H, w: TRUMP_W, h: TRUMP_H };
-  const handLeft = hand.x - rowLength(hand.scale) / 2;
-  return sideways && handLeft >= bottomLeft.x + TRUMP_W + GAP ? [topLeft, bottomLeft] : [topLeft];
+function trumpCorners(area: Box, margin: number, below: number, sideways: boolean): Corner[] {
+  const sized = (size: Sizes, y: (h: number) => number): Box => {
+    const k = trumpScale(size);
+    return { x: area.x + margin, y: y(TRUMP_H * k), w: TRUMP_W * k, h: TRUMP_H * k };
+  };
+  const topLeft: Corner = (size) => sized(size, () => below);
+  const bottomLeft: Corner = (size) => sized(size, (h) => area.y + area.h - margin - h);
+  return sideways ? [topLeft, bottomLeft] : [topLeft];
 }
 
-type CrossPart = Omit<Geometry, "w" | "h" | "menu" | "bones" | "history" | "scores">;
+type CrossPart = Omit<Geometry, "w" | "h" | "menu" | "bones" | "drawer" | "history" | "scores">;
 
 /**
- * The cross, for the trump spot that lets it be biggest (the first spot on a tie). Upright (no menu on the table) it
- * hangs below the scores; sideways the menu is on the table, the partner's row rises to the top beside it, and nothing
- * comes near it.
+ * The cross, for the trump corner that lets it be biggest (the first on a tie, and one where it fits before one where
+ * it doesn't). Upright (no menu on the table) it hangs below the scores; sideways the menu is on the table, the
+ * partner's row rises to the top beside it, and nothing comes near it.
  */
 function fitCross(area: Box, top: number, margin: number, menu: Box | null): CrossPart {
   const hand = handRow(area, margin);
   const handTop = hand.y - (TILE_H / 2) * hand.scale;
+  const handLength = rowLength(hand.scale);
+  const handBox: Box = { x: hand.x - handLength / 2, y: handTop, w: handLength, h: TILE_H * hand.scale };
   const below = menu === null ? top : menu.y + menu.h + GAP;
-  const options = trumpSpots(area, hand, margin, below, menu !== null).map((trump) => {
-    const blockers = menu === null ? [trump] : [menu, trump];
-    return { trump, cross: biggest({ area, top, handTop, margin, blockers }) };
-  });
-  const { cross, trump } = options.reduce((a, b) => (b.cross.size.scale > a.cross.size.scale ? b : a));
+  const blockers = menu === null ? [] : [menu];
+  const options = trumpCorners(area, margin, below, menu !== null).map((trump) => ({
+    trump,
+    ...biggest({ area, top, handTop, margin, hand: handBox, trump, blockers }),
+  }));
+  const better = (a: (typeof options)[number], b: (typeof options)[number]): boolean =>
+    b.ok && (!a.ok || b.cross.size.scale > a.cross.size.scale);
+  const { cross, trump } = options.reduce((a, b) => (better(a, b) ? b : a));
   const { size, columns } = cross;
   const step = PITCH * TILE_W * size.scale;
   const openTop = Math.max(top, below);
@@ -365,8 +425,8 @@ function fitCross(area: Box, top: number, margin: number, menu: Box | null): Cro
     spots: cross.spots,
     played: size.scale,
     tags: cross.tags,
-    tagWidths: cross.tagWidths,
     lead: cross.lead,
-    trump,
+    trump: trump(size),
+    trumpScale: trumpScale(size),
   };
 }

@@ -28,6 +28,12 @@ feedback:
 - id: F-008
   date: 2026-11-29 10:26
   said: let's keep our screens for now and we will return to them afterwards
+- id: F-009
+  date: 2026-11-29 11:17
+  said: 'here are some other problems: 1. bones renders under the dominos 2. on desktop the dominoes render
+    in the wrong orientation 3. on desktop the name tags are too long for left/right players 4. on mobile
+    the name tags are too wide for top/bottom players 5. on desktop the trump icon in top left is too
+    small'
 requirements:
 - id: R-001
   status: active
@@ -113,3 +119,16 @@ requirements:
     feedback: F-008
     text: 'Keep the current new screens for now: finish and test the back end and multiplayer first, then
       redo the front end to match the brother''s look (his live site as the spec), on top of GameClient'
+- id: R-009
+  status: active
+  area: ui
+  text: 'The current screens work on desktop and phone until the redesign: BONES drawer draws above the
+    tiles, tiles lie in the right orientation on desktop, name tags fit their seat (not stretched across
+    the side or top/bottom), the trump marker is readable on desktop'
+  history:
+  - date: 2026-11-29 11:17
+    change: added
+    feedback: F-009
+    text: 'The current screens work on desktop and phone until the redesign: BONES drawer draws above
+      the tiles, tiles lie in the right orientation on desktop, name tags fit their seat (not stretched
+      across the side or top/bottom), the trump marker is readable on desktop'

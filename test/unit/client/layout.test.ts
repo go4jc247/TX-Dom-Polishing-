@@ -1,6 +1,8 @@
-// The table's layout on phone and tablet sizes, upright and sideways, through real games: every tile, tag and box is
-// on screen, inside the safe area, and nothing covers anything else. The trick history keeps every split of tricks in
-// its box, and the open middle never covers your hand or the boxes round the top.
+// The table's layout on phone, tablet and desktop sizes, upright and sideways, through real games: every tile, tag and
+// box is on screen, inside the safe area, and nothing covers anything else. The trick history keeps every split of
+// tricks in its box, and the open middle never covers your hand or the boxes round the top. Tags fit their names
+// within limits, side tags sit by their column, the trump marker grows with the LEAD box, and the BONES drawer covers
+// the history.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,7 +10,7 @@ import type { Team } from "../../../src/engine/seats.ts";
 import { SEATS } from "../../../src/engine/seats.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout.ts";
-import { historyCell, layout, TAG_H, TILE_W, tileInRow } from "../../../src/client/ui/layout.ts";
+import { historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout.ts";
 import { sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
@@ -30,6 +32,8 @@ const SCREENS: readonly (readonly [number, number, Insets])[] = [
   [667, 375, NONE],
   [844, 390, NOTCH_SIDEWAYS],
   [1180, 820, BAR],
+  [1440, 900, NONE],
+  [1920, 1080, NONE],
 ];
 
 const PLACES: readonly Place[] = [0, 1, 2, 3];
@@ -40,10 +44,7 @@ function safeArea(w: number, h: number, insets: Insets): Box {
 
 /** The fixed parts of the screen, which no tile may cover and which may not cover each other. */
 function fixed(g: Geometry): Box[] {
-  const tags = g.tags.map((t, i) => {
-    const w = g.tagWidths[i] ?? 0;
-    return { x: t.x - w / 2, y: t.y - TAG_H / 2, w, h: TAG_H };
-  });
+  const tags = g.tags.map((t) => tagBox(t));
   return [g.menu, g.bones, g.scores, g.history.box, g.lead, g.trump, ...tags];
 }
 
@@ -55,7 +56,7 @@ test("the fixed parts fit the safe area without covering each other, on every sc
     const parts = fixed(g);
     for (const part of parts) assert.ok(inside(part, safe), `${label}: ${JSON.stringify(part)} is off the safe area`);
     assertNoOverlaps(parts, label);
-    for (const width of g.tagWidths) assert.ok(width >= 44, `${label}: a tag only ${width}px wide`);
+    for (const t of g.tags) assert.ok(t.maxW >= 44, `${label}: a tag only ${t.maxW}px wide`);
     assert.ok(g.played * TILE_W >= 16, `${label}: played tiles only ${g.played * TILE_W}px wide`);
   }
 });
@@ -92,14 +93,14 @@ test("every tile of every move is on screen and covers nothing, on every screen 
   }
 });
 
-/** The cells of `taken[team]` tricks for each team, lying flat at the history's scale. */
+/** The cells of `taken[team]` tricks for each team, turned and sized as the history says. */
 function cells(g: Geometry, taken: readonly [number, number]): { team: Team; k: number; box: Box }[] {
   const teams: readonly Team[] = [0, 1];
   return teams.flatMap((team) =>
     Array.from({ length: taken[team] }, (_, k) =>
       PLACES.map((place) => {
         const p = historyCell(g.history, team, k, place);
-        return { team, k, box: tileBox(p.x, p.y, 90, g.history.scale) };
+        return { team, k, box: tileBox(p.x, p.y, g.history.rot, g.history.scale) };
       }),
     ).flat(),
   );
@@ -107,7 +108,7 @@ function cells(g: Geometry, taken: readonly [number, number]): { team: Team; k: 
 
 /** Where a cell sits along the history: across upright, down sideways. */
 function along(g: Geometry, box: Box): number {
-  return g.history.upright ? box.x : box.y;
+  return g.history.across ? box.x : box.y;
 }
 
 test("every split of seven tricks fits the history; team 1's start at the left or top, team 2's at the far end", () => {
@@ -126,5 +127,58 @@ test("every split of seven tricks fits the history; team 1's start at the left o
       if (first > 0) assert.equal(firstOf(0), Math.min(...starts), label);
       if (first < 7) assert.equal(firstOf(1), Math.max(...starts), label);
     }
+  }
+});
+
+test("each tag may shrink to its name, never below its minimum, and grows from its anchor inside its widest box", () => {
+  for (const { g } of GEOMETRIES) {
+    const label = `${g.w}x${g.h}`;
+    for (const t of g.tags) {
+      assert.ok(t.minW > 0 && t.minW <= t.maxW, `${label}: tag limits ${t.minW}..${t.maxW}`);
+      assert.ok(inside(tagBox(t, t.minW), tagBox(t)), `${label}: a narrow tag leaves its widest box`);
+    }
+    assert.deepEqual(
+      g.tags.map((t) => t.align),
+      ["middle", "start", "middle", "end"],
+      label,
+    );
+    const [left, right] = [g.rows[1], g.rows[3]];
+    const columnW = 112 * left.scale;
+    assert.ok(g.tags[1].x > left.x + columnW / 2, `${label}: the left tag is on its column`);
+    assert.ok(g.tags[1].x - (left.x + columnW / 2) <= 6.01, `${label}: the left tag is away from its column`);
+    assert.ok(right.x - columnW / 2 - g.tags[3].x <= 6.01, `${label}: the right tag is away from its column`);
+  }
+});
+
+test("the trump marker grows with the LEAD box, and desktop's is half as big again as a phone's", () => {
+  for (const { g } of GEOMETRIES) {
+    const label = `${g.w}x${g.h}`;
+    assert.ok(Math.abs(g.trumpScale - g.lead.w / 40) < 0.001, label);
+    assert.ok(Math.abs(g.trump.w - 34 * g.trumpScale) < 0.01, `${label}: trump ${g.trump.w} vs lead ${g.lead.w}`);
+    assert.ok(Math.abs(g.trump.h - 48 * g.trumpScale) < 0.01, label);
+    assert.ok(g.trumpScale >= 1, label);
+  }
+  const desk = layout(1440, 900, NONE);
+  const phone = layout(390, 844, NOTCH);
+  assert.ok(desk.trump.w >= 1.5 * phone.trump.w, `desktop trump ${desk.trump.w} vs phone ${phone.trump.w}`);
+});
+
+test("the history's tiles stand sideways on a desktop and lie flat on a phone turned sideways or held upright", () => {
+  assert.equal(layout(1440, 900, NONE).history.rot, 0);
+  assert.equal(layout(1920, 1080, NONE).history.rot, 0);
+  assert.equal(layout(844, 390, NOTCH_SIDEWAYS).history.rot, 90);
+  assert.equal(layout(390, 844, NOTCH).history.rot, 90);
+  for (const { g } of GEOMETRIES.filter(({ g }) => !g.history.across))
+    assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
+});
+
+test("the BONES drawer starts at the history's top and spans it, inside the safe area", () => {
+  for (const { g, safe } of GEOMETRIES) {
+    const label = `${g.w}x${g.h}`;
+    const box = g.history.box;
+    assert.equal(g.drawer.y, box.y, label);
+    assert.ok(g.drawer.x <= box.x + 0.01 && g.drawer.x + g.drawer.w >= box.x + box.w - 0.01, label);
+    assert.ok(g.drawer.x >= safe.x && g.drawer.x + g.drawer.w <= safe.x + safe.w, label);
+    assert.ok(Math.abs(g.scores.w - g.drawer.w) < 0.01, `${label}: the scores span the drawer's width`);
   }
 });

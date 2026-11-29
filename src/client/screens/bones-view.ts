@@ -1,6 +1,7 @@
 // The BONES button and its drawer: all 28 tiles lying flat in the triangle ui/bones.ts gives (a row per high end, a
 // column per low end), faded once played and outlined when in your hand. The tiles are made once; draw() only
-// changes their classes. The drawer covers the trick history and what lies under it; it never pushes anything.
+// changes their classes. The drawer covers the trick history and what lies under it, tiles included (it is on the
+// card layer, above the tiles); it never pushes anything.
 
 import "./bits.css";
 import type { Tile } from "../../engine/tiles.ts";
@@ -30,13 +31,13 @@ export class BonesView {
     root.append(this.#drawer, this.#button);
   }
 
-  /** The button at its box; the drawer as wide as the trick history, its top at the history's top. */
+  /** The button at its box; the drawer where the layout says. */
   place(geo: Geometry): void {
     placeAt(this.#button, geo.bones);
-    const box = geo.history.box;
-    this.#drawer.style.left = `${box.x}px`;
-    this.#drawer.style.top = `${box.y}px`;
-    this.#drawer.style.width = `${box.w}px`;
+    const { x, y, w } = geo.drawer;
+    this.#drawer.style.left = `${x}px`;
+    this.#drawer.style.top = `${y}px`;
+    this.#drawer.style.width = `${w}px`;
   }
 
   draw(table: Table): void {

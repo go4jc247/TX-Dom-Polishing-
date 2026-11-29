@@ -63,7 +63,7 @@ export class GameScreen implements Screen {
     this.#hud = new HudView(hudLayer);
     this.#tiles = new TileLayer(tileLayer);
     this.#panel = new PanelView(this.#root, actions, sounds);
-    this.#bones = new BonesView(hudLayer);
+    this.#bones = new BonesView(this.#root);
     this.#menu = new Menu(this.#root, actions, sounds);
     this.#geo = this.#measure();
     tileLayer.addEventListener("click", (e) => this.#tapped(e.target));

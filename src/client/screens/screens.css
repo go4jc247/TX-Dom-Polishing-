@@ -110,11 +110,13 @@
   display: block;
 }
 
+/* As wide as the name, within the min and max widths hud-view.ts sets from the layout. */
 .tag {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 8px;
+  width: max-content;
+  padding: 0 12px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -166,6 +168,17 @@
 .lead {
   border: 3px solid rgba(255, 255, 255, 0.4);
   border-radius: 8px;
+}
+/* The trump marker's writing grows with it: --k is its size against a phone's (hud-view.ts). */
+.trump {
+  gap: calc(2px * var(--k, 1));
+}
+.trump .caption {
+  font-size: calc(10px * var(--k, 1));
+}
+.trump .letter {
+  font-size: calc(14px * var(--k, 1));
+  border-radius: calc(6px * var(--k, 1));
 }
 .caption {
   font-size: 10px;

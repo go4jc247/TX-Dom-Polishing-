@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (8)
+## Active (9)
 
 ### Architecture
 
@@ -35,3 +35,5 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 - **R-008** Keep the current new screens for now: finish and test the back end and multiplayer first, then redo the front end to match the brother's look (his live site as the spec), on top of GameClient
   > "let's keep our screens for now and we will return to them afterwards"
+- **R-009** The current screens work on desktop and phone until the redesign: BONES drawer draws above the tiles, tiles lie in the right orientation on desktop, name tags fit their seat (not stretched across the side or top/bottom), the trump marker is readable on desktop
+  > "here are some other problems: 1. bones renders under the dominos 2. on desktop the dominoes render in the wrong orientation 3. on desktop the name tags are too long for left/right players 4. on mobile..."
