@@ -1,5 +1,5 @@
-// The in-game Game Settings sheet (R-019): what a player may change during play (sound, game speed, and the
-// dominoes' look, in the domino picker), and this game's rules, read-only. A layer with a scrim (layers.ts): a press outside closes it.
+// The in-game Game Settings sheet (R-019): what a player may change during play (sound, game speed, trump tiles
+// marked or not, and the dominoes' look, in the domino picker), and this game's rules, read-only. A layer with a scrim (layers.ts): a press outside closes it.
 
 import type { Options } from "../../engine/t42/options.ts";
 import { ruleLines } from "../ui/rules.ts";
@@ -12,6 +12,9 @@ import type { Sounds } from "./sound.ts";
 export interface SettingsActions {
   readonly speed: Speed;
   setSpeed(speed: Speed): void;
+  /** Whether trump tiles are marked (R-024). */
+  readonly trumps: boolean;
+  setTrumps(on: boolean): void;
   /** Opens the domino picker (R-017). */
   openPicker(): void;
 }
@@ -41,6 +44,12 @@ export class SettingsSheet {
       },
     );
     speed.paint(SPEEDS.findIndex(([value]) => value === actions.speed));
+    const trumps = chipGroup(ON_OFF, (i) => {
+      sounds.play("click");
+      actions.setTrumps(i === 0);
+      trumps.paint(i);
+    });
+    trumps.paint(actions.trumps ? 0 : 1);
     const dominoes = button("Dominoes", "plain", () => {
       sounds.play("click");
       this.close();
@@ -50,6 +59,7 @@ export class SettingsSheet {
     list.append(
       setting("Sound", sound.node),
       setting("Game speed", speed.node),
+      setting("Highlight trumps", trumps.node),
       dominoes,
       el("div", "ruleName", "Rules"),
       this.#rules,

@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (23)
+## Active (24)
 
 ### Architecture
 
@@ -14,8 +14,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 ### Engine
 
-- **R-018** Tennessee 51 and Texas Moon are implemented on the new engine and server, after Texas 42
-  > "Tn51 and moon will be implemented"
+- **R-018** Tennessee 51 and Texas Moon are implemented on the new engine and server, next after the trump option and the alternate domino looks. _(clarified 2026-11-29)_
+  > "Then implement the alternate domino looks. Then after that tack tn and moon"
 
 ### Hosting
 
@@ -71,3 +71,5 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "Then bones should be much larger than this in horizontal view"
 - **R-023** On an installed iPhone app the page's top edge fades from the status bar's colour into the screen's gradient (home and game), so there is no hard line under the status bar.
   > "Any way to get the top bar to match these gradients? ... Yeah let's try the fade"
+- **R-024** Highlight trumps is an option in Game Settings (on by default); when on, trump tiles show the stronger mark only (white face plus a gold edge), when off every tile looks alike.
+  > "What's with the different shade of these two dominoes? ... Make it an option and only show stronger."

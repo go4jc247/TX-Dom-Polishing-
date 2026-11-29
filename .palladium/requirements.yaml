@@ -102,6 +102,12 @@ feedback:
 - id: F-028
   date: 2026-11-29 16:06
   said: Any way to get the top bar to match these gradients? ... Yeah let's try the fade
+- id: F-029
+  date: 2026-11-29 17:28
+  said: What's with the different shade of these two dominoes? ... Make it an option and only show stronger.
+- id: F-030
+  date: 2026-11-29 17:28
+  said: Then implement the alternate domino looks. Then after that tack tn and moon
 requirements:
 - id: R-001
   status: active
@@ -314,12 +320,18 @@ requirements:
 - id: R-018
   status: active
   area: engine
-  text: Tennessee 51 and Texas Moon are implemented on the new engine and server, after Texas 42
+  text: Tennessee 51 and Texas Moon are implemented on the new engine and server, next after the trump
+    option and the alternate domino looks.
   history:
   - date: 2026-11-29 12:14
     change: added
     feedback: F-019
     text: Tennessee 51 and Texas Moon are implemented on the new engine and server, after Texas 42
+  - date: 2026-11-29 17:28
+    change: clarified
+    feedback: F-030
+    text: Tennessee 51 and Texas Moon are implemented on the new engine and server, next after the trump
+      option and the alternate domino looks.
 - id: R-019
   status: active
   area: ui
@@ -379,3 +391,14 @@ requirements:
     feedback: F-028
     text: On an installed iPhone app the page's top edge fades from the status bar's colour into the screen's
       gradient (home and game), so there is no hard line under the status bar.
+- id: R-024
+  status: active
+  area: ui
+  text: Highlight trumps is an option in Game Settings (on by default); when on, trump tiles show the
+    stronger mark only (white face plus a gold edge), when off every tile looks alike.
+  history:
+  - date: 2026-11-29 17:28
+    change: added
+    feedback: F-029
+    text: Highlight trumps is an option in Game Settings (on by default); when on, trump tiles show the
+      stronger mark only (white face plus a gold edge), when off every tile looks alike.

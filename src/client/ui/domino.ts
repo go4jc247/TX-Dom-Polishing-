@@ -19,6 +19,9 @@ const PIP_R = 0.127 * W;
 const OFFSET = 0.27 * W;
 const LINE_W = Math.max(2, 0.6 * PIP_R);
 const DIM = 0.35;
+/** A trump tile's gold edge (R-024): its colour and width. */
+const TRUMP_GOLD = "#e2ad2b";
+const TRUMP_RING = 3;
 /** A texture's side on the tile: three quarters of the image is the tile's height (John's drawFace). */
 const TEX_SIDE = H / 0.75;
 /** The square of texture each tile shows: wide enough to cover the tile turned to any angle. */
@@ -47,14 +50,13 @@ export function pipVar(n: DotPip): string {
 
 /**
  * Every property a look sets, at its Original value (the tiles as measured, docs/OLD-LOOK.md): the face, its edge, the
- * trump face and edge, the back and its edge, the centre line, the bevel's strength, the texture and whether it shows,
+ * trump face, the back and its edge, the centre line, the bevel's strength, the texture and whether it shows,
  * which way each tile turns it (flip: some turned over; spin: any angle), the pips' glow, and the pip colours.
  */
 export const LOOK_VARS: Readonly<Record<string, string>> = {
   "--dm-face": "rgba(245,236,221,.96)",
   "--dm-edge": "#d7d7d7",
   "--dm-hi": "#fff",
-  "--dm-hi-edge": "#e8e8e8",
   "--dm-back": "rgb(232,222,205)",
   "--dm-back-edge": "rgb(224,224,224)",
   "--dm-line": "rgba(0,0,0,.9)",
@@ -224,23 +226,36 @@ function texture(t: Tile, trump: boolean, edge: string): string {
     `<rect x="${x}" y="${y}" width="${TEX_CROP}" height="${TEX_CROP}" ` +
     `style="fill:${v("--dm-tex")};transform:translate(${W / 2}px,${H / 2}px) ${turn} ${centre}"/>` +
     `<rect ${FACE_BOX} fill="url(#dmTexShade)"/>` +
-    (trump ? `<rect ${FACE_BOX} fill="#fff" fill-opacity=".16"/>` : "") +
+    (trump ? `<rect class="dmTrump" ${FACE_BOX} fill="#fff" fill-opacity=".16"/>` : "") +
     `</g><rect ${FACE_BOX} fill="none" stroke-width="1.4" style="stroke:${edge};stroke-opacity:${on}"/>`
   );
 }
 
-/** A tile face up: the trump face when it is trump, its pips and line faded when you can't play it. */
+/**
+ * A tile face up: marked when it is trump (the trump face and a gold edge, in parts of class `dmTrump` that the
+ * Highlight trumps setting hides, R-024), its pips and line faded when you can't play it.
+ */
 export function face(t: Tile, options: { readonly trump: boolean; readonly dim: boolean }): string {
-  const fill = v(options.trump ? "--dm-hi" : "--dm-face");
-  const edge = v(options.trump ? "--dm-hi-edge" : "--dm-edge");
+  const edge = v("--dm-edge");
   const marks = pips(t) + centreLine();
   return svg(
-    `<rect ${FACE_BOX} stroke-width="1.4" style="fill:${fill};stroke:${edge}"/>` +
+    `<rect ${FACE_BOX} stroke-width="1.4" style="fill:${v("--dm-face")};stroke:${edge}"/>` +
+      (options.trump ? `<rect class="dmTrump" ${FACE_BOX} style="fill:${v("--dm-hi")}"/>` : "") +
       `<rect ${FACE_BOX} fill="url(#dmShade)"/>` +
       texture(t, options.trump, edge) +
       `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="${RADIUS - 1}" fill="none" ` +
       `stroke="rgba(255,255,255,.75)" stroke-width="2" style="stroke-opacity:${v("--dm-bevel")}"/>` +
+      (options.trump ? trumpRing() : "") +
       (options.dim ? `<g opacity="${DIM}">${marks}</g>` : marks),
+  );
+}
+
+/** The gold edge a trump tile has inside its border (R-024). */
+function trumpRing(): string {
+  const inset = 0.7 + TRUMP_RING / 2;
+  return (
+    `<rect class="dmTrump" x="${inset}" y="${inset}" width="${W - 2 * inset}" height="${H - 2 * inset}" ` +
+    `rx="${RADIUS - TRUMP_RING / 2}" fill="none" stroke="${TRUMP_GOLD}" stroke-width="${TRUMP_RING}"/>`
   );
 }
 

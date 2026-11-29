@@ -8,7 +8,7 @@ import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
-import { LocalStore, readKey, writeKey } from "./net/local-store.ts";
+import { LocalStore } from "./net/local-store.ts";
 import { LocalTransport } from "./net/local-transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
@@ -18,7 +18,8 @@ import { GameScreen } from "./screens/game-screen.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
-import { DominoPicker, paintLook } from "./screens/picker-view.ts";
+import { DominoPicker } from "./screens/picker-view.ts";
+import { DevicePrefs } from "./screens/prefs.ts";
 import { FILES } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
 import { StatusTint } from "./screens/status-tint.ts";
@@ -27,20 +28,17 @@ import { GameClient } from "./state/client.ts";
 import { storedSeat } from "./state/memory.ts";
 import type { Change, ClientState } from "./state/state.ts";
 import { initialState } from "./state/state.ts";
-import type { Look } from "./ui/dominoes.ts";
-import { LOOK_KEY, lookFrom, lookText } from "./ui/dominoes.ts";
 import { plan } from "./ui/plan.ts";
 import { Playback } from "./ui/playback.ts";
 import type { Mode } from "./ui/route.ts";
 import { gone, screenOf } from "./ui/route.ts";
 import type { Speed } from "./ui/settings.ts";
-import { paceOf, speedFrom } from "./ui/settings.ts";
+import { paceOf } from "./ui/settings.ts";
 
 const SOLO_ROOM = "tx42.solo.room";
 const SOLO_SEAT = "tx42.solo.seat";
 const ONLINE_SEAT = "tx42.online.seat";
 const SOLO_NAME = "You";
-const SPEED_KEY = "tx42.speed";
 
 /** What the page gives the app from outside it: its version stamp, and the check for a newer one. */
 export interface Site {
@@ -69,15 +67,11 @@ export class App {
   #mode: Mode = "home";
   #solo: Play | null = null;
   #online: Play | null = null;
-  #speed: Speed;
-  /** The dominoes' look on this device (R-017): never sent to the server. */
-  #look: Look;
+  readonly #prefs: DevicePrefs;
 
   constructor(root: HTMLElement, storage: KeyValue, site: Site) {
     this.#storage = storage;
-    this.#speed = speedFrom(readKey(storage, SPEED_KEY));
-    this.#look = lookFrom(readKey(storage, LOOK_KEY));
-    paintLook(document.documentElement, this.#look);
+    this.#prefs = new DevicePrefs(storage, document.documentElement);
     this.#sounds = new Sounds(storage, FILES, pageOutput(window));
     const layers = new Layers(document);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers);
@@ -114,9 +108,11 @@ export class App {
       root,
       {
         get look() {
-          return app.#look;
+          return app.#prefs.look;
         },
-        choose: (look) => this.#setLook(look),
+        choose: (look) => {
+          this.#prefs.look = look;
+        },
       },
       this.#sounds,
       layers,
@@ -144,9 +140,15 @@ export class App {
       newGame: () => this.#restart(),
       checkForUpdate: () => site.checkForUpdate(),
       get speed() {
-        return app.#speed;
+        return app.#prefs.speed;
       },
       setSpeed: (speed) => this.#setSpeed(speed),
+      get trumps() {
+        return app.#prefs.trumps;
+      },
+      setTrumps: (on) => {
+        this.#prefs.trumps = on;
+      },
       openPicker: () => this.#picker.open(),
     };
   }
@@ -169,7 +171,7 @@ export class App {
   #play(transport: SocketTransport | LocalTransport, seatKey: string, mode: Mode): Play {
     const client = new GameClient(transport, storedSeat(this.#storage, seatKey));
     const playback = new Playback(this.#game, timerLater);
-    playback.pace = paceOf(this.#speed);
+    playback.pace = paceOf(this.#prefs.speed);
     const play: Play = { client, playback, drawn: null, started: null };
     client.subscribe((state, change) => this.#changed(play, mode, state, change));
     return play;
@@ -228,16 +230,8 @@ export class App {
   }
 
   #setSpeed(speed: Speed): void {
-    this.#speed = speed;
-    writeKey(this.#storage, SPEED_KEY, speed);
+    this.#prefs.speed = speed;
     for (const play of [this.#solo, this.#online]) if (play !== null) play.playback.pace = paceOf(speed);
-  }
-
-  /** A new look shows on every tile at once, wherever it is (ui/domino.ts), and is kept for next time. */
-  #setLook(look: Look): void {
-    this.#look = look;
-    writeKey(this.#storage, LOOK_KEY, lookText(look));
-    paintLook(document.documentElement, look);
   }
 
   #enter(ask: (client: GameClient) => boolean): void {

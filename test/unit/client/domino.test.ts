@@ -31,19 +31,19 @@ test("each end has its number of pips, all in that number's colour, the high end
   assert.equal(six?.fill, "var(--dm-p6,rgba(167,110,52,.98))");
 });
 
-test("trump uses the trump face, a tile you can't play has faded marks, and the back has no pips", () => {
-  assert.match(
-    face("64", { trump: true, dim: false }),
-    /style="fill:var\(--dm-hi,#fff\);stroke:var\(--dm-hi-edge,#e8e8e8\)"/,
-  );
+test("trump is marked with the trump face and a gold edge, a tile you can't play has faded marks, and the back has no pips", () => {
+  const trump = face("64", { trump: true, dim: false });
+  assert.match(trump, /<rect class="dmTrump" [^>]*style="fill:var\(--dm-hi,#fff\)"/);
+  assert.match(trump, /<rect class="dmTrump" [^>]*fill="none" stroke="#e2ad2b"/);
+  assert.doesNotMatch(face("64", PLAIN), /dmTrump/, "a tile that isn't trump has no trump parts to hide or show");
   assert.doesNotMatch(face("64", PLAIN), /opacity="0?\.35"/);
   assert.match(face("64", { trump: false, dim: true }), /<g opacity="0?\.35">/);
   assert.equal(pips(back()).length, 0);
 });
 
 test("the Original values are the tiles as measured before the picker, with no texture or glow (F5)", () => {
-  const measured = ["rgba(245,236,221,.96)", "#d7d7d7", "#fff", "#e8e8e8", "rgb(232,222,205)", "rgb(224,224,224)"];
-  const names = ["--dm-face", "--dm-edge", "--dm-hi", "--dm-hi-edge", "--dm-back", "--dm-back-edge"];
+  const measured = ["rgba(245,236,221,.96)", "#d7d7d7", "#fff", "rgb(232,222,205)", "rgb(224,224,224)"];
+  const names = ["--dm-face", "--dm-edge", "--dm-hi", "--dm-back", "--dm-back-edge"];
   assert.deepEqual(
     names.map((name) => LOOK_VARS[name]),
     measured,

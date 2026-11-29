@@ -119,6 +119,11 @@ html.standalone {
   }
 }
 
+/* Highlight trumps off (R-024, app.ts): trump tiles look like every other tile. */
+html.plainTrumps .dmTrump {
+  display: none;
+}
+
 /* The menu's Hint marks the tile it suggests for a moment (game-screen.ts). */
 .tile.hint > .front {
   box-shadow:

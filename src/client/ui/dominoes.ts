@@ -170,7 +170,6 @@ export function lookVars(look: Look): Readonly<Record<string, string>> {
     "--dm-face": f.face,
     "--dm-edge": f.edge,
     "--dm-hi": f.hi,
-    "--dm-hi-edge": f.edge,
     "--dm-back": f.back,
     "--dm-back-edge": f.edge,
     "--dm-line": f.light ? "rgba(235,235,235,0.75)" : "rgba(0,0,0,0.90)",

@@ -5,11 +5,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_OPTIONS, parseOptions } from "../../../src/engine/t42/options.ts";
 import { RULES, ruleLines } from "../../../src/client/ui/rules.ts";
-import { FAST_PACE, paceOf, SPEEDS, speedFrom } from "../../../src/client/ui/settings.ts";
+import { FAST_PACE, paceOf, SPEEDS, speedFrom, trumpsFrom } from "../../../src/client/ui/settings.ts";
 
 test("the game speed kept comes back; nothing kept, or anything else, is Normal", () => {
   for (const [speed] of SPEEDS) assert.equal(speedFrom(speed), speed);
   for (const text of [null, "", "FAST", "slow", "2"]) assert.equal(speedFrom(text), "normal");
+});
+
+test("trump tiles are marked unless the player turned it off", () => {
+  assert.equal(trumpsFrom("off"), false);
+  for (const text of [null, "", "on", "OFF"]) assert.equal(trumpsFrom(text), true);
 });
 
 test("Fast plays the table faster than Normal", () => {
