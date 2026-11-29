@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.11.0 — Widow swap: try before you buy
+// Version: v14.11.1 — Widow swap: swipe up to try a swap, hand stays at 7
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.11.0';
+const CACHE_NAME = 'tx-dom-v14.11.1';
 const urlsToCache = [
   './index.html',
   './sw.js',

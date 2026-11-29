@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.11.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.11.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -441,6 +441,14 @@ function _lazyLoad(src, cb) {
    "Keep my hand"), disabled until a choice. Confirm -> session.swapWidow/skipWidow, chosen sprite flies to the
    widow spot face up, hand rebuilt (_wtRebuildHand, keeps the previewed trump sort), afterWidowSwap() (does the
    MP send as before). Tested upright swap + sideways keep: data and sprites correct. MP widow not tested.
+   v14.11.1: owner disliked 8 dominoes upright ("too busy") -> SWIPE VERSION replaces the 8-slot/buttons one.
+   Hand stays at 7, widow face up on the table. Tap = trump sort as usual. SWIPE UP on a hand domino = it trades
+   places with the widow (widow drops into that slot with a gold glow .wtNew, the domino goes up to the widow
+   spot, label "Discard"). Swipe another = first comes back, new one trades. Swipe the widow (in hand) up =
+   undo. Confirm button reads "Keep my hand" / "Swap 3-3 for the widow". Gestures: document capture listeners
+   (_wtGestures: touchstart/touchend/mousedown/mouseup/click) only while window._widowTry is set - they block the
+   sprites' own tap-on-touchstart handlers and decide tap (<12px) vs swipe up (dy < -28). Same in both
+   orientations. Tested with /tmp/wt2.py (tap, swipe, re-swipe, undo, confirm) upright + sideways: correct.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.

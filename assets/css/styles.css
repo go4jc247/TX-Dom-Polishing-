@@ -2424,3 +2424,6 @@ html.onHome #settingsBtn, html.onHome #settingsMenu{ display:none !important; }
 .wtMark.on{ background:linear-gradient(to bottom, #f87171, #ef4444); border-color:transparent; }
 .wtMark.wtWidow{ background:linear-gradient(to bottom, #fcd34d, #f59e0b); color:#3b2600; border-color:transparent; }
 .wtMark.wtWidow.on{ background:linear-gradient(to bottom, #4ade80, #22c55e); color:#fff; }
+
+/* v14.11.1: the widow while it sits in your hand (trying it out) */
+.dominoSprite.wtNew{ filter:drop-shadow(0 0 4px #fbbf24) drop-shadow(0 0 2px #f59e0b); }
