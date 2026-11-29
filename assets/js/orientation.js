@@ -126,8 +126,7 @@
     _redrawAllVisibleSprites();
   });
 
-  // Flip Trump toggle (default ON)
-  window.FLIP_TRUMP_ENABLED = true;
+  // Flip Trump toggle (default ON; the saved choice was loaded above)
   document.getElementById('chkFlipTrump').addEventListener('change', function(){
     window.FLIP_TRUMP_ENABLED = this.checked;
     saveToStorage('tn51_flip_trump', this.checked);
