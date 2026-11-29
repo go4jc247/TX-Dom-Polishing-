@@ -8,13 +8,27 @@ const GAME_VERSION = 'v14.9.0'; // Update each release — used by splash & abou
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
 // ============================================================
+// Per module: 'loading', 'loaded' or 'failed', plus the callbacks waiting for it. A stub called
+// while its module is still loading waits in the queue instead of calling itself again forever.
+const _lazyModules = {};
 function _lazyLoad(src, cb) {
-  var existing = document.querySelector('script[src="' + src + '"]');
-  if (existing) { if(cb) cb(); return; }
-  var s = document.createElement('script');
+  // A <script> already in the page (the defer tags in index.html) counts as loaded
+  const mod = _lazyModules[src] = _lazyModules[src] || { state: document.querySelector('script[src="' + src + '"]') ? 'loaded' : 'new', waiting: [] };
+  if (cb) mod.waiting.push(cb);
+  if (mod.state === 'loaded') { _lazyRunWaiting(src, mod); return; }
+  if (mod.state === 'loading') return;
+  mod.state = 'loading'; // first try, or a retry after a failure
+  const s = document.createElement('script');
   s.src = src;
-  s.onload = function() { if(cb) cb(); };
+  s.onload = function() { mod.state = 'loaded'; _lazyRunWaiting(src, mod); };
+  s.onerror = function() { mod.state = 'failed'; mod.waiting.length = 0; s.remove(); console.warn('[lazyLoad] could not load', src); };
   document.head.appendChild(s);
+}
+function _lazyRunWaiting(src, mod) {
+  // A callback that lands back here is a stub the module did not replace: stop instead of recursing
+  if (mod.running) { mod.waiting.length = 0; console.warn('[lazyLoad]', src, 'did not replace its stub'); return; }
+  mod.running = true;
+  try { mod.waiting.splice(0).forEach(function(f) { f(); }); } finally { mod.running = false; }
 }
 
 
