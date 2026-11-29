@@ -19,9 +19,13 @@ export interface Showing {
 }
 
 /** Which banners a state shows. A problem comes first: once it is dismissed, the replaced card shows behind it. */
-export function showing(state: Pick<ClientState, "link" | "problem" | "replaced">, online: boolean): Showing {
+export function showing(
+  state: Pick<ClientState, "link" | "problem" | "replaced" | "seating">,
+  online: boolean,
+): Showing {
   const card: Card = state.problem !== null ? "problem" : state.replaced ? "replaced" : null;
-  return { card, pill: online && state.link !== "online" && !state.replaced };
+  // "Reconnecting…" only for a seat: not while the first connection for a create or join opens.
+  return { card, pill: online && state.seating !== null && state.link !== "online" && !state.replaced };
 }
 
 export class Banners {

@@ -230,6 +230,8 @@ export class HomeScreen {
   /** Makes it visible; the Resume button shows only if canResume. */
   show(canResume: boolean): void {
     shown(this.#resume, canResume);
+    // Called on every change while an entry waits: once shown, the online form and its rules card stay as they are.
+    if (!this.#layer.classList.contains("off")) return;
     this.#view(false);
     this.#rules.close();
     this.#busy = false;

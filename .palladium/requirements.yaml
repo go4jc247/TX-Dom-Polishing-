@@ -25,6 +25,9 @@ feedback:
   date: 2026-11-28 22:07
   said: I don't want wackamole on the bugs, the original codebase may be badly done and rebuilding from
     scratch will be trivial. Don't be afraid to redo it properly
+- id: F-008
+  date: 2026-11-29 10:26
+  said: let's keep our screens for now and we will return to them afterwards
 requirements:
 - id: R-001
   status: active
@@ -99,3 +102,14 @@ requirements:
     change: added
     feedback: F-007
     text: Rebuild properly instead of patching bugs one at a time; rewriting from scratch is allowed
+- id: R-008
+  status: active
+  area: ui
+  text: 'Keep the current new screens for now: finish and test the back end and multiplayer first, then
+    redo the front end to match the brother''s look (his live site as the spec), on top of GameClient'
+  history:
+  - date: 2026-11-29 10:26
+    change: added
+    feedback: F-008
+    text: 'Keep the current new screens for now: finish and test the back end and multiplayer first, then
+      redo the front end to match the brother''s look (his live site as the spec), on top of GameClient'

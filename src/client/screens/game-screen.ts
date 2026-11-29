@@ -68,7 +68,9 @@ export class GameScreen implements Screen {
     this.#place();
   }
 
+  /** Set on every change the app routes; the menu closes only when the screen comes or goes, not on each move. */
   set visible(on: boolean) {
+    if (on === !this.#root.classList.contains("off")) return;
     shown(this.#root, on);
     this.#menu.close();
     if (on) this.#menu.refresh();

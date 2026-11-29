@@ -248,7 +248,10 @@ export function screenOf(mode: Mode, state: ClientState | null): ScreenName {
   return state.room?.phase === "lobby" ? "lobby" : "game";
 }
 
-/** An online client with no seat, not asking for one, and no problem to show: the player is out of the game. */
+/**
+ * An online client with no seat, not asking for one, and no problem to show: the player is out of the game. Not while
+ * it connects: a create or join asked for before the first connection opens is held by the client until it does.
+ */
 function gone(state: ClientState): boolean {
-  return state.seating === null && state.waiting === null && state.problem === null;
+  return state.link === "online" && state.seating === null && state.waiting === null && state.problem === null;
 }

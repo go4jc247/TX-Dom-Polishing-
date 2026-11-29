@@ -36,7 +36,8 @@ export class LocalTransport implements Transport {
   #link: Link | null = null;
   #stopped = false;
 
-  constructor(rooms: Host, defer: Defer = queueMicrotask) {
+  // queueMicrotask is wrapped: browsers throw "Illegal invocation" when it is called as a method of this object.
+  constructor(rooms: Host, defer: Defer = (run) => queueMicrotask(run)) {
     this.#rooms = rooms;
     this.#defer = defer;
   }

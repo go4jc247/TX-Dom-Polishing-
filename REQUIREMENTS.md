@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (7)
+## Active (8)
 
 ### Architecture
 
@@ -30,3 +30,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 - **R-005** Any change needed to fix the game is allowed, including removing or restructuring code, without per-item approval.
   > "we are fixing the game, you are free to make any changes needed."
+
+### Ui
+
+- **R-008** Keep the current new screens for now: finish and test the back end and multiplayer first, then redo the front end to match the brother's look (his live site as the spec), on top of GameClient
+  > "let's keep our screens for now and we will return to them afterwards"

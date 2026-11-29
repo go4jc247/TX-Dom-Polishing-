@@ -102,10 +102,16 @@ function handEnd(table: Table, room: RoomInfo | null): HandEnd {
   return {
     title: nello ? (made ? "Nel-O made!" : "Nel-O caught!") : made ? "Bid made!" : "Set!",
     good: result.team === teamOf(table.seat),
-    detail: `${who} ${OUTCOME[result.outcome]} ${bidText(result.bid)}${laidDown(result)}`,
+    detail: `${who} ${outcomeText(result.outcome, result.bidder === table.seat)} ${bidText(result.bid)}${laidDown(result)}`,
     points: result.points,
     marks: table.marks,
   };
+}
+
+/** "was set on", or "were set on" after "You". */
+function outcomeText(outcome: HandResult["outcome"], you: boolean): string {
+  const text = OUTCOME[outcome];
+  return you ? text.replace(/^was /, "were ") : text;
 }
 
 function laidDown(result: HandResult): string {
