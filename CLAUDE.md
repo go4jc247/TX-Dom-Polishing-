@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.10.3 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.10.4 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -428,6 +428,11 @@ function _lazyLoad(src, cb) {
    Game-over: no emoji; "GAME OVER" caption, gold "You Win!/Your Team Wins!" title, pop-in, confetti
    (span.geConfetti - a span because the skin styles every child div of #gameEndOverlay).
    _openCenterRect now handles Moon sideways (end boxes were pushed off the bottom).
+   v14.10.4: BID WINDOW BUG (owner's screenshot, Moon): after someone bid 4 the window still showed "4" with a
+   grey "Bid 4" button - setupBidSlider set slider.min/value but not currentBidSelection. Now it starts at the
+   lowest allowed bid. New #bidHighLine in the bid card: "High bid: 4 by P2" / "P2 is shooting the Moon" /
+   "No bids yet" (the table's bid labels sit under the window).
+   NEXT (planning with owner): Widow swap "try before you buy" - see WIDOW SWAP PLAN below once agreed.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.

@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.10.3 — Moon lay-down scoring, lay-down and win windows restyled
+// Version: v14.10.4 — Bid window starts at the lowest allowed bid and shows the high bid
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.10.3';
+const CACHE_NAME = 'tx-dom-v14.10.4';
 const urlsToCache = [
   './index.html',
   './sw.js',

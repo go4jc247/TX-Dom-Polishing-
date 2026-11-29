@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.10.3'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.10.4'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -3755,6 +3755,24 @@ function setupBidSlider() {
   slider.min = minBid;
   slider.max = GAME_MODE === 'MOON' ? 7 : (GAME_MODE === 'T42' ? 42 : 51);
   slider.value = minBid;
+  // v14.10.4: the big number and the Bid button start at the lowest bid you're allowed
+  // (they kept the opening value, e.g. "4" with the button greyed out after someone bid 4)
+  bidMode = 'range';
+  currentBidSelection = minBid;
+  updateBidDisplay();
+  // v14.10.4: say what the high bid is - the bid labels on the table sit under this window
+  var _hl = document.getElementById('bidHighLine');
+  if(_hl){
+    var _hb = biddingState ? biddingState.highBid : 0, _hw = biddingState ? biddingState.highBidder : null;
+    if(_hw !== null && _hw !== undefined && _hb > 0){
+      if(GAME_MODE === 'MOON' && biddingState.moonShoot){
+        _hl.textContent = 'P' + seatToPlayer(_hw) + ' is shooting the Moon';
+      } else {
+        var _hs = (GAME_MODE !== 'MOON' && biddingState.inMultiplierMode && biddingState.highMultiplier) ? biddingState.highMultiplier + 'x' : _hb;
+        _hl.textContent = 'High bid: ' + _hs + ' by P' + seatToPlayer(_hw);
+      }
+    } else _hl.textContent = 'No bids yet';
+  }
 
   // Update bid range labels for game mode
   const _bidLabels = slider.parentElement.querySelector('.bidRangeLabels');

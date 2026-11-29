@@ -2404,3 +2404,6 @@ html.onHome #settingsBtn, html.onHome #settingsMenu{ display:none !important; }
 .geConfetti{ display:block; position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:2; }
 .geConfetti i{ position:absolute; top:-14px; opacity:0; animation-name:geFall; animation-timing-function:cubic-bezier(.3,.6,.6,1); animation-iteration-count:2; animation-fill-mode:both; }
 @keyframes geFall{ 0%{ opacity:1; transform:translate(0,0) rotate(0); } 85%{ opacity:1; } 100%{ opacity:0; transform:translate(var(--dx,0), 105vh) rotate(var(--rot,540deg)); } }
+
+/* v14.10.4: high-bid line in the bid window */
+#bidHighLine{ font-size:calc(12px * var(--k,1)); color:rgba(255,255,255,0.8); text-align:center; margin-top:2px; }
