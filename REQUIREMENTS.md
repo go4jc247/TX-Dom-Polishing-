@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (16)
+## Active (19)
 
 ### Architecture
 
@@ -11,6 +11,11 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "My main priority is Texas 42 being setup with a proper server/client architecture, proper code model done correctly, and working without bugs."
 - **R-007** Rebuild properly instead of patching bugs one at a time; rewriting from scratch is allowed
   > "I don't want wackamole on the bugs, the original codebase may be badly done and rebuilding from scratch will be trivial. Don't be afraid to redo it properly"
+
+### Engine
+
+- **R-018** Tennessee 51 and Texas Moon are implemented on the new engine and server, after Texas 42
+  > "Tn51 and moon will be implemented"
 
 ### Hosting
 
@@ -33,8 +38,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 ### Ui
 
-- **R-008** Keep the current new screens for now: finish and test the back end and multiplayer first, then redo the front end to match the brother's look (his live site as the spec), on top of GameClient
-  > "let's keep our screens for now and we will return to them afterwards"
+- **R-008** Keep building on our own screens: fix John's recorded feedback (docs/JOHN-FEEDBACK.md) and Josh's to-dos on top of them; no full redesign to John's look for now _(changed 2026-11-29)_
+  > "Fix these feedbacks along with the ones I gave you. Don't do a full redesign, for now we will build on our own work. Don't do the other game modes yet."
 - **R-009** The current screens work on desktop and phone until the redesign: BONES drawer above the tiles, tiles in the right orientation, name tags fit their seat, and the trump marker as large as in John's game (modelled on his) _(clarified 2026-11-29)_
   > "Trump is still not large enough. Model after John's game"
 - **R-010** On a phone held sideways the score boxes keep 'Team 1' / 'Team 2' on one line
@@ -51,3 +56,7 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "Landscape view puts the dominoes horizontal in the right panel (intentional? Prefer the regular orientation unless it causes layout problems)"
 - **R-016** The BONES drop-down is clearly visible against the table
   > "Bones drop down does not have good visibility"
+- **R-017** The domino picker is implemented right after the current fixes, using the themes from John's repo (his presets, faces/textures, pip colours, pattern direction), with his fixed-preview rule _(clarified 2026-11-29)_
+  > "yeah, you can implement the domino picker right after: Use the themes from his repo."
+- **R-019** An in-game Game Settings sheet holds what a player may change during play, chosen by our judgment (we design games; John's list is not the guide)
+  > "We make games John doesn't. Use your judgment for the game settings what belongs there and what doesn't"

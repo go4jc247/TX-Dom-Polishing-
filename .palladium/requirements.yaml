@@ -61,6 +61,23 @@ feedback:
 - id: F-017
   date: 2026-11-29 12:04
   said: Bones drop down does not have good visibility
+- id: F-018
+  date: 2026-11-29 12:14
+  said: Domino picker we will implement
+- id: F-019
+  date: 2026-11-29 12:14
+  said: Tn51 and moon will be implemented
+- id: F-020
+  date: 2026-11-29 12:47
+  said: Fix these feedbacks along with the ones I gave you. Don't do a full redesign, for now we will
+    build on our own work. Don't do the other game modes yet.
+- id: F-021
+  date: 2026-11-29 13:03
+  said: We make games John doesn't. Use your judgment for the game settings what belongs there and what
+    doesn't
+- id: F-022
+  date: 2026-11-29 13:03
+  said: 'yeah, you can implement the domino picker right after: Use the themes from his repo.'
 requirements:
 - id: R-001
   status: active
@@ -138,14 +155,19 @@ requirements:
 - id: R-008
   status: active
   area: ui
-  text: 'Keep the current new screens for now: finish and test the back end and multiplayer first, then
-    redo the front end to match the brother''s look (his live site as the spec), on top of GameClient'
+  text: 'Keep building on our own screens: fix John''s recorded feedback (docs/JOHN-FEEDBACK.md) and Josh''s
+    to-dos on top of them; no full redesign to John''s look for now'
   history:
   - date: 2026-11-29 10:26
     change: added
     feedback: F-008
     text: 'Keep the current new screens for now: finish and test the back end and multiplayer first, then
       redo the front end to match the brother''s look (his live site as the spec), on top of GameClient'
+  - date: 2026-11-29 12:47
+    change: changed
+    feedback: F-020
+    text: 'Keep building on our own screens: fix John''s recorded feedback (docs/JOHN-FEEDBACK.md) and
+      Josh''s to-dos on top of them; no full redesign to John''s look for now'
 - id: R-009
   status: active
   area: ui
@@ -236,3 +258,39 @@ requirements:
     change: added
     feedback: F-017
     text: The BONES drop-down is clearly visible against the table
+- id: R-017
+  status: active
+  area: ui
+  text: The domino picker is implemented right after the current fixes, using the themes from John's repo
+    (his presets, faces/textures, pip colours, pattern direction), with his fixed-preview rule
+  history:
+  - date: 2026-11-29 12:14
+    change: added
+    feedback: F-018
+    text: 'The domino picker from John''s game is implemented (domino looks plus Custom: faces, textures,
+      pip colours, pattern direction)'
+  - date: 2026-11-29 13:03
+    change: clarified
+    feedback: F-022
+    text: The domino picker is implemented right after the current fixes, using the themes from John's
+      repo (his presets, faces/textures, pip colours, pattern direction), with his fixed-preview rule
+- id: R-018
+  status: active
+  area: engine
+  text: Tennessee 51 and Texas Moon are implemented on the new engine and server, after Texas 42
+  history:
+  - date: 2026-11-29 12:14
+    change: added
+    feedback: F-019
+    text: Tennessee 51 and Texas Moon are implemented on the new engine and server, after Texas 42
+- id: R-019
+  status: active
+  area: ui
+  text: An in-game Game Settings sheet holds what a player may change during play, chosen by our judgment
+    (we design games; John's list is not the guide)
+  history:
+  - date: 2026-11-29 13:03
+    change: added
+    feedback: F-021
+    text: An in-game Game Settings sheet holds what a player may change during play, chosen by our judgment
+      (we design games; John's list is not the guide)
