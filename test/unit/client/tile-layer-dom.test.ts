@@ -1,10 +1,14 @@
 // The tile layer on a fake page, through every frame of a real game: each run's keyframes are valid and end where
 // the element's style leaves it, a face swap plays on the run's clock, a moving element lies above the still ones
-// until it arrives, a run that cuts in stops the one before, and reduced motion draws everything at once.
+// until it arrives, a run that cuts in stops the one before, and reduced motion draws everything at once. A run's
+// sound cues are booked once its animations start, at their times on the clock, and a run cut short takes back those
+// not yet due.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { view } from "../../../src/engine/t42/view.ts";
+import type { Cue, CueSound, Scheduler } from "../../../src/client/ui/cues.ts";
+import { cuesFor, cueTimes } from "../../../src/client/ui/cues.ts";
 import { layout } from "../../../src/client/ui/layout.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
@@ -19,10 +23,14 @@ class FakeAnimation {
   currentTime: number | null = 0;
   cancelled = false;
   readonly finished: Promise<void>;
+  /** As in a browser: settles once the animation has started on a frame, or is rejected if cancelled before. */
+  readonly ready: Promise<FakeAnimation>;
   readonly frames: readonly Keyframe[];
   readonly ms: number;
   #done: () => void = () => undefined;
   #stopped: (e: Error) => void = () => undefined;
+  #started: () => void = () => undefined;
+  #unstarted: (e: Error) => void = () => undefined;
 
   constructor(frames: readonly Keyframe[], ms: number) {
     this.frames = frames;
@@ -31,8 +39,19 @@ class FakeAnimation {
       this.#done = resolve;
       this.#stopped = reject;
     });
-    // As in a browser: a cancelled animation's finished promise is rejected, but marked handled.
+    this.ready = new Promise((resolve, reject) => {
+      this.#started = () => resolve(this);
+      this.#unstarted = reject;
+    });
+    // As in a browser: a cancelled animation's promises are rejected, but marked handled.
     this.finished.catch(() => undefined);
+    this.ready.catch(() => undefined);
+  }
+
+  /** The browser starts it on a frame; `elapsed` milliseconds of it have run when its ready promise settles. */
+  start(elapsed: number): void {
+    this.currentTime = elapsed;
+    this.#started();
   }
 
   finish(): void {
@@ -45,6 +64,25 @@ class FakeAnimation {
     this.cancelled = true;
     this.currentTime = null;
     this.#stopped(new Error("cancelled"));
+    this.#unstarted(new Error("cancelled"));
+  }
+}
+
+/** A clock that books sounds into a list, moved on by hand. */
+class FakeClock implements Scheduler {
+  time = 10;
+  readonly booked: { sound: CueSound; at: number; cancelled: boolean }[] = [];
+
+  now(): number {
+    return this.time;
+  }
+
+  book(sound: CueSound, at: number): () => void {
+    const entry = { sound, at, cancelled: false };
+    this.booked.push(entry);
+    return () => {
+      entry.cancelled = true;
+    };
   }
 }
 
@@ -77,13 +115,15 @@ class FakeElement {
 interface Page {
   readonly layer: TileLayer;
   readonly tiles: readonly FakeElement[];
+  readonly clock: FakeClock;
 }
 
 function page(): Page {
   const root = new FakeElement();
-  const layer = new TileLayer(root as unknown as HTMLElement);
+  const clock = new FakeClock();
+  const layer = new TileLayer(root as unknown as HTMLElement, clock);
   assert.equal(root.children.length, TILES);
-  return { layer, tiles: root.children };
+  return { layer, tiles: root.children, clock };
 }
 
 function layersOf(tile: FakeElement): readonly FakeElement[] {
@@ -95,9 +135,15 @@ function animsOf(tile: FakeElement): FakeAnimation[] {
   return [...tile.anims, ...layersOf(tile).flatMap((l) => l.anims)];
 }
 
-/** Each transition seat 0 draws through one game, in order. */
-function changes(): { readonly steps: readonly Step[]; readonly cast: Cast }[] {
-  const out: { steps: readonly Step[]; cast: Cast }[] = [];
+interface Change {
+  readonly steps: readonly Step[];
+  readonly cast: Cast;
+  readonly cues: readonly Cue[];
+}
+
+/** Each transition seat 0 draws through one game, in order, with its sound cues. */
+function changes(): Change[] {
+  const out: Change[] = [];
   let drawn: Cast | null = null;
   for (const move of randomGame(1)) {
     drawn ??= cast(fromView(view(move.before, 0)), G);
@@ -107,11 +153,24 @@ function changes(): { readonly steps: readonly Step[]; readonly cast: Cast }[] {
       view(move.after, 0),
     )) {
       const next = transition(drawn, frame.table, G);
-      out.push(next);
+      out.push({ ...next, cues: cuesFor(frame.event, frame.table, next.cast, next.steps) });
       drawn = next.cast;
     }
   }
   return out;
+}
+
+/** The first change whose cues include `sound`. */
+function withCue(sound: CueSound): Change {
+  const found = changes().find((c) => c.cues.some((q) => q.sound === sound));
+  if (found === undefined) throw new Error(`no ${sound} cue in the game`);
+  return found;
+}
+
+/** Starts every animation not yet started, as the browser does on its next frame, `elapsed` ms in. */
+function startAll(tiles: readonly FakeElement[], elapsed: number): Promise<void> {
+  for (const a of tiles.flatMap(animsOf)) if (!a.cancelled) a.start(elapsed);
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function checkMotion(a: FakeAnimation, tile: FakeElement, ran: number, label: string): void {
@@ -167,7 +226,7 @@ test("every run in a game: keyframes valid, ends where the style says, face swap
   let swaps = 0;
   for (const [i, { steps, cast: now }] of list.entries()) {
     const before = tiles.map((t) => new Set(animsOf(t)));
-    const ran = layer.run(steps, 2, false);
+    const ran = layer.run(steps, 2, false, []);
     now.poses.forEach((pose, id) => {
       const tile = tiles[id];
       if (tile === undefined) throw new Error(`no element ${id}`);
@@ -191,7 +250,7 @@ test("a run that cuts in stops the one before and starts from where the element 
   const first = list[0];
   if (deal === undefined || first === undefined) throw new Error("no deal");
   layer.place(first.cast);
-  layer.run(deal.steps, 1, false);
+  layer.run(deal.steps, 1, false, []);
   const running = tiles.flatMap((t) => animsOf(t));
   assert.ok(running.length > 0);
   for (const tile of tiles) {
@@ -199,7 +258,7 @@ test("a run that cuts in stops the one before and starts from where the element 
     if (a !== undefined) a.currentTime = a.ms / 2;
   }
   const mid = tiles.map((t) => t.anims.at(-1)?.frames);
-  layer.run(deal.steps, 1, false);
+  layer.run(deal.steps, 1, false, []);
   assert.ok(
     running.every((a) => a.cancelled),
     "every animation of the run cut short was stopped",
@@ -215,10 +274,82 @@ test("with reduced motion everything is drawn at once where the last step leaves
   const { layer, tiles } = page();
   const deal = changes().find(({ steps }) => steps.length === 2);
   if (deal === undefined) throw new Error("no deal");
-  assert.equal(layer.run(deal.steps, 1, true), 0);
+  assert.equal(layer.run(deal.steps, 1, true, []), 0);
   assert.equal(tiles.flatMap((t) => animsOf(t)).length, 0);
   deal.cast.poses.forEach((pose, id) => {
     assert.equal(tiles[id]?.style.transform, transform(placeOf(pose)));
     assert.equal(tiles[id]?.style.zIndex, String(pose.z));
   });
+});
+
+/** The time into its run at which element `id`'s animation reaches its end place: where its tile lands. */
+function landsAt(tile: FakeElement): number {
+  const a = tile.anims.at(-1);
+  if (a === undefined) throw new Error("the tile does not move");
+  const end = a.frames.at(-1)?.transform;
+  const offset = a.frames.find((f) => f.transform === end)?.offset;
+  if (typeof offset !== "number") throw new Error("no end keyframe");
+  return offset * a.ms;
+}
+
+test("a run's cues are booked once its animations start, each at its tile's landing on the clock", async () => {
+  const { layer, tiles, clock } = page();
+  const list = changes();
+  for (const sound of ["landed", "collect"] as const) {
+    const change = withCue(sound);
+    layer.place(list[0]?.cast ?? change.cast);
+    layer.run(change.steps, 1, false, change.cues);
+    assert.equal(clock.booked.length, 0, `${sound}: nothing is booked before the animations start`);
+    await startAll(tiles, 5);
+    const [timed] = cueTimes(change.steps, change.cues, 1, false);
+    const [cue] = change.cues;
+    const booked = clock.booked.pop();
+    if (timed === undefined || cue === undefined || booked === undefined) throw new Error(`${sound}: not booked`);
+    assert.equal(booked.sound, sound);
+    assert.ok(Math.abs(booked.at - (clock.time + (timed.ms - 5) / 1000)) < 1e-9, `${sound}: booked at its time`);
+    const lands = Math.max(...cue.ids.map((id) => landsAt(tiles[id] ?? new FakeElement())));
+    assert.ok(Math.abs(lands - timed.ms) < 1e-6, `${sound}: plays at ${timed.ms}, its tile lands at ${lands}`);
+  }
+});
+
+test("a run cut short takes back its cues not yet due, and keeps one due within a frame", async () => {
+  const { layer, tiles, clock } = page();
+  const change = withCue("collect");
+  layer.run(change.steps, 1, false, change.cues);
+  await startAll(tiles, 0);
+  const [first] = clock.booked;
+  if (first === undefined) throw new Error("not booked");
+  clock.time = first.at - 0.2;
+  layer.place(change.cast);
+  assert.equal(first.cancelled, true, "a relayout or skip takes back a sound 200 ms away");
+
+  layer.run(change.steps, 1, false, change.cues);
+  await startAll(tiles, 0);
+  const second = clock.booked.at(-1);
+  if (second === undefined) throw new Error("not booked");
+  clock.time = second.at - 0.005;
+  layer.run(change.steps, 1, false, []);
+  assert.equal(second.cancelled, false, "a sound 5 ms away has as good as happened");
+});
+
+test("a run cut short before its animations start books nothing", async () => {
+  const { layer, tiles, clock } = page();
+  const change = withCue("landed");
+  layer.run(change.steps, 1, false, change.cues);
+  layer.place(change.cast);
+  await startAll(tiles, 0);
+  assert.equal(clock.booked.length, 0);
+});
+
+test("with reduced motion the cues play at once; at catch-up speed none play", async () => {
+  const { layer, tiles, clock } = page();
+  const change = withCue("shuffle");
+  layer.run(change.steps, 1, true, change.cues);
+  assert.deepEqual(
+    clock.booked.map((b) => [b.sound, b.at]),
+    [["shuffle", clock.time]],
+  );
+  layer.run(change.steps, 2, false, change.cues);
+  await startAll(tiles, 0);
+  assert.equal(clock.booked.length, 1, "nothing booked above QUIET_SPEED");
 });

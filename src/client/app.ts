@@ -17,7 +17,8 @@ import { GameScreen } from "./screens/game-screen.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
-import { Sounds } from "./screens/sound.ts";
+import { FILES } from "./screens/sound-files.ts";
+import { pageOutput, Sounds } from "./screens/sound.ts";
 import { GameClient } from "./state/client.ts";
 import { storedSeat } from "./state/memory.ts";
 import type { Change, ClientState } from "./state/state.ts";
@@ -54,7 +55,7 @@ export class App {
 
   constructor(root: HTMLElement, storage: KeyValue) {
     this.#storage = storage;
-    this.#sounds = new Sounds(storage);
+    this.#sounds = new Sounds(storage, FILES, pageOutput(window));
     const layers = new Layers(document);
     const app = this;
     this.#game = new GameScreen(

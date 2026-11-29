@@ -1,10 +1,10 @@
 // The table: felt, the 28 tiles, the HUD, the choice card, the BONES drawer and the menu. Playback hands it one frame
-// at a time (ui/playback.ts); it moves the tiles to the frame, redraws what is around them and plays the frame's sound.
-// Tapping one of your tiles plays it when that is a legal move.
+// at a time (ui/playback.ts); it moves the tiles to the frame, with the frame's sound cues, and redraws what is around
+// them. Tapping one of your tiles plays it when that is a legal move.
 
-import { teamOf } from "../../engine/seats.ts";
 import type { GameEvent } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
+import { cuesFor } from "../ui/cues.ts";
 import { DOMINO_DEFS } from "../ui/domino.ts";
 import { hud } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout.ts";
@@ -30,9 +30,6 @@ export interface GameActions extends PanelActions {
   /** Leaving asks first (an online game: the seat goes to a bot). */
   readonly confirmExit: boolean;
 }
-
-/** Frames played faster than this make no sound: catching up would only clatter. */
-const QUIET_SPEED = 1.5;
 
 export class GameScreen implements Screen {
   readonly #root = el("div", "game off");
@@ -66,7 +63,7 @@ export class GameScreen implements Screen {
     this.#root.append(defs, el("div", "felt"), hudLayer, tileLayer, this.#probe);
     parent.append(this.#root);
     this.#hud = new HudView(hudLayer);
-    this.#tiles = new TileLayer(tileLayer);
+    this.#tiles = new TileLayer(tileLayer, sounds);
     this.#panel = new PanelView(this.#root, actions, sounds);
     this.#bones = new BonesView(this.#root, layers);
     this.#menu = new Menu(this.#root, actions, sounds, layers);
@@ -114,7 +111,6 @@ export class GameScreen implements Screen {
     this.#latest = latest;
     const ms = this.#move(table, frame.event, speed);
     this.#redraw(true);
-    if (speed <= QUIET_SPEED) this.#sound(frame.event, table, ms);
     return ms;
   }
 
@@ -137,7 +133,7 @@ export class GameScreen implements Screen {
     }
     const next = transition(this.#cast, table, this.#geo);
     this.#cast = next.cast;
-    return this.#tiles.run(next.steps, speed, reducedMotion());
+    return this.#tiles.run(next.steps, speed, reducedMotion(), cuesFor(event, table, next.cast, next.steps));
   }
 
   /** fresh: a new frame is showing. */
@@ -147,25 +143,6 @@ export class GameScreen implements Screen {
     this.#hud.draw(hud(table, this.#room));
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
-  }
-
-  #sound(event: GameEvent | null, table: Table, ms: number): void {
-    switch (event?.type) {
-      case "dealt":
-        this.#sounds.play("shuffle");
-        return;
-      case "played":
-        setTimeout(() => this.#sounds.landed(), ms);
-        return;
-      case "trickWon":
-        this.#sounds.play("collect");
-        return;
-      case "gameEnded":
-        this.#sounds.play(event.winner === teamOf(table.seat) ? "win" : "lose");
-        return;
-      default:
-        return;
-    }
   }
 
   #tapped(target: EventTarget | null): void {
