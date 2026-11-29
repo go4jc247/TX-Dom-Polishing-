@@ -520,7 +520,7 @@ class SessionV6_4g{
   constructor(playerCount=6,maxPip=7,handSize=6,marksToWin=7){
     this.game=new GameStateV6_4g(playerCount,maxPip,handSize);
     this.marks_to_win=Number(marksToWin);
-    this.team_marks = GAME_MODE === 'MOON' ? [0,0,0] : [0,0];
+    this.reset_marks();
     this.phase=PHASE_SPLASH;
     this.status="";
     this.contract="NORMAL";
@@ -532,8 +532,11 @@ class SessionV6_4g{
 
   _notify(){ if(typeof this.on_change==="function"){ try{ this.on_change(); }catch(_e){} } }
 
+  // Moon keeps one score per player (3), the team games one per team (2)
+  reset_marks(){ this.team_marks = GAME_MODE === 'MOON' ? [0,0,0] : [0,0]; }
+
   start_new_game(){
-    this.team_marks = GAME_MODE === 'MOON' ? [0,0,0] : [0,0];
+    this.reset_marks();
     this.new_hand_random();
   }
 
@@ -10339,7 +10342,7 @@ function showGameEndSummary(){
     newGameBtn.addEventListener('click', () => {
       hideGameEndSummary();
       SFX.resumeBgmAfterResult();
-      session.team_marks = [0, 0];
+      session.reset_marks();
       clearSavedGame();
       startNewHand();
     });
@@ -11253,7 +11256,7 @@ document.getElementById('menuHome').addEventListener('click', () => {
 document.getElementById('menuRestart').addEventListener('click', () => {
   document.getElementById('settingsMenu').classList.remove('open');
   SFX.resumeBgmAfterResult();
-  session.team_marks = [0, 0];
+  session.reset_marks();
   localStorage.removeItem('tn51_saved_game');  // Clear saved game on restart
   startNewHand();
 });

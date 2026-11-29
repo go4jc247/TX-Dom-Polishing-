@@ -285,7 +285,7 @@ function saveHandForReplay(name){
     hands: handsToSave,
     dealerSeat: dealerToSave,
     contract: contractToSave,
-    marks: [session.team_marks[0], session.team_marks[1]],
+    marks: session.team_marks.slice(),
     marksToWin: session.marks_to_win,
     moon_widow: widowToSave
   };
@@ -408,20 +408,19 @@ function replayHand(index){
 
   // Restore marks if saved
   if(entry.marks){
-    session.team_marks = [entry.marks[0], entry.marks[1]];
+    session.reset_marks(); // the right length for this mode (Moon: 3); older saves hold only 2
+    session.team_marks = session.team_marks.map((_, i) => Number(entry.marks[i]) || 0);
   }
   if(entry.marksToWin){
     session.marks_to_win = entry.marksToWin;
-  }
-  if(entry.dealerSeat !== undefined){
-    session.dealer = entry.dealerSeat;
   }
 
   // Set hands directly instead of random shuffle
   session.contract = "NORMAL";
   session.current_bid = 0;
   session.bid_marks = 1;
-  session.dealer = (session.dealer + 1) % session.game.player_count;
+  // dealerSeat is the saved hand's own dealer; only older saves without it rotate like a new deal
+  session.dealer = entry.dealerSeat !== undefined ? entry.dealerSeat : (session.dealer + 1) % session.game.player_count;
 
   session.game.set_hands(hands, 0);
 

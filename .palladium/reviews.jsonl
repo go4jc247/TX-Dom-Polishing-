@@ -3,3 +3,4 @@
 {"date": "2026-11-28T20:25", "change": "2d12eedc3cecc22a", "files": 1, "decision": "skipped", "note": "Batch fix 1 of REVIEW.md item App shell 2; independent review of the whole batch follows"}
 {"date": "2026-11-28T20:29", "change": "855d0aeb891ba248", "files": 1, "decision": "skipped", "note": "Batch fix 2 of REVIEW.md item Engine 1; independent review of the whole batch follows"}
 {"date": "2026-11-28T20:33", "change": "37495d52ea58ae02", "files": 1, "decision": "skipped", "note": "Batch fix 3 of REVIEW.md items Engine 3 and 4; independent review of the whole batch follows"}
+{"date": "2026-11-28T20:37", "change": "b79e2f62ad5889c9", "files": 2, "decision": "skipped", "note": "Batch fix 4 of REVIEW.md items Engine 2 and 10; independent review of the whole batch follows"}
