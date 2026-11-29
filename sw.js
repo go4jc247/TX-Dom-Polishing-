@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.12.1 — Game picker loops continuously
+// Version: v14.12.2 — Widow confirm keeps the hand sorted and the trump picked
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.12.1';
+const CACHE_NAME = 'tx-dom-v14.12.2';
 const urlsToCache = [
   './index.html',
   './sw.js',

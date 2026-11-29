@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.12.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.12.2 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -465,6 +465,8 @@ function _lazyLoad(src, cb) {
    v14.12.1: New Game picker (#gsLogoTrack) is a continuous loop: copies (.gsClone, img data-clone-of) of the last
    slide before the first and of the first after the last; going past an end slides onto the copy, then jumps
    unseen to the real slide (gsPlace). Real slide i sits at position i+1.
+   v14.12.2: widow Confirm kept unsorting the hand. _wtFinish(keepTrump): sets biddingPreviewedTrump (Pick Trump
+   pre-selects it) and re-sorts by it before and 60ms after afterWidowSwap (whose refreshLayout recentres hands).
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.

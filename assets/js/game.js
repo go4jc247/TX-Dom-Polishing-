@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.12.1'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.12.2'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -5770,13 +5770,15 @@ function _wtPlaceCard(){
 function _wtConfirm(){
   var W = window._widowTry; if(!W) return;
   var up = W.up, seat = W.seat, oldWidow = W.widowEntry.sprite;
+  // v14.12.2: keep the sort and the trump the player was looking at (owner: confirm used to unsort the hand)
+  var keepTrump = (previewedTrump !== undefined) ? previewedTrump : null;
   _cleanupWidowSwap();
   var popup = document.getElementById('widowSwapPopup'); if(popup) popup.style.display = 'none';
 
   if(!up){                                   // keep the hand
     session.skipWidow();
     _wtRebuildHand(seat, null);
-    afterWidowSwap();
+    _wtFinish(keepTrump);
     return;
   }
   var gameHand = session.game.hands[seat], handIdx = -1;
@@ -5784,7 +5786,7 @@ function _wtConfirm(){
     var t = gameHand[i];
     if((t[0] === up.tile[0] && t[1] === up.tile[1]) || (t[0] === up.tile[1] && t[1] === up.tile[0])){ handIdx = i; break; }
   }
-  if(handIdx < 0){ session.skipWidow(); _wtRebuildHand(seat, null); afterWidowSwap(); return; }
+  if(handIdx < 0){ session.skipWidow(); _wtRebuildHand(seat, null); _wtFinish(keepTrump); return; }
   session.swapWidow(handIdx);
   // the domino on the widow spot becomes the widow (the discard); the old widow sprite gets rebuilt in the hand
   widowSprite = up.sprite;
@@ -5794,10 +5796,23 @@ function _wtConfirm(){
   widowSprite.setPose(Object.assign({}, getWidowPose(), { ry: 180 }));
   var l2 = document.getElementById('moonWidowLabel'); if(l2) l2.textContent = 'Discard';
   _wtRebuildHand(seat, oldWidow);
-  afterWidowSwap();
+  _wtFinish(keepTrump);
 }
 
 // fresh hand sprites from the real hand (as the old swap did), keeping the trump sort the player chose
+// v14.12.2: after the widow choice, carry the previewed trump into trump selection and keep the hand sorted by it
+function _wtFinish(keepTrump){
+  if(keepTrump !== null && keepTrump !== undefined){
+    biddingPreviewedTrump = keepTrump;            // the Pick Trump window pre-selects it
+    previewedTrump = keepTrump;
+    previewSortHandByTrump(keepTrump);
+  }
+  afterWidowSwap();
+  if(keepTrump !== null && keepTrump !== undefined){
+    setTimeout(function(){ previewSortHandByTrump(keepTrump); }, 60);   // after the layout refresh
+  }
+}
+
 function _wtRebuildHand(seat, extraToRemove){
   var list = sprites[seat] || [];
   for(var i = 0; i < list.length; i++){
