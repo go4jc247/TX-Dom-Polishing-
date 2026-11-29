@@ -1137,9 +1137,15 @@ function mpRenderPlayerList(players) {
     div.style.cssText = 'padding:8px 12px;border-radius:6px;background:rgba(255,255,255,0.05);font-size:13px;display:flex;justify-content:space-between;align-items:center;';
     if (p) {
       const isMe = (s === mpSeat);
-      div.innerHTML = '<span style="color:#fff;">Seat ' + (s+1) + ': ' + (p.name || ('Player ' + (s+1))) + '</span>' +
-        (isMe ? '<span style="color:#22c55e;font-size:11px;">YOU</span>' :
-         (p.isHost ? '<span style="color:#f59e0b;font-size:11px;">HOST</span>' : '<span style="color:#60a5fa;font-size:11px;">READY</span>'));
+      // Names come from other phones: text nodes only, never HTML
+      const nameSpan = document.createElement('span');
+      nameSpan.style.color = '#fff';
+      nameSpan.textContent = 'Seat ' + (s+1) + ': ' + (p.name || ('Player ' + (s+1)));
+      const [tagText, tagColor] = isMe ? ['YOU', '#22c55e'] : (p.isHost ? ['HOST', '#f59e0b'] : ['READY', '#60a5fa']);
+      const tagSpan = document.createElement('span');
+      tagSpan.style.cssText = 'color:' + tagColor + ';font-size:11px;';
+      tagSpan.textContent = tagText;
+      div.append(nameSpan, tagSpan);
     } else {
       div.innerHTML = '<span style="color:#6b7280;">Seat ' + (s+1) + ': Empty</span><span style="color:#6b7280;font-size:11px;">waiting...</span>';
     }
@@ -4510,7 +4516,12 @@ function mpShowVersionWarning(hostVersion, myVersion) {
   const warn = document.createElement('div');
   warn.id = 'mpVersionWarning';
   warn.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:2000;background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.3);max-width:320px;';
-  warn.innerHTML = 'Version mismatch!<br><span style="font-weight:400;font-size:12px;">Host: ' + hostVersion + ' | You: ' + myVersion + '<br>The game may not play properly.</span>';
+  // hostVersion comes from another phone: text only, never HTML
+  warn.textContent = 'Version mismatch!';
+  const detail = document.createElement('span');
+  detail.style.cssText = 'display:block;white-space:pre-line;font-weight:400;font-size:12px;';
+  detail.textContent = 'Host: ' + hostVersion + ' | You: ' + myVersion + '\nThe game may not play properly.';
+  warn.appendChild(detail);
   // Remove existing warning if any
   const existing = document.getElementById('mpVersionWarning');
   if (existing) existing.remove();
