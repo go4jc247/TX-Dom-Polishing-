@@ -1,116 +1,116 @@
 # Written by `palladium lock`. Do not edit.
-engine: 1.13.0
-release: '1.13'
-manifest_sha: 92d3a54576fa126e
+engine: 1.14.0
+release: '1.14'
+manifest_sha: d1c9c38785115fb5
 units:
   core:
     version: '2.0'
-    source: release 1.13
+    source: release 1.14
   coding:
     version: '1.2'
-    source: release 1.13
+    source: release 1.14
   requirements:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   testing:
     version: '1.2'
-    source: release 1.13
+    source: release 1.14
   core/project-template:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   core/manifest:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   core/briefing:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   core/context:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   core/version-control:
-    version: '1.1'
-    source: release 1.13
+    version: '1.2'
+    source: release 1.14
   core/config-and-secrets:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   core/exceptions-and-baseline:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   coding/code-conventions:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   coding/formatting:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   coding/static-checks:
     version: '1.2'
-    source: release 1.13
+    source: release 1.14
   coding/duplication:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   coding/architecture:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   coding/object-design:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   coding/planning:
-    version: '1.0'
-    source: release 1.13
+    version: '1.1'
+    source: release 1.14
   coding/review:
-    version: '2.0'
-    source: release 1.13
+    version: '2.1'
+    source: release 1.14
   requirements/log:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   testing/unit:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   testing/end-to-end:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   javascript:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   typescript:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   suppression-scan:
     version: '1.4'
-    source: release 1.13
+    source: release 1.14
   eslint:
     version: '1.3'
-    source: release 1.13
+    source: release 1.14
   prettier:
     version: '1.2'
-    source: release 1.13
+    source: release 1.14
   line-count:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   dup-finder:
     version: '1.2'
-    source: release 1.13
+    source: release 1.14
   import-cycles:
     version: '1.4'
-    source: release 1.13
+    source: release 1.14
   node-test:
     version: '1.4'
-    source: release 1.13
+    source: release 1.14
   tsc:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
   claude-mod-test:
     version: '1.0'
-    source: release 1.13
+    source: release 1.14
   project-files:
-    version: '3.3'
-    source: release 1.13
+    version: '3.4'
+    source: release 1.14
   secret-scan:
     version: '1.3'
-    source: release 1.13
+    source: release 1.14
   requirements-ledger:
     version: '1.1'
-    source: release 1.13
+    source: release 1.14
 languages:
 - javascript
 - typescript
@@ -167,7 +167,7 @@ tool_files:
     run/adapter.py: 2b0b6e98980541095af51701d23d4a37a2af41ddb15066da5a34a50635035efc
     config/prettierrc.json: 952c5977dfdbd01a1d232704db271f2dda3fb887802b063baedf3b40875d313c
   project-files:
-    run/adapter.py: bb9af25c4f06322014a704c025b2f8a9678f6440a7fa2832648b0abc6be306eb
+    run/adapter.py: c279ccb1d91948f958976e872c5328f9233dd6fed1f9517854037d424409d0f1
   ps-metrics:
     run/adapter.py: 2bbcd2d6108cede99f911e616ee2b5dd8b30646f4c5068c1160f9dee7b95fc55
     run/ps-metrics.ps1: e23e829b199172e119e2ad3396faa443cde4325a42640c78520e7172c68d88b4
