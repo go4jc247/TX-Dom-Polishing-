@@ -7,6 +7,7 @@ import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES, parseOptions } from "../../engin
 import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/parse.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { button, el, shown } from "./dom.ts";
+import type { Layer, Layers } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 import "./home.css";
 
@@ -95,10 +96,9 @@ function cleanName(text: string): string | null {
 
 interface RulesCardActions {
   go(options: Options): void;
-  back(): void;
 }
 
-/** The sheet of house rules, as chips; each change is kept at once. */
+/** The sheet of house rules, as chips; each change is kept at once. A layer (layers.ts) with a scrim. */
 class RulesCard {
   readonly scrim = el("div", "scrim off");
   readonly sheet = el("div", "sheet off");
@@ -106,9 +106,10 @@ class RulesCard {
   readonly #chips = new Map<keyof Options, HTMLButtonElement[]>();
   readonly #storage: KeyValue;
   readonly #sounds: Sounds;
+  readonly #layer: Layer;
   #options: Options;
 
-  constructor(storage: KeyValue, sounds: Sounds, actions: RulesCardActions) {
+  constructor(storage: KeyValue, sounds: Sounds, actions: RulesCardActions, layers: Layers) {
     this.#storage = storage;
     this.#sounds = sounds;
     this.#options = loadOptions(storage);
@@ -118,7 +119,7 @@ class RulesCard {
     });
     const back = button("Back", "plain", () => {
       sounds.play("click");
-      actions.back();
+      this.close();
     });
     const list = el("div", "rules");
     for (const rule of RULES) list.append(this.#row(rule));
@@ -126,17 +127,24 @@ class RulesCard {
     buttons.append(back, this.#go);
     this.sheet.append(el("div", "sheetHead", "Rules"), list, buttons);
     this.#paint();
+    this.#layer = layers.add({
+      parts: [this.sheet],
+      dismissable: true,
+      modal: true,
+      show: (open) => {
+        shown(this.scrim, open);
+        shown(this.sheet, open);
+      },
+    });
   }
 
   open(goLabel: string): void {
     this.#go.textContent = goLabel;
-    shown(this.scrim, true);
-    shown(this.sheet, true);
+    this.#layer.open();
   }
 
   close(): void {
-    shown(this.scrim, false);
-    shown(this.sheet, false);
+    this.#layer.close();
   }
 
   lock(locked: boolean): void {
@@ -207,14 +215,14 @@ export class HomeScreen {
   /** A create or join was sent: its buttons wait for reset() or hide(). */
   #busy = false;
 
-  constructor(root: HTMLElement, actions: HomeActions, storage: KeyValue, sounds: Sounds) {
+  constructor(root: HTMLElement, actions: HomeActions, storage: KeyValue, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
     this.#storage = storage;
     this.#sounds = sounds;
     this.#resume = button("Resume", "blue", () => this.#tap(() => actions.resume()));
     this.#create = button("Create Game", "go", () => this.#openRules("online"));
     this.#join = button("Join", "blue", () => this.#joinTapped());
-    this.#rules = new RulesCard(storage, sounds, { go: (o) => this.#go(o), back: () => this.#closeRules() });
+    this.#rules = new RulesCard(storage, sounds, { go: (o) => this.#go(o) }, layers);
     const img = el("img", "logo");
     img.src = logo;
     img.alt = "Texas Dominoes";
@@ -244,6 +252,8 @@ export class HomeScreen {
 
   hide(): void {
     shown(this.#layer, false);
+    // A hidden screen leaves no layer open: the next press would only close it.
+    this.#rules.close();
     this.reset();
   }
 
@@ -309,10 +319,6 @@ export class HomeScreen {
     this.#mode = mode;
     this.#refresh();
     this.#rules.open(mode === "solo" ? "Start" : "Create");
-  }
-
-  #closeRules(): void {
-    this.#rules.close();
   }
 
   #go(options: Options): void {

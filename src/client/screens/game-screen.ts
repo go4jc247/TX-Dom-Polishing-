@@ -18,6 +18,7 @@ import { TileLayer } from "../ui/tile-layer.ts";
 import { BonesView } from "./bones-view.ts";
 import { button, el, placeAt, reducedMotion, shown } from "./dom.ts";
 import { HudView } from "./hud-view.ts";
+import type { Layer, Layers } from "./layers.ts";
 import type { PanelActions } from "./panel-view.ts";
 import { PanelView } from "./panel-view.ts";
 import type { Sounds } from "./sound.ts";
@@ -51,7 +52,7 @@ export class GameScreen implements Screen {
   #latest = false;
   #frameQueued = false;
 
-  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds) {
+  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
     this.#sounds = sounds;
     const hudLayer = el("div", "hud");
@@ -63,19 +64,23 @@ export class GameScreen implements Screen {
     this.#hud = new HudView(hudLayer);
     this.#tiles = new TileLayer(tileLayer);
     this.#panel = new PanelView(this.#root, actions, sounds);
-    this.#bones = new BonesView(this.#root);
-    this.#menu = new Menu(this.#root, actions, sounds);
+    this.#bones = new BonesView(this.#root, layers);
+    this.#menu = new Menu(this.#root, actions, sounds, layers);
     this.#geo = this.#measure();
     tileLayer.addEventListener("click", (e) => this.#tapped(e.target));
     addEventListener("resize", () => this.#relayout());
     this.#place();
   }
 
-  /** Set on every change the app routes; the menu closes only when the screen comes or goes, not on each move. */
+  /**
+   * Set on every change the app routes; the menu and the drawer close only when the screen comes or goes, not on each
+   * move. A hidden screen leaves no layer open: the next press would only close it.
+   */
   set visible(on: boolean) {
     if (on === !this.#root.classList.contains("off")) return;
     shown(this.#root, on);
     this.#menu.close();
+    this.#bones.close();
     if (on) this.#menu.refresh();
   }
 
@@ -209,18 +214,23 @@ export class GameScreen implements Screen {
   }
 }
 
-/** The ☰ Menu button (top left: the owner is left-handed) and its sheet: the way out, and sound on or off. */
+/**
+ * The ☰ Menu button (top left: the owner is left-handed) and its sheet: the way out, and sound on or off. Leaving an
+ * online game asks first, on a card of its own in the sheet's place. Both are layers (layers.ts).
+ */
 class Menu {
   readonly #button: HTMLButtonElement;
   readonly #sheet = el("div", "menuSheet off");
-  readonly #ask = el("div", "menuAsk off");
+  readonly #ask = el("div", "menuSheet off");
   readonly #exit: HTMLButtonElement;
   readonly #actions: GameActions;
+  readonly #menu: Layer;
+  readonly #asking: Layer;
 
-  constructor(root: HTMLElement, actions: GameActions, sounds: Sounds) {
+  constructor(root: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
     this.#button = button("☰ Menu", "menuBtn", () => {
       sounds.play("click");
-      this.#toggle();
+      this.#menu.toggle();
     });
     const sound = button("", "plain", () => {
       sounds.on = !sounds.on;
@@ -236,40 +246,48 @@ class Menu {
       actions.exit();
     };
     this.#actions = actions;
-    const exit = button(actions.exitLabel, "plain", () => {
+    this.#exit = button(actions.exitLabel, "plain", () => {
       sounds.play("click");
-      if (actions.confirmExit) shown(this.#ask, true);
+      if (actions.confirmExit) this.#asking.open();
       else leave();
     });
     this.#ask.append(
       el("div", "menuQ", "Leave this game? A bot takes your seat."),
       button("Leave", "no", leave),
-      button("Stay", "plain", () => shown(this.#ask, false)),
+      button("Stay", "plain", () => this.#asking.close()),
     );
-    this.#exit = exit;
-    this.#sheet.append(exit, sound, this.#ask);
-    root.append(this.#button, this.#sheet);
+    this.#sheet.append(this.#exit, sound);
+    root.append(this.#button, this.#sheet, this.#ask);
+    this.#menu = layers.add({
+      parts: [this.#sheet],
+      toggle: this.#button,
+      dismissable: true,
+      modal: false,
+      show: (open) => shown(this.#sheet, open),
+    });
+    this.#asking = layers.add({
+      parts: [this.#ask],
+      dismissable: true,
+      modal: false,
+      show: (open) => shown(this.#ask, open),
+    });
   }
 
   place(geo: Geometry): void {
     placeAt(this.#button, geo.menu);
-    this.#sheet.style.left = `${geo.menu.x}px`;
-    this.#sheet.style.top = `${geo.menu.y + geo.menu.h + 6}px`;
+    for (const card of [this.#sheet, this.#ask]) {
+      card.style.left = `${geo.menu.x}px`;
+      card.style.top = `${geo.menu.y + geo.menu.h + 6}px`;
+    }
   }
 
   close(): void {
-    shown(this.#sheet, false);
-    shown(this.#ask, false);
+    this.#menu.close();
+    this.#asking.close();
   }
 
   /** The way out is "Home" alone and "Leave" online. */
   refresh(): void {
     this.#exit.textContent = this.#actions.exitLabel;
-  }
-
-  #toggle(): void {
-    const open = this.#sheet.classList.contains("off");
-    if (open) shown(this.#sheet, true);
-    else this.close();
   }
 }

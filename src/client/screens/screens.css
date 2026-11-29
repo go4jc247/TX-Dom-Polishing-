@@ -399,14 +399,6 @@
     transform 150ms var(--ease),
     visibility 0s linear 150ms;
 }
-.menuAsk {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.menuAsk.off {
-  display: none;
-}
 .menuQ {
   font-size: 14px;
   max-width: 200px;
