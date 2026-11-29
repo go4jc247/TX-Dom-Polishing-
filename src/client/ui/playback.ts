@@ -1,0 +1,82 @@
+// When each frame is shown. Frames wait in a queue and are shown one at a time: a frame stays for its own time, or as
+// long as its moves take if that is longer. Only the last frame waiting carries moves the player may make, so the
+// screen is told when a frame is the latest. When the queue falls behind (a burst of bot moves, a resume with a
+// backlog), everything plays faster, up to MAX_SPEED; a page coming back from the background skips to the last frame.
+
+import type { Later } from "../net/transport.ts";
+import type { Frame } from "./plan.ts";
+
+export interface Screen {
+  /**
+   * Draws a frame, moving things to it at `speed` times their usual pace, and returns how long the moves take.
+   * `latest` says no frame waits behind it, so the player may act on it.
+   */
+  show(frame: Frame, speed: number, latest: boolean): number;
+  /** The frame shown as the latest no longer is: newer frames wait behind it, so the player may not act on it. */
+  outdated(): void;
+}
+
+/** More than this much waiting, in milliseconds, plays faster. */
+export const CATCH_UP_MS = 2500;
+export const MAX_SPEED = 4;
+
+export class Playback {
+  readonly #screen: Screen;
+  readonly #later: Later;
+  readonly #queue: Frame[] = [];
+  /** Cancels the wait before the next frame, while a frame is showing. */
+  #cancel: (() => void) | null = null;
+  /** The frame showing was shown as the latest and still is. */
+  #latest = false;
+
+  constructor(screen: Screen, later: Later) {
+    this.#screen = screen;
+    this.#later = later;
+  }
+
+  /** Queues frames to show after those already waiting. */
+  push(frames: readonly Frame[]): void {
+    if (frames.length === 0) return;
+    this.#queue.push(...frames);
+    if (this.#cancel === null) this.#next();
+    else if (this.#latest) {
+      this.#latest = false;
+      this.#screen.outdated();
+    }
+  }
+
+  /** Shows the last frame waiting now, dropping the others. */
+  skip(): void {
+    const last = this.#queue.at(-1);
+    if (last === undefined) return;
+    this.#cancel?.();
+    this.#queue.length = 0;
+    this.#show(last, 1);
+  }
+
+  /** Nothing waits and nothing is moving. */
+  get idle(): boolean {
+    return this.#cancel === null;
+  }
+
+  #next(): void {
+    const frame = this.#queue.shift();
+    if (frame === undefined) {
+      this.#cancel = null;
+      return;
+    }
+    this.#show(frame, this.#speed(frame));
+  }
+
+  #show(frame: Frame, speed: number): void {
+    this.#latest = this.#queue.length === 0;
+    const moving = this.#screen.show(frame, speed, this.#latest);
+    this.#cancel = this.#later(Math.max(frame.ms / speed, moving), () => this.#next());
+  }
+
+  /** How fast to play: faster the more is waiting, counting the frame about to show. */
+  #speed(frame: Frame): number {
+    const waiting = this.#queue.reduce((sum, f) => sum + f.ms, frame.ms);
+    return Math.min(MAX_SPEED, Math.max(1, waiting / CATCH_UP_MS));
+  }
+}

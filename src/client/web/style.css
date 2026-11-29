@@ -27,3 +27,62 @@ html.standalone {
   min-height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+
+/* The tiles (ui/tile-layer.ts): one element per tile at the page's top-left corner, moved by its transform. The
+   front and back lie back to back, so turning the element over shows the other side. */
+.tiles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 112px;
+  transform-style: preserve-3d;
+  pointer-events: auto;
+}
+
+.tile > .front,
+.tile > .back {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.tile > .back {
+  transform: rotateY(180deg);
+}
+
+/* The front's two layers lie on top of each other; only the one in view is opaque. Each hides its own back too:
+   Safari draws an animated child on its own layer, which does not take the front's backface-visibility. */
+.tile > .front > .layer {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.tile .domino {
+  display: block;
+}
+
+.tile.glow > .front {
+  box-shadow:
+    0 0 0 2px rgba(255, 213, 74, 0.95),
+    0 0 14px rgba(255, 213, 74, 0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile > .front,
+  .tile > .back {
+    transition: none;
+  }
+}

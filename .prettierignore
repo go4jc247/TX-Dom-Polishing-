@@ -1,0 +1,2 @@
+# A page template: prettier rewrites its {{script}} placeholder into code.
+src/client/web/index.html

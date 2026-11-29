@@ -1,0 +1,341 @@
+// The 28 tile elements on the page, moved by the browser. Each element holds a front and a back, back to back, so a
+// tile flips over for real. The stage decides every pose; this file only draws them: at once (`place`), or as moves
+// (`run`).
+//
+// A run gives each element one animation that holds all its steps, so the steps of a deal can never come apart: the
+// browser plays them as one, and pauses them as one when the page is hidden. Each element's end pose is set on it
+// before its animation starts, so when an animation ends or is cancelled the element is where the stage last put it.
+// A run that cuts into another starts each element from where it is drawn at that moment, worked out from the
+// animation it cuts short.
+//
+// The front has two layers. A face that changes during a run (a deal: the old hand's tile goes to the pile face down,
+// the new hand's tile comes out of it) is put in the hidden layer, and the layers trade places at the moment the
+// element lies face down on the pile, on the same animation clock.
+
+import { back, face } from "./domino.ts";
+import type { Cast, Move, Pose, Step } from "./stage.ts";
+import { TILES } from "./stage.ts";
+
+/** The emphasized easing every move uses, as numbers for working out where an element is mid-move. */
+const EASE_POINTS = [0.2, 0, 0, 1] as const;
+const EASE = `cubic-bezier(${EASE_POINTS.join(",")})`;
+/** How long an element cut short on its way takes to reach a place the next run leaves it at. */
+export const SETTLE_MS = 180;
+
+/** Where an element is drawn: its pose's numbers, with how far it is turned over (0 face up, 180 face down). */
+export interface Place {
+  readonly x: number;
+  readonly y: number;
+  readonly rot: number;
+  readonly scale: number;
+  readonly flip: number;
+}
+
+/** One point on an element's path: where it is at `at` milliseconds into the run; `ease` says it moves from here. */
+export interface Key {
+  readonly at: number;
+  readonly place: Place;
+  readonly ease: boolean;
+}
+
+/** An element's whole run: its path, and the faces it shows. */
+export interface Track {
+  readonly keys: readonly Key[];
+  /** The front's markup from the start, or null to keep what it shows. */
+  readonly face: string | null;
+  /** A face that comes later in the run, while the element lies face down: from `at` on it shows `markup`. */
+  readonly swap: { readonly at: number; readonly markup: string } | null;
+  /** How long the run takes, at its usual pace. */
+  readonly total: number;
+}
+
+export function placeOf(p: Pose): Place {
+  return { x: p.x, y: p.y, rot: p.rot, scale: p.scale, flip: p.face === null ? 180 : 0 };
+}
+
+export function transform(p: Place): string {
+  return (
+    `translate(${p.x}px,${p.y}px) translate(-50%,-50%) rotate(${p.rot}deg) scale(${p.scale}) ` +
+    `perspective(600px) rotateY(${p.flip}deg)`
+  );
+}
+
+/** How long a step takes: until its last move ends. */
+function length(step: Step): number {
+  return Math.max(0, ...step.map((m) => m.delay + m.ms));
+}
+
+export function markupOf(p: Pose): string {
+  return p.face === null ? "" : face(p.face, { trump: p.trump, dim: p.dim });
+}
+
+/**
+ * Element `id`'s run through the steps, from `start` (where it is drawn now) while its front shows `shown`. An element
+ * the steps leave still but that is drawn somewhere else (cut short on its way there) settles in SETTLE_MS.
+ */
+export function track(steps: readonly Step[], id: number, start: Place, shown: string): Track {
+  return { ...path(steps, id, start), ...faces(steps, id, shown) };
+}
+
+/** Each step's move for element `id`, with the time into the run its step starts at. */
+function movesOf(steps: readonly Step[], id: number): { readonly m: Move; readonly t: number }[] {
+  let t = 0;
+  return steps.map((step) => {
+    const m = step[id];
+    if (m === undefined) throw new Error(`step has no move for element ${id}`);
+    const at = { m, t };
+    t += length(step);
+    return at;
+  });
+}
+
+/** The front's markup from the start of the run, and the one later face that differs, if any. */
+function faces(steps: readonly Step[], id: number, shown: string): Pick<Track, "face" | "swap"> {
+  const list = movesOf(steps, id).flatMap(({ m, t }) =>
+    m.to.face === null ? [] : [{ at: t, markup: markupOf(m.to) }],
+  );
+  const face = list.findLast((f) => f.at === 0)?.markup ?? null;
+  const swap = list.find((f) => f.at > 0 && f.markup !== (face ?? shown)) ?? null;
+  return { face, swap };
+}
+
+/**
+ * The element's path from `drawn` through the steps, and how long the run takes. Its turn is counted the short way
+ * round to where it goes first (a run cut short leaves it part way through a turn), which looks the same.
+ */
+function path(steps: readonly Step[], id: number, drawn: Place): Pick<Track, "keys" | "total"> {
+  const list = movesOf(steps, id);
+  const aim = (list.find(({ m }) => m.ms > 0) ?? list.at(-1))?.m.to.rot ?? drawn.rot;
+  const start = { ...drawn, rot: drawn.rot + 360 * Math.round((aim - drawn.rot) / 360) };
+  const keys: Key[] = [{ at: 0, place: start, ease: false }];
+  let end = start;
+  for (const { m, t } of list) {
+    if (m.ms > 0) {
+      const from = t + m.delay;
+      keys.push({ at: from, place: keys.length === 1 ? start : placeOf(m.from), ease: true });
+      keys.push({ at: from + m.ms, place: placeOf(m.to), ease: false });
+    }
+    end = placeOf(m.to);
+  }
+  const total = steps.reduce((sum, step) => sum + length(step), 0);
+  if (keys.length > 1 || transform(start) === transform(end)) return { keys, total };
+  return {
+    keys: [
+      { at: 0, place: start, ease: true },
+      { at: SETTLE_MS, place: end, ease: false },
+    ],
+    total: Math.max(total, SETTLE_MS),
+  };
+}
+
+/** The x for which the easing curve's x is `x`, then its y: the eased share of a move done at time share `x`. */
+function eased(x: number): number {
+  if (x <= 0 || x >= 1) return Math.min(1, Math.max(0, x));
+  const [x1, y1, x2, y2] = EASE_POINTS;
+  const at = (a: number, b: number, s: number): number => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 30; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (at(x1, x2, mid) < x) lo = mid;
+    else hi = mid;
+  }
+  return at(y1, y2, (lo + hi) / 2);
+}
+
+/** Where the track has the element at `ms` into the run. */
+export function placeAt(tr: Track, ms: number): Place {
+  const { keys } = tr;
+  const next = keys.findIndex((k) => k.at > ms);
+  const last = keys.at(-1);
+  if (last === undefined) throw new Error("a track has no keys");
+  if (next === -1) return last.place;
+  const a = keys[next - 1];
+  const b = keys[next];
+  if (a === undefined || b === undefined) return keys[0]?.place ?? last.place;
+  const share = (ms - a.at) / (b.at - a.at);
+  const s = a.ease ? eased(share) : share;
+  const mix = (p: number, q: number): number => p + (q - p) * s;
+  return {
+    x: mix(a.place.x, b.place.x),
+    y: mix(a.place.y, b.place.y),
+    rot: mix(a.place.rot, b.place.rot),
+    scale: mix(a.place.scale, b.place.scale),
+    flip: mix(a.place.flip, b.place.flip),
+  };
+}
+
+/** An element's run while it may still be moving: its track, its pace, and the browser's animations playing it. */
+interface Run {
+  readonly track: Track;
+  readonly speed: number;
+  /** The animation moving the element, or null when only its face changes. */
+  readonly motion: Animation | null;
+  readonly anims: readonly Animation[];
+}
+
+interface Tile {
+  readonly el: HTMLElement;
+  /** The front's two layers; `shown` is the one in view. */
+  readonly layers: readonly [HTMLElement, HTMLElement];
+  shown: 0 | 1;
+  /** Each layer's markup, so it is only rebuilt when it changes. */
+  readonly markup: [string, string];
+  run: Run | null;
+}
+
+/** Opacity keyframes that hold `from`, then change to `to` at `at` (a share of the run). */
+function trade(from: number, to: number, at: number): Keyframe[] {
+  return [
+    { opacity: from, offset: 0 },
+    { opacity: from, offset: at },
+    { opacity: to, offset: at },
+    { opacity: to, offset: 1 },
+  ];
+}
+
+export class TileLayer {
+  readonly #tiles: Tile[];
+
+  constructor(root: HTMLElement) {
+    const doc = root.ownerDocument;
+    const div = (className: string): HTMLElement => {
+      const el = doc.createElement("div");
+      el.className = className;
+      return el;
+    };
+    this.#tiles = Array.from({ length: TILES }, () => {
+      const el = div("tile");
+      const front = div("front");
+      const layers = [div("layer"), div("layer")] as const;
+      layers[1].style.opacity = "0";
+      front.append(...layers);
+      const rear = div("back");
+      rear.innerHTML = back();
+      el.append(front, rear);
+      root.append(el);
+      return { el, layers, shown: 0, markup: ["", ""], run: null };
+    });
+  }
+
+  /** Draws the cast at once, stopping anything moving. */
+  place(cast: Cast): void {
+    cast.poses.forEach((pose, id) => {
+      const tile = this.#tile(id);
+      this.#stop(tile);
+      this.#show(tile, tile.shown, markupOf(pose));
+      this.#settle(tile, pose);
+    });
+  }
+
+  /**
+   * Runs the steps at `speed` times their pace and returns how long they take. With reduced motion everything goes
+   * straight to where the last step leaves it.
+   */
+  run(steps: readonly Step[], speed: number, reduced: boolean): number {
+    const last = steps.at(-1);
+    if (last === undefined) return 0;
+    if (reduced) {
+      this.place({ ids: new Map(), poses: last.map((m) => m.to), handNo: 0 });
+      return 0;
+    }
+    let total = 0;
+    last.forEach((m) => {
+      const tile = this.#tile(m.id);
+      const first = steps[0]?.[m.id] ?? m;
+      const tr = track(steps, m.id, this.#where(tile, first.from), tile.markup[tile.shown]);
+      this.#stop(tile);
+      total = Math.max(total, tr.total);
+      this.#start(tile, tr, speed, m.to);
+    });
+    return total / speed;
+  }
+
+  /** Where the element is drawn now: mid-move if it is moving, else at the pose the stage last gave it. */
+  #where(tile: Tile, pose: Pose): Place {
+    const run = tile.run;
+    const time = run?.motion?.currentTime;
+    if (run === null || typeof time !== "number") return placeOf(pose);
+    return placeAt(run.track, time * run.speed);
+  }
+
+  /** Starts the element's run: the end pose is set first, then the animations play the way there over it. */
+  #start(tile: Tile, tr: Track, speed: number, end: Pose): void {
+    if (tr.face !== null) this.#show(tile, tile.shown, tr.face);
+    const anims = tr.swap === null ? [] : this.#swap(tile, tr.swap, tr.total, speed);
+    this.#settle(tile, end);
+    const motion = tr.keys.length > 1 ? this.#animate(tile, tr, end, speed) : null;
+    if (motion !== null) {
+      anims.unshift(motion);
+      this.#lift(tile, motion, end.z);
+    }
+    tile.run = anims.length > 0 ? { track: tr, speed, motion, anims } : null;
+  }
+
+  /**
+   * Lifts a moving element above every still one, keeping the moving ones in their own order, and lays it at its
+   * place in the stack when it arrives. A run that cuts in sets the stack again.
+   */
+  #lift(tile: Tile, motion: Animation, z: number): void {
+    tile.el.style.zIndex = String(TILES + z);
+    motion.finished.then(
+      () => {
+        if (tile.run?.motion === motion) tile.el.style.zIndex = String(z);
+      },
+      () => undefined,
+    );
+  }
+
+  /** Puts a later face in the hidden layer and trades the layers' opacity at its time, on the run's clock. */
+  #swap(tile: Tile, swap: NonNullable<Track["swap"]>, total: number, speed: number): Animation[] {
+    const was = tile.shown;
+    const now = was === 0 ? 1 : 0;
+    this.#show(tile, now, swap.markup);
+    const at = swap.at / total;
+    return [
+      tile.layers[was].animate(trade(1, 0, at), total / speed),
+      tile.layers[now].animate(trade(0, 1, at), total / speed),
+    ];
+  }
+
+  /** The animation that moves the element along its track and leaves it at `end`. */
+  #animate(tile: Tile, tr: Track, end: Pose, speed: number): Animation {
+    const frames: Keyframe[] = tr.keys.map((k) => ({
+      offset: k.at / tr.total,
+      transform: transform(k.place),
+      easing: k.ease ? EASE : "linear",
+    }));
+    if ((tr.keys.at(-1)?.at ?? 0) < tr.total) frames.push({ offset: 1, transform: transform(placeOf(end)) });
+    return tile.el.animate(frames, tr.total / speed);
+  }
+
+  /** Stops the element's run where it stands: the end pose and face it was given stay set. */
+  #stop(tile: Tile): void {
+    for (const a of tile.run?.anims ?? []) a.cancel();
+    tile.run = null;
+  }
+
+  /** Puts markup in a layer and brings that layer into view. Face down keeps the last face: the back hides it. */
+  #show(tile: Tile, layer: 0 | 1, markup: string): void {
+    if (markup !== "" && markup !== tile.markup[layer]) {
+      tile.layers[layer].innerHTML = markup;
+      tile.markup[layer] = markup;
+    }
+    tile.shown = layer;
+    tile.layers[layer].style.opacity = "1";
+    tile.layers[layer === 0 ? 1 : 0].style.opacity = "0";
+  }
+
+  /** Leaves the element at a pose: where it is drawn, its glow, and which tile lies on top. */
+  #settle(tile: Tile, pose: Pose): void {
+    tile.el.classList.toggle("glow", pose.glow);
+    tile.el.style.zIndex = String(pose.z);
+    tile.el.style.transform = transform(placeOf(pose));
+  }
+
+  #tile(id: number): Tile {
+    const tile = this.#tiles[id];
+    if (tile === undefined) throw new Error(`no tile element ${id}`);
+    return tile;
+  }
+}
