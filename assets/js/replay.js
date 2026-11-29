@@ -13,12 +13,14 @@ const GAME_LOG_KEY = 'tn51_game_log';
 // Game log array
 let gameLog = [];
 
+// autoSave runs after a trick is scored but before it is cleared; saved as in progress, resume scored it twice
+function withoutFinishedTrick(snap){ if(snap.current_trick.length >= snap.active_players.length) snap.current_trick = []; return snap; }
 function saveGameState(){
   try {
     const state = {
       version: 1,
       timestamp: Date.now(),
-      session: session.snapshot(),
+      session: withoutFinishedTrick(session.snapshot()),
       team1TricksWon,
       team2TricksWon,
       currentTrick,
@@ -165,11 +167,7 @@ function clearSavedGame(){
 }
 
 function checkForSavedGame(){
-  if(hasSavedGame()){
-    document.getElementById('menuResumeGame').style.display = 'block';
-  } else {
-    document.getElementById('menuResumeGame').style.display = 'none';
-  }
+  document.getElementById('menuResumeGame').style.display = hasSavedGame() ? 'block' : 'none';
 }
 
 // Resume saved game handler
