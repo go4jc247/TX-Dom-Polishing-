@@ -1,0 +1,75 @@
+// Client messages: each kind accepted in its proper form, cleaned (trimmed, code upper-cased, unknown fields dropped),
+// and refused with a reason when malformed.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
+import { CHAT_MAX, NAME_MAX, parseClientMessage } from "../../../src/protocol/parse.ts";
+
+/** A well-formed seat token: 32 lower-case hex digits. */
+const TOKEN = "0a".repeat(16);
+
+test("well-formed messages come back typed and cleaned", () => {
+  const cases: [unknown, unknown][] = [
+    [
+      { t: "create", name: " Ann ", options: DEFAULT_OPTIONS, extra: 1 },
+      { t: "create", name: "Ann", options: DEFAULT_OPTIONS },
+    ],
+    [
+      { t: "join", code: " bcdfg ", name: "Bo" },
+      { t: "join", code: "BCDFG", name: "Bo" },
+    ],
+    [
+      { t: "resume", code: "BCDFG", token: TOKEN, after: 12 },
+      { t: "resume", code: "BCDFG", token: TOKEN, after: 12 },
+    ],
+    [
+      { t: "sit", seat: 3 },
+      { t: "sit", seat: 3 },
+    ],
+    [
+      { t: "create", name: "Ann" },
+      { t: "create", name: "Ann", options: DEFAULT_OPTIONS },
+    ],
+    [{ t: "start" }, { t: "start" }],
+    [
+      { t: "act", action: { type: "pass" } },
+      { t: "act", action: { type: "pass" } },
+    ],
+    [{ t: "ready" }, { t: "ready" }],
+    [
+      { t: "chat", text: " hi " },
+      { t: "chat", text: "hi" },
+    ],
+    [{ t: "leave" }, { t: "leave" }],
+  ];
+  for (const [raw, expected] of cases) assert.deepEqual(parseClientMessage(raw), expected);
+});
+
+test("malformed messages are refused with a reason", () => {
+  const bad: unknown[] = [
+    null,
+    "start",
+    [{ t: "start" }],
+    {},
+    { t: "toString" },
+    { t: "create", name: "Ann", options: "fast" },
+    { t: "create", name: "Ann", options: { nelloDoubles: "sometimes" } },
+    { t: "create", name: "", options: DEFAULT_OPTIONS },
+    { t: "create", name: "x".repeat(NAME_MAX + 1), options: DEFAULT_OPTIONS },
+    { t: "create", name: "A\nB", options: DEFAULT_OPTIONS },
+    { t: "join", code: "BCDF", name: "Bo" },
+    { t: "join", code: "BCDFA", name: "Bo" },
+    { t: "join", code: 12345, name: "Bo" },
+    { t: "resume", code: "BCDFG", token: TOKEN.toUpperCase(), after: 0 },
+    { t: "resume", code: "BCDFG", token: TOKEN, after: -1 },
+    { t: "resume", code: "BCDFG", token: TOKEN, after: 1.5 },
+    { t: "resume", code: "BCDFG", token: TOKEN },
+    { t: "sit", seat: 4 },
+    { t: "sit", seat: "1" },
+    { t: "act" },
+    { t: "chat", text: "x".repeat(CHAT_MAX + 1) },
+    { t: "chat", text: "   " },
+  ];
+  for (const raw of bad) assert.equal(typeof parseClientMessage(raw), "string", JSON.stringify(raw));
+});

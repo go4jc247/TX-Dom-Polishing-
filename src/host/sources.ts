@@ -1,0 +1,55 @@
+// Where the room host gets time and randomness. Rooms take these as interfaces, so tests drive them with a fake clock
+// and fixed numbers; the real ones use the platform's timers and its crypto RNG (Node and browsers both have it).
+
+import type { Seed } from "../engine/rng.ts";
+import { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from "../protocol/parse.ts";
+
+export type Cancel = () => void;
+
+export interface Timers {
+  /** Runs `run` after `ms` milliseconds unless the returned function is called first. */
+  after(ms: number, run: () => void): Cancel;
+}
+
+export interface Randomness {
+  /** A deal's seed: 128 bits nobody can guess. */
+  seed(): Seed;
+  /** A seat token: 32 hex digits. */
+  token(): string;
+  /** A join code of JOIN_CODE_LENGTH letters from JOIN_CODE_LETTERS. */
+  code(): string;
+}
+
+export const realTimers: Timers = {
+  after(ms, run) {
+    const id = setTimeout(run, ms);
+    return () => clearTimeout(id);
+  },
+};
+
+function randomBytes(n: number): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(n));
+}
+
+/** A uniformly random letter of JOIN_CODE_LETTERS: bytes past the last whole multiple are drawn again, not wrapped. */
+function randomLetter(): string {
+  const n = JOIN_CODE_LETTERS.length;
+  const limit = 256 - (256 % n);
+  for (;;) {
+    const byte = randomBytes(1)[0] ?? limit;
+    if (byte < limit) return JOIN_CODE_LETTERS.charAt(byte % n);
+  }
+}
+
+export const cryptoRandomness: Randomness = {
+  seed() {
+    const [a = 0, b = 0, c = 0, d = 0] = crypto.getRandomValues(new Uint32Array(4));
+    return [a, b, c, d];
+  },
+  token() {
+    return Array.from(randomBytes(16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  },
+  code() {
+    return Array.from({ length: JOIN_CODE_LENGTH }, randomLetter).join("");
+  },
+};

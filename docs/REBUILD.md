@@ -57,31 +57,39 @@ For the owners to confirm:
   removes some Nello contracts the old app allowed under "Nello restricted to 1x first".
 - In Nello the partner who sits out keeps their 7 tiles unplayed; the UI should show them face down or set aside.
 
-## Protocol (draft)
+## Protocol
+
+Types in `src/protocol/messages.ts`; every client message is checked by `parseClientMessage`.
 
 Client to server:
-- `create {name, rules}`
-- `join {code, name}`
-- `resume {code, token, lastEvent}`
-- `sit {seat}`
-- `start`
-- `act {action}`
+- `create {name, options?}` (missing options take the defaults)
+- `join {code, name}` (code in any case; refused while a game is on or when the room is full)
+- `resume {code, token, after}` (`after` is the last event number the client holds)
+- `sit {seat}` (lobby only)
+- `start` (the leader only)
+- `act {action}` (checked by the engine)
+- `ready` (at hand end; the next hand is dealt when every connected player is ready)
 - `chat {text}`
 - `leave`
 
 Server to client:
-- `joined {code, token, you}`
-- `room {seats, phase}`
-- `event {n, event, view}` (numbered, in order, each with the receiver's view after it)
-- `snapshot {n, view}`
-- `error {reason}`
-- `chat`
+- `joined {code, token, seat}`
+- `room {room}` (seats, leader, phase; sent to everyone on every change). While the leader is disconnected the lead
+  passes to the lowest connected player.
+- `update {n, events, view}`: the events numbered from `n`, in order, then the receiver's view after them. On
+  resume, the events after `after`: empty if nothing was missed, and empty with `n` past `after + 1` when the missed
+  events are no longer kept (an earlier game), so the client starts again from the view.
+- `chat {seat, name, text}`
+- `error {reason, message}`; `replaced` when the seat was resumed on another connection, which then closes.
 
 Ground rules:
 - Every action is checked against the engine.
 - Each seat gets only its own view.
-- A dropped seat has a grace period, then a bot plays it until its token comes back.
+- A dropped seat has a grace period. After it, in a game a bot covers the seat until its token comes back; outside a
+  game the seat is freed. Covered seats open when the game ends.
 - Nobody takes a seat mid-game except with that seat's token.
+- With nobody connected the room waits; no bot moves.
+- Event numbers carry on across games in a room.
 - No client-side timeouts on human decisions.
 
 ## Steps
@@ -118,3 +126,10 @@ Ground rules:
   that could lay down at its first lead counts as certain, so bots do bid Nello, 42 and marks. Tests: whole bot
   games with every move accepted and the same seed replaying the same game, bots beating random players, set
   positions with a clear right play, and card reading under each doubles rule.
+- 2026-11-29: step 5, the room host (`src/host/`) and protocol (`src/protocol/`). A room's record and its match are
+  plain immutable data (the seed plus every move replays the match), ready for step 6 to save. The seat is a
+  player's identity and the token proves it on resume. Time and randomness are injected, so the tests run whole
+  games on a fake clock: lobby and refusals, four players each seeing only their own hand, bot pacing, drops
+  covered after grace and resumed with exactly the missed events, a second connection replacing the first, a room
+  with nobody connected waiting, leaving mid-game, and a second game. Left for step 6: rooms where everyone dropped
+  mid-game stay until someone resumes (idle cleanup), and rate limits on joins and chat.

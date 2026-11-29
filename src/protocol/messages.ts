@@ -1,0 +1,71 @@
+// The messages between a client and the room host, as JSON. The host checks every client message (parse.ts) and
+// every action against the engine; clients trust the host's messages. Each player receives only their own seat's view.
+
+import type { PerSeat, Seat } from "../engine/seats.ts";
+import type { Options } from "../engine/t42/options.ts";
+import type { ErrorCode, GameEvent } from "../engine/t42/state.ts";
+import type { SeatView } from "../engine/t42/view.ts";
+
+export type ClientMessage =
+  /** Opens a new room with these rules; the creator takes seat 0 and leads the room. */
+  | { readonly t: "create"; readonly name: string; readonly options: Options }
+  | { readonly t: "join"; readonly code: string; readonly name: string }
+  /** Takes back a seat after a dropped connection; `after` is the number of the last event the client has. */
+  | { readonly t: "resume"; readonly code: string; readonly token: string; readonly after: number }
+  /** Moves to an empty seat before the game starts. */
+  | { readonly t: "sit"; readonly seat: Seat }
+  /** The leader starts a game; bots take the empty seats. */
+  | { readonly t: "start" }
+  /** A move; the engine checks it against the seat's legal moves. */
+  | { readonly t: "act"; readonly action: unknown }
+  /** Done looking at the hand's result; the next hand is dealt once every connected player is ready. */
+  | { readonly t: "ready" }
+  | { readonly t: "chat"; readonly text: string }
+  /** Gives up the seat for good; a bot plays it until the game ends. */
+  | { readonly t: "leave" };
+
+/** lobby: no game yet; over: the last game ended and a new one may start. */
+export type RoomPhase = "lobby" | "playing" | "over";
+
+export type SeatInfo =
+  | { readonly kind: "empty" }
+  | { readonly kind: "bot" }
+  /** covered: the player dropped and the grace period ran out, so a bot plays for them until they come back. */
+  | { readonly kind: "human"; readonly name: string; readonly connected: boolean; readonly covered: boolean };
+
+export interface RoomInfo {
+  readonly code: string;
+  readonly phase: RoomPhase;
+  readonly leader: Seat | null;
+  readonly options: Options;
+  readonly seats: PerSeat<SeatInfo>;
+}
+
+export type Reason =
+  | ErrorCode
+  | "badMessage"
+  | "noRoom"
+  | "roomFull"
+  | "inProgress"
+  | "badToken"
+  | "alreadyInRoom"
+  | "notInRoom"
+  | "notLeader"
+  | "seatTaken"
+  | "notPlaying"
+  /** The same player resumed on another connection, which now has the seat. */
+  | "replaced";
+
+export type ServerMessage =
+  /** The token takes the seat back after a drop: keep it secret. */
+  | { readonly t: "joined"; readonly code: string; readonly token: string; readonly seat: Seat }
+  | { readonly t: "room"; readonly room: RoomInfo }
+  /**
+   * Events numbered from `n`, in order, and the receiver's view after them. After a resume the events are the ones the
+   * client missed, or none when they are no longer kept (the client was in an earlier game). An `n` past the client's
+   * last event + 1 means events were skipped: drop any event-driven state and start again from the view, which is
+   * always complete.
+   */
+  | { readonly t: "update"; readonly n: number; readonly events: readonly GameEvent[]; readonly view: SeatView }
+  | { readonly t: "chat"; readonly seat: Seat; readonly name: string; readonly text: string }
+  | { readonly t: "error"; readonly reason: Reason; readonly message: string };
