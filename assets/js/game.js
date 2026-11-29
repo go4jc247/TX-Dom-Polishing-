@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.10.5'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.11.0'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -5499,6 +5499,24 @@ function renderDominoCanvas(tile, w, h){
   return cvs;
 }
 
+// v14.11.0: WIDOW SWAP - "try before you buy" (owner's design, Nov 29 2026)
+// The widow joins your hand as an 8th domino (the hand shrinks a little to fit). Tapping dominoes works as
+// usual (sorts the hand by that suit as trump). A small button sits above every domino: "Discard" on your
+// own dominoes, "Widow" on the widow tile (= keep your hand, no swap). Nothing happens until Confirm.
+function _wtHandPose(playerIndex, slotIndex){
+  // 8 slots in the space of the normal 7, a little smaller, bottom edge kept where it was
+  var sec = getSection('Player_' + playerIndex + '_Hand');
+  if(!sec || !sec.dominoes[0] || !sec.dominoes[6]) return null;
+  var a = sec.dominoes[0], b = sec.dominoes[6];
+  var pa = normToPx(a.xN, a.yN), pb = normToPx(b.xN, b.yN);
+  var f = 7.48 / 8.56;                                    // 7 vs 8 dominoes with the same gaps
+  var cx = (pa.x + pb.x) / 2, cy = (pa.y + pb.y) / 2;
+  var dx = (pb.x - pa.x) / 6 * f, dy = (pb.y - pa.y) / 6 * f;
+  var s = a.scale * f;
+  var x = cx + (slotIndex - 3.5) * dx, y = cy + (slotIndex - 3.5) * dy + 56 * a.scale * (1 - f);
+  return { x: x - 28, y: y - 56, s: s, rz: a.rotZ, ry: a.rotY };
+}
+
 function showWidowSwap(){
   if(!session || !session.moon_widow || session.phase !== PHASE_MOON_WIDOW) return;
   const bidderSeat = session.bid_winner_seat !== undefined ? session.bid_winner_seat : 0;
@@ -5506,195 +5524,184 @@ function showWidowSwap(){
     aiWidowSwap(bidderSeat);
     return;
   }
-
-  // Flip widow face-up on the table for the bid winner
-  updateWidowDisplay();
-  if(widowSprite){
-    var wPose = widowSprite.getPose();
-    animateSprite(widowSprite, Object.assign({}, wPose, { ry: 180 }), 400);
-  }
-
-  // Create small popup
-  var popup = document.getElementById('widowSwapPopup');
-  if(!popup){
-    popup = document.createElement('div');
-    popup.id = 'widowSwapPopup';
-    document.body.appendChild(popup);
-  }
-  var swX = ((MOON_SETTINGS.widowSwapX || 0.50) * 100).toFixed(1);
-  var swY = ((MOON_SETTINGS.widowSwapY || 0.50) * 100).toFixed(1);
-  var swS = MOON_SETTINGS.widowSwapScale || 1.0;
-  popup.style.cssText = 'position:fixed;top:' + swY + '%;left:' + swX + '%;transform:translate(-50%,-50%) scale(' + swS + ');z-index:1200;background:linear-gradient(135deg,#1e293b,#0f172a);border-radius:14px;padding:18px 24px;color:#fff;text-align:center;min-width:260px;max-width:85%;border:1px solid rgba(255,255,255,0.15);box-shadow:0 8px 32px rgba(0,0,0,0.6);';
-  popup.style.display = 'block';
-  popup.innerHTML = '';
-
-  var _widowSwapState = { selectedIdx: -1 };
-
-  var titleDiv = document.createElement('div');
-  titleDiv.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;color:#eab308;';
-  titleDiv.textContent = 'Widow Swap';
-  popup.appendChild(titleDiv);
-
-  var instrDiv = document.createElement('div');
-  instrDiv.style.cssText = 'font-size:12px;color:rgba(255,255,255,0.7);margin-bottom:14px;line-height:1.4;';
-  instrDiv.textContent = 'Click a domino in your hand to swap with the widow, or keep your hand.';
-  popup.appendChild(instrDiv);
-
-  var keepBtn = document.createElement('button');
-  keepBtn.id = 'widowKeepBtn';
-  keepBtn.style.cssText = 'padding:8px 20px;border-radius:8px;border:none;background:#22c55e;color:#fff;cursor:pointer;font-size:13px;font-weight:600;margin:4px;';
-  keepBtn.textContent = "Don't Swap";
-  popup.appendChild(keepBtn);
-
-  var confirmBtn = document.createElement('button');
-  confirmBtn.id = 'widowConfirmBtn';
-  confirmBtn.style.cssText = 'display:none;padding:8px 20px;border-radius:8px;border:none;background:#3b82f6;color:#fff;cursor:pointer;font-size:13px;font-weight:600;margin:4px;';
-  confirmBtn.textContent = 'Confirm Swap';
-  popup.appendChild(confirmBtn);
-
   var localSeat = getLocalSeat();
-  var seatSprites = sprites[localSeat] || [];
+  var playerNum = MULTIPLAYER_MODE ? mpVisualPlayer(localSeat) : (PASS_AND_PLAY_MODE ? ppVisualPlayer(localSeat) : seatToPlayer(localSeat));
+  updateWidowDisplay();
+  if(!widowSprite) { session.skipWidow(); afterWidowSwap(); return; }
 
-  window._widowSwapClickHandler = function(spriteSlotIndex){
-    var spriteData = seatSprites[spriteSlotIndex];
-    if(!spriteData || !spriteData.tile) return;
-    _widowSwapState.selectedIdx = spriteSlotIndex;
-    var tile = spriteData.tile;
+  // --- the widow joins the hand ---
+  var W = window._widowTry = { playerNum: playerNum, seat: localSeat, choice: null, widowEntry: null };
+  var wTile = [session.moon_widow[0], session.moon_widow[1]];
+  W.widowEntry = { sprite: widowSprite, tile: wTile, originalSlot: 7, isWidow: true };
+  sprites[localSeat] = (sprites[localSeat] || []).filter(function(d){ return d && d.tile; });
+  sprites[localSeat].push(W.widowEntry);
+  widowSprite.classList.add('clickable');
+  widowSprite.style.zIndex = '1100';
+  if(!widowSprite._wtClick){
+    widowSprite._wtClick = true;
+    widowSprite.addEventListener('click', function(){ if(window._widowTry) handlePlayer1Click(widowSprite); });
+    widowSprite.addEventListener('touchstart', function(e){
+      if(!window._widowTry) return;
+      e.preventDefault(); e.stopPropagation(); handlePlayer1Click(widowSprite);
+    }, { passive: false });
+  }
+  var lbl = document.getElementById('moonWidowLabel'); if(lbl) lbl.style.display = 'none';
+  biddingPreviewActive = true;                          // taps sort the hand, like during bidding
+  _wtLayout(true);
 
-    for(var s = 0; s < seatSprites.length; s++){
-      if(seatSprites[s] && seatSprites[s].sprite){
-        seatSprites[s].sprite.setState(false, true);
-      }
-    }
-    spriteData.sprite.setState(true, true);
+  // --- the confirm card, above the hand ---
+  var popup = document.getElementById('widowSwapPopup');
+  if(!popup){ popup = document.createElement('div'); popup.id = 'widowSwapPopup'; document.body.appendChild(popup); }
+  popup.className = 'wtCard';
+  popup.style.cssText = '';
+  popup.innerHTML = '<div class="wtTitle">Widow</div>'
+    + '<div class="wtText" id="wtText">Tap dominoes to sort as usual. Then tap <b>Discard</b> over the one to give up, or <b>Widow</b> to keep your hand.</div>'
+    + '<button class="wtConfirm" id="widowConfirmBtn" disabled>Confirm</button>';
+  popup.style.display = 'block';
+  _wtPlaceCard();
+  document.getElementById('widowConfirmBtn').addEventListener('click', _wtConfirm);
 
-    instrDiv.textContent = tile[0] + '-' + tile[1] + ' selected. Confirm swap or pick a different domino.';
-    confirmBtn.style.display = 'inline-block';
-  };
-
+  // taps on dominoes: sort the hand (Discard / Widow buttons do the choosing)
   window._widowSwapMode = true;
+  window._widowSwapClickHandler = function(slot){
+    var d = (sprites[localSeat] || [])[slot];
+    if(!d || !d.tile) return;
+    handleBiddingDominoClick(d.tile);
+    setTimeout(function(){ _wtLayout(true); }, 0);      // keep 8-slot spacing + buttons after the sort
+  };
+}
 
-  keepBtn.addEventListener('click', function(){
-    _cleanupWidowSwap();
+// lay the 8 dominoes out and put a button over each one
+function _wtLayout(animate){
+  var W = window._widowTry; if(!W) return;
+  var list = sprites[W.seat] || [];
+  var box = document.getElementById('wtMarks');
+  if(!box){ box = document.createElement('div'); box.id = 'wtMarks'; document.body.appendChild(box); }
+  box.innerHTML = '';
+  var tr = getRect();
+  for(var i = 0; i < list.length; i++){
+    var d = list[i]; if(!d || !d.sprite) continue;
+    var pose = _wtHandPose(W.playerNum, i); if(!pose) continue;
+    var chosen = (W.choice === d);
+    var p = Object.assign({}, pose, { y: pose.y - (chosen ? 18 : 0) });
+    if(animate) animateSprite(d.sprite, p, 300); else d.sprite.setPose(p);
+    if(d.sprite.setFaceUp) d.sprite.setFaceUp(true);
+    var b = document.createElement('button');
+    b.className = 'wtMark' + (d.isWidow ? ' wtWidow' : '') + (chosen ? ' on' : '');
+    b.textContent = d.isWidow ? (chosen ? 'No swap' : 'Widow') : (chosen ? 'Discarding' : 'Discard');
+    var cx = tr.left + pose.x + 28, top = tr.top + pose.y + 56 - 56 * pose.s - (chosen ? 18 : 0);
+    b.style.left = cx + 'px'; b.style.top = (top - 6) + 'px';
+    b.style.width = Math.max(44, 112 * pose.s * 0.5 + 6) + 'px';
+    (function(entry){
+      b.addEventListener('click', function(e){ e.stopPropagation(); W.choice = (W.choice === entry) ? null : entry; _wtLayout(true); _wtUpdateCard(); });
+    })(d);
+    box.appendChild(b);
+  }
+  _wtUpdateCard();
+}
+
+function _wtUpdateCard(){
+  var W = window._widowTry; if(!W) return;
+  var btn = document.getElementById('widowConfirmBtn'), txt = document.getElementById('wtText');
+  if(!btn) return;
+  btn.disabled = !W.choice;
+  if(!W.choice) btn.textContent = 'Confirm';
+  else if(W.choice.isWidow) btn.textContent = 'Keep my hand';
+  else btn.textContent = 'Swap ' + W.choice.tile[0] + '-' + W.choice.tile[1] + ' for the widow';
+  if(txt && W.choice) txt.textContent = W.choice.isWidow ? 'You keep your hand; the widow stays on the table.'
+                                                       : 'The widow joins your hand; ' + W.choice.tile[0] + '-' + W.choice.tile[1] + ' goes on the table.';
+}
+
+function _wtPlaceCard(){
+  var W = window._widowTry, popup = document.getElementById('widowSwapPopup');
+  if(!W || !popup) return;
+  var tr = getRect(), p0 = _wtHandPose(W.playerNum, 0);
+  var handTop = p0 ? tr.top + p0.y + 56 - 56 * p0.s : tr.top + tr.height * 0.75;
+  popup.style.bottom = (window.innerHeight - handTop + 50) + 'px';   // room for the buttons over the hand (+ a lifted one)
+}
+
+function _wtConfirm(){
+  var W = window._widowTry; if(!W || !W.choice) return;
+  var choice = W.choice, seat = W.seat;
+  _cleanupWidowSwap();
+  var popup = document.getElementById('widowSwapPopup'); if(popup) popup.style.display = 'none';
+  var lbl = document.getElementById('moonWidowLabel'); if(lbl) lbl.style.display = '';
+
+  // take the widow out of the hand list again
+  sprites[seat] = (sprites[seat] || []).filter(function(d){ return d && !d.isWidow; });
+
+  if(choice.isWidow){
+    // keep the hand: the widow goes back to its spot on the table
     session.skipWidow();
-    popup.style.display = 'none';
-    updateWidowDisplay();
+    var wp = getWidowPose(); wp.ry = 180;
+    animateSprite(widowSprite, wp, 350).then(function(){ _wtRebuildHand(seat, null); afterWidowSwap(); });
+    return;
+  }
+
+  // swap: find the chosen domino in the real hand (either orientation)
+  var gameHand = session.game.hands[seat], handIdx = -1;
+  for(var i = 0; i < gameHand.length; i++){
+    var t = gameHand[i];
+    if((t[0] === choice.tile[0] && t[1] === choice.tile[1]) || (t[0] === choice.tile[1] && t[1] === choice.tile[0])){ handIdx = i; break; }
+  }
+  if(handIdx < 0){ session.skipWidow(); _wtRebuildHand(seat, null); afterWidowSwap(); return; }
+  session.swapWidow(handIdx);
+
+  // the chosen domino goes to the table and becomes the widow (face up); the old widow stays in the hand
+  var oldWidow = widowSprite;
+  var wp2 = getWidowPose(); wp2.ry = 180;
+  choice.sprite.classList.remove('clickable');
+  animateSprite(choice.sprite, wp2, 450).then(function(){
+    widowSprite = choice.sprite;
+    widowSprite.id = 'widowSpriteEl';
+    widowSprite._tile = session.moon_widow;
+    if(widowSprite.redrawCanvases) widowSprite.redrawCanvases();
+    widowSprite.setPose(wp2);
+    var l2 = document.getElementById('moonWidowLabel'); if(l2) l2.textContent = 'Discard';
+    _wtRebuildHand(seat, oldWidow);
     afterWidowSwap();
   });
+}
 
-  confirmBtn.addEventListener('click', function(){
-    var idx = _widowSwapState.selectedIdx;
-    if(idx < 0) return;
-
-    var spriteData = seatSprites[idx];
-    if(!spriteData || !spriteData.tile) return;
-
-    var handTile = spriteData.tile;
-    var gameHand = session.game.hands[localSeat];
-    var handIdx = -1;
-    for(var gi = 0; gi < gameHand.length; gi++){
-      if(gameHand[gi][0] === handTile[0] && gameHand[gi][1] === handTile[1]){
-        handIdx = gi;
-        break;
-      }
-    }
-    if(handIdx < 0) return;
-
-    _cleanupWidowSwap();
-    popup.style.display = 'none';
-
-    // Get positions before data swap
-    var handSprite = spriteData.sprite;
-    var handPose = handSprite.getPose();
-    var widowPose = widowSprite ? widowSprite.getPose() : getWidowPose();
-
-    // Do the data swap in session
-    session.swapWidow(handIdx);
-
-    // Animate sprites swapping positions
-    var swapDuration = 500;
-    var promises = [];
-
-    if(widowSprite && handSprite){
-      // Hand tile flies to widow position (becomes the discard, face up)
-      promises.push(animateSprite(handSprite, Object.assign({}, widowPose, { ry: 180 }), swapDuration));
-      // Widow tile flies to hand position (joins the hand)
-      promises.push(animateSprite(widowSprite, Object.assign({}, handPose), swapDuration));
-    }
-
-    Promise.all(promises).then(function(){
-      // handSprite flew to widow position — it becomes the new widowSprite
-      // V12.5: Save reference to old widow sprite before reassigning
-      var oldWidowEl = widowSprite;
-      widowSprite = handSprite;
-      widowSprite.id = 'widowSpriteEl';
-      widowSprite._tile = session.moon_widow;
-      widowSprite.redrawCanvases();
-      var finalWidowPose = getWidowPose();
-      finalWidowPose.ry = 180;
-      widowSprite.setPose(finalWidowPose);
-
-      // V10_106: Fix #7 — Clean full rebuild of hand sprites after widow swap
-      // Remove ALL old hand sprites for this seat, then create fresh from game hand
-      var gameHand = session.game.hands[localSeat];
-      var playerNum = seatToPlayer(localSeat);
-      // Remove old hand sprites (NOT widowSprite — that's the discarded tile on table)
-      for(var si = 0; si < seatSprites.length; si++){
-        if(seatSprites[si] && seatSprites[si].sprite && seatSprites[si].sprite !== widowSprite){
-          if(seatSprites[si].sprite._shadow) seatSprites[si].sprite._shadow.remove();
-          seatSprites[si].sprite.remove();
-        }
-      }
-      // Create fresh sprites for current hand
-      var newSprites = [];
-      for(var hi = 0; hi < gameHand.length; hi++){
-        var gameTile = gameHand[hi];
-        if(!gameTile) continue;
-        var freshSprite = makeSprite(gameTile);
-        var slotPos = getHandPosition(playerNum, hi);
-        if(slotPos){
-          freshSprite.setPose(slotPos);
-          if(freshSprite._shadow) shadowLayer.appendChild(freshSprite._shadow);
-          spriteLayer.appendChild(freshSprite);
-          freshSprite.setFaceUp(true);
-          (function(spr){
-            spr.addEventListener('click', function(){ handlePlayer1Click(spr); });
-            spr.addEventListener('touchstart', function(e){
-              e.preventDefault(); e.stopPropagation();
-              handlePlayer1Click(spr);
-            }, { passive: false });
-          })(freshSprite);
-          newSprites[hi] = { sprite: freshSprite, tile: gameTile, originalSlot: hi };
-        }
-      }
-      sprites[localSeat] = newSprites;
-
-      // V12.5: Remove old widow sprite (flew to hand pos, now replaced by fresh sprites)
-      if(oldWidowEl && oldWidowEl !== widowSprite){
-        if(oldWidowEl._shadow) oldWidowEl._shadow.remove();
-        oldWidowEl.remove();
-      }
-
-      var lbl = document.getElementById('moonWidowLabel');
-      if(lbl) lbl.textContent = 'Discard';
-
-      syncSpritesWithGameState();
-      afterWidowSwap();
-    });
-  });
+// fresh hand sprites from the real hand (same as the old swap did), keeping the trump sort the player chose
+function _wtRebuildHand(seat, extraToRemove){
+  var list = sprites[seat] || [];
+  for(var i = 0; i < list.length; i++){
+    var d = list[i];
+    if(d && d.sprite && d.sprite !== widowSprite){ if(d.sprite._shadow) d.sprite._shadow.remove(); d.sprite.remove(); }
+  }
+  if(extraToRemove && extraToRemove !== widowSprite){ if(extraToRemove._shadow) extraToRemove._shadow.remove(); extraToRemove.remove(); }
+  var playerNum = MULTIPLAYER_MODE ? mpVisualPlayer(seat) : (PASS_AND_PLAY_MODE ? ppVisualPlayer(seat) : seatToPlayer(seat));
+  var hand = session.game.hands[seat], fresh = [];
+  for(var h = 0; h < hand.length; h++){
+    var t = hand[h]; if(!t) continue;
+    var spr = makeSprite(t), pos = getHandPosition(playerNum, h);
+    if(!pos) continue;
+    spr.setPose(pos);
+    if(spr._shadow) shadowLayer.appendChild(spr._shadow);
+    spriteLayer.appendChild(spr);
+    spr.setFaceUp(true);
+    (function(s){
+      s.addEventListener('click', function(){ handlePlayer1Click(s); });
+      s.addEventListener('touchstart', function(e){ e.preventDefault(); e.stopPropagation(); handlePlayer1Click(s); }, { passive: false });
+    })(spr);
+    fresh[h] = { sprite: spr, tile: t, originalSlot: h };
+  }
+  sprites[seat] = fresh;
+  if(biddingPreviewActive){
+    enableBiddingPreview();
+    var keep = previewedTrump;
+    if(keep !== null && keep !== undefined){ previewSortHandByTrump(keep); previewedTrump = keep; }
+  }
+  syncSpritesWithGameState();
 }
 
 function _cleanupWidowSwap(){
   window._widowSwapMode = false;
   window._widowSwapClickHandler = null;
-  // Clear highlights
-  var localSeat = getLocalSeat();
-  var seatSprites = sprites[localSeat] || [];
-  for(var s = 0; s < seatSprites.length; s++){
-    if(seatSprites[s] && seatSprites[s].sprite){
-      seatSprites[s].sprite.setState(false, true);
-    }
-  }
+  window._widowTry = null;
+  var box = document.getElementById('wtMarks'); if(box) box.innerHTML = '';
+  if(widowSprite){ widowSprite.style.zIndex = ''; }
 }
 
 function aiWidowSwap(seat){
@@ -6630,6 +6637,7 @@ function getSection(name){
 }
 
 function getHandPosition(playerIndex, slotIndex){
+  if(window._widowTry && window._widowTry.playerNum === playerIndex) return _wtHandPose(playerIndex, slotIndex);
   const section = getSection(`Player_${playerIndex}_Hand`);
   if(!section || !section.dominoes[slotIndex]) return null;
   const d = section.dominoes[slotIndex];

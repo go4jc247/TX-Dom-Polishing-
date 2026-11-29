@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.10.5 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.11.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -432,7 +432,15 @@ function _lazyLoad(src, cb) {
    after someone bid higher, so nobody bids high without noticing (another app burned him). DON'T auto-raise
    it (14.10.4 did; 14.10.5 reverted). The real problem was not seeing who bid what: new #bidHighLine in the bid card: "High bid: 4 by P2" / "P2 is shooting the Moon" /
    "No bids yet" (the table's bid labels sit under the window).
-   NEXT (planning with owner): Widow swap "try before you buy" - see WIDOW SWAP PLAN below once agreed.
+   v14.11.0: WIDOW SWAP "TRY BEFORE YOU BUY" (owner's design). showWidowSwap rewritten: the widow sprite joins
+   sprites[seat] as an 8th entry {isWidow:true}; getHandPosition returns _wtHandPose (8 slots in the 7-slot
+   space, scale x7.48/8.56, bottom edge kept) while window._widowTry is set. Taps on dominoes = the normal
+   trump-preview sort (handleBiddingDominoClick). A small button over each domino (#wtMarks .wtMark):
+   "Discard" on hand tiles, gold "Widow" on the widow tile (= keep hand). Chosen tile lifts 18px, button turns
+   red "Discarding" / green "No swap". Blue .wtCard above the hand: Confirm ("Swap 5-3 for the widow" /
+   "Keep my hand"), disabled until a choice. Confirm -> session.swapWidow/skipWidow, chosen sprite flies to the
+   widow spot face up, hand rebuilt (_wtRebuildHand, keeps the previewed trump sort), afterWidowSwap() (does the
+   MP send as before). Tested upright swap + sideways keep: data and sprites correct. MP widow not tested.
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.
