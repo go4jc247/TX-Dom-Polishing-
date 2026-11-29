@@ -10,6 +10,7 @@ import { ALL_POINTS } from "./bidding.ts";
 import type { Contract } from "./contract.ts";
 import { isTrump, legalPlays, trickWinner } from "./contract.ts";
 import { layDownIsCertain } from "./laydown.ts";
+import type { Options } from "./options.ts";
 import type { ApplyResult, GameEvent, GameState, HandOutcome } from "./state.ts";
 import { fail, ok } from "./state.ts";
 
@@ -56,11 +57,10 @@ export function canLayDown(state: GameState, seat: Seat): boolean {
 /**
  * Call for the Double is offered after the bidder's first lead when it is a trump other than the double. It is offered
  * whether or not the bidder holds the double (calling it then changes nothing), because offering it only when they
- * don't would tell every seat where the double is.
+ * don't would tell every seat where the double is. Exported so a client can follow the turn from the events alone.
  */
-function offersCall(state: GameState, lead: Tile): boolean {
-  const { contract } = bidding(state);
-  if (!state.options.callForDouble || contract.kind !== "pip" || state.tricks.length > 0) return false;
+export function offersCall(options: Options, contract: Contract, tricksTaken: number, lead: Tile): boolean {
+  if (!options.callForDouble || contract.kind !== "pip" || tricksTaken > 0) return false;
   return isTrump(lead, contract) && !isDouble(lead);
 }
 
@@ -76,7 +76,9 @@ export function playTile(state: GameState, seat: Seat, tile: Tile): ApplyResult 
   const trick = [...state.trick, { seat, tile }];
   const after: GameState = { ...state, hands, trick };
   const events: GameEvent[] = [{ type: "played", seat, tile }];
-  if (trick.length === 1 && offersCall(after, tile)) return ok({ ...after, callPending: true }, events);
+  const { contract } = bidding(state);
+  if (trick.length === 1 && offersCall(state.options, contract, state.tricks.length, tile))
+    return ok({ ...after, callPending: true }, events);
   if (trick.length < seatsInPlay(state)) return ok({ ...after, turn: nextSeat(seat, state.sittingOut) }, events);
   return takeTrick(after, events);
 }
