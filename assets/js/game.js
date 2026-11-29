@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.13.1'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.13.2'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -2127,9 +2127,9 @@ function computeMoonAutoLayout(){
     document.body.classList.add('stackTop');
     var topY = ins.t + 4 + 40 + 4;                    // under the Menu / BONES row
     var thPad = Math.max(6, m), STRIP = 5;            // STRIP: the winners' colour strip under the rows
-    var sth = Math.min((W - 2 * m - 2 * thPad - 6) / (7 * 112), (H * 0.15 - 2 * thPad - 2 - STRIP) / (3 * 56), 0.6);
+    var sth = Math.min((W - 2 * m - 2 * thPad - 6) / (7.2 * 112), (H * 0.15 - 2 * thPad - 2 - STRIP) / (3 * 56), 0.6);   // 7.2: room for 2 gaps between players' groups
     var tW = 112 * sth, tH = 56 * sth;
-    var boxW = 7 * tW + 6 + 2 * thPad, boxH = 3 * tH + 2 + STRIP + 2 * thPad;
+    var boxW = 7.2 * tW + 8 + 2 * thPad, boxH = 3 * tH + 2 + STRIP + 2 * thPad;
     var thLeft = (W - boxW) / 2;
     S.thScale = sth;
     S.thBaseX = (thLeft + thPad + tW / 2) / W; S.thColSpacing = (tW + 1) / W;   // per trick slot
@@ -2212,7 +2212,7 @@ function _moonSidePanel(W, H, m, S){
   document.body.style.setProperty('--moonBoxH', (bot - top) + 'px');
   // history column: three dominoes across (P1, P2, P3), tricks run down
   var hx0 = panelX + boxW + 8, hx1 = W - ins.r - 6, GAP = 1;
-  var sth = Math.min((bot - top - 6 * GAP) / (112 * 7), (hx1 - hx0 - 2 * GAP) / (56 * 3), 0.6);
+  var sth = Math.min((bot - top - 8 * GAP) / (112 * 7.2), (hx1 - hx0 - 2 * GAP) / (56 * 3), 0.6);   // 7.2: 2 gaps between groups
   var tW = 56 * sth, tH = 112 * sth;
   var gridW = 3 * tW + 2 * GAP, gx = hx0 + (hx1 - hx0 - gridW) / 2 + 4;   // room for the colour strip on the left
   S.thTranspose = true; S.thScale = sth;
@@ -2246,29 +2246,34 @@ function _moonGroupStarts(){
     var bx = document.getElementById('moonBox' + (k + 1)), br = bx ? bx.getBoundingClientRect() : null;
     centers.push(br && br.width > 0 ? (br.left + br.width / 2 - r.left) : (lo + (hi - lo) * (k + 0.5) / 3));
   }
-  // clusters of touching groups, each placed at the average of its members' wishes
-  var groups = [0, 1, 2].map(function(k){ var w = (c[k] || 0) * pitch; return { k: k, w: w, want: centers[k] - w / 2 }; });
+  // v14.13.2: a small gap (10% of a domino) between players' groups.
+  // Clusters of groups that would touch, each cluster placed at the average of its members' wishes.
+  var GAP = 0.1 * pitch;
+  var groups = [0, 1, 2].filter(function(k){ return (c[k] || 0) > 0; })
+    .map(function(k){ var w = c[k] * pitch; return { k: k, w: w, want: centers[k] - w / 2 }; });
+  function place(cl){              // start of a cluster = average wish, allowing for the gaps inside it
+    var off = 0, sum = 0;
+    cl.gs.forEach(function(x){ sum += x.want - off; off += x.w + GAP; });
+    cl.start = sum / cl.gs.length;
+    cl.w = off - GAP;
+  }
   var clusters = [];
   groups.forEach(function(g){
-    var cl = { gs: [g], w: g.w, start: g.want };
-    clusters.push(cl);
+    var cl = { gs: [g] }; place(cl); clusters.push(cl);
     while(clusters.length > 1){
       var a = clusters[clusters.length - 2], b2 = clusters[clusters.length - 1];
-      if(a.start + a.w <= b2.start + 0.01) break;
-      var merged = { gs: a.gs.concat(b2.gs), w: a.w + b2.w };
-      var off = 0, sum = 0;
-      merged.gs.forEach(function(x){ sum += x.want - off; off += x.w; });
-      merged.start = sum / merged.gs.length;
+      if(a.start + a.w + GAP <= b2.start + 0.01) break;
+      var merged = { gs: a.gs.concat(b2.gs) }; place(merged);
       clusters.splice(clusters.length - 2, 2, merged);
     }
   });
   // keep inside the box (left to right, then right to left)
-  var prevEnd = lo;
-  clusters.forEach(function(cl){ cl.start = Math.max(cl.start, prevEnd); prevEnd = cl.start + cl.w; });
-  var nextStart = hi;
-  for(var i = clusters.length - 1; i >= 0; i--){ var cl = clusters[i]; cl.start = Math.min(cl.start, nextStart - cl.w); nextStart = cl.start; }
+  var prevEnd = lo - GAP;
+  clusters.forEach(function(cl){ cl.start = Math.max(cl.start, prevEnd + GAP); prevEnd = cl.start + cl.w; });
+  var nextStart = hi + GAP;
+  for(var i = clusters.length - 1; i >= 0; i--){ var cl = clusters[i]; cl.start = Math.min(cl.start, nextStart - GAP - cl.w); nextStart = cl.start; }
   var starts = [0, 0, 0];
-  clusters.forEach(function(cl){ var x = cl.start; cl.gs.forEach(function(g){ starts[g.k] = x; x += g.w; }); });
+  clusters.forEach(function(cl){ var x = cl.start; cl.gs.forEach(function(g){ starts[g.k] = x; x += g.w + GAP; }); });
   return { starts: starts, pitch: pitch, counts: c };
 }
 

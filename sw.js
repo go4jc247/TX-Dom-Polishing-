@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.13.1 — Widow confirm keeps the hand still and highlighted
+// Version: v14.13.2 — Moon trick history: gap between players' groups
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.13.1';
+const CACHE_NAME = 'tx-dom-v14.13.2';
 const urlsToCache = [
   './index.html',
   './sw.js',
