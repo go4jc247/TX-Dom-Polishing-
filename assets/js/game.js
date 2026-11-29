@@ -7629,22 +7629,7 @@ async function handlePlayer1Click(spriteSlotIndexOrElement){
 
   // Check if trick is complete
   if(session.game._sanitized_trick().length >= session.game.active_players.length){
-    await new Promise(r => setTimeout(r, 800));
-    // Don't clear current_trick here - collectToHistory needs it to determine winner
-    await collectToHistory();
-    // Clear current_trick AFTER collecting (winner determination done)
-    session.game.current_trick = [];
-    // Clear call for double after trick 1
-    if(session.game.force_double_trump){
-      session.game.force_double_trump = false;
-      callForDoubleActive = false;
-      clearForcedDoubleGlow();
-      hideCallDoubleBanner();
-    }
-    if (MULTIPLAYER_MODE) {
-      playedThisTrick = [];
-      currentTrick++;
-    }
+    await collectFinishedTrick();
 
     // Check if hand is done
     if(session.maybe_finish_hand()){
@@ -7662,15 +7647,9 @@ async function handlePlayer1Click(spriteSlotIndexOrElement){
         });
         mpSaveHostState();
       }
-      setStatus(session.status);
-      team1Score = session.game.team_points[0];
-      team2Score = session.game.team_points[1];
-      team1Marks = session.team_marks[0];
-      team2Marks = session.team_marks[1];
-      updateScoreDisplay();
-      logEvent('HAND_END', { status: session.status });
+      recordHandEnd();
       autoSave();
-      setTimeout(() => {
+      handTimeout(() => {
         if (MULTIPLAYER_MODE) { mpShowHandEnd(); } else { showHandEndPopup(); }
       }, 800);
       isAnimating = false;
@@ -7694,7 +7673,7 @@ async function handlePlayer1Click(spriteSlotIndexOrElement){
     mpCheckWhoseTurn();
   } else if (PASS_AND_PLAY_MODE) {
     // Small delay to ensure any pending animations (recenterHand) settle
-    setTimeout(() => maybeAIKick(), 100);
+    handTimeout(() => maybeAIKick(), 100);
   } else {
     await aiPlayTurn();
   }
@@ -8404,7 +8383,7 @@ function finalizeBidding() {
   if (biddingState.highBidder === null) {
     session.status = "Everyone passed. Redealing...";
     setStatus(session.status);
-    setTimeout(() => {
+    handTimeout(() => {
       // V10_121d: In MP mode, host must broadcast new deal to guests
       if (MULTIPLAYER_MODE && mpIsHost) {
         mpSendMove({ action: 'next_hand' });
@@ -8556,13 +8535,10 @@ function finalizeBidding() {
   setPlaceholderText(winnerVisual, displayBid, 'winner');
 
   if (!isHumanControlled) {
-    // AI won the bid - they pick trump
-    const hand = session.game.hands[winnerSeat] || [];
-    const trump = aiChooseTrump(hand, biddingState.highBid);
-
+    // AI won the bid - they pick trump (in the timer below, after any Moon widow swap)
     session.status = `P${winnerLabel} wins bid (${biddingState.highBid}). Choosing trump...`;
     renderAll();  // Update UI to show status
-
+    _allAITimers.push( // FIX5: tracked, so a new hand (cancelHandTimers) cancels this trump pick
     setTimeout(() => {
       if(GAME_MODE === 'MOON' && session.moon_widow){
         // Moon: widow swap first, then trump (afterWidowSwap handles trump)
@@ -8612,7 +8588,7 @@ function finalizeBidding() {
 
       // Start AI play if it's AI's turn
       maybeAIKick();
-    }, 1000);
+    }, 1000));
 
     return { done: true, winner: winnerSeat, bid: biddingState.highBid };
   }
@@ -8766,7 +8742,7 @@ function runBiddingStep() {
   session.status = `P${seatToPlayer(currentBidder)} is thinking...`;
   setStatus(session.status);
 
-  setTimeout(() => {
+  handTimeout(() => {
     const result = processAIBid(currentBidder);
     const playerVisual = seatToVisual(currentBidder);  // for placeholder position
     const playerLabel = seatToPlayer(currentBidder);    // for status label
@@ -8781,7 +8757,7 @@ function runBiddingStep() {
     }
     setStatus(session.status);
 
-    setTimeout(() => {
+    handTimeout(() => {
       const advance = advanceBidding() || { done: true }; // V10_121f: defensive null-check
       if (!advance.done) {
         runBiddingStep();
@@ -9100,7 +9076,7 @@ function renderAll(){
 async function ppAIPlayLoop() {
   if (isAnimating) {
     console.log('ppAIPlayLoop: blocked by isAnimating, retrying in 500ms');
-    setTimeout(() => ppAIPlayLoop(), 500);
+    handTimeout(() => ppAIPlayLoop(), 500);
     return;
   }
   isAnimating = true;
@@ -9136,7 +9112,7 @@ async function ppAIPlayLoop() {
       setStatus('P' + (seat + 1) + ' plays...');
 
       const variedDelay = ANIM.OPPONENT_PLAY_DELAY * (1 + (Math.random() * 2 - 1) * 0.15);
-      await new Promise(r => setTimeout(r, variedDelay));
+      await handDelay(variedDelay);
 
       // Find sprite for animation
       const seatSprites = sprites[seat] || [];
@@ -9200,24 +9176,18 @@ async function ppAIPlayLoop() {
 
       // Check trick complete
       if (session.game._sanitized_trick().length >= session.game.active_players.length) {
-        await new Promise(r => setTimeout(r, 800));
+        await handDelay(800);
         try {
-          await collectToHistory();
+          await collectTrickOfThisHand();
         } catch(e) {
           console.log('ppAIPlayLoop: collectToHistory error:', e.message);
         }
         session.game.current_trick = [];
 
         if (session.maybe_finish_hand()) {
-          setStatus(session.status);
-          team1Score = session.game.team_points[0];
-          team2Score = session.game.team_points[1];
-          team1Marks = session.team_marks[0];
-          team2Marks = session.team_marks[1];
-          updateScoreDisplay();
-          logEvent('HAND_END', { status: session.status });
+          recordHandEnd();
           autoSave();
-          setTimeout(() => showHandEndPopup(), 800);
+          handTimeout(() => showHandEndPopup(), 800);
           return;
         }
       }
@@ -9232,7 +9202,7 @@ async function ppAIPlayLoop() {
         // Current player is still AI — shouldn't happen normally, but recover
         console.log('ppAIPlayLoop: loop ended on AI seat', cp, '— re-kicking in 500ms');
         isAnimating = false;
-        setTimeout(() => ppAIPlayLoop(), 500);
+        handTimeout(() => ppAIPlayLoop(), 500);
         return;
       }
     }
@@ -9241,7 +9211,7 @@ async function ppAIPlayLoop() {
     // Emergency recovery: try to re-kick
     if (session.phase === PHASE_PLAYING) {
       isAnimating = false;
-      setTimeout(() => maybeAIKick(), 500);
+      handTimeout(() => maybeAIKick(), 500);
       return;
     }
   } finally {
@@ -9261,7 +9231,7 @@ function maybeAIKick(){
     }
     // AI seat in pass & play - let AI play
     // Use longer delay to ensure any pending animations complete
-    setTimeout(() => ppAIPlayLoop(), 400);
+    handTimeout(() => ppAIPlayLoop(), 400);
     return;
   }
 
@@ -9271,7 +9241,7 @@ function maybeAIKick(){
     checkLayDown();
     return;
   }
-  setTimeout(() => aiPlayTurn(), 500);
+  handTimeout(() => aiPlayTurn(), 500);
 }
 
 /******************************************************************************
@@ -9345,18 +9315,7 @@ async function resumeAfterCallDouble(){
 
     // Continue with post-play logic (trick complete check, etc.)
     if(session.game._sanitized_trick().length >= session.game.active_players.length){
-      await new Promise(r => setTimeout(r, 800));
-      await collectToHistory();
-      session.game.current_trick = [];
-      if(session.game.force_double_trump){
-        session.game.force_double_trump = false;
-        callForDoubleActive = false;
-        clearForcedDoubleGlow();
-      }
-      if(MULTIPLAYER_MODE){
-        playedThisTrick = [];
-        currentTrick++;
-      }
+      await collectFinishedTrick();
       if(session.maybe_finish_hand()){
         // V10_121: Host broadcasts hand-end play_confirmed
         if(MULTIPLAYER_MODE && mpIsHost && pending.mpPlayData){
@@ -9371,15 +9330,9 @@ async function resumeAfterCallDouble(){
               teamMarks: [session.team_marks[0], session.team_marks[1]]
             }});
         }
-        setStatus(session.status);
-        team1Score = session.game.team_points[0];
-        team2Score = session.game.team_points[1];
-        team1Marks = session.team_marks[0];
-        team2Marks = session.team_marks[1];
-        updateScoreDisplay();
-        logEvent('HAND_END', { status: session.status });
+        recordHandEnd();
         autoSave();
-        setTimeout(() => {
+        handTimeout(() => {
           if(MULTIPLAYER_MODE){ mpShowHandEnd(); } else { showHandEndPopup(); }
         }, 800);
         isAnimating = false;
@@ -9397,7 +9350,7 @@ async function resumeAfterCallDouble(){
     if(mpIsHost) mpSaveHostState();
     mpCheckWhoseTurn();
   } else if(PASS_AND_PLAY_MODE){
-    setTimeout(() => maybeAIKick(), 100);
+    handTimeout(() => maybeAIKick(), 100);
   } else {
     aiPlayTurn();
   }
@@ -9532,7 +9485,7 @@ function resumeAfterNelloDoublesChoice(){
   } else {
     waitingForPlayer1 = false;
     disablePlayer1Clicks();
-    setTimeout(() => aiPlayTurn(), 500);
+    handTimeout(() => aiPlayTurn(), 500);
   }
 }
 
@@ -9751,7 +9704,7 @@ function confirmTrumpSelection(){
     console.log("AI will play first, current_player:", currentPlayer);
     waitingForPlayer1 = false;
     disablePlayer1Clicks();
-    setTimeout(() => aiPlayTurn(), 500);
+    handTimeout(() => aiPlayTurn(), 500);
   }
 }
 
@@ -9780,7 +9733,7 @@ async function aiPlayTurn(){
         session.game.force_double_trump = true;
         setStatus(getPlayerDisplayName(bidder) + ' calls for the double!');
         applyForcedDoubleGlow();
-        await new Promise(r => setTimeout(r, 800)); // Brief pause for status to show
+        await handDelay(800); // Brief pause for status to show
       }
     }
     const seat = session.game.current_player;
@@ -9798,7 +9751,7 @@ async function aiPlayTurn(){
     console.log("AI seat", seat, "chose tile", tileToPlay, "at game index", gameHandIdx);
     setStatus(`P${seatToPlayer(seat)} plays...`);
     const variedDelay2 = ANIM.OPPONENT_PLAY_DELAY * (1 + (Math.random() * 2 - 1) * 0.15);
-    await new Promise(r => setTimeout(r, variedDelay2));
+    await handDelay(variedDelay2);
 
     // Find the sprite by tile value (not by index)
     const seatSprites = sprites[seat] || [];
@@ -9854,31 +9807,14 @@ async function aiPlayTurn(){
 
     // Check if trick is complete
     if(session.game._sanitized_trick().length >= session.game.active_players.length){
-      await new Promise(r => setTimeout(r, 800));
-      // Don't clear current_trick here - collectToHistory needs it to determine winner
-      await collectToHistory();
-      // Clear current_trick AFTER collecting (winner determination done)
-      session.game.current_trick = [];
-      // Clear call for double after trick 1
-      if(session.game.force_double_trump){
-        session.game.force_double_trump = false;
-        callForDoubleActive = false;
-        clearForcedDoubleGlow();
-        hideCallDoubleBanner();
-      }
+      await collectFinishedTrick();
 
       if(session.maybe_finish_hand()){
-        setStatus(session.status);
         // Update scores IMMEDIATELY so they display before the button appears
-        team1Score = session.game.team_points[0];
-        team2Score = session.game.team_points[1];
-        team1Marks = session.team_marks[0];
-        team2Marks = session.team_marks[1];
-        updateScoreDisplay();
-        logEvent('HAND_END', { status: session.status });
+        recordHandEnd();
         autoSave();
         // Show end of hand popup after a brief delay (scores already visible)
-        setTimeout(() => showHandEndPopup(), 800);
+        handTimeout(() => showHandEndPopup(), 800);
         return;
       }
 
@@ -9908,6 +9844,49 @@ async function aiPlayTurn(){
   }
 }
 
+// Each new hand bumps the generation, so the old hand's AI/bidding timers do nothing and its
+// awaited delays never resolve: they cannot act on the new hand.
+let _handGeneration = 0;
+function cancelHandTimers(){ _handGeneration++; _clearAllAITimers(); }
+function handTimeout(fn, ms){ const gen = _handGeneration; return setTimeout(() => { if(gen === _handGeneration) fn(); }, ms); }
+function handDelay(ms){ return new Promise(resolve => handTimeout(resolve, ms)); }
+
+// collectToHistory animates for a while; if a new hand starts meanwhile, the caller never resumes
+async function collectTrickOfThisHand(){
+  const gen = _handGeneration;
+  await collectToHistory();
+  if(gen !== _handGeneration) await new Promise(() => {});
+}
+
+// After a trick's last tile: pause, collect it (collectToHistory needs current_trick to find the
+// winner, so clear it only afterwards), then drop trick 1's call for the double
+async function collectFinishedTrick(){
+  await handDelay(800);
+  await collectTrickOfThisHand();
+  session.game.current_trick = [];
+  if(session.game.force_double_trump){
+    session.game.force_double_trump = false;
+    callForDoubleActive = false;
+    clearForcedDoubleGlow();
+    hideCallDoubleBanner();
+  }
+  if(MULTIPLAYER_MODE){
+    playedThisTrick = [];
+    currentTrick++;
+  }
+}
+
+// The hand is over: show its result and scores and log it
+function recordHandEnd(){
+  setStatus(session.status);
+  team1Score = session.game.team_points[0];
+  team2Score = session.game.team_points[1];
+  team1Marks = session.team_marks[0];
+  team2Marks = session.team_marks[1];
+  updateScoreDisplay();
+  logEvent('HAND_END', { status: session.status });
+}
+
 // Resume: put back the hand-scoped state startNewHand resets (house rules, Moon widow and shoot)
 function restoreHandRules(snap, saved){
   if(snap.moon_widow) session.moon_widow = snap.moon_widow;
@@ -9924,7 +9903,7 @@ async function startNewHand(){
   // ═══════════════════════════════════════════════════════════════
   _biddingCompleting = false;  // FIX1: Reset bidding completion flag
   _aiActionInProgress = false; // FIX3: Reset AI action lock
-  _clearAllAITimers();         // FIX5: Clear all AI timers
+  cancelHandTimers();          // FIX5: Clear all AI timers and the old hand's delays
   console.log('[FIX] All sync flags reset for new hand');
 
   // Reset hand-scoped house rule flags (nello_doubles_suit not reset by new_hand_random)

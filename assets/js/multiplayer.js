@@ -1798,27 +1798,10 @@ async function mpHandlePlay(move) {
 
   // Check trick complete
   if (session.game._sanitized_trick().length >= session.game.active_players.length) {
-    await new Promise(r => setTimeout(r, 800));
-    await collectToHistory();
-    session.game.current_trick = [];
-    // Clear call for double after trick 1
-    if(session.game.force_double_trump){
-      session.game.force_double_trump = false;
-      callForDoubleActive = false;
-      clearForcedDoubleGlow();
-      hideCallDoubleBanner();
-    }
-    playedThisTrick = [];
-    currentTrick++;
+    await collectFinishedTrick();
 
     if (session.maybe_finish_hand()) {
-      setStatus(session.status);
-      team1Score = session.game.team_points[0];
-      team2Score = session.game.team_points[1];
-      team1Marks = session.team_marks[0];
-      team2Marks = session.team_marks[1];
-      updateScoreDisplay();
-      logEvent('HAND_END', { status: session.status });
+      recordHandEnd();
       setTimeout(() => mpShowHandEnd(), 800);
       isAnimating = false;
       clearTimeout(_animTimeout);
@@ -2034,17 +2017,7 @@ async function mpHandlePlayIntent(move) {
 
   // ── Handle trick completion on host ──
   if (trickComplete) {
-    await new Promise(r => setTimeout(r, 800));
-    await collectToHistory();
-    session.game.current_trick = [];
-    if (session.game.force_double_trump) {
-      session.game.force_double_trump = false;
-      callForDoubleActive = false;
-      clearForcedDoubleGlow();
-      hideCallDoubleBanner();
-    }
-    playedThisTrick = [];
-    currentTrick++;
+    await collectFinishedTrick();
 
     if (session.maybe_finish_hand()) {
       // Hand is over — broadcast updated confirmed with hand result
@@ -2842,17 +2815,7 @@ async function mpHandleCallDoubleIntent(move) {
 
     // Handle trick completion
     if (confirmed.trickComplete) {
-      await new Promise(r => setTimeout(r, 800));
-      await collectToHistory();
-      session.game.current_trick = [];
-      if (session.game.force_double_trump) {
-        session.game.force_double_trump = false;
-        callForDoubleActive = false;
-        clearForcedDoubleGlow();
-        hideCallDoubleBanner();
-      }
-      playedThisTrick = [];
-      currentTrick++;
+      await collectFinishedTrick();
 
       if (session.maybe_finish_hand()) {
         const handEndConfirmed = Object.assign({}, confirmed, {
@@ -3763,18 +3726,7 @@ async function mpPlayAITurn(seat) {
 
   // Check trick complete
   if (_aiTrickComplete) {
-    await new Promise(r => setTimeout(r, 800));
-    await collectToHistory();
-    session.game.current_trick = [];
-    // Clear call for double after trick 1
-    if(session.game.force_double_trump){
-      session.game.force_double_trump = false;
-      callForDoubleActive = false;
-      clearForcedDoubleGlow();
-      hideCallDoubleBanner();
-    }
-    playedThisTrick = [];
-    currentTrick++;
+    await collectFinishedTrick();
 
     if (session.maybe_finish_hand()) {
       // V10_121: Broadcast hand-end to guests so they know the hand is over
