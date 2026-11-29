@@ -1,0 +1,175 @@
+# Written by `palladium lock`. Do not edit.
+engine: 1.12.0
+release: '1.12'
+manifest_sha: 0b1e5c4bb6aa403b
+units:
+  core:
+    version: '2.0'
+    source: release 1.12
+  coding:
+    version: '1.2'
+    source: release 1.12
+  requirements:
+    version: '1.0'
+    source: release 1.12
+  core/project-template:
+    version: '1.0'
+    source: release 1.12
+  core/manifest:
+    version: '1.1'
+    source: release 1.12
+  core/briefing:
+    version: '1.1'
+    source: release 1.12
+  core/context:
+    version: '1.1'
+    source: release 1.12
+  core/version-control:
+    version: '1.1'
+    source: release 1.12
+  core/config-and-secrets:
+    version: '1.0'
+    source: release 1.12
+  core/exceptions-and-baseline:
+    version: '1.0'
+    source: release 1.12
+  coding/code-conventions:
+    version: '1.0'
+    source: release 1.12
+  coding/formatting:
+    version: '1.0'
+    source: release 1.12
+  coding/static-checks:
+    version: '1.2'
+    source: release 1.12
+  coding/duplication:
+    version: '1.0'
+    source: release 1.12
+  coding/architecture:
+    version: '1.0'
+    source: release 1.12
+  coding/object-design:
+    version: '1.1'
+    source: release 1.12
+  coding/planning:
+    version: '1.0'
+    source: release 1.12
+  coding/review:
+    version: '2.0'
+    source: release 1.12
+  requirements/log:
+    version: '1.0'
+    source: release 1.12
+  javascript:
+    version: '1.1'
+    source: release 1.12
+  suppression-scan:
+    version: '1.4'
+    source: release 1.12
+  eslint:
+    version: '1.3'
+    source: release 1.12
+  prettier:
+    version: '1.2'
+    source: release 1.12
+  line-count:
+    version: '1.1'
+    source: release 1.12
+  dup-finder:
+    version: '1.2'
+    source: release 1.12
+  import-cycles:
+    version: '1.4'
+    source: release 1.12
+  project-files:
+    version: '3.2'
+    source: release 1.12
+  secret-scan:
+    version: '1.3'
+    source: release 1.12
+  requirements-ledger:
+    version: '1.1'
+    source: release 1.12
+languages:
+- javascript
+tools:
+- dup-finder
+- eslint
+- import-cycles
+- line-count
+- prettier
+- project-files
+- requirements-ledger
+- secret-scan
+- suppression-scan
+tool_files:
+  claude-mod:
+    run/adapter.py: 33018a6dcdca5f0534d820fca4428bcc1ff99180e010a307da28d32ff27d6557
+    run/manifest.py: 657054a094ec2688630350ca82787d02b5d3af105b0e1cf033c871e1c6ddf538
+    run/source.py: f12eba34ed31c2e3c3ecf2b67ceba9c8944936af2b0d8ee9016f037a7dfa8d5f
+    run/surfaces.py: 9b1ed0cf80c1f4631a8456116f34089c96d09daa6f62bf86c64f0f566996f1ce
+    run/validate.py: 5d522973bd04191978d6b92b6e15b83145040b41cceb974233d0eb33e37fce0b
+  claude-mod-test:
+    run/adapter.py: 1feb0c81d25a255ad51bcd4f44d00ad941b6228ecde92581354604996327bd3f
+  complexipy:
+    run/adapter.py: 55e42d90b018f1bb81b079fa45e2d1a3ef1ad9046d29a873b1b4a67912fe8eac
+    run/complexipy_shim.py: 4c732b5c823eb2162e264c45715e88918bd215e392d2c56e24dda0645ff855a7
+  dup-finder:
+    run/adapter.py: 7e4f6a8eba829e428e785cdecee7179c3ef59a705206dbb5fb62f5258b38d445
+    run/matcher.py: 769044e11da44d68166c683dbcfdfa5ffe5bd6c2363ec2cb47daf0e30cb6bba6
+    run/tokens.py: d2cb7e2f277c5346e66b67b546e0e415b2c834735419568395e96e7209422856
+  eslint:
+    run/adapter.py: eb071f754dadbfa5b7f8bd7bfc2181a6eb8f88dc1ab51bfb5dcbb0319943b80f
+    config/eslint.config.mjs: 933908416d8e4b296609dac4c2a9aa48a65937270e5266898a79c670665153b7
+  import-cycles:
+    run/adapter.py: 926e3168b30b06402fa2e4a2ada4a39b2390f85db3f99dd68338379639937b8d
+    run/csharp.py: da3eee759cfb372ff2f6a9889e5ba81f5a9e9f6e2f4efa2198b54e2b086d196e
+  line-count:
+    run/adapter.py: aaf36c4934e92daae634d2d31771ac5fa22d3e13e6d149b7def5002c66a46135
+  lizard:
+    run/adapter.py: 9d0d92644fd2f4d9fcefe27ef8091d98fd8bf938e46c9e3cfc839100fc3579d7
+    run/lizard_shim.py: c6a5a7c26dd51f9d5f4f0a10699c6738047c9068a072ac5809c2ce48a597a28a
+  node-test:
+    run/adapter.py: 2267f46eb56f5f16c8d0baf422ef6176b3b5f3a6a6ff03adb83d6eda0d4ed14f
+  object-scan:
+    run/adapter.py: 913cf3227eca54a172c9a0533cdaa54f100b5e431057882f0ddeeb862ad79eae
+    run/csharp_types.py: 2b52e498e0831b46beba88b159dc2b04277c26fcd40b9f4dc2c2e1b266de1a6e
+    run/python_types.py: 209d52e810cd8be1c5b74256b9e1a62f57dde3a60e135220453b769fe6ad4576
+  pester:
+    run/adapter.py: 2b7543342cd45777865cba30c605c2e0d34ae37b0a6f37b2ab4f343cff63a753
+    run/pester.ps1: 52269dfae9a07ddfae24bff6ab857e902eb167843f7c0e6660ebf90bf669f3bf
+  prettier:
+    run/adapter.py: 2b0b6e98980541095af51701d23d4a37a2af41ddb15066da5a34a50635035efc
+    config/prettierrc.json: 952c5977dfdbd01a1d232704db271f2dda3fb887802b063baedf3b40875d313c
+  project-files:
+    run/adapter.py: 5ecdfecd7ea419402c078d88794cf591da768e2b2c06e4d043fd9269a65e216e
+  ps-metrics:
+    run/adapter.py: 2bbcd2d6108cede99f911e616ee2b5dd8b30646f4c5068c1160f9dee7b95fc55
+    run/ps-metrics.ps1: e23e829b199172e119e2ad3396faa443cde4325a42640c78520e7172c68d88b4
+    run/PsMetrics.cs: 829245033dd5f4913808982107263be349d61a13a83fad2e9b3b73482be13e0a
+  psscriptanalyzer:
+    run/adapter.py: ea85a2cbcc9277bfa2ebfe7169cbe75c73496ebe82a1fac1c622eba612a12d3e
+    run/pssa.ps1: 14c49c76c9d627c2092510c0c4441c46a69d38834bdc2a33d085bf49c6def9c2
+    config/format.psd1: 83759b382df576f12f933d38389a69187793e8a0d9a7378d1333b0907a2eb9b4
+    config/pssa.psd1: 4914de42e3caf19272f03c2aa774bb2a8056d8955147e11e2d511805c86d729c
+  pytest:
+    run/adapter.py: 30938afaa2f8dee32ce6bf4cfad0b21cd400763c7976d440d78d1c8088eb1a6c
+  requirements-ledger:
+    run/adapter.py: 429e44931afff1fceaf2a4e18f2f035cd6ef17e46c063d450007d930ad9af36d
+  ruff:
+    run/adapter.py: 042b6d91d729bc9244d9ceb40d03670a84c832b7602b3758ab2fc431b5a04ed6
+    config/ruff.toml: e9d68e9e1e3b95abe8da0076fde30675169c1195b3d8de5859a09c52c516f54b
+  secret-scan:
+    run/adapter.py: d2be71085143290fa62673f36ce216dbc573ce9d732e2278b19b151b11c631c7
+  shell-metrics:
+    run/adapter.py: c906b313fe97c16a33d6b3f46885dc2ac5271fecddf4919cb842cf8d9c77b92d
+    run/shell_tree.py: e9068f2e6a41ebe4afa0bfabcf9e80f4a843ea57d469eebc45e2fa95e41df0b3
+  shellcheck:
+    run/adapter.py: e7c6a418d0f0c440b19077d669c3b074cdad4202b576f65619cd3616971b1499
+  shfmt:
+    run/adapter.py: e6b4a656fed34f8ef039f735ed23256555a93c48e344616ee4f5fb501aafda67
+  suppression-scan:
+    run/adapter.py: 027b149b3e4f697876ff55a5ec8f4210439308c1586bbae5c2faa4be1be7e273
+  tsc:
+    run/adapter.py: b1ffaa86ef9ad5d473f29efded62dbdcad1728469e34f5a07c1b2bb5dc94593d
+    run/typecheck.mjs: ed2fc2bbd2d9e6fec0eaca24c07463ccd4749ce46c59af8296f27e0782c21ac9
