@@ -124,7 +124,7 @@ export function face(t: Tile, options: { readonly trump: boolean; readonly dim: 
 /** A tile face down. */
 export function back(): string {
   return svg(
-    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" fill="rgba(232,222,205,.92)" ` +
+    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" fill="rgb(232,222,205)" ` +
       `stroke="rgb(224,224,224)" stroke-width="2"/>` +
       `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${RADIUS}" fill="url(#dmBack)"/>`,
   );

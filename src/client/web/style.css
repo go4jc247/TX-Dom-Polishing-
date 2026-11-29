@@ -70,6 +70,10 @@ html.standalone {
   backface-visibility: hidden;
 }
 
+/* A face-down tile at rest: its front (an old face, kept for the next flip) is hidden outright, not just turned away. */
+.tile.down > .front {
+  visibility: hidden;
+}
 .tile .domino {
   display: block;
 }

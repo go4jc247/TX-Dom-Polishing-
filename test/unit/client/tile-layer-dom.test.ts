@@ -177,6 +177,8 @@ test("every run in a game: keyframes valid, ends where the style says, face swap
     await new Promise((resolve) => setTimeout(resolve, 0));
     now.poses.forEach((pose, id) => {
       assert.equal(tiles[id]?.style.zIndex, String(pose.z), `frame ${i}, element ${id}: laid at its place`);
+      const down = tiles[id]?.classes.has("down");
+      assert.equal(down, pose.face === null, `frame ${i}, element ${id}: front hidden exactly when face down at rest`);
     });
   }
   assert.ok(swaps > 0, "no deal swapped a face");

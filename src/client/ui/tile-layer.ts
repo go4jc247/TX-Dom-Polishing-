@@ -225,6 +225,7 @@ export class TileLayer {
       this.#stop(tile);
       this.#show(tile, tile.shown, markupOf(pose));
       this.#settle(tile, pose);
+      this.#rest(tile, pose);
     });
   }
 
@@ -268,6 +269,8 @@ export class TileLayer {
 
   /** Starts the element's run: the end pose is set first, then the animations play the way there over it. */
   #start(tile: Tile, tr: Track, speed: number, end: Pose): void {
+    // Face down all the way: the front stays hidden while it moves.
+    tile.el.classList.toggle("down", tr.face === null && tr.swap === null && end.face === null);
     if (tr.face !== null) this.#show(tile, tile.shown, tr.face);
     const anims = tr.swap === null ? [] : this.#swap(tile, tr.swap, tr.total, speed);
     this.#settle(tile, end);
@@ -277,6 +280,7 @@ export class TileLayer {
       this.#lift(tile, motion, end.z);
     }
     tile.run = anims.length > 0 ? { track: tr, speed, motion, anims } : null;
+    this.#restAfter(tile, anims, end);
   }
 
   /**
@@ -320,6 +324,29 @@ export class TileLayer {
   #stop(tile: Tile): void {
     for (const a of tile.run?.anims ?? []) a.cancel();
     tile.run = null;
+  }
+
+  /**
+   * A face-down element at rest hides its front altogether. The front keeps the last face it showed, for the next
+   * flip, and some browsers let a turned-over front show through the back.
+   */
+  #rest(tile: Tile, pose: Pose): void {
+    tile.el.classList.toggle("down", pose.face === null);
+  }
+
+  /** Hides the front once the run ends face down (at once if nothing moves), unless another run has cut in. */
+  #restAfter(tile: Tile, anims: readonly Animation[], end: Pose): void {
+    if (anims.length === 0) {
+      this.#rest(tile, end);
+      return;
+    }
+    const run = tile.run;
+    Promise.all(anims.map((a) => a.finished)).then(
+      () => {
+        if (tile.run === run) this.#rest(tile, end);
+      },
+      () => undefined,
+    );
   }
 
   /** Puts markup in a layer and brings that layer into view. Face down keeps the last face: the back hides it. */
