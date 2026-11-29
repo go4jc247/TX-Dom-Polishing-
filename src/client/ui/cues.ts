@@ -43,8 +43,6 @@ export interface Scheduler {
   book(sound: CueSound, at: number): () => void;
 }
 
-/** Runs played faster than this make no sound: catching up would only clatter. */
-export const QUIET_SPEED = 1.5;
 /** A cue due within this many milliseconds when its run is cut short has as good as happened, and is kept. */
 export const DUE_MS = 17;
 
@@ -83,10 +81,9 @@ function lastTrick(table: Table): string[] {
 
 /**
  * Each cue's time in a run of the steps at `speed`: when its step starts, plus its moment in the step, divided by the
- * speed. Above QUIET_SPEED nothing plays. With reduced motion the steps take no time, so every cue plays at once.
+ * speed. With reduced motion the steps take no time, so every cue plays at once. (Catching up is quiet: playback.ts.)
  */
 export function cueTimes(steps: readonly Step[], cues: readonly Cue[], speed: number, reduced: boolean): Timed[] {
-  if (speed > QUIET_SPEED) return [];
   if (reduced) return cues.map((c) => ({ sound: c.sound, ms: 0 }));
   const starts = steps.map((_, i) => steps.slice(0, i).reduce((sum, s) => sum + stepMs(s), 0));
   return cues.map((c) => ({ sound: c.sound, ms: ((starts[c.step] ?? 0) + momentOf(steps[c.step] ?? [], c)) / speed }));

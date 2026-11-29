@@ -114,13 +114,13 @@ export class GameScreen implements Screen {
     this.#hintable();
   }
 
-  show(frame: Frame, speed: number, latest: boolean): number {
+  show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number {
     const table = frame.table;
     this.#table = table;
     this.#frameLatest = latest;
     this.#latest = latest;
     this.#unmark();
-    const ms = this.#move(table, frame.event, speed);
+    const ms = this.#move(table, frame.event, speed, quiet);
     this.#redraw(true);
     return ms;
   }
@@ -157,8 +157,11 @@ export class GameScreen implements Screen {
     this.#menu.canHint(canHint(this.#table, this.#latest));
   }
 
-  /** Moves the tiles to the table: from the pile when the first frame shown is a deal, else from what is drawn. */
-  #move(table: Table, event: GameEvent | null, speed: number): number {
+  /**
+   * Moves the tiles to the table: from the pile when the first frame shown is a deal, else from what is drawn. Quiet:
+   * with no sound cues.
+   */
+  #move(table: Table, event: GameEvent | null, speed: number, quiet: boolean): number {
     if (this.#cast === null) {
       if (event?.type !== "dealt") {
         this.#cast = cast(table, this.#geo);
@@ -170,7 +173,8 @@ export class GameScreen implements Screen {
     }
     const next = transition(this.#cast, table, this.#geo);
     this.#cast = next.cast;
-    return this.#tiles.run(next.steps, speed, reducedMotion(), cuesFor(event, table, next.cast, next.steps));
+    const cues = quiet ? [] : cuesFor(event, table, next.cast, next.steps);
+    return this.#tiles.run(next.steps, speed, reducedMotion(), cues);
   }
 
   /** fresh: a new frame is showing. */

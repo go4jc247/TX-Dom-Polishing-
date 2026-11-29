@@ -341,7 +341,7 @@ test("a run cut short before its animations start books nothing", async () => {
   assert.equal(clock.booked.length, 0);
 });
 
-test("with reduced motion the cues play at once; at catch-up speed none play", async () => {
+test("with reduced motion the cues play at once; at a faster speed they are booked sooner", async () => {
   const { layer, tiles, clock } = page();
   const change = withCue("shuffle");
   layer.run(change.steps, 1, true, change.cues);
@@ -351,5 +351,5 @@ test("with reduced motion the cues play at once; at catch-up speed none play", a
   );
   layer.run(change.steps, 2, false, change.cues);
   await startAll(tiles, 0);
-  assert.equal(clock.booked.length, 1, "nothing booked above QUIET_SPEED");
+  assert.equal(clock.booked.length, 2, "a faster run still makes its sounds");
 });

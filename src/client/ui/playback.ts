@@ -9,9 +9,10 @@ import type { Frame } from "./plan.ts";
 export interface Screen {
   /**
    * Draws a frame, moving things to it at `speed` times their usual pace, and returns how long the moves take.
-   * `latest` says no frame waits behind it, so the player may act on it.
+   * `latest` says no frame waits behind it, so the player may act on it. `quiet`: it is catching up, so its moves
+   * make no sound.
    */
-  show(frame: Frame, speed: number, latest: boolean): number;
+  show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number;
   /** The frame shown as the latest no longer is: newer frames wait behind it, so the player may not act on it. */
   outdated(): void;
 }
@@ -19,6 +20,8 @@ export interface Screen {
 /** More than this much waiting, in milliseconds, plays faster. */
 export const CATCH_UP_MS = 2500;
 export const MAX_SPEED = 4;
+/** Catching up this many times faster than the game speed makes no sound: it would only clatter. */
+export const QUIET_SPEED = 1.5;
 
 export class Playback {
   readonly #screen: Screen;
@@ -85,7 +88,7 @@ export class Playback {
 
   #show(frame: Frame, speed: number): void {
     this.#latest = this.#queue.length === 0;
-    const moving = this.#screen.show(frame, speed, this.#latest);
+    const moving = this.#screen.show(frame, speed, this.#latest, speed > this.#pace * QUIET_SPEED);
     this.#cancel = this.#later(Math.max(frame.ms / speed, moving), () => this.#next());
   }
 

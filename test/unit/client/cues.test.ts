@@ -9,7 +9,7 @@ import { teamOf } from "../../../src/engine/seats.ts";
 import type { GameEvent } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Cue } from "../../../src/client/ui/cues.ts";
-import { cuesFor, cueTimes, DUE_MS, QUIET_SPEED, takeBack } from "../../../src/client/ui/cues.ts";
+import { cuesFor, cueTimes, DUE_MS, takeBack } from "../../../src/client/ui/cues.ts";
 import { layout } from "../../../src/client/ui/layout.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
@@ -70,7 +70,7 @@ test("a tile played clicks as it lands: its move's delay plus its length, at the
     const move = f.steps[0]?.[id ?? -1];
     if (move === undefined) throw new Error("no move for the played tile");
     assert.ok(move.ms > 0, "a played tile moves");
-    for (const speed of [1, 1.25, QUIET_SPEED]) {
+    for (const speed of [1, 1.25, 2, 4]) {
       close(timeOf(f, speed), (move.delay + move.ms) / speed, `speed ${speed}`);
     }
     n += 1;
@@ -133,12 +133,11 @@ test("no other frame makes a sound", () => {
   for (const f of ALL) if (!sounding.has(f.event?.type ?? "view")) assert.deepEqual(f.cues, []);
 });
 
-test("catch-up is silent, and with reduced motion every cue plays at once", () => {
+test("with reduced motion every cue plays at once, at any speed", () => {
   const f = ALL.find((x) => x.event?.type === "played");
   if (f === undefined) throw new Error("no play");
-  assert.deepEqual(cueTimes(f.steps, f.cues, QUIET_SPEED + 0.01, false), []);
   assert.deepEqual(cueTimes(f.steps, f.cues, 1, true), [{ sound: "landed", ms: 0 }]);
-  assert.deepEqual(cueTimes(f.steps, f.cues, 2, true), []);
+  assert.deepEqual(cueTimes(f.steps, f.cues, 2, true), [{ sound: "landed", ms: 0 }]);
 });
 
 test("taking back a run's cues cancels those due later than a frame from now, and keeps the rest", () => {
