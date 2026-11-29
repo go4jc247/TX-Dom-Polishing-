@@ -14,8 +14,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 ### Engine
 
-- **R-018** Tennessee 51 and Texas Moon are implemented on the new engine and server, next after the trump option and the alternate domino looks. _(clarified 2026-11-29)_
-  > "Then implement the alternate domino looks. Then after that tack tn and moon"
+- **R-018** TN51 and Moon rules decisions are the agent's call (Josh doesn't know these games); use the recommended answers in docs/PLAN-TN51-MOON.md and build them, TN51 first _(clarified 2026-11-29)_
+  > "I don't know anything about Texas Moon or Tennessee 51 so you just handle it"
 
 ### Hosting
 

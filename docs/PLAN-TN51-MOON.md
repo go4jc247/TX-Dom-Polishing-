@@ -133,7 +133,7 @@ Every layout gets the same tests as T42's: unit tests at 375x667, 390x844, 430x9
   specs list each; the rebuild follows the spec, not the code, where they differ.
 - **Six-player end-to-end tests** are slow; we use two phones plus bots, as four phones are used for 42.
 
-## Decisions for Josh
+## Decisions (settled 2026-11-29, R-018: Josh left them to us; every recommendation below is taken)
 
 1. In John's code the seat before the dealer bids first and the dealer second (we fixed this in 42). Fix it the same
    way in TN51 and Moon? **Recommended: yes, dealer's left first, dealer last.**
