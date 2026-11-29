@@ -911,6 +911,8 @@ class SessionV6_4g{
       active_players:g.active_players ? g.active_players.slice() : Array.from({length: g.player_count}, (_, i) => i),
       moon_widow: this.moon_widow || null,
       moon_shoot: this.moon_shoot || false,
+      nello_doubles_suit: !!g.nello_doubles_suit,
+      force_double_trump: !!g.force_double_trump,
     };
   }
 }
@@ -9904,6 +9906,15 @@ async function aiPlayTurn(){
   } finally {
     isAnimating = false;
   }
+}
+
+// Resume: put back the hand-scoped state startNewHand resets (house rules, Moon widow and shoot)
+function restoreHandRules(snap, saved){
+  if(snap.moon_widow) session.moon_widow = snap.moon_widow;
+  if(snap.moon_shoot !== undefined) session.moon_shoot = snap.moon_shoot;
+  nelloDoublesSuitActive = session.game.nello_doubles_suit = !!snap.nello_doubles_suit;
+  callForDoubleActive = session.game.force_double_trump = !!snap.force_double_trump;
+  _dfmActiveThisHand = !!saved.dfmActiveThisHand;
 }
 
 async function startNewHand(){

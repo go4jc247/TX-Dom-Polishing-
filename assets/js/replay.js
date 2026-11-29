@@ -13,8 +13,9 @@ const GAME_LOG_KEY = 'tn51_game_log';
 // Game log array
 let gameLog = [];
 
-// autoSave runs after a trick is scored but before it is cleared; saved as in progress, resume scored it twice
-function withoutFinishedTrick(snap){ if(snap.current_trick.length >= snap.active_players.length) snap.current_trick = []; return snap; }
+// autoSave runs after a trick is scored but before it (and its call for the double) is cleared;
+// saved as in progress, resume scored it twice
+function withoutFinishedTrick(snap){ if(snap.current_trick.length >= snap.active_players.length) Object.assign(snap, { current_trick: [], force_double_trump: false }); return snap; }
 function saveGameState(){
   try {
     const state = {
@@ -23,6 +24,7 @@ function saveGameState(){
       session: withoutFinishedTrick(session.snapshot()),
       team1TricksWon,
       team2TricksWon,
+      moonPlayerTricksWon, dfmActiveThisHand: _dfmActiveThisHand,
       currentTrick,
       team1Score,
       team2Score,
@@ -79,9 +81,7 @@ function resumeGameFromSave(){
     session.bid_winner_seat = snap.bid_winner_seat || 0;
     session.dealer = snap.dealer || 0;
 
-    // V12.10.3: Restore Moon-specific state (widow + shoot the moon)
-    if(snap.moon_widow) session.moon_widow = snap.moon_widow;
-    if(snap.moon_shoot !== undefined) session.moon_shoot = snap.moon_shoot;
+    restoreHandRules(snap, saved); // V12.10.3 Moon widow + shoot the moon, and this hand's house rules
 
     team1TricksWon = saved.team1TricksWon || 0;
     team2TricksWon = saved.team2TricksWon || 0;
