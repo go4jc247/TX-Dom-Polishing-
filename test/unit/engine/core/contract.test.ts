@@ -20,11 +20,28 @@ test("a trump tile belongs only to trump, never to the suit of its other end", (
 });
 
 test("a suit's double is its top tile; other tiles rank by their other end", () => {
-  assert.equal(rankIn("66", "trump", SIXES), 7);
+  assert.equal(rankIn("66", "trump", SIXES), 8);
   assert.equal(rankIn("65", "trump", SIXES), 5);
   assert.equal(rankIn("60", "trump", SIXES), 0);
-  assert.equal(rankIn("33", 3, NO_TRUMP), 7);
+  assert.equal(rankIn("33", 3, NO_TRUMP), 8);
   assert.equal(rankIn("31", 3, NO_TRUMP), 1);
+});
+
+test("in the double-seven set a suit's double still beats the 7 of its suit", () => {
+  const threes: Contract = { kind: "pip", pip: 3 };
+  assert.ok(rankIn("33", "trump", threes) > rankIn("73", "trump", threes));
+  assert.ok(rankIn("44", 4, NO_TRUMP) > rankIn("74", 4, NO_TRUMP));
+  const trumpTrick = [
+    { seat: 0, tile: "73" },
+    { seat: 1, tile: "33" },
+  ] as const;
+  assert.equal(trickWinner(trumpTrick, threes).seat, 1, "the trump double takes the 7-3");
+  const ledTrick = [
+    { seat: 0, tile: "43" },
+    { seat: 1, tile: "74" },
+    { seat: 2, tile: "44" },
+  ] as const;
+  assert.equal(trickWinner(ledTrick, NO_TRUMP).seat, 2, "the double of the led suit takes its 7");
 });
 
 test("a player must follow the led suit and may play anything when they can't", () => {

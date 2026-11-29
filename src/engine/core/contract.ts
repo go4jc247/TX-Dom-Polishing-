@@ -51,15 +51,21 @@ export function follows(t: Tile, suit: Suit, c: Contract): boolean {
   return hasPip(t, suit);
 }
 
+/**
+ * A suit's double outranks every other end, which runs up to 7 in the double-seven set: ranking it 7 would tie the
+ * double with the 7 of its suit.
+ */
+const DOUBLE_RANK = 8;
+
 /** A tile's rank within a suit it follows; higher wins. A suit's double is its top tile. */
 export function rankIn(t: Tile, suit: Suit, c: Contract): number {
   if (suit === "doubles") return high(t);
   if (suit === "trump") {
     if (c.kind === "doubles") return high(t);
-    if (c.kind === "pip") return isDouble(t) ? 7 : otherEnd(t, c.pip);
+    if (c.kind === "pip") return isDouble(t) ? DOUBLE_RANK : otherEnd(t, c.pip);
     return 0;
   }
-  return isDouble(t) ? 7 : otherEnd(t, suit);
+  return isDouble(t) ? DOUBLE_RANK : otherEnd(t, suit);
 }
 
 export interface FollowRules {
