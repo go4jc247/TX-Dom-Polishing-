@@ -19,8 +19,13 @@ written from scratch with the old code as a reference. The module map is in ARCH
   runs strict. Why: the engine state, actions, events and protocol are shared by three programs, and the compiler
   keeps them in step.
 - **Pure engine over JSON state.** `apply(state, seat, action) -> {state, events} | error`, and `view(state, seat)`.
-  The seed for the shuffle lives in the state, and views never include it. Why: every game can be replayed and
-  tested, saved to disk and resumed, and the same code runs on the server and in the browser.
+  Why: every game can be replayed and tested, saved to disk and resumed, and the same code runs on the server and
+  in the browser.
+- **A fresh 128-bit seed for every deal, from the host.** `newGame(options, seed)` and the host's
+  `{type: "nextHand", seed}` each carry a seed the host draws from a crypto RNG (`crypto.getRandomValues`), and the
+  state keeps no seed at all. Why: the shuffle (sfc32) is fast but not secret, and a 32-bit seed can be found by
+  trying them all against your own hand. With a new 128-bit seed each deal there is nothing to find. A thrown-in hand
+  goes to `handOver` like any other, so the host deals every hand. The room log keeps the seeds, so games replay.
 - **One room host for online play and single player.** `src/host` runs on the server, and runs in the page for
   single player through a local transport that has the same interface as the WebSocket one.
 - **Bots see only a seat's view.** They get exactly what a human at that seat sees.
@@ -28,6 +33,29 @@ written from scratch with the old code as a reference. The module map is in ARCH
 - **The look stays the owners'.** The UI code is new, but the domino faces, textures, colours, sounds and table
   geometry (the upright v13 cross for T42) are carried over from the old app.
 - **Old app untouched** until the new one replaces it. TN51 and Moon move to the new engine after T42.
+
+## Texas 42 rule decisions (from RULES-T42.md section 7)
+
+Kept as the owners built them: one round of bidding; all pass throws the hand in and the next dealer deals; the
+opening mark bid is at most 2x, then only one more mark at a time; Nello is a 42-level bid, the partner sits out
+and the bidder leads; no Plunge, Splash or Sevens; Doubles trump with Doubles Follow Me; No Trump is doubles-high;
+Call for the Double; the hand ends the moment it is made or set, and a set costs the bid's marks.
+
+Fixed in the rebuild:
+- The engine enforces the bid rules (the old app only limited its own buttons).
+- "Nello declared" belongs to the winning bid, never to whoever declared last. An undeclared Nello is open only where
+  declaring it with that bid would have been legal, so "Nello restricted to 1x first" can't be dodged.
+- The game's end is a typed result, not matched from text. The first dealer is drawn from the seed.
+- A lay-down is offered only when it is certain from the bidder's own view (their hand and the played tiles), so it
+  can't be wrong and never leaks a hand. There is no accept or contest step.
+- Call for the Double is offered after any trump lead but the double on trick 1, whether or not the bidder holds the
+  double, so the offer doesn't show where the double is (RULES-T42.md 7.20).
+- The engine accepts only a move from the seat's legal list and stores the listed copy, never the client's object.
+
+For the owners to confirm:
+- With "Must declare Nello" off, an undeclared Nello is open only where declaring it would have been legal. This
+  removes some Nello contracts the old app allowed under "Nello restricted to 1x first".
+- In Nello the partner who sits out keeps their 7 tiles unplayed; the UI should show them face down or set aside.
 
 ## Protocol (draft)
 
@@ -77,4 +105,8 @@ Ground rules:
 
 - 2026-11-28: fork, Palladium adoption, REVIEW.md. Old-app bug batch (v14.9.1, e90259e..607e702) fixed and
   reviewed. Josh then chose a proper rebuild (R-006, R-007). An abandoned extraction of the old classes was moved
-  out of the repo. Step 1 is in progress.
+  out of the repo. Steps 1 and 2 done.
+- 2026-11-28: step 3, the Texas 42 engine (`src/engine/t42/`), with unit tests and 400 random games checked move by
+  move (tile conservation, points, marks, refusals of illegal and malformed moves, no hidden tiles in views, replay,
+  JSON, hands ending exactly when made, set or caught in Nello, and every offered lay-down played out to prove it
+  wins every trick). Each deal now takes a 128-bit seed from the host.

@@ -32,9 +32,9 @@ test("count tiles are the 5-5, 6-4 (10) and 5-0, 4-1, 3-2 (5)", () => {
 });
 
 test("shuffling is deterministic per seed and keeps every tile", () => {
-  const [a] = shuffle(DOUBLE_SIX, seedRng(7));
-  const [b] = shuffle(DOUBLE_SIX, seedRng(7));
-  const [c] = shuffle(DOUBLE_SIX, seedRng(8));
+  const [a] = shuffle(DOUBLE_SIX, seedRng([7, 0, 0, 0]));
+  const [b] = shuffle(DOUBLE_SIX, seedRng([7, 0, 0, 0]));
+  const [c] = shuffle(DOUBLE_SIX, seedRng([8, 0, 0, 0]));
   assert.deepEqual(a, b);
   assert.notDeepEqual(a, c);
   assert.deepEqual([...a].sort(), [...DOUBLE_SIX].sort());
@@ -42,7 +42,7 @@ test("shuffling is deterministic per seed and keeps every tile", () => {
 
 test("shuffles are roughly uniform", () => {
   const firstSeen = new Map<string, number>();
-  let state = seedRng(1);
+  let state = seedRng([1, 0, 0, 0]);
   for (let i = 0; i < 28000; i++) {
     const [deck, after] = shuffle(DOUBLE_SIX, state);
     state = after;

@@ -1,0 +1,248 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { PerSeat } from "../../../../src/engine/seats.ts";
+import { nextSeat, partnerOf } from "../../../../src/engine/seats.ts";
+import type { Tile } from "../../../../src/engine/tiles.ts";
+import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
+import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
+import type { GameState } from "../../../../src/engine/t42/state.ts";
+import { legalActions } from "../../../../src/engine/t42/moves.ts";
+import { view } from "../../../../src/engine/t42/view.ts";
+import { accepted, inPlay, must, pass, playAll, points, testSeed } from "./fixtures.ts";
+
+// Seat 0 holds the top sixes and fives; the rest are spread so every follow rule shows up.
+const HANDS: PerSeat<readonly Tile[]> = [
+  ["66", "65", "64", "63", "62", "55", "54"],
+  ["61", "60", "53", "52", "51", "50", "44"],
+  ["43", "42", "41", "40", "33", "32", "31"],
+  ["30", "22", "21", "20", "11", "10", "00"],
+];
+const SIXES = { kind: "pip", pip: 6 } as const;
+const BID_30 = { points: 30, marks: 1, nello: false };
+
+function bidRound(state: GameState, actions: Parameters<typeof must>[2][]): GameState {
+  return actions.reduce((s, action) => must(s, s.turn, action).state, state);
+}
+
+test("a new game deals seven different tiles to each seat; the dealer's left bids first", () => {
+  const { state, events } = newGame(DEFAULT_OPTIONS, testSeed(7));
+  assert.deepEqual([...state.hands.flat()].sort(), [...DOUBLE_SIX].sort());
+  assert.ok(state.hands.every((h) => h.length === 7));
+  assert.equal(state.phase, "bidding");
+  assert.equal(state.turn, nextSeat(state.dealer));
+  assert.deepEqual(events, [{ type: "dealt", handNo: 1, dealer: state.dealer }]);
+});
+
+test("the same seed gives the same game, and the first dealer varies with the seed", () => {
+  assert.deepEqual(newGame(DEFAULT_OPTIONS, testSeed(9)), newGame(DEFAULT_OPTIONS, testSeed(9)));
+  const dealers = new Set(
+    Array.from({ length: 20 }, (_, seed) => newGame(DEFAULT_OPTIONS, testSeed(seed)).state.dealer),
+  );
+  assert.ok(dealers.size > 1);
+});
+
+test("every word of the 128-bit seed changes the deal", () => {
+  const hands = (seed: readonly [number, number, number, number]): GameState["hands"] =>
+    newGame(DEFAULT_OPTIONS, seed).state.hands;
+  const base = hands([1, 1, 1, 1]);
+  for (const changed of [
+    [2, 1, 1, 1],
+    [1, 2, 1, 1],
+    [1, 1, 2, 1],
+    [1, 1, 1, 2],
+  ] as const) {
+    assert.notDeepEqual(hands(changed), base, `seed ${changed.join(",")}`);
+  }
+});
+
+test("a fixed seed always deals the same hands, so saved games replay", () => {
+  const { state } = newGame(DEFAULT_OPTIONS, [0x12345678, 0x9abcdef0, 0x0fedcba9, 0x87654321]);
+  assert.equal(state.dealer, 1);
+  assert.deepEqual(state.hands, [
+    ["64", "60", "54", "50", "43", "21", "11"],
+    ["62", "44", "42", "41", "32", "31", "30"],
+    ["61", "53", "52", "33", "20", "10", "00"],
+    ["66", "65", "63", "55", "51", "40", "22"],
+  ]);
+});
+
+test("a seed that isn't four 32-bit words is refused", () => {
+  const over = must(inPlay({ hands: HANDS, bidder: 0, bid: BID_30, contract: SIXES }), 0, { type: "layDown" }).state;
+  const bad = [
+    [0.5, 0.25, 0.1, 0.9],
+    [1, 2, 3],
+    [1, 2, 3, -1],
+    [1, 2, 3, 2 ** 32],
+    [1, 2, 3, Number.NaN],
+  ];
+  for (const seed of bad) {
+    const asSeed = seed as unknown as readonly [number, number, number, number];
+    const dealt = applyHost(over, { type: "nextHand", seed: asSeed });
+    assert.deepEqual(dealt.ok ? null : dealt.code, "illegal", JSON.stringify(seed));
+    assert.throws(() => newGame(DEFAULT_OPTIONS, asSeed), RangeError);
+  }
+});
+
+test("moves out of turn or out of phase are refused", () => {
+  const { state } = newGame(DEFAULT_OPTIONS, testSeed(3));
+  const other = nextSeat(state.turn);
+  assert.equal(apply(state, other, pass).ok, false);
+  const play = apply(state, state.turn, { type: "play", tile: state.hands[state.turn][0] ?? "00" });
+  assert.deepEqual(play.ok ? null : play.code, "wrongPhase");
+  const low = apply(state, state.turn, { type: "bid", bid: { points: 29, marks: 1, nello: false } });
+  assert.deepEqual(low.ok ? null : low.code, "illegal");
+});
+
+test("when everyone passes the hand is thrown in and the table deals the next from a new seed", () => {
+  const start = newGame(DEFAULT_OPTIONS, testSeed(4)).state;
+  let applied = must(start, start.turn, pass);
+  for (let i = 0; i < 3; i++) applied = must(applied.state, applied.state.turn, pass);
+  assert.deepEqual(applied.events.at(-1), { type: "thrownIn" });
+  assert.equal(applied.state.phase, "handOver");
+  assert.equal(applied.state.result, null);
+  assert.deepEqual(applied.state.marks, [0, 0]);
+  const next = accepted(applyHost(applied.state, { type: "nextHand", seed: testSeed(40) })).state;
+  assert.equal(next.handNo, 2);
+  assert.equal(next.dealer, nextSeat(start.dealer));
+  assert.equal(next.phase, "bidding");
+});
+
+test("each deal comes from the seed the table gives it", () => {
+  const over = must(inPlay({ hands: HANDS, bidder: 0, bid: BID_30, contract: SIXES }), 0, { type: "layDown" }).state;
+  const deal = (n: number): GameState => accepted(applyHost(over, { type: "nextHand", seed: testSeed(n) })).state;
+  assert.deepEqual(deal(1).hands, deal(1).hands);
+  assert.notDeepEqual(deal(1).hands, deal(2).hands);
+});
+
+test("anything that isn't a move is refused, never thrown on", () => {
+  const { state } = newGame(DEFAULT_OPTIONS, testSeed(3));
+  for (const junk of [null, undefined, "pass", 42, [], {}, { type: "toString" }, { type: "__proto__" }]) {
+    const result = apply(state, state.turn, junk);
+    assert.deepEqual(result.ok ? null : result.code, "illegal", JSON.stringify(junk));
+  }
+});
+
+test("the auction's winner names a contract allowed for the bid, then leads", () => {
+  const start = newGame(DEFAULT_OPTIONS, testSeed(5)).state;
+  const bidder = start.turn;
+  const named = bidRound(start, [points(30), pass, pass, pass]);
+  assert.equal(named.phase, "contract");
+  assert.equal(named.turn, bidder);
+  const nello = apply(named, bidder, { type: "contract", contract: { kind: "nello", doublesOwnSuit: false } });
+  assert.equal(nello.ok, false);
+  const sixes = must(named, bidder, { type: "contract", contract: SIXES });
+  assert.equal(sixes.state.phase, "play");
+  assert.equal(sixes.state.turn, bidder);
+});
+
+test("a declared Nello goes straight to play with the bidder's partner sitting out", () => {
+  const start = newGame(DEFAULT_OPTIONS, testSeed(6)).state;
+  const bidder = start.turn;
+  const state = bidRound(start, [{ type: "bid", bid: { points: 42, marks: 1, nello: true } }, pass, pass, pass]);
+  assert.equal(state.phase, "play");
+  assert.deepEqual(state.contract, { kind: "nello", doublesOwnSuit: false });
+  assert.equal(state.sittingOut, partnerOf(bidder));
+});
+
+test("Nello skips the partner and ends the moment the bidder takes a trick", () => {
+  const nello = { kind: "nello", doublesOwnSuit: false } as const;
+  const state = inPlay({ hands: HANDS, bidder: 0, bid: { points: 42, marks: 1, nello: true }, contract: nello });
+  const first = must(state, 0, { type: "play", tile: "54" });
+  assert.equal(first.state.turn, 1);
+  const second = must(first.state, 1, { type: "play", tile: "50" });
+  assert.equal(second.state.turn, 3);
+  const end = must(second.state, 3, { type: "play", tile: "00" });
+  assert.equal(end.state.result?.outcome, "nelloCaught");
+  assert.deepEqual(end.state.marks, [0, 1]);
+});
+
+test("Call for the Double: the bidder decides, then the double's holder must play it", () => {
+  const hands: PerSeat<readonly Tile[]> = [
+    ["44", "65", "64", "63", "62", "55", "54"],
+    ["66", "61", "60", "53", "52", "51", "50"],
+    HANDS[2],
+    HANDS[3],
+  ];
+  const led = must(inPlay({ hands, bidder: 0, bid: BID_30, contract: SIXES }), 0, { type: "play", tile: "64" });
+  assert.equal(led.state.callPending, true);
+  assert.deepEqual(legalActions(led.state, 0), [
+    { type: "callDouble", call: true },
+    { type: "callDouble", call: false },
+  ]);
+  assert.equal(apply(led.state, 0, { type: "play", tile: "63" }).ok, false);
+  const called = must(led.state, 0, { type: "callDouble", call: true });
+  assert.deepEqual(legalActions(called.state, 1), [{ type: "play", tile: "66" }]);
+  const notCalled = must(led.state, 0, { type: "callDouble", call: false });
+  assert.equal(legalActions(notCalled.state, 1).length, 3);
+});
+
+test("Call for the Double never shows who holds the double", () => {
+  const leadWith = (bidderHolds: boolean): ReturnType<typeof must> => {
+    const [mine, theirs]: [Tile, Tile] = bidderHolds ? ["66", "44"] : ["44", "66"];
+    const hands: PerSeat<readonly Tile[]> = [
+      [mine, "65", "64", "63", "62", "55", "54"],
+      [theirs, "61", "60", "53", "52", "51", "50"],
+      HANDS[2],
+      HANDS[3],
+    ];
+    return must(inPlay({ hands, bidder: 0, bid: BID_30, contract: SIXES }), 0, { type: "play", tile: "64" });
+  };
+  const holds = leadWith(true);
+  const doesNot = leadWith(false);
+  assert.deepEqual(holds.events, doesNot.events);
+  for (const seat of [2, 3] as const) assert.deepEqual(view(holds.state, seat), view(doesNot.state, seat));
+  assert.deepEqual(legalActions(holds.state, 0), legalActions(doesNot.state, 0));
+});
+
+test("the hand ends as soon as the bid is made, scoring the bid's marks", () => {
+  const state = inPlay({ hands: HANDS, bidder: 0, bid: BID_30, contract: SIXES });
+  const end = playAll(state, ["55", "50", "41", "30", "64", "61", "43", "20"]);
+  assert.equal(end.state.phase, "handOver");
+  assert.deepEqual(end.state.points, [32, 0]);
+  assert.equal(end.state.result?.outcome, "made");
+  assert.deepEqual(end.state.marks, [1, 0]);
+  assert.equal(end.state.result?.unplayed[0].length, 5);
+});
+
+test("the hand ends as soon as the bid can't be made, giving the marks to the other team", () => {
+  const state = inPlay({
+    hands: HANDS,
+    bidder: 1,
+    bid: { points: 42, marks: 1, nello: false },
+    contract: { kind: "noTrump" },
+  });
+  const end = playAll(state, ["50", "31", "00", "55"]);
+  assert.equal(end.state.result?.outcome, "set");
+  assert.equal(end.state.result?.team, 0);
+  assert.deepEqual(end.state.marks, [1, 0]);
+});
+
+test("a certain lay-down takes every remaining trick and all the count", () => {
+  const state = inPlay({ hands: HANDS, bidder: 0, bid: BID_30, contract: SIXES });
+  assert.ok(legalActions(state, 0).some((a) => a.type === "layDown"));
+  const end = must(state, 0, { type: "layDown" });
+  assert.deepEqual(end.state.points, [42, 0]);
+  assert.equal(end.state.result?.laidDown, true);
+});
+
+test("reaching the marks to win ends the game; nothing more can be played", () => {
+  const state = inPlay({ hands: HANDS, bidder: 0, bid: BID_30, contract: SIXES, marks: [6, 3] });
+  const end = must(state, 0, { type: "layDown" });
+  assert.equal(end.state.phase, "gameOver");
+  assert.equal(end.state.winner, 0);
+  assert.deepEqual(end.events.at(-1), { type: "gameEnded", winner: 0, marks: [7, 3] });
+  assert.equal(applyHost(end.state, { type: "nextHand", seed: testSeed(1) }).ok, false);
+  assert.deepEqual(legalActions(end.state, end.state.turn), []);
+});
+
+test("the table deals the next hand only after a hand is over, keeping the marks", () => {
+  const state = inPlay({ hands: HANDS, bidder: 0, bid: BID_30, contract: SIXES });
+  assert.equal(applyHost(state, { type: "nextHand", seed: testSeed(1) }).ok, false);
+  const over = must(state, 0, { type: "layDown" }).state;
+  const next = accepted(applyHost(over, { type: "nextHand", seed: testSeed(1) }));
+  assert.equal(next.state.dealer, nextSeat(over.dealer));
+  assert.equal(next.state.handNo, over.handNo + 1);
+  assert.deepEqual(next.state.marks, [1, 0]);
+  assert.equal(next.state.result, null);
+});

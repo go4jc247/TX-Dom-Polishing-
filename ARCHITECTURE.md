@@ -12,7 +12,8 @@ and for Tennessee 51 and Texas Moon, until the new app replaces it. Plan and pro
 
 | Module | Its one job | May depend on |
 |---|---|---|
-| `src/engine/` | The rules. A match is plain JSON state; `apply(state, seat, action)` returns the new state and events, or an error. `view(state, seat)` is what that seat may see. Seeded shuffle; no DOM, Node, timers, clock or `Math.random`. | nothing |
+| `src/engine/` | The rules. A match is plain JSON state; `apply(state, seat, action)` returns the new state and events, or an error. `view(state, seat)` is what that seat may see. Seeded shuffle; no DOM, Node, timers, clock or `Math.random`. Shared by every game: `tiles.ts` (the double-six set, count), `rng.ts` (seeded sfc32 and shuffle), `seats.ts` (seats, teams, turn order). | nothing |
+| `src/engine/t42/` | Texas 42 (docs/RULES-T42.md): `options.ts` (table options and their validation), `contract.ts` (trump, following suit, trick winner), `bidding.ts` (legal bids, contract choices), `laydown.ts` (when a lay-down is certain), `state.ts` (state, actions, events), `play.ts` (playing tiles, Call for the Double, taking tricks, scoring a hand), `moves.ts` (every legal move for a seat, and matching a sent move to one), `game.ts` (`newGame`, `apply`, `applyHost`: dealing, the auction, the contract), `view.ts` (one seat's view). | `src/engine/` |
 | `src/engine/ai/` | Bot decisions (bid, trump, play) from a seat's view only, so bots can't see hidden hands. Pure. | `src/engine/` |
 | `src/protocol/` | Message types between client and server, and their validators. | `src/engine/` (types only) |
 | `src/host/` | A room: seats, join code, seat tokens, its match, numbered event log, bots for empty or dropped seats, pacing and grace timers. Runs on the server, and in the browser for single player. Time and randomness come in through an injected clock and seed source. | `src/engine/`, `src/protocol/` |

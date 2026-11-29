@@ -1,0 +1,114 @@
+// The shape of a Texas 42 game: its state (plain JSON, so it can be saved, sent and replayed), the actions players
+// take, the events an action produces, and the result of applying one.
+
+import type { Seed } from "../rng.ts";
+import type { PerSeat, PerTeam, Seat, Team } from "../seats.ts";
+import type { Tile } from "../tiles.ts";
+import type { Bid } from "./bidding.ts";
+import type { Contract, Play } from "./contract.ts";
+import type { Options } from "./options.ts";
+
+/** handOver: the hand ended or was thrown in, and the host deals the next one. */
+export type Phase = "bidding" | "contract" | "play" | "handOver" | "gameOver";
+
+export interface BidEntry {
+  readonly seat: Seat;
+  /** null: the seat passed. */
+  readonly bid: Bid | null;
+}
+
+export interface Trick {
+  readonly plays: readonly Play[];
+  readonly winner: Seat;
+  readonly points: number;
+}
+
+export type HandOutcome = "made" | "set" | "nelloMade" | "nelloCaught";
+
+export interface HandResult {
+  readonly bidder: Seat;
+  readonly bid: Bid;
+  readonly contract: Contract;
+  readonly outcome: HandOutcome;
+  /** The team that scored the hand's marks. */
+  readonly team: Team;
+  readonly marks: number;
+  readonly points: PerTeam<number>;
+  readonly laidDown: boolean;
+  /** Every seat's unplayed tiles when the hand ended. */
+  readonly unplayed: PerSeat<readonly Tile[]>;
+}
+
+export interface GameState {
+  readonly options: Options;
+  readonly phase: Phase;
+  readonly marks: PerTeam<number>;
+  /** Hands dealt so far this game, including thrown-in ones. */
+  readonly handNo: number;
+  readonly dealer: Seat;
+  /** Whose move it is; in handOver and gameOver, nobody's (the last mover). */
+  readonly turn: Seat;
+  readonly hands: PerSeat<readonly Tile[]>;
+  readonly bids: readonly BidEntry[];
+  /** The winning bid so far, and who made it. */
+  readonly high: BidEntry | null;
+  readonly contract: Contract | null;
+  /** The bidder's partner during a Nello hand. */
+  readonly sittingOut: Seat | null;
+  readonly trick: readonly Play[];
+  readonly tricks: readonly Trick[];
+  readonly points: PerTeam<number>;
+  /** The bidder may now call for the trump double (first trick, pip trump). */
+  readonly callPending: boolean;
+  /** The trump double was called for: whoever holds it must play it on this trick. */
+  readonly doubleCalled: boolean;
+  /** The last hand's result; null while a hand is played, or when it was thrown in. */
+  readonly result: HandResult | null;
+  readonly winner: Team | null;
+}
+
+export type Action =
+  | { readonly type: "bid"; readonly bid: Bid }
+  | { readonly type: "pass" }
+  | { readonly type: "contract"; readonly contract: Contract }
+  | { readonly type: "callDouble"; readonly call: boolean }
+  | { readonly type: "play"; readonly tile: Tile }
+  | { readonly type: "layDown" };
+
+/**
+ * Moves the table makes, not a player: the room host sends them when it is time. Each deal has its own seed, drawn by
+ * the host from a crypto RNG, so no deal tells anyone about the next.
+ */
+export type HostAction = { readonly type: "nextHand"; readonly seed: Seed };
+
+/** What happened, in order. Events carry no hidden information: a hand appears only once it is shown to everyone. */
+export type GameEvent =
+  | { readonly type: "dealt"; readonly handNo: number; readonly dealer: Seat }
+  | { readonly type: "bid"; readonly seat: Seat; readonly bid: Bid }
+  | { readonly type: "passed"; readonly seat: Seat }
+  | { readonly type: "thrownIn" }
+  | { readonly type: "contractSet"; readonly seat: Seat; readonly contract: Contract }
+  | { readonly type: "doubleCall"; readonly seat: Seat; readonly call: boolean }
+  | { readonly type: "played"; readonly seat: Seat; readonly tile: Tile }
+  | { readonly type: "trickWon"; readonly seat: Seat; readonly points: number }
+  | { readonly type: "laidDown"; readonly seat: Seat; readonly hand: readonly Tile[] }
+  | { readonly type: "handEnded"; readonly result: HandResult }
+  | { readonly type: "gameEnded"; readonly winner: Team; readonly marks: PerTeam<number> };
+
+export type ErrorCode = "wrongPhase" | "notYourTurn" | "illegal";
+
+export interface Applied {
+  readonly ok: true;
+  readonly state: GameState;
+  readonly events: readonly GameEvent[];
+}
+
+export type ApplyResult = Applied | { readonly ok: false; readonly code: ErrorCode; readonly message: string };
+
+export function ok(state: GameState, events: readonly GameEvent[]): Applied {
+  return { ok: true, state, events };
+}
+
+export function fail(code: ErrorCode, message: string): ApplyResult {
+  return { ok: false, code, message };
+}

@@ -22,3 +22,4 @@
 {"date": "2026-11-28T22:10", "change": "9391c7017d4bd8d0", "files": 2, "decision": "skipped", "note": "docs and requirements only"}
 {"date": "2026-11-28T22:10", "change": "f6698c8113a2d36b", "files": 2, "decision": "skipped", "note": "docs and requirements only"}
 {"date": "2026-11-28T22:16", "change": "53ad0bf1c98dcded", "files": 8, "decision": "skipped", "note": "toolchain and engine foundation; batch review follows with the engine"}
+{"date": "2026-11-28T23:30", "change": "7cdce7ec1c753f42", "files": 22, "decision": "passed", "note": "Review 6268-18ec6967d3a074dc: no must-fix. Should-fixes applied after it: seed words validated (applyHost refuses, newGame throws), tests that every seed word changes the deal plus a golden deal, thrown-in views and event tiles checked for leaks, apply takes unknown. isSeat kept for the step-5 protocol validator."}

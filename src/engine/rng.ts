@@ -1,11 +1,29 @@
-// Seeded randomness (sfc32). The state is four 32-bit numbers so it can live in JSON game state and a game can be
-// replayed exactly. Nothing in the engine calls Math.random.
+// Seeded randomness (sfc32), so a game can be replayed exactly from its seeds. Nothing in the engine calls
+// Math.random. sfc32 is fast, not secret: a player who saw enough of one stream could work out the rest of it. So each
+// deal gets its own 128-bit seed, which the host draws from a crypto RNG and never shows the players.
 
 export type RngState = readonly [number, number, number, number];
 
-/** A starting state from any 32-bit seed. */
-export function seedRng(seed: number): RngState {
-  let s: RngState = [0x9e3779b9, 0x243f6a88, 0xb7e15162, seed >>> 0];
+/** Four 32-bit words: 128 bits, far too many to find by trying them all. */
+export type Seed = readonly [number, number, number, number];
+
+/** Four whole numbers from 0 to 2^32 - 1. Anything else would quietly shrink the seed, so it is refused. */
+export function isSeed(value: unknown): value is Seed {
+  return (
+    Array.isArray(value) &&
+    value.length === 4 &&
+    value.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffffffff)
+  );
+}
+
+/** A starting state from a seed. */
+export function seedRng(seed: Seed): RngState {
+  let s: RngState = [
+    (seed[0] ^ 0x9e3779b9) >>> 0,
+    (seed[1] ^ 0x243f6a88) >>> 0,
+    (seed[2] ^ 0xb7e15162) >>> 0,
+    seed[3] >>> 0,
+  ];
   for (let i = 0; i < 12; i++) s = next(s)[1];
   return s;
 }
