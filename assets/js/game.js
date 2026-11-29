@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.10.1'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.10.2'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -3390,9 +3390,9 @@ function ppRotateBoard(viewingSeat) {
     const el = document.getElementById('playerIndicator' + visualP);
     if (el) {
       el.textContent = 'P' + (seat + 1);  // Show real player number
-      // Update team color
-      el.classList.remove('team1', 'team2');
-      el.classList.add(seat % 2 === 0 ? 'team1' : 'team2');
+      // Update team color (Moon: each player has their own colour)
+      el.classList.remove('team1', 'team2', 'team3');
+      el.classList.add(GAME_MODE === 'MOON' ? ('team' + (seat + 1)) : (seat % 2 === 0 ? 'team1' : 'team2'));
     }
   }
 
@@ -3482,7 +3482,13 @@ function ppRepositionIndicators() {
     3: { xN: T42_SETTINGS.ind3x, yN: T42_SETTINGS.ind3y },
     4: { xN: T42_SETTINGS.ind4x, yN: T42_SETTINGS.ind4y }
   };
-  const indicatorPositions = GAME_MODE === 'T42' ? indicatorPositions_T42 : indicatorPositions_TN51;
+  // v14.10.2: Moon has its own tag spots (it used Tennessee 51's, so the tags landed in the wrong places)
+  const indicatorPositions_MOON = {
+    1: { xN: MOON_SETTINGS.ind1x, yN: MOON_SETTINGS.ind1y },
+    2: { xN: MOON_SETTINGS.ind2x, yN: MOON_SETTINGS.ind2y },
+    3: { xN: MOON_SETTINGS.ind3x, yN: MOON_SETTINGS.ind3y }
+  };
+  const indicatorPositions = GAME_MODE === 'MOON' ? indicatorPositions_MOON : (GAME_MODE === 'T42' ? indicatorPositions_T42 : indicatorPositions_TN51);
 
   for (let seat = 0; seat < session.game.player_count; seat++) {
     const visualP = ppVisualPlayer(seat);
@@ -3530,8 +3536,8 @@ function ppResetRotation() {
     const el = document.getElementById('playerIndicator' + p);
     if (el) {
       el.textContent = 'P' + p;
-      el.classList.remove('team1', 'team2');
-      el.classList.add((p - 1) % 2 === 0 ? 'team1' : 'team2');
+      el.classList.remove('team1', 'team2', 'team3');
+      el.classList.add(GAME_MODE === 'MOON' ? ('team' + p) : ((p - 1) % 2 === 0 ? 'team1' : 'team2'));
     }
   }
 

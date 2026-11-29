@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.10.1 — New Hand and Notes deleted
+// Version: v14.10.2 — Pass and Play tags fixed in Texas Moon
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.10.1';
+const CACHE_NAME = 'tx-dom-v14.10.2';
 const urlsToCache = [
   './index.html',
   './sw.js',

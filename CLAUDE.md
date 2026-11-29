@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.10.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.10.2 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -412,6 +412,10 @@ function _lazyLoad(src, cb) {
    v14.10.1: owner said "completely delete" New Hand and Notes - menu items, handlers, the Notes window,
    loadNotes/saveNotes (game.js stubs + replay.js) and its popup-config entries are GONE.
    Owner thinks the Game Log may need rewriting altogether - later.
+   v14.10.2: Pass & Play checked on all three games (P1+P2 human, privacy on, full hand each, setup button
+   -> handoff -> bid -> play -> round end: all fine). Bug fixed: ppRepositionIndicators had no Moon branch
+   (used TN51 tag spots), so rotated Moon tags were misplaced; rotation now also gives Moon tags their
+   own player colours (team1/2/3). Test script idea: /tmp/pp.py (driver clicks handoff, bids, plays).
    Pass & Play: purple "Pass & Play" button in the Game Settings (setup) footer -> pp setup (button says
    Start Game, Continue hidden); closing it starts a normal game. Start Game and Home turn Pass & Play off
    (_ppOffQuiet) - before, only the menu could.
