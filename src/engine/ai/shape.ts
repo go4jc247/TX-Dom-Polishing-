@@ -3,7 +3,7 @@
 // count on them, and suits it is out of (so it can trump them). bidding.ts turns these into expected points.
 
 import type { Pip, Tile } from "../tiles.ts";
-import { countPoints, DOUBLE_SIX, hasPip, high, isDouble, PIPS, tile } from "../tiles.ts";
+import { countPoints, DOUBLE_SIX, hasPip, high, isDouble, DOUBLE_SIX_PIPS, tile } from "../tiles.ts";
 import type { Contract, Suit } from "../t42/contract.ts";
 import { follows, isTrump, ledSuit, rankIn } from "../t42/contract.ts";
 
@@ -29,7 +29,7 @@ function topTrumps(hand: readonly Tile[], c: Contract): number {
 }
 
 function plainSuits(c: Contract): Pip[] {
-  return c.kind === "pip" ? PIPS.filter((p) => p !== c.pip) : [...PIPS];
+  return c.kind === "pip" ? DOUBLE_SIX_PIPS.filter((p) => p !== c.pip) : [...DOUBLE_SIX_PIPS];
 }
 
 export function shapeOf(hand: readonly Tile[], c: Contract): Shape {
@@ -52,7 +52,7 @@ export function shapeOf(hand: readonly Tile[], c: Contract): Shape {
 
 /** Every suit `t` follows: both of its pips, or only the doubles when they are a suit of their own. */
 function suitsFollowed(t: Tile, c: Contract): Suit[] {
-  const all: Suit[] = ["doubles", ...PIPS];
+  const all: Suit[] = ["doubles", ...DOUBLE_SIX_PIPS];
   return all.filter((s) => follows(t, s, c));
 }
 

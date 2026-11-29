@@ -5,7 +5,7 @@
 
 import "./bits.css";
 import type { Tile } from "../../engine/tiles.ts";
-import { PIPS, tile } from "../../engine/tiles.ts";
+import { DOUBLE_SIX_PIPS, tile } from "../../engine/tiles.ts";
 import type { BoneState } from "../ui/bones.ts";
 import { bones } from "../ui/bones.ts";
 import { face } from "../ui/domino.ts";
@@ -66,8 +66,8 @@ export class BonesView {
 
   /** Row hi holds hi-0 … hi-hi. Each tile's face is set once: a tile never changes which tile it is. */
   #build(): void {
-    for (const hi of PIPS) {
-      for (const lo of PIPS.filter((p) => p <= hi)) {
+    for (const hi of DOUBLE_SIX_PIPS) {
+      for (const lo of DOUBLE_SIX_PIPS.filter((p) => p <= hi)) {
         const t = tile(hi, lo);
         const cell = el("div", "bone out");
         cell.style.gridRow = String(hi + 1);

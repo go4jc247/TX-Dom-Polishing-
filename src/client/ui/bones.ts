@@ -3,7 +3,7 @@
 // Also the drawer's size: its height at a width, and the biggest drawer a room holds (layout.ts gives the room).
 
 import type { Pip, Tile } from "../../engine/tiles.ts";
-import { PIPS, tile } from "../../engine/tiles.ts";
+import { DOUBLE_SIX_PIPS, tile } from "../../engine/tiles.ts";
 import type { Table } from "./table.ts";
 
 export type BoneState = "played" | "yours" | "out";
@@ -25,7 +25,7 @@ interface Rect {
  * What of the drawer's width, and of its height, is not tiles: its 2px border and 8px padding each side and the 4px
  * gaps between its seven rows or columns (bits.css .bones-drawer).
  */
-const DRAWER_EDGES = 2 * (2 + 8) + (PIPS.length - 1) * 4;
+const DRAWER_EDGES = 2 * (2 + 8) + (DOUBLE_SIX_PIPS.length - 1) * 4;
 
 /** The drawer's height at a width: its cells are 2:1, so its tiles take half the height they take of the width. */
 export function drawerHeight(w: number): number {
@@ -51,8 +51,8 @@ export function bones(table: Table): readonly (readonly Bone[])[] {
   const played = playedTiles(table);
   const mine = new Set(table.hand);
   const stateOf = (t: Tile): BoneState => (played.has(t) ? "played" : mine.has(t) ? "yours" : "out");
-  return PIPS.map((hi) =>
-    PIPS.filter((lo) => lo <= hi).map((lo: Pip) => {
+  return DOUBLE_SIX_PIPS.map((hi) =>
+    DOUBLE_SIX_PIPS.filter((lo) => lo <= hi).map((lo: Pip) => {
       const t = tile(hi, lo);
       return { tile: t, state: stateOf(t) };
     }),

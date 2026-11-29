@@ -7,7 +7,7 @@ import type { Bid } from "../t42/bidding.ts";
 import { ALL_POINTS } from "../t42/bidding.ts";
 import type { Contract } from "../t42/contract.ts";
 import { layDownIsCertain } from "../t42/laydown.ts";
-import { DOUBLE_SIX, PIPS } from "../tiles.ts";
+import { DOUBLE_SIX, DOUBLE_SIX_PIPS } from "../tiles.ts";
 import type { Shape } from "./shape.ts";
 import { nelloExposure, shapeOf } from "./shape.ts";
 
@@ -112,7 +112,7 @@ export function chanceWith(hand: readonly Tile[], c: Contract, points: number): 
 
 /** Every trump, doubles and no-trump contract, for judging a bid before its contract choices are known. */
 export const PLAIN_CONTRACTS: readonly Contract[] = [
-  ...PIPS.map((pip): Contract => ({ kind: "pip", pip })),
+  ...DOUBLE_SIX_PIPS.map((pip): Contract => ({ kind: "pip", pip })),
   { kind: "doubles", followMe: true },
   { kind: "noTrump" },
 ];

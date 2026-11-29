@@ -8,7 +8,7 @@ import { teamOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { isTrump } from "../../../../src/engine/t42/contract.ts";
 import type { Contract } from "../../../../src/engine/t42/contract.ts";
-import { PIPS } from "../../../../src/engine/tiles.ts";
+import { DOUBLE_SIX_PIPS } from "../../../../src/engine/tiles.ts";
 import { chooseBid, chooseContract } from "../../../../src/engine/ai/bidding.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
@@ -81,7 +81,10 @@ const NOTHING: readonly Tile[] = ["52", "51", "43", "41", "31", "20", "10"];
 test("a hand full of top trumps bids and names them; a weak hand passes", () => {
   const bid = chooseBid(SIX_TRUMPS, OPENING_BIDS, null);
   if (bid === null) throw new Error("the strong hand should bid");
-  const contracts: Contract[] = [...PIPS.map((pip): Contract => ({ kind: "pip", pip })), { kind: "noTrump" }];
+  const contracts: Contract[] = [
+    ...DOUBLE_SIX_PIPS.map((pip): Contract => ({ kind: "pip", pip })),
+    { kind: "noTrump" },
+  ];
   assert.deepEqual(chooseContract(SIX_TRUMPS, contracts, bid), SIXES);
   assert.equal(chooseBid(NOTHING, OPENING_BIDS, null), null);
 });

@@ -4,7 +4,7 @@
 // most 2x; once someone has bid marks, the only higher bid is one more mark. Nello is declared as part of a 42-level
 // bid, so "Nello declared" belongs to the bid that wins, never to whoever declared it last.
 
-import { PIPS } from "../tiles.ts";
+import { DOUBLE_SIX_PIPS } from "../tiles.ts";
 import type { Contract } from "./contract.ts";
 import type { Options } from "./options.ts";
 
@@ -73,7 +73,7 @@ function nelloChoices(options: Options): Contract[] {
  */
 export function contractChoices(bid: Bid, before: Bid | null, options: Options): Contract[] {
   if (bid.nello) return nelloChoices(options);
-  const pips: Contract[] = PIPS.map((pip) => ({ kind: "pip", pip }));
+  const pips: Contract[] = DOUBLE_SIX_PIPS.map((pip) => ({ kind: "pip", pip }));
   const follow = options.doublesFollowMe === "bidderPicks" ? [true, false] : [options.doublesFollowMe === "on"];
   const doubles: Contract[] = follow.map((followMe) => ({ kind: "doubles", followMe }));
   const undeclared = !options.mustDeclareNello && isLegalBid({ ...bid, nello: true }, before, options);

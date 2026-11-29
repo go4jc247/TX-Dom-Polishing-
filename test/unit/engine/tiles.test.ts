@@ -1,7 +1,48 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOUBLE_SIX, countPoints, high, isDouble, isTile, low, otherEnd, tile } from "../../../src/engine/tiles.ts";
+import type { Tile } from "../../../src/engine/tiles.ts";
+import {
+  DOUBLE_SEVEN,
+  DOUBLE_SIX,
+  MOON_SET,
+  countPoints,
+  high,
+  isDouble,
+  isTile,
+  low,
+  otherEnd,
+  tile,
+} from "../../../src/engine/tiles.ts";
 import { seedRng, shuffle } from "../../../src/engine/rng.ts";
+
+/** Every tile with ends from 0 to `top`, each pair once, built without the module's own code. */
+function everyTileTo(top: number): string[] {
+  const out: string[] = [];
+  for (let hi = 0; hi <= top; hi++) for (let lo = 0; lo <= hi; lo++) out.push(`${hi}${lo}`);
+  return out.sort();
+}
+
+function countOf(set: readonly Tile[]): number {
+  return set.reduce((sum, t) => sum + countPoints(t), 0);
+}
+
+test("each set holds its tiles once: double-six 28, double-seven 36, Moon 22", () => {
+  assert.deepEqual([...DOUBLE_SIX].sort(), everyTileTo(6));
+  assert.deepEqual([...DOUBLE_SEVEN].sort(), everyTileTo(7));
+  assert.equal(new Set(DOUBLE_SEVEN).size, 36);
+  assert.equal(countOf(DOUBLE_SEVEN), 45, "Tennessee 51's count adds the 7-3");
+  const moon = everyTileTo(6).filter((t) => t[1] !== "0" || t === "00");
+  assert.deepEqual([...MOON_SET].sort(), moon);
+  assert.equal(new Set(MOON_SET).size, 22);
+  assert.ok(MOON_SET.includes("00") && !MOON_SET.includes("60"), "the double blank stays, the other blanks go");
+});
+
+test("a tile of any set is a tile; anything else is not", () => {
+  assert.ok(isTile("77"));
+  assert.ok(isTile("70"));
+  assert.ok(!isTile("80"));
+  assert.ok(!isTile("07"));
+});
 
 test("the double-six set has 28 distinct tiles worth 35 count points", () => {
   assert.equal(DOUBLE_SIX.length, 28);

@@ -1,15 +1,27 @@
-// Dominoes as data. A tile is a two-character id, high end first: "64" is the 6-4, "00" the double blank.
+// Dominoes as data. A tile is a two-character id, high end first: "64" is the 6-4, "00" the double blank. Pips go up
+// to 7 for the double-seven set; each game plays with one of the sets below.
 
-export type Pip = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-type PipChar = "0" | "1" | "2" | "3" | "4" | "5" | "6";
+export type Pip = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+type PipChar = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7";
 export type Tile = `${PipChar}${PipChar}`;
 
-export const PIPS: readonly Pip[] = [0, 1, 2, 3, 4, 5, 6];
+/** The pips of the double-six set, 0 to 6: the suits and pip trumps of Texas 42 and Texas Moon. */
+export const DOUBLE_SIX_PIPS: readonly Pip[] = [0, 1, 2, 3, 4, 5, 6];
+const DOUBLE_SEVEN_PIPS: readonly Pip[] = [...DOUBLE_SIX_PIPS, 7];
 
-/** The double-six set, 28 tiles, in a fixed order. */
-export const DOUBLE_SIX: readonly Tile[] = PIPS.flatMap((hi) =>
-  PIPS.filter((lo) => lo <= hi).map((lo) => tile(hi, lo)),
-);
+/** Every tile with both ends among `pips`, highest high end last, in a fixed order. */
+function setOf(pips: readonly Pip[]): Tile[] {
+  return pips.flatMap((hi) => pips.filter((lo) => lo <= hi).map((lo) => tile(hi, lo)));
+}
+
+/** The double-six set, 28 tiles (Texas 42). */
+export const DOUBLE_SIX: readonly Tile[] = setOf(DOUBLE_SIX_PIPS);
+
+/** The double-seven set, 36 tiles (Tennessee 51). */
+export const DOUBLE_SEVEN: readonly Tile[] = setOf(DOUBLE_SEVEN_PIPS);
+
+/** Texas Moon's 22 tiles: the double-six set without the six blanks, keeping the double blank (RULES-MOON.md 1.3). */
+export const MOON_SET: readonly Tile[] = DOUBLE_SIX.filter((t) => low(t) !== 0 || isDouble(t));
 
 export function tile(a: Pip, b: Pip): Tile {
   return (a >= b ? `${a}${b}` : `${b}${a}`) as Tile;
@@ -50,6 +62,7 @@ export function byHighFirst(a: Tile, b: Tile): number {
   return a > b ? -1 : 1;
 }
 
+/** Whether `value` is a tile of any set (every set's tiles are in the double-seven set). */
 export function isTile(value: unknown): value is Tile {
-  return typeof value === "string" && (DOUBLE_SIX as readonly string[]).includes(value);
+  return typeof value === "string" && (DOUBLE_SEVEN as readonly string[]).includes(value);
 }
