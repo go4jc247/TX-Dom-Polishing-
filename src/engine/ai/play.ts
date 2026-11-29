@@ -1,0 +1,82 @@
+// How a bot plays a tile in a trump, doubles or no-trump hand. The bidding team pulls trumps, then cashes its sure
+// winners; everyone takes tricks with the cheapest tile that is sure to hold, gives count to a partner whose trick is
+// safe, and otherwise throws the tile it needs least. Nello is played differently (nello.ts).
+
+import { partnerOf, seatAt } from "../seats.ts";
+import type { Tile } from "../tiles.ts";
+import { countPoints } from "../tiles.ts";
+import { isTrump } from "../t42/contract.ts";
+import type { Knowledge } from "./knowledge.ts";
+import { onMyTeam, seatsAfterMe, weBid, winningSoFar } from "./knowledge.ts";
+import { countOn, couldBeTaken, keepValue, lowest, mightHoldTrump, withMine, wouldLead } from "./reading.ts";
+
+export interface PlayStrategy {
+  /** The tile to play, from `legal` (never empty). */
+  choose(k: Knowledge, legal: readonly Tile[]): Tile;
+}
+
+/** Throwing it gives the other team its count: weigh count heavily against everything else. */
+function costToThrow(k: Knowledge, t: Tile): number {
+  return countPoints(t) * 4 + keepValue(k, t);
+}
+
+/** Feeding a trick partner will take: most count first, then the tile needed least. */
+function smearScore(k: Knowledge, t: Tile): number {
+  return -countPoints(t) * 10 + keepValue(k, t);
+}
+
+/** Taking a trick: keep the cheap win, but a winner that carries count banks it. */
+function winScore(k: Knowledge, t: Tile): number {
+  return keepValue(k, t) - countPoints(t) * 3;
+}
+
+function opponentsMayHoldTrump(k: Knowledge): boolean {
+  return k.contract.kind !== "noTrump" && [seatAt(k.me + 1), seatAt(k.me + 3)].some((s) => mightHoldTrump(k, s));
+}
+
+function sureWinners(k: Knowledge, legal: readonly Tile[]): Tile[] {
+  return legal.filter((t) => wouldLead(k, t) && !couldBeTaken(k, withMine(k, t)));
+}
+
+/** The bidding team draws the other team's trumps before anything else: they would trump its winners. */
+function pullTrump(k: Knowledge, legal: readonly Tile[], sure: readonly Tile[]): Tile | null {
+  if (!weBid(k) || !opponentsMayHoldTrump(k)) return null;
+  const trumps = legal.filter((t) => isTrump(t, k.contract));
+  if (trumps.length === 0) return null;
+  const sureTrump = sure.filter((t) => isTrump(t, k.contract));
+  if (sureTrump.length > 0) return lowest(sureTrump, (t) => -keepValue(k, t));
+  // Without the top trump the bidder still leads trump, cheaply, to flush the higher ones out.
+  return k.me === k.bidder ? lowest(trumps, (t) => costToThrow(k, t)) : null;
+}
+
+function lead(k: Knowledge, legal: readonly Tile[]): Tile {
+  const sure = sureWinners(k, legal);
+  const pulled = pullTrump(k, legal, sure);
+  if (pulled !== null) return pulled;
+  if (sure.length > 0) return lowest(sure, (t) => winScore(k, t));
+  const nonTrump = legal.filter((t) => !isTrump(t, k.contract));
+  return lowest(nonTrump.length > 0 ? nonTrump : legal, (t) => costToThrow(k, t));
+}
+
+/** Spending a trump on a trick with nothing in it is a waste while trumps are short and the hand is young. */
+function worthTrumping(k: Knowledge, t: Tile): boolean {
+  if (!isTrump(t, k.contract) || countOn(k.trick) > 0 || k.hand.length <= 2) return true;
+  return k.hand.filter((h) => isTrump(h, k.contract)).length >= 3;
+}
+
+function follow(k: Knowledge, legal: readonly Tile[]): Tile {
+  const winning = winningSoFar(k);
+  const partnerHasIt = winning !== null && onMyTeam(k, winning.seat);
+  if (partnerHasIt && !couldBeTaken(k, k.trick)) return lowest(legal, (t) => smearScore(k, t));
+  const sure = sureWinners(k, legal).filter((t) => partnerHasIt || worthTrumping(k, t));
+  if (sure.length > 0) return lowest(sure, (t) => winScore(k, t));
+  const partnerStillToPlay = seatsAfterMe(k).includes(partnerOf(k.me));
+  const worthFighting = countOn(k.trick) >= 5 && !partnerHasIt && !partnerStillToPlay;
+  const winners = legal.filter((t) => wouldLead(k, t));
+  if (worthFighting && winners.length > 0) return lowest(winners, (t) => -keepValue(k, t));
+  return lowest(legal, (t) => costToThrow(k, t));
+}
+
+export const trumpPlay: PlayStrategy = {
+  choose: (k, legal) => (k.trick.length === 0 ? lead(k, legal) : follow(k, legal)),
+};

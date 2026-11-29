@@ -14,13 +14,13 @@ and for Tennessee 51 and Texas Moon, until the new app replaces it. Plan and pro
 |---|---|---|
 | `src/engine/` | The rules. A match is plain JSON state; `apply(state, seat, action)` returns the new state and events, or an error. `view(state, seat)` is what that seat may see. Seeded shuffle; no DOM, Node, timers, clock or `Math.random`. Shared by every game: `tiles.ts` (the double-six set, count), `rng.ts` (seeded sfc32 and shuffle), `seats.ts` (seats, teams, turn order). | nothing |
 | `src/engine/t42/` | Texas 42 (docs/RULES-T42.md): `options.ts` (table options and their validation), `contract.ts` (trump, following suit, trick winner), `bidding.ts` (legal bids, contract choices), `laydown.ts` (when a lay-down is certain), `state.ts` (state, actions, events), `play.ts` (playing tiles, Call for the Double, taking tricks, scoring a hand), `moves.ts` (every legal move for a seat, and matching a sent move to one), `game.ts` (`newGame`, `apply`, `applyHost`: dealing, the auction, the contract), `view.ts` (one seat's view). | `src/engine/` |
-| `src/engine/ai/` | Bot decisions (bid, trump, play) from a seat's view only, so bots can't see hidden hands. Pure. | `src/engine/` |
+| `src/engine/ai/` | Bot decisions (bid, trump, play) from a seat's view only, so bots can't see hidden hands. Pure and deterministic. `bot.ts` is the entry (`chooseAction`); `knowledge.ts` and `reading.ts` track what each seat can hold; `play.ts` (trump hands) and `nello.ts` are play strategies; `shape.ts` and `bidding.ts` judge a hand and bid, with weights fitted by `tools/calibrate-bots.ts`. | `src/engine/` |
 | `src/protocol/` | Message types between client and server, and their validators. | `src/engine/` (types only) |
 | `src/host/` | A room: seats, join code, seat tokens, its match, numbered event log, bots for empty or dropped seats, pacing and grace timers. Runs on the server, and in the browser for single player. Time and randomness come in through an injected clock and seed source. | `src/engine/`, `src/protocol/` |
 | `src/server/` | Node: serves the built client, WebSocket at `/ws`, join codes, keeps every room on disk so a restart resumes games. | `src/host/`, `src/protocol/` |
 | `src/client/net/` | Transports with one interface: WebSocket (online, reconnects and resumes by event number) and local (single player, a `src/host` room in the page). | `src/protocol/`, `src/host/` (local only) |
 | `src/client/ui/` | Draws the table from the latest view and animates events; turns taps into actions. Never decides an outcome. | `src/client/net/`, `src/engine/` (types and pure helpers) |
-| `tools/` | Build (esbuild bundles the client into `dist/` with hashed file names), dev server. | — |
+| `tools/` | Build (esbuild bundles the client into `dist/` with hashed file names), dev server, and `calibrate-bots.ts`, which refits the bots' bidding weights by simulation. | — |
 | `test/` | Unit tests per module (node:test), bot-client tests against a real server, Playwright end-to-end tests with four phones. | everything |
 
 ## Rules for this project

@@ -103,7 +103,7 @@ function countOf(tiles: readonly Tile[]): number {
 }
 
 /** A trick is worth 1 point plus the count on its tiles. */
-function trickPoints(tiles: readonly Tile[]): number {
+export function trickPoints(tiles: readonly Tile[]): number {
   return 1 + countOf(tiles);
 }
 

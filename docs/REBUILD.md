@@ -110,3 +110,11 @@ Ground rules:
   move (tile conservation, points, marks, refusals of illegal and malformed moves, no hidden tiles in views, replay,
   JSON, hands ending exactly when made, set or caught in Nello, and every offered lay-down played out to prove it
   wins every trick). Each deal now takes a 128-bit seed from the host.
+- 2026-11-29: step 4, the bots (`src/engine/ai/`). Written fresh on the new view model rather than ported. A bot is a pure function of its seat's view. It tracks what each seat can still hold (voids shown by
+  failing to follow), pulls trump, gives count only when no one left to play can take the trick, calls for the
+  double when it lacks it, lays down when sure, and plays Nello as bidder or defender. Bidding predicts the points
+  a hand takes for each contract from its shape; the weights are fitted by simulating thousands of hands played by
+  these same bots (`tools/calibrate-bots.ts`). Nello's chance is a logistic curve in ln(1 + exposure), and a hand
+  that could lay down at its first lead counts as certain, so bots do bid Nello, 42 and marks. Tests: whole bot
+  games with every move accepted and the same seed replaying the same game, bots beating random players, set
+  positions with a clear right play, and card reading under each doubles rule.
