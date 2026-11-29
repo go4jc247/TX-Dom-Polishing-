@@ -1,0 +1,37 @@
+// The menu's Hint (E2) through every view of real games: on your move it suggests exactly what the bot would play from
+// your own view, always a move the view lists; off your move, or on an earlier frame, there is none.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chooseAction } from "../../../src/engine/ai/bot.ts";
+import { SEATS } from "../../../src/engine/seats.ts";
+import { view } from "../../../src/engine/t42/view.ts";
+import { canHint, hintOf, moveKey } from "../../../src/client/ui/hint.ts";
+import { fromView } from "../../../src/client/ui/table.ts";
+import { randomGame } from "./games.ts";
+
+test("on your move the hint is the bot's move from your view; otherwise there is none", () => {
+  let hints = 0;
+  for (let n = 1; n <= 6; n += 1) {
+    for (const move of randomGame(n)) {
+      for (const seat of SEATS) {
+        const own = view(move.after, seat);
+        const table = fromView(own);
+        assert.equal(hintOf(table, false), null, "an earlier frame gets no hint");
+        assert.equal(canHint(table, false), false);
+        const hint = hintOf(table, true);
+        assert.equal(canHint(table, true), own.legal.length > 0);
+        if (own.legal.length === 0) {
+          assert.equal(hint, null);
+          continue;
+        }
+        hints += 1;
+        if (hint === null) throw new Error("no hint on your move");
+        assert.deepEqual(hint, chooseAction(own));
+        assert.ok(own.legal.some((a) => moveKey(a) === moveKey(hint)));
+      }
+    }
+  }
+  assert.ok(hints > 100, `only ${hints} hints`);
+  assert.equal(hintOf(null, true), null, "no table, no hint");
+});

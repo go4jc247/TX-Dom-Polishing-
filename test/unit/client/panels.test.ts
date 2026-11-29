@@ -23,6 +23,7 @@ import {
   nelloFor,
   panelOf,
   pinnedFrom,
+  stepOf,
 } from "../../../src/client/ui/panels.ts";
 import { bidText } from "../../../src/client/ui/hud.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
@@ -109,16 +110,48 @@ test("a hand's and a game's end read the right way round for each team", () => {
     const panel = panelOf(table, null, true);
     if (panel?.kind === "gameEnd") assert.equal(panel.won, table.winner === teamOf(table.seat));
     if (panel?.kind !== "handEnd") continue;
+    // John's round-end layout (R-011): Team 1 then Team 2, each with its points this hand and its marks.
+    assert.deepEqual(
+      panel.end.teams.map((t) => t.name),
+      ["Team 1", "Team 2"],
+    );
+    assert.deepEqual(
+      panel.end.teams.map((t) => t.marks),
+      [...table.marks],
+    );
     if (table.result === null) {
       thrown += 1;
       assert.equal(panel.end.title, "Everyone passed");
+      assert.deepEqual(
+        panel.end.teams.map((t) => t.points),
+        [0, 0],
+      );
       continue;
     }
     assert.equal(panel.end.good, table.result.team === teamOf(table.seat));
-    assert.deepEqual(panel.end.points, table.result.points);
-    assert.match(panel.end.detail, table.result.bidder === table.seat ? /^You / : /^Bot /);
+    assert.deepEqual(
+      panel.end.teams.map((t) => t.points),
+      [...table.result.points],
+    );
   }
   assert.ok(thrown > 0, "no hand was thrown in");
+});
+
+test("every bid on the card has its step, a Nello bid the step it goes with", () => {
+  for (const table of tables()) {
+    const panel = panelOf(table, null, true);
+    if (panel?.kind !== "bid") continue;
+    for (const action of table.legal) {
+      if (action.type !== "bid") continue;
+      const index = stepOf(panel.menu, action.bid);
+      const found: Bid | undefined = panel.menu.steps[index];
+      if (found === undefined || !canBid(panel.menu, index)) throw new Error(JSON.stringify(action));
+      assert.equal(found.points, action.bid.points);
+      assert.equal(found.marks, action.bid.marks);
+      if (action.bid.nello) assert.deepEqual(nelloFor(panel.menu, found), action.bid);
+    }
+  }
+  assert.equal(stepOf(menuOver(null), { points: 2, marks: 1, nello: false }), -1);
 });
 
 test("Next Hand and a refused lay-down hold only in the hand and phase they were made in", () => {

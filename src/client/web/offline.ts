@@ -120,6 +120,18 @@ export async function servePage(
   return hit.clone();
 }
 
+/** A page asks the worker to check for a newer version now (Check for Updates). */
+export const CHECK = { t: "check" } as const;
+
+/**
+ * Checks for a newer page now: fetches it fresh from `url` and saves it if its version is new, as a navigation would.
+ * Returns the newest version, which is then the one saved, or null when the page couldn't be fetched.
+ */
+export async function checkPage(deps: WorkerDeps, url: string): Promise<string | null> {
+  const fresh = await refresh(deps, url, await savedVersion(await deps.cache()));
+  return fresh.status === 200 ? versionOf(await fresh.text()) : null;
+}
+
 /** Answers a bundle from the saved copy, or fetches and saves it. */
 export async function serveAsset(deps: WorkerDeps, request: Request): Promise<Response> {
   const cache = await deps.cache();

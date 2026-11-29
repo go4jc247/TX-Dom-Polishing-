@@ -6,6 +6,7 @@ import type { GameEvent } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { cuesFor } from "../ui/cues.ts";
 import { DOMINO_DEFS } from "../ui/domino.ts";
+import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
 import { hud } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout.ts";
 import { layout } from "../ui/layout.ts";
@@ -18,18 +19,19 @@ import { TileLayer } from "../ui/tile-layer.ts";
 import type { Reading } from "../ui/viewport.ts";
 import { ScreenWatch } from "../ui/viewport.ts";
 import { BonesView } from "./bones-view.ts";
-import { button, el, placeAt, reducedMotion, shown } from "./dom.ts";
+import { el, reducedMotion, shown } from "./dom.ts";
 import { HudView } from "./hud-view.ts";
-import type { Layer, Layers } from "./layers.ts";
+import type { Layers } from "./layers.ts";
+import type { MenuActions } from "./menu-view.ts";
+import { Menu } from "./menu-view.ts";
 import type { PanelActions } from "./panel-view.ts";
 import { PanelView } from "./panel-view.ts";
+import type { SettingsActions } from "./settings-view.ts";
+import { SettingsSheet } from "./settings-view.ts";
 import type { Sounds } from "./sound.ts";
 import "./screens.css";
 
-export interface GameActions extends PanelActions {
-  /** Leaving asks first (an online game: the seat goes to a bot). */
-  readonly confirmExit: boolean;
-}
+export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
 
 export class GameScreen implements Screen {
   readonly #root = el("div", "game off");
@@ -40,6 +42,8 @@ export class GameScreen implements Screen {
   readonly #panel: PanelView;
   readonly #bones: BonesView;
   readonly #menu: Menu;
+  readonly #settings: SettingsSheet;
+  #hintTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #probe = el("div", "insetProbe");
   readonly #watch = new ScreenWatch();
   /** A frame is booked to read the screen. */
@@ -66,7 +70,9 @@ export class GameScreen implements Screen {
     this.#tiles = new TileLayer(tileLayer, sounds);
     this.#panel = new PanelView(this.#root, actions, sounds);
     this.#bones = new BonesView(this.#root, layers);
-    this.#menu = new Menu(this.#root, actions, sounds, layers);
+    const items = { hint: () => this.#hint(), settings: () => this.#settings.open(this.#room?.options ?? null) };
+    this.#menu = new Menu(this.#root, actions, items, sounds, layers);
+    this.#settings = new SettingsSheet(this.#root, actions, sounds, layers);
     this.#geo = this.#layOut(this.#read());
     tileLayer.addEventListener("click", (e) => this.#tapped(e.target));
     this.#place();
@@ -81,6 +87,7 @@ export class GameScreen implements Screen {
     if (on === !this.#root.classList.contains("off")) return;
     shown(this.#root, on);
     this.#menu.close();
+    this.#settings.close();
     this.#bones.close();
     if (on) this.#menu.refresh();
   }
@@ -91,6 +98,7 @@ export class GameScreen implements Screen {
     this.#table = null;
     this.#panel.reset();
     this.#bones.close();
+    this.#unmark();
   }
 
   setRoom(room: RoomInfo | null): void {
@@ -102,6 +110,7 @@ export class GameScreen implements Screen {
   unlock(): void {
     this.#latest = this.#frameLatest;
     this.#panel.unlock();
+    this.#hintable();
   }
 
   show(frame: Frame, speed: number, latest: boolean): number {
@@ -109,6 +118,7 @@ export class GameScreen implements Screen {
     this.#table = table;
     this.#frameLatest = latest;
     this.#latest = latest;
+    this.#unmark();
     const ms = this.#move(table, frame.event, speed);
     this.#redraw(true);
     return ms;
@@ -118,6 +128,32 @@ export class GameScreen implements Screen {
     this.#frameLatest = false;
     this.#latest = false;
     this.#panel.outdated();
+    this.#hintable();
+  }
+
+  /** The menu's Hint: marks the tile the bot would play for you, or the bid, trump or answer on the card. */
+  #hint(): void {
+    const action = hintOf(this.#table, this.#latest);
+    if (action === null) return;
+    if (action.type !== "play") {
+      this.#panel.hint(action);
+      return;
+    }
+    const id = this.#cast?.ids.get(action.tile);
+    if (id === undefined) return;
+    this.#tiles.mark(id);
+    clearTimeout(this.#hintTimer);
+    this.#hintTimer = setTimeout(() => this.#unmark(), HINT_MS);
+  }
+
+  #unmark(): void {
+    clearTimeout(this.#hintTimer);
+    this.#tiles.mark(null);
+  }
+
+  /** Hint works only on your move, on the latest frame. */
+  #hintable(): void {
+    this.#menu.canHint(canHint(this.#table, this.#latest));
   }
 
   /** Moves the tiles to the table: from the pile when the first frame shown is a deal, else from what is drawn. */
@@ -143,6 +179,7 @@ export class GameScreen implements Screen {
     this.#hud.draw(hud(table, this.#room));
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
+    this.#hintable();
   }
 
   #tapped(target: EventTarget | null): void {
@@ -155,6 +192,8 @@ export class GameScreen implements Screen {
     const legal = this.#latest && table.legal.some((a) => a.type === "play" && a.tile === mine);
     if (legal && this.#actions.act({ type: "play", tile: mine })) {
       this.#latest = false;
+      this.#unmark();
+      this.#hintable();
       return;
     }
     if (table.phase === "play") this.#sounds.play("invalid");
@@ -232,83 +271,5 @@ export class GameScreen implements Screen {
     this.#panel.place(this.#geo);
     this.#bones.place(this.#geo);
     this.#menu.place(this.#geo);
-  }
-}
-
-/**
- * The ☰ Menu button (top left: the owner is left-handed) and its sheet: the way out, and sound on or off. Leaving an
- * online game asks first, on a card of its own in the sheet's place. Both are layers (layers.ts).
- */
-class Menu {
-  readonly #button: HTMLButtonElement;
-  readonly #sheet = el("div", "menuSheet off");
-  readonly #ask = el("div", "menuSheet off");
-  readonly #exit: HTMLButtonElement;
-  readonly #actions: GameActions;
-  readonly #menu: Layer;
-  readonly #asking: Layer;
-
-  constructor(root: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
-    this.#button = button("☰ Menu", "menuBtn", () => {
-      sounds.play("click");
-      this.#menu.toggle();
-    });
-    const sound = button("", "plain", () => {
-      sounds.on = !sounds.on;
-      label();
-      sounds.play("click");
-    });
-    const label = (): void => {
-      sound.textContent = sounds.on ? "Sound: On" : "Sound: Off";
-    };
-    label();
-    const leave = (): void => {
-      this.close();
-      actions.exit();
-    };
-    this.#actions = actions;
-    this.#exit = button(actions.exitLabel, "plain", () => {
-      sounds.play("click");
-      if (actions.confirmExit) this.#asking.open();
-      else leave();
-    });
-    this.#ask.append(
-      el("div", "menuQ", "Leave this game? A bot takes your seat."),
-      button("Leave", "no", leave),
-      button("Stay", "plain", () => this.#asking.close()),
-    );
-    this.#sheet.append(this.#exit, sound);
-    root.append(this.#button, this.#sheet, this.#ask);
-    this.#menu = layers.add({
-      parts: [this.#sheet],
-      toggle: this.#button,
-      dismissable: true,
-      modal: false,
-      show: (open) => shown(this.#sheet, open),
-    });
-    this.#asking = layers.add({
-      parts: [this.#ask],
-      dismissable: true,
-      modal: false,
-      show: (open) => shown(this.#ask, open),
-    });
-  }
-
-  place(geo: Geometry): void {
-    placeAt(this.#button, geo.menu);
-    for (const card of [this.#sheet, this.#ask]) {
-      card.style.left = `${geo.menu.x}px`;
-      card.style.top = `${geo.menu.y + geo.menu.h + 6}px`;
-    }
-  }
-
-  close(): void {
-    this.#menu.close();
-    this.#asking.close();
-  }
-
-  /** The way out is "Home" alone and "Leave" online. */
-  refresh(): void {
-    this.#exit.textContent = this.#actions.exitLabel;
   }
 }

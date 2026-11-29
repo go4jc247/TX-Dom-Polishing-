@@ -28,10 +28,17 @@ export class Playback {
   #cancel: (() => void) | null = null;
   /** The frame showing was shown as the latest and still is. */
   #latest = false;
+  /** The slowest it plays, in times the usual pace: the player's game speed. */
+  #pace = 1;
 
   constructor(screen: Screen, later: Later) {
     this.#screen = screen;
     this.#later = later;
+  }
+
+  /** The game speed, from the next frame on (ui/settings.ts paceOf); catching up never plays slower than it. */
+  set pace(pace: number) {
+    this.#pace = Math.min(MAX_SPEED, Math.max(1, pace));
   }
 
   /** Queues frames to show after those already waiting. */
@@ -51,7 +58,7 @@ export class Playback {
     if (last === undefined) return;
     this.#cancel?.();
     this.#queue.length = 0;
-    this.#show(last, 1);
+    this.#show(last, this.#pace);
   }
 
   /** Drops what waits and stops the frame showing: its way of playing has left the screen. */
@@ -85,6 +92,6 @@ export class Playback {
   /** How fast to play: faster the more is waiting, counting the frame about to show. */
   #speed(frame: Frame): number {
     const waiting = this.#queue.reduce((sum, f) => sum + f.ms, frame.ms);
-    return Math.min(MAX_SPEED, Math.max(1, waiting / CATCH_UP_MS));
+    return Math.min(MAX_SPEED, Math.max(this.#pace, waiting / CATCH_UP_MS));
   }
 }

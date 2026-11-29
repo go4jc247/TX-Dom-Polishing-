@@ -1,0 +1,92 @@
+// Paints the home screen's living sunburst (ui/burst.ts works out its wedges) on one canvas behind the home screen,
+// centred on the logo. It runs only while the home screen shows, at about 30 frames a second; with reduced motion it
+// is one still picture, painted again only when the screen changes size.
+
+import type { Point, Slice } from "../ui/burst.ts";
+import { slicesFor, wedgesAt } from "../ui/burst.ts";
+import { el, reducedMotion } from "./dom.ts";
+
+/** John's seed for the home screen's burst. */
+const SEED = 7;
+/** At most this often, in milliseconds: about 30 frames a second is plenty for a slow burst. */
+const FRAME_MS = 33;
+/** Sharper than this on a dense screen costs more than it shows. */
+const MAX_DPR = 2;
+
+export class BurstView {
+  readonly canvas = el("canvas", "burst");
+  readonly #context: CanvasRenderingContext2D | null;
+  readonly #slices: readonly Slice[] = slicesFor(SEED);
+  /** The centre, relative to the canvas: the logo's centre. */
+  readonly #centre: () => Point;
+  readonly #resized = (): void => this.#still();
+  #started = 0;
+  #last = 0;
+  #frame: number | null = null;
+  #running = false;
+
+  constructor(centre: (canvas: DOMRect) => Point) {
+    this.#context = this.canvas.getContext("2d");
+    this.#centre = () => centre(this.canvas.getBoundingClientRect());
+  }
+
+  start(): void {
+    if (this.#running) return;
+    this.#running = true;
+    this.#started = performance.now();
+    if (reducedMotion()) {
+      addEventListener("resize", this.#resized);
+      this.#still();
+      return;
+    }
+    this.#frame = requestAnimationFrame((now) => this.#tick(now));
+  }
+
+  stop(): void {
+    this.#running = false;
+    removeEventListener("resize", this.#resized);
+    if (this.#frame !== null) cancelAnimationFrame(this.#frame);
+    this.#frame = null;
+  }
+
+  #tick(now: number): void {
+    if (!this.#running) return;
+    this.#frame = requestAnimationFrame((next) => this.#tick(next));
+    if (now - this.#last < FRAME_MS) return;
+    this.#last = now;
+    this.#paint((now - this.#started) / 1000);
+  }
+
+  /** The burst as it stands at its start, for reduced motion. */
+  #still(): void {
+    if (this.#running) this.#paint(0);
+  }
+
+  #paint(seconds: number): void {
+    const context = this.#context;
+    const canvas = this.canvas;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (context === null || w === 0 || h === 0) return;
+    const dpr = Math.min(devicePixelRatio || 1, MAX_DPR);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, w, h);
+    const centre = this.#centre();
+    for (const wedge of wedgesAt(this.#slices, seconds, centre, { x: w, y: h })) {
+      const glow = context.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, wedge.reach);
+      glow.addColorStop(0, `rgba(255,255,255,${wedge.alpha.toFixed(3)})`);
+      glow.addColorStop(0.65, `rgba(255,255,255,${(wedge.alpha * 0.85).toFixed(3)})`);
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      context.fillStyle = glow;
+      context.beginPath();
+      context.moveTo(centre.x, centre.y);
+      context.arc(centre.x, centre.y, wedge.reach, wedge.from, wedge.to);
+      context.closePath();
+      context.fill();
+    }
+  }
+}

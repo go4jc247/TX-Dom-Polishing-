@@ -9,10 +9,21 @@ import type { Action } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import { pipSquare } from "../ui/domino.ts";
+import { HINT_MS, moveKey } from "../ui/hint.ts";
 import { bidText } from "../ui/hud.ts";
 import type { Box, Geometry } from "../ui/layout.ts";
-import type { BidMenu, ContractMenu, HandEnd, Marks, Panel } from "../ui/panels.ts";
-import { canBid, canLayDown, currentMarks, leaderName, NO_MARKS, nelloFor, panelOf, pinnedFrom } from "../ui/panels.ts";
+import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, TeamLine } from "../ui/panels.ts";
+import {
+  canBid,
+  canLayDown,
+  currentMarks,
+  leaderName,
+  NO_MARKS,
+  nelloFor,
+  panelOf,
+  pinnedFrom,
+  stepOf,
+} from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
@@ -70,6 +81,11 @@ export class PanelView {
   #busy = false;
   /** Next Hand tapped, or the lay-down offer refused, in this hand. */
   #marks: Marks = NO_MARKS;
+  /** For each move on the card, by its key: readies the card for it and returns the control that makes it (Hint). */
+  readonly #hints = new Map<string, () => HTMLElement>();
+  /** The bid card's own: moves the slider to a bid and returns the button that makes it, or null if none does. */
+  #bidHint: ((bid: Bid) => HTMLElement | null) | null = null;
+  #hintTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(root: HTMLElement, actions: PanelActions, sounds: Sounds) {
     this.#actions = actions;
@@ -130,6 +146,18 @@ export class PanelView {
     this.#enable();
   }
 
+  /** Marks the control that makes a move, for a moment (the menu's Hint); false when the card has none for it. */
+  hint(action: Action): boolean {
+    const node =
+      action.type === "bid" ? (this.#bidHint?.(action.bid) ?? null) : (this.#hints.get(moveKey(action))?.() ?? null);
+    if (node === null) return false;
+    clearTimeout(this.#hintTimer);
+    for (const marked of this.#card.querySelectorAll(".hinted")) marked.classList.remove("hinted");
+    node.classList.add("hinted");
+    this.#hintTimer = setTimeout(() => node.classList.remove("hinted"), HINT_MS);
+    return true;
+  }
+
   #contentOf(table: Table, room: RoomInfo | null, latest: boolean): Content | null {
     const panel = panelOf(table, room, latest);
     if (panel !== null) return panel;
@@ -138,6 +166,8 @@ export class PanelView {
 
   #build(content: Content, table: Table, room: RoomInfo | null, latest: boolean): HTMLElement[] {
     this.#bidding = content.kind === "bid";
+    this.#hints.clear();
+    this.#bidHint = null;
     switch (content.kind) {
       case "bid":
         return this.#bid(content.menu, content.high);
@@ -190,6 +220,13 @@ export class PanelView {
     };
     slider.addEventListener("input", update);
     update();
+    this.#bidHint = (wanted) => {
+      const index = stepOf(menu, wanted);
+      if (!canBid(menu, index)) return null;
+      slider.value = String(index);
+      update();
+      return wanted.nello ? nello : bid;
+    };
     const choose = withChildren(el("div", "bidRow"), [value, slider]);
     return [...heading, choose, row([bid, ...(hasNello ? [nello] : []), ...pass])];
   }
@@ -211,10 +248,12 @@ export class PanelView {
   #variants(label: string, kind: string, choices: readonly Contract[]): HTMLElement {
     const only = choices.length === 1 ? choices[0] : undefined;
     if (only !== undefined) return this.#move(label, kind, { type: "contract", contract: only });
-    return this.#tap(label, kind, () => {
+    const group = this.#tap(label, kind, () => {
       this.#sounds.play("click");
       this.#fill(this.#which(choices));
     });
+    for (const contract of choices) this.#hints.set(moveKey({ type: "contract", contract }), () => group);
+    return group;
   }
 
   #which(choices: readonly Contract[]): HTMLElement[] {
@@ -251,12 +290,7 @@ export class PanelView {
   }
 
   #handEnd(end: HandEnd, handNo: number, latest: boolean): HTMLElement[] {
-    const nodes = [
-      el("div", `head big ${end.good ? "good" : "bad"}`, end.title),
-      el("div", "detail", end.detail),
-      el("div", "line", `Points: Team 1 ${end.points[0]} · Team 2 ${end.points[1]}`),
-      el("div", "line", `Marks: Team 1 ${end.marks[0]} · Team 2 ${end.marks[1]}`),
-    ];
+    const nodes = [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), handEndScores(end.teams)];
     if (!latest) return nodes;
     const waiting = this.#marks.ready === handNo;
     const next = this.#tap(waiting ? "Waiting for the others…" : "Next Hand", "go", () => {
@@ -267,7 +301,9 @@ export class PanelView {
       next.disabled = true;
     });
     next.disabled = waiting;
-    return [...nodes, row([next])];
+    const foot = row([next]);
+    foot.classList.add("foot");
+    return [...nodes, foot];
   }
 
   #gameEnd(end: Extract<Panel, { kind: "gameEnd" }>, table: Table, room: RoomInfo | null, latest: boolean) {
@@ -291,7 +327,9 @@ export class PanelView {
 
   /** A button that sends a move. */
   #move(label: string, kind: string, action: Action): HTMLButtonElement {
-    return this.#tap(label, kind, () => this.#send(action));
+    const node = this.#tap(label, kind, () => this.#send(action));
+    this.#hints.set(moveKey(action), () => node);
+    return node;
   }
 
   #tap(label: string, kind: string, onTap: () => void): HTMLButtonElement {
@@ -373,6 +411,26 @@ export class PanelView {
     this.#card.style.setProperty("--k", String(k));
     this.#card.style.width = `${Math.min(Math.round(CARD_W * k), Math.floor(room.w))}px`;
   }
+}
+
+/**
+ * John's round-end scores (R-011): the hand's points, Team 1 and Team 2 side by side with a line between them, then
+ * under a rule the marks, Team 1 - Team 2.
+ */
+function handEndScores([one, two]: readonly [TeamLine, TeamLine]): HTMLElement {
+  const column = (team: TeamLine): HTMLElement =>
+    withChildren(el("div", "endTeam"), [el("div", "endLabel", team.name), el("div", "endPoints", String(team.points))]);
+  const points = withChildren(el("div", "endSplit"), [column(one), el("div", "endDivider"), column(two)]);
+  const marks = withChildren(el("div", "endMarksRow"), [
+    el("span", "endMarks", String(one.marks)),
+    el("span", "endDash", "-"),
+    el("span", "endMarks", String(two.marks)),
+  ]);
+  return withChildren(el("div", "endScores"), [
+    el("div", "endLabel", "Points"),
+    points,
+    withChildren(el("div", "endMarksBox"), [el("div", "endLabel", "Marks"), marks]),
+  ]);
 }
 
 function row(nodes: readonly HTMLElement[]): HTMLElement {

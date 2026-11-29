@@ -60,6 +60,11 @@ export function trumpMark(contract: Contract): Mark {
 }
 
 /** What a seat's tag says: you, a player's name, or the bot playing it. */
+/** A team as the score boxes and the hand's end name it. */
+export function teamName(team: Team): string {
+  return `Team ${team + 1}`;
+}
+
 export function nameOf(seat: Seat, me: Seat, info: SeatInfo | undefined): string {
   if (seat === me) return "You";
   return info?.kind === "human" ? info.name : "Bot";

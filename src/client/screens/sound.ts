@@ -4,6 +4,7 @@
 // unless the player turned it off; the choice is kept, and turning it off stops everything booked.
 
 import type { KeyValue } from "../net/local-store.ts";
+import { readKey, writeKey } from "../net/local-store.ts";
 import type { CueSound, Scheduler } from "../ui/cues.ts";
 import type { SoundName } from "./sound-files.ts";
 
@@ -37,7 +38,7 @@ export class Sounds implements Scheduler {
     this.#storage = storage;
     this.#files = files;
     this.#out = out;
-    this.#on = read(storage) !== "off";
+    this.#on = readKey(storage, KEY) !== "off";
     if (this.#on) out.load(Object.values(files));
   }
 
@@ -49,11 +50,7 @@ export class Sounds implements Scheduler {
     this.#on = value;
     if (value) this.#out.load(Object.values(this.#files));
     else for (const stop of [...this.#playing]) stop();
-    try {
-      this.#storage.setItem(KEY, value ? "on" : "off");
-    } catch {
-      // Storage is off: the choice lasts as long as the page.
-    }
+    writeKey(this.#storage, KEY, value ? "on" : "off");
   }
 
   now(): number {
@@ -78,14 +75,6 @@ export class Sounds implements Scheduler {
     stop = this.#out.start(this.#files[name], VOLUME[name] ?? 1, at, () => this.#playing.delete(stop));
     this.#playing.add(stop);
     return stop;
-  }
-}
-
-function read(storage: KeyValue): string | null {
-  try {
-    return storage.getItem(KEY);
-  } catch {
-    return null;
   }
 }
 

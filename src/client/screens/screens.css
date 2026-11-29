@@ -6,6 +6,18 @@
   --team1: #9e5e42;
   --pop-top: #3b82f6;
   --pop-bottom: #1d4ed8;
+  /* John's gloss buttons (A3, his styles.css .glossBtn): a light top edge, a soft drop shadow and a faint text shadow.
+     On his pop-up cards (.gameCard and the other pop-ups) the shadow is tighter and the text has none. */
+  --gloss-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --gloss-text: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.panel,
+.menuSheet,
+.sheet,
+.about,
+.bn-card {
+  --gloss-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --gloss-text: none;
 }
 
 /* Hidden but keeping its box, so nothing around it moves (dom.ts shown()). */
@@ -26,12 +38,12 @@
   min-height: 44px;
   cursor: pointer;
   background: rgba(255, 255, 255, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--gloss-shadow);
+  text-shadow: var(--gloss-text);
   transition:
     filter 150ms var(--ease),
-    opacity 150ms var(--ease);
+    opacity 150ms var(--ease),
+    box-shadow 250ms var(--ease);
   white-space: nowrap;
 }
 .btn:active {
@@ -41,14 +53,28 @@
   opacity: 0.6;
   cursor: default;
 }
+/* John's bright gloss colours (A3): green primary, red No / Leave, purple Nello. */
 .btn.go {
-  background: linear-gradient(#22c55e, #15803d);
+  background: linear-gradient(to bottom, #4ade80, #22c55e);
 }
 .btn.no {
-  background: linear-gradient(#ef4444, #b91c1c);
+  background: linear-gradient(to bottom, #f87171, #ef4444);
 }
 .btn.nello {
-  background: linear-gradient(#a855f7, #7e22ce);
+  background: linear-gradient(to bottom, #a78bfa, #7c3aed);
+}
+/* The menu's Hint marks the move it suggests for a moment (ui/hint.ts). */
+.btn.hinted {
+  box-shadow:
+    0 0 0 3px #fde68a,
+    0 0 14px #fde68a;
+}
+/* A button with several labels in one place (dom.ts stackedLabels): sized to the widest, so nothing moves. */
+.stack {
+  display: inline-grid;
+}
+.stack > * {
+  grid-area: 1 / 1;
 }
 .btn.blue {
   background: linear-gradient(var(--pop-top), var(--pop-bottom));
@@ -386,6 +412,55 @@
   height: 100%;
   display: block;
 }
+/* The hand's end in John's round-end layout (R-011): points side by side with a line between, the marks under a rule,
+   and the button under a rule across the card. Our text sizes: 22 for the points, the card's 14 and 15 for the rest. */
+.panel .endScores {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(4px * var(--k, 1));
+  width: 100%;
+}
+.panel .endLabel {
+  font-size: calc(14px * var(--k, 1));
+}
+.panel .endSplit {
+  display: flex;
+  justify-content: center;
+  gap: calc(16px * var(--k, 1));
+}
+.panel .endTeam {
+  min-width: calc(64px * var(--k, 1));
+}
+.panel .endPoints {
+  font-size: calc(22px * var(--k, 1));
+  font-weight: 700;
+}
+.panel .endDivider {
+  width: 1px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.panel .endMarksBox {
+  width: 100%;
+  margin-top: calc(4px * var(--k, 1));
+  padding-top: calc(6px * var(--k, 1));
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.panel .endMarksRow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(14px * var(--k, 1));
+}
+.panel .endMarks {
+  font-weight: 700;
+}
+.panel > .row.foot {
+  width: calc(100% + 28px * var(--k, 1));
+  margin: 0 calc(-14px * var(--k, 1));
+  padding-top: calc(10px * var(--k, 1));
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
 .sr {
   position: absolute;
   width: 1px;
@@ -493,5 +568,121 @@
   .menuSheet,
   .menuSheet.off {
     transition: none;
+  }
+}
+/* Sheets over a screen (the home screen's rules card, the game's settings): a scrim, and a sheet from the bottom. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgba(0, 0, 0, 0.55);
+  transition:
+    opacity 250ms var(--ease),
+    visibility 0s linear 0s;
+}
+.scrim.off {
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s linear 200ms;
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  z-index: 3;
+  width: min(100%, 480px);
+  max-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: #0b1640;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 300ms var(--ease),
+    opacity 300ms var(--ease),
+    visibility 0s linear 0s;
+}
+.sheet.off {
+  opacity: 1;
+  transform: translateY(100%);
+  transition:
+    transform 250ms var(--ease),
+    opacity 250ms var(--ease),
+    visibility 0s linear 250ms;
+}
+.sheetHead {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+/* The rules scroll on a short screen; the buttons under them stay in view. */
+.rules {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ruleName {
+  font-size: 14px;
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips .btn {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
+}
+.chips .btn[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 2px #fff,
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+/* The game's settings sheet (settings-view.ts) leaves room above it to press outside and close it (R-013); its rules
+   are read-only lines. */
+.game .sheet {
+  max-height: calc(100% - 56px - env(safe-area-inset-top));
+}
+.ruleLines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.ruleLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ruleValue {
+  flex: none;
+  font-weight: 700;
+  text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .sheet {
+    transition: opacity 150ms linear;
+  }
+  .sheet.off {
+    transform: none;
+    opacity: 0;
   }
 }

@@ -13,6 +13,24 @@ export interface KeyValue {
   removeItem(key: string): void;
 }
 
+/** A kept value, or null when there is none or storage can't be read. */
+export function readKey(storage: KeyValue, key: string): string | null {
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a value; with storage full or off, the choice lasts as long as the page. */
+export function writeKey(storage: KeyValue, key: string, value: string): void {
+  try {
+    storage.setItem(key, value);
+  } catch {
+    // Nothing to do: the page carries on with the value it holds.
+  }
+}
+
 export class LocalStore implements RoomStore {
   readonly #storage: KeyValue;
   readonly #key: string;

@@ -4,7 +4,7 @@
 
 import type { Team } from "../../engine/seats.ts";
 import type { Hud, Mark, Score } from "../ui/hud.ts";
-import { tally } from "../ui/hud.ts";
+import { tally, teamName } from "../ui/hud.ts";
 import type { Geometry, PerPlace, Place, TagSpot } from "../ui/layout.ts";
 import { TAG_H } from "../ui/layout.ts";
 import { pipSquare } from "../ui/domino.ts";
@@ -34,7 +34,7 @@ function scoreBox(team: Team): ScoreBox {
   const root = el("div", `score team${team}`);
   const points = el("span", "points", "0");
   const marks = el("span", "marks");
-  root.append(el("span", "name", `Team ${team + 1}`), points, marks);
+  root.append(el("span", "name", teamName(team)), points, marks);
   return { root, points, marks, count: -1 };
 }
 
