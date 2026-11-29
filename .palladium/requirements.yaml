@@ -108,6 +108,9 @@ feedback:
 - id: F-030
   date: 2026-11-29 17:28
   said: Then implement the alternate domino looks. Then after that tack tn and moon
+- id: F-031
+  date: 2026-11-29 17:46
+  said: I don't know anything about Texas Moon or Tennessee 51 so you just handle it
 requirements:
 - id: R-001
   status: active
@@ -320,8 +323,8 @@ requirements:
 - id: R-018
   status: active
   area: engine
-  text: Tennessee 51 and Texas Moon are implemented on the new engine and server, next after the trump
-    option and the alternate domino looks.
+  text: TN51 and Moon rules decisions are the agent's call (Josh doesn't know these games); use the recommended
+    answers in docs/PLAN-TN51-MOON.md and build them, TN51 first
   history:
   - date: 2026-11-29 12:14
     change: added
@@ -332,6 +335,11 @@ requirements:
     feedback: F-030
     text: Tennessee 51 and Texas Moon are implemented on the new engine and server, next after the trump
       option and the alternate domino looks.
+  - date: 2026-11-29 17:46
+    change: clarified
+    feedback: F-031
+    text: TN51 and Moon rules decisions are the agent's call (Josh doesn't know these games); use the
+      recommended answers in docs/PLAN-TN51-MOON.md and build them, TN51 first
 - id: R-019
   status: active
   area: ui
