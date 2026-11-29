@@ -1,0 +1,62 @@
+// Keeps the single-player room in the browser's storage, in the server's save format, so a reloaded page (or a phone
+// that dropped the app from memory) carries on the same game. A single player is in one room at a time, so one key
+// holds it; a room that closes removes it only if it is still the one stored.
+
+import type { RoomRecord } from "../../host/room-record.ts";
+import { fromSaved, toSaved } from "../../host/saved.ts";
+import type { RoomStore } from "../../host/sources.ts";
+
+/** The parts of the browser's localStorage this uses; its calls may throw (storage full, or turned off). */
+export interface KeyValue {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export class LocalStore implements RoomStore {
+  readonly #storage: KeyValue;
+  readonly #key: string;
+
+  constructor(storage: KeyValue, key: string) {
+    this.#storage = storage;
+    this.#key = key;
+  }
+
+  save(record: RoomRecord): void {
+    try {
+      this.#storage.setItem(this.#key, JSON.stringify(toSaved(record)));
+    } catch {
+      // Storage is full or turned off: the game plays on and isn't kept.
+    }
+  }
+
+  remove(code: string): void {
+    try {
+      if (this.#storedCode() === code) this.#storage.removeItem(this.#key);
+    } catch {
+      // As in save.
+    }
+  }
+
+  /** The stored room, if there is one and it loads; one that doesn't is removed. */
+  load(): RoomRecord[] {
+    try {
+      const text = this.#storage.getItem(this.#key);
+      if (text === null) return [];
+      const loaded = fromSaved(JSON.parse(text));
+      if (typeof loaded !== "string") return [loaded];
+      this.#storage.removeItem(this.#key);
+    } catch {
+      // Unreadable: start without it.
+    }
+    return [];
+  }
+
+  #storedCode(): string | null {
+    const text = this.#storage.getItem(this.#key);
+    if (text === null) return null;
+    const saved: unknown = JSON.parse(text);
+    const code = typeof saved === "object" && saved !== null ? (saved as { code?: unknown }).code : undefined;
+    return typeof code === "string" ? code : null;
+  }
+}

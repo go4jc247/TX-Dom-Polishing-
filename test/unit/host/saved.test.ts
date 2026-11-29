@@ -197,3 +197,16 @@ test("after a crash left the file behind, a player holding events it never had i
   if (boFirst === undefined) throw new Error("Bo got no update");
   assert.ok(boFirst.n <= bo.lastEvent, "Bo's events may differ from the restored game's, so he is reset too");
 });
+
+test("after a restart a reloaded page, holding no events, is sent the view alone, numbered from the next event", () => {
+  const { t2, ann, code } = twoThenRestart();
+  const back = new Client(t2.rooms);
+  back.say({ t: "resume", code, token: ann.token, after: null });
+  const first = back.all("update")[0];
+  if (first === undefined) throw new Error("Ann got no update");
+  assert.deepEqual(first.events, []);
+  assert.equal(first.n, ann.lastEvent + 1, "the restored file holds every event Ann saw");
+  assert.deepEqual(back.view, ann.view);
+  playToEnd(t2, [back]);
+  assert.equal(back.view.phase, "gameOver");
+});

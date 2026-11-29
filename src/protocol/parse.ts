@@ -52,7 +52,8 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
     if (code === null) return "that is not a join code";
     if (typeof m.token !== "string" || !TOKEN_PATTERN.test(m.token)) return "that is not a seat token";
     const after = m.after;
-    if (typeof after !== "number" || !Number.isSafeInteger(after) || after < 0) return "after must be an event number";
+    const isEventNumber = typeof after === "number" && Number.isSafeInteger(after) && after >= 0;
+    if (after !== null && !isEventNumber) return "after must be an event number or null";
     return { t: "resume", code, token: m.token, after };
   },
   sit: (m) => (isSeat(m.seat) ? { t: "sit", seat: m.seat } : "seat must be 0 to 3"),

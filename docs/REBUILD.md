@@ -64,7 +64,8 @@ Types in `src/protocol/messages.ts`; every client message is checked by `parseCl
 Client to server:
 - `create {name, options?}` (missing options take the defaults)
 - `join {code, name}` (code in any case; refused while a game is on or when the room is full)
-- `resume {code, token, after}` (`after` is the last event number the client holds)
+- `resume {code, token, after}` (`after` is the last event number the client holds, or `null` when it holds none,
+  as after a page reload: it is then sent the view only, numbered from the room's next event)
 - `sit {seat}` (lobby only)
 - `start` (the leader only)
 - `act {action}` (checked by the engine)
@@ -186,3 +187,23 @@ environment.
   static paths. After review: a room whose code throws closes alone with `roomClosed` (tested from a message and
   from a timer), failed writes are retried, IPv6 is limited per /64, and a restart from a room file older than what
   players saw is tested end to end (players reset from the view and the numbering carries on).
+- 2026-11-29: step 7, part 1: the client's network and state, no UI yet. `src/client/net/`: one `Transport`
+  interface; the WebSocket transport retries after 250 ms growing to 4 s and starts over once a socket opens; the
+  local transport runs a `src/host` room in the page and copies every message through JSON on a later tick, as a
+  socket would; `LocalStore` keeps the single-player room in localStorage in the server's save format.
+  `src/client/state/`: the state as plain data and a pure reducer for the client's rule, and `GameClient`, which
+  resumes its seat on every new connection, sends moves only while online (never queued), queues one create or join
+  until the connection opens, remembers the seat across reloads, and after `replaced` waits for the player to take
+  the seat back (two tabs would otherwise take it from each other forever). Moves wait until the host answers what
+  the client asked on this connection (`waiting`: an entry or a resume), so nothing is sent from a seat the host
+  hasn't given back yet; a resume refused for a reason that leaves the seat (too fast: four phones can share one
+  address) is asked again after 1, 2, 4, then 8 s; any other refusal of a resume lets the seat go, so it is never
+  asked forever. A stored seat is checked against the code and token formats before it is used. A create or join
+  lost to a dropped connection is reported (`lost`), so the player can try again. The UI hears "online" in the same
+  change as the resume or entry, so nothing it sends on hearing it gets in first. Leaving remakes the connection,
+  so nothing still on its way (a late `joined`, a bot's move) puts the client back in the room; room messages
+  reaching a client with no seat are ignored. A transport whose down listener already reconnected makes no second
+  connection, and a connection that never opened never goes down. Tests: the reducer, the controller over a fake
+  transport, the WebSocket transport over fake sockets, single-player games to the end through the local transport
+  with a page reload from storage, and two phones over real WebSockets to a real server finishing a game while one
+  connection is cut three times, and after a reload.

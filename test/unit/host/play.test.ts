@@ -167,6 +167,19 @@ test("taking a seat back on a second connection closes the first", () => {
   );
 });
 
+test("a player resuming with no events (a reloaded page) is sent only the view, numbered from the next event", () => {
+  const t = table();
+  const ann = host(t);
+  ann.say({ t: "start" });
+  for (let i = 0; i < 12; i++) if (!ann.takeTurn()) t.clock.step();
+  const reloaded = new Client(t.rooms);
+  reloaded.say({ t: "resume", code: ann.room.code, token: ann.token, after: null });
+  const update = reloaded.last("update");
+  assert.deepEqual(update.events, []);
+  assert.equal(update.n, ann.lastEvent + 1);
+  assert.deepEqual(update.view, ann.view);
+});
+
 test("a room with nobody connected waits, and carries on when someone comes back", () => {
   const t = table();
   const ann = host(t);

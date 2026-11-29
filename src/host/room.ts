@@ -59,6 +59,17 @@ function sendUpdate(conn: Connection, seat: Seat, match: Match, events: readonly
   conn.send({ t: "update", n, events: events.map((e) => e.event), view: view(match.game, seat) });
 }
 
+/**
+ * The events a resuming seat is sent: none when it holds no game, else those after `after`. `unsureFrom` is set for a
+ * seat's first resume after a restart: the first event number the room file did not have. A seat holding events from
+ * there on may hold different ones, so it is sent events from before what it holds, and its client takes the view.
+ */
+function eventsForResume(match: Match, after: number | null, unsureFrom: number | null): readonly LoggedEvent[] {
+  if (after === null) return [];
+  const lost = unsureFrom !== null && after >= unsureFrom;
+  return eventsAfter(match, lost ? unsureFrom - 1 : after);
+}
+
 export class Room {
   #rec: RoomRecord;
   readonly #deps: HostDeps;
@@ -107,8 +118,11 @@ export class Room {
     return true;
   }
 
-  /** A player comes back with their token and gets the events after `after`. False if the token is not here. */
-  resume(conn: Connection, token: string, after: number): boolean {
+  /**
+   * A player comes back with their token and gets the events after `after` (none when `after` is null, as the client
+   * holds no game to carry on). False if the token is not here.
+   */
+  resume(conn: Connection, token: string, after: number | null): boolean {
     const seat = seatOfToken(this.#rec, token);
     const player = seat === null ? null : this.#rec.players[seat];
     if (seat === null || player === null) {
@@ -124,11 +138,9 @@ export class Room {
     if (player.covered) this.#update(withPlayer(this.#rec, seat, { ...player, covered: false }));
     conn.send({ t: "joined", code: this.#rec.code, token, seat });
     this.#refreshRoom();
-    // A seat loaded after a restart that holds events past the record may hold different ones: it is sent events from
-    // before what it holds, so the client drops its game and takes the view.
-    const lost = this.#unsure.delete(seat) && after >= this.#loadedAt;
+    const unsureFrom = this.#unsure.delete(seat) ? this.#loadedAt : null;
     const match = this.#rec.match;
-    if (match !== null) sendUpdate(conn, seat, match, eventsAfter(match, lost ? this.#loadedAt - 1 : after));
+    if (match !== null) sendUpdate(conn, seat, match, eventsForResume(match, after, unsureFrom));
     this.#schedule();
     return true;
   }

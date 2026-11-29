@@ -10,8 +10,11 @@ export type ClientMessage =
   /** Opens a new room with these rules; the creator takes seat 0 and leads the room. */
   | { readonly t: "create"; readonly name: string; readonly options: Options }
   | { readonly t: "join"; readonly code: string; readonly name: string }
-  /** Takes back a seat after a dropped connection; `after` is the number of the last event the client has. */
-  | { readonly t: "resume"; readonly code: string; readonly token: string; readonly after: number }
+  /**
+   * Takes back a seat after a dropped connection; `after` is the number of the last event the client has, or null
+   * when it has none (a reloaded page), so it is sent only the view.
+   */
+  | { readonly t: "resume"; readonly code: string; readonly token: string; readonly after: number | null }
   /** Moves to an empty seat before the game starts. */
   | { readonly t: "sit"; readonly seat: Seat }
   /** The leader starts a game; bots take the empty seats. */

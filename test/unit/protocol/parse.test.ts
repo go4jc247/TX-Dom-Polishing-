@@ -24,6 +24,10 @@ test("well-formed messages come back typed and cleaned", () => {
       { t: "resume", code: "BCDFG", token: TOKEN, after: 12 },
     ],
     [
+      { t: "resume", code: "BCDFG", token: TOKEN, after: null },
+      { t: "resume", code: "BCDFG", token: TOKEN, after: null },
+    ],
+    [
       { t: "sit", seat: 3 },
       { t: "sit", seat: 3 },
     ],
