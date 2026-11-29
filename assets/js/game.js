@@ -3,7 +3,7 @@
 // Extracted from index.html v13.3.0
 // ============================================================
 
-const GAME_VERSION = 'v14.9.0'; // Update each release — used by splash & about screens
+const GAME_VERSION = 'v14.9.1'; // Update each release — used by splash & about screens
 
 // ============================================================
 // Lazy Load Helper — loads JS modules on demand
@@ -9026,7 +9026,10 @@ function showHandEndPopup(){
     const t1m = session.team_marks[0];
     const t2m = session.team_marks[1];
     const winningTeam = t1m > t2m ? 1 : 2;
-    const localWon = (localTeam === winningTeam);
+    // Moon: three players - you win if your seat has the top score
+    const localWon = (GAME_MODE === 'MOON')
+      ? (session.team_marks.indexOf(Math.max.apply(null, session.team_marks)) === (MULTIPLAYER_MODE ? mpSeat : 0))
+      : (localTeam === winningTeam);
     SFX.playResultSong(localWon ? 'win' : 'lose');
     // Show final scores summary (has its own New Game button inside)
     showGameEndSummary();
@@ -10290,6 +10293,18 @@ var BY2_OUTER_COLOR = '#00deff';
 var BY2_PLAYED_OPACITY = 0.71;
 let boneyard2Visible = false;
 
+// Moon game-over scores: one column per player
+function _moonEndCols(){
+  var h = '<div style="display:flex;gap:16px;justify-content:center;margin-bottom:4px;">';
+  for(var s = 0; s < 3; s++){
+    h += (s ? '<div style="width:1px;background:rgba(255,255,255,0.2);"></div>' : '') +
+      '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">' + (s === 0 ? 'P1 (You)' : 'P' + (s + 1)) + '</div>' +
+      '<div style="font-size:26px;font-weight:bold;color:#fff;">' + session.team_marks[s] + '</div>' +
+      '<div style="font-size:10px;opacity:0.6;">points</div></div>';
+  }
+  return h + '</div>';
+}
+
 function showGameEndSummary(){
   triggerHaptic([100, 50, 100, 50, 200]); // V11.4: Haptic for game end
   // Mark host state as completed so it won't try to resume
@@ -10308,8 +10323,13 @@ function showGameEndSummary(){
   const t2p = session.game.team_points[1];
   const winner = t1m > t2m ? 1 : 2;
   const _localTeam = MULTIPLAYER_MODE ? ((mpSeat % 2 === 0) ? 1 : 2) : 1;
-  const _youWon = (_localTeam === winner);
-  const _endTitle = _youWon ? 'Your Team Wins! \u{1F389}' : 'Your Team Lost';
+  // v14.9.1: Texas Moon has three players - the winner is the top score, not Team 1 vs Team 2
+  const _isMoon = (GAME_MODE === 'MOON');
+  const _moonWin = _isMoon ? session.team_marks.indexOf(Math.max.apply(null, session.team_marks)) : -1;
+  const _mySeat = MULTIPLAYER_MODE ? mpSeat : 0;
+  const _youWon = _isMoon ? (_moonWin === _mySeat) : (_localTeam === winner);
+  const _endTitle = _isMoon ? (_youWon ? 'You Win! \u{1F389}' : 'P' + (_moonWin + 1) + ' Wins')
+                            : (_youWon ? 'Your Team Wins! \u{1F389}' : 'Your Team Lost');
   const _endBg = _youWon ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
   // Update tally
   if (MULTIPLAYER_MODE) {
@@ -10333,11 +10353,11 @@ function showGameEndSummary(){
     + '<div style="padding:14px 28px 10px;">'
     + '<div style="font-size:20px;font-weight:900;margin-bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.3);">' + _endTitle + '</div>'
     + (MULTIPLAYER_MODE ? '<div style="font-size:13px;opacity:0.85;margin-bottom:8px;font-weight:600;">' + _tallyText + '</div>' : '')
-    + '<div style="display:flex;gap:24px;justify-content:center;margin-bottom:4px;">'
+    + (_isMoon ? _moonEndCols() : '<div style="display:flex;gap:24px;justify-content:center;margin-bottom:4px;">'
     + '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">Team 1</div><div style="font-size:26px;font-weight:bold;color:#fff;">' + t1m + '</div><div style="font-size:10px;opacity:0.6;">marks</div><div style="font-size:13px;margin-top:2px;opacity:0.8;">' + t1p + ' pts</div></div>'
     + '<div style="width:1px;background:rgba(255,255,255,0.2);"></div>'
     + '<div style="text-align:center;"><div style="font-size:12px;opacity:0.8;">Team 2</div><div style="font-size:26px;font-weight:bold;color:#fff;">' + t2m + '</div><div style="font-size:10px;opacity:0.6;">marks</div><div style="font-size:13px;margin-top:2px;opacity:0.8;">' + t2p + ' pts</div></div>'
-    + '</div></div>'
+    + '</div>') + '</div>'
     + '<div style="border-top:1px solid rgba(255,255,255,0.15);padding:10px 28px;">' + _btnSection + '</div>'
     + '</div>';
   overlay.style.display = 'flex';
@@ -10349,7 +10369,7 @@ function showGameEndSummary(){
     newGameBtn.addEventListener('click', () => {
       hideGameEndSummary();
       SFX.resumeBgmAfterResult();
-      session.team_marks = [0, 0];
+      session.team_marks = (GAME_MODE === 'MOON') ? [0, 0, 0] : [0, 0];
       clearSavedGame();
       startNewHand();
     });
@@ -10410,14 +10430,39 @@ function showRoundEndSummary(){
   } else if(status.includes('Nel-O failed')){
     resultText = 'Nel-O Failed!';
     resultColor = '#f87171';
+  } else if(status.includes('Shoot the Moon!')){
+    resultText = 'Shot the Moon!';
+    resultColor = '#4ade80';
+  } else if(status.includes('Shoot the Moon failed')){
+    resultText = 'Moon Failed!';
+    resultColor = '#f87171';
   } else {
     resultText = 'Round Over';
+  }
+
+  // v14.9.1: Texas Moon is three players, not two teams - show each player's tricks and total
+  var _isMoon = (GAME_MODE === 'MOON');
+  var _midHtml = '';
+  if(_isMoon){
+    var _cols = '', _clr = ['#93c5fd', '#fca5a5', '#86efac'];
+    for(var _s = 0; _s < 3; _s++){
+      var _tk = (session.game && session.game.tricks_team[_s]) ? session.game.tricks_team[_s].length : 0;
+      _cols += (_s ? '<div style="width:1px;background:rgba(255,255,255,0.2);"></div>' : '') +
+        '<div style="text-align:center;min-width:48px;">' +
+          '<div style="font-size:10px;opacity:0.85;">' + (_s === 0 ? 'P1 (You)' : 'P' + (_s + 1)) + '</div>' +
+          '<div style="font-size:20px;font-weight:bold;color:' + _clr[_s] + ';">' + session.team_marks[_s] + '</div>' +
+          '<div style="font-size:10px;opacity:0.75;">' + _tk + (_tk === 1 ? ' trick' : ' tricks') + '</div>' +
+        '</div>';
+    }
+    _midHtml = '<div style="font-size:10px;opacity:0.7;margin-bottom:6px;">Scores</div>' +
+      '<div style="display:flex;gap:12px;justify-content:center;margin-bottom:4px;">' + _cols + '</div>';
   }
 
   overlay.innerHTML = `
     <div style="background:linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);border-radius:14px;padding:0;text-align:center;color:#fff;font-family:inherit;box-shadow:0 8px 32px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);pointer-events:auto;max-width:55%;overflow:hidden;">
       <div style="padding:10px 14px 8px;">
         <div style="font-size:16px;font-weight:900;margin-bottom:4px;color:${resultColor};text-shadow:0 1px 3px rgba(0,0,0,0.3);">${resultText}</div>
+${_isMoon ? _midHtml : `
         <div style="font-size:10px;opacity:0.7;margin-bottom:6px;">Round Points</div>
         <div style="display:flex;gap:16px;justify-content:center;margin-bottom:4px;">
           <div style="text-align:center;">
@@ -10438,6 +10483,8 @@ function showRoundEndSummary(){
             <div style="font-size:16px;font-weight:bold;color:#fca5a5;">${t2m}</div>
           </div>
         </div>
+      
+`}
       </div>
       <div style="border-top:1px solid rgba(255,255,255,0.15);padding:8px 14px;">
         ${(MULTIPLAYER_MODE && !mpIsHost)
@@ -11263,7 +11310,7 @@ document.getElementById('menuHome').addEventListener('click', () => {
 document.getElementById('menuRestart').addEventListener('click', () => {
   document.getElementById('settingsMenu').classList.remove('open');
   SFX.resumeBgmAfterResult();
-  session.team_marks = [0, 0];
+  session.team_marks = (GAME_MODE === 'MOON') ? [0, 0, 0] : [0, 0];
   localStorage.removeItem('tn51_saved_game');  // Clear saved game on restart
   startNewHand();
 });

@@ -94,7 +94,7 @@ function mpStartRematch(acceptedSeats) {
   SFX.resumeBgmAfterResult();
 
   // Reset marks for new game
-  session.team_marks = [0, 0];
+  session.team_marks = (GAME_MODE === 'MOON') ? [0, 0, 0] : [0, 0];
   clearSavedGame();
 
   // Mark declined seats as AI
@@ -195,7 +195,7 @@ function mpHandleRematchStart() {
   }
   hideGameEndSummary();
   SFX.resumeBgmAfterResult();
-  session.team_marks = [0, 0];
+  session.team_marks = (GAME_MODE === 'MOON') ? [0, 0, 0] : [0, 0];
   clearSavedGame();
   setStatus('New game starting...');
   // The deal message will follow from the host

@@ -1,10 +1,10 @@
 // ============================================================
 // TX-Dom-Dev Service Worker
-// Version: v14.9.0 — Texas Moon layout cleaned up
+// Version: v14.9.1 — Moon round-end and game-over show three players
 // UPDATE CACHE_NAME every release to bust old caches
 // ============================================================
 
-const CACHE_NAME = 'tx-dom-v14.9.0';
+const CACHE_NAME = 'tx-dom-v14.9.1';
 const urlsToCache = [
   './index.html',
   './sw.js',

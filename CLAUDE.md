@@ -81,7 +81,7 @@ These are not suggestions. They are hard rules for this project.
 
 - **Game:** Texas 42 / TN51 Dominoes — HTML5 web game (multi-file, modular)
 - **Base file:** Started from `Texas Dominoes V12.10.27c 2.html` (clean, no Easter egg)
-- **Current version:** v14.9.0 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
+- **Current version:** v14.9.1 (MP_VERSION in multiplayer.js, CACHE_NAME in sw.js, aboutVersion, GAME_VERSION in game.js)
 - **Repo / live URL now:** go4jc247/TX-Dom-Polishing- → https://go4jc247.github.io/TX-Dom-Polishing/ (Pages from main)
 - **Live URL:** https://go4jc247.github.io/TX-Dom-Dev/
 - **PWA:** Installable as standalone app (manifest.webmanifest - a real file since v14.4.8 - + sw.js)
@@ -385,8 +385,12 @@ function _lazyLoad(src, cb) {
      GROUPED BY WINNER (_moonThSlot: P1's first, then P2's, then P3's; later groups slide right when an earlier
      one grows) with a strip in the winner's colour (_moonThMarks, #moonThMarks; colours MOON_SEAT_COLORS).
      Moon score bar styled as three boxes like the team boxes; CSS keeps Moon's hidden team boxes hidden.
-     Known, not touched: round-end box still says Team 1 / Team 2 in Moon; bid labels (PASS/4) stay on the
+     Known, not touched: bid labels (PASS/4) stay on the
      table during play (same in T42).
+   v14.9.1: Moon round-end box shows P1/P2/P3 scores + tricks this hand (was Team 1/Team 2). Moon game-over:
+     winner = top score of three (was Team 1 vs Team 2, so a P3 win was reported wrongly), title "You Win!" /
+     "P2 Wins", three score columns (_moonEndCols). New Game / Restart / MP rematch reset Moon scores to [0,0,0]
+     (they reset to [0,0] - the third player's score became NaN).
    Engines: computeTn51AutoLayout() / computeT42AutoLayout() in game.js, run at the top of
    applyTn51Settings / applyT42Settings. body.fluidLayout = full-screen wrapper. The old TN51/T42
    layout sliders are overridden by the engines.
