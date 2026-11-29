@@ -15,6 +15,7 @@ import { timerLater } from "./net/transport.ts";
 import { Banners } from "./screens/banners.ts";
 import { GameScreen } from "./screens/game-screen.ts";
 import { HomeScreen } from "./screens/home.ts";
+import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
 import { Sounds } from "./screens/sound.ts";
 import { GameClient } from "./state/client.ts";
@@ -54,6 +55,7 @@ export class App {
   constructor(root: HTMLElement, storage: KeyValue) {
     this.#storage = storage;
     this.#sounds = new Sounds(storage);
+    const layers = new Layers(document);
     const app = this;
     this.#game = new GameScreen(
       root,
@@ -70,6 +72,7 @@ export class App {
         exit: () => this.#exit(),
       },
       this.#sounds,
+      layers,
     );
     this.#home = new HomeScreen(
       root,
@@ -82,6 +85,7 @@ export class App {
       },
       storage,
       this.#sounds,
+      layers,
     );
     this.#lobby = new LobbyScreen(
       root,
@@ -92,7 +96,7 @@ export class App {
       },
       this.#sounds,
     );
-    this.#banners = new Banners(root, {
+    this.#banners = new Banners(root, layers, {
       dismiss: () => this.#front()?.client.dismiss(),
       takeBack: () => this.#front()?.client.takeBack(),
     });
