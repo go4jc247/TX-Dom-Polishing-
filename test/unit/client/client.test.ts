@@ -89,7 +89,7 @@ test("a create asked for while connecting is sent once the connection opens", ()
   assert.equal(client.create("Ann", DEFAULT_OPTIONS), true);
   assert.deepEqual(transport.sent, []);
   transport.open();
-  assert.deepEqual(transport.sent, [{ t: "create", name: "Ann", options: DEFAULT_OPTIONS }]);
+  assert.deepEqual(transport.sent, [{ t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS }]);
   transport.down();
   transport.open();
   assert.equal(transport.sent.length, 1, "it is sent only once");

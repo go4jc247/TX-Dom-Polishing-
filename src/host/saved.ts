@@ -2,20 +2,20 @@
 // every field and replays the match through the engine, so a damaged file or one from older rules is refused whole
 // rather than loaded half right.
 
+import type { GameId, Options } from "../engine/games.ts";
+import { GAMES, isGameId } from "../engine/games.ts";
 import type { Seed } from "../engine/rng.ts";
 import { isSeed } from "../engine/rng.ts";
-import type { PerSeat, Seat } from "../engine/seats.ts";
+import type { PerSeat, Seat, Table } from "../engine/seats.ts";
 import { isSeatAt } from "../engine/seats.ts";
-import { TABLE } from "../engine/t42/table.ts";
-import type { Options } from "../engine/t42/options.ts";
-import { parseOptions } from "../engine/t42/options.ts";
 import { JOIN_CODE_PATTERN, NAME_MAX, TOKEN_PATTERN } from "../protocol/parse.ts";
 import type { Match, SavedMove } from "./match.ts";
 import { firstEventOf, replayMatch } from "./match.ts";
 import type { Player, RoomRecord } from "./room-record.ts";
 
-/** Bumped when the saved form changes; a file in another format is refused. */
-export const SAVED_FORMAT = 1;
+/** Bumped when the saved form changes. Format 2 names the room's game; a format-1 file is a Texas 42 room. */
+export const SAVED_FORMAT = 2;
+const TEXAS_42_ONLY_FORMAT = 1;
 
 export interface SavedMatch {
   readonly seed: Seed;
@@ -23,16 +23,17 @@ export interface SavedMatch {
   readonly moves: readonly SavedMove[];
 }
 
-/** Who sits where in a room: the part of the record that is not the options or the match. */
-interface Table {
+/** Who sits where in a room: the part of the record that is not the game, its options or the match. */
+interface Seating {
   readonly leader: Seat | null;
   readonly players: PerSeat<Player | null>;
   readonly ready: readonly Seat[];
 }
 
-export interface SavedRoom extends Table {
+export interface SavedRoom extends Seating {
   readonly format: typeof SAVED_FORMAT;
   readonly code: string;
+  readonly game: GameId;
   readonly options: Options;
   readonly match: SavedMatch | null;
 }
@@ -48,8 +49,9 @@ function saveMatch(match: Match): SavedMatch {
 }
 
 export function toSaved(rec: RoomRecord): SavedRoom {
-  const { code, options, leader, players, ready } = rec;
-  return { format: SAVED_FORMAT, code, options, leader, players, ready, match: rec.match && saveMatch(rec.match) };
+  const { code, game, options, leader, players, ready } = rec;
+  const match = rec.match && saveMatch(rec.match);
+  return { format: SAVED_FORMAT, code, game, options, leader, players, ready, match };
 }
 
 function loadPlayer(value: unknown): Player | null | string {
@@ -62,35 +64,35 @@ function loadPlayer(value: unknown): Player | null | string {
   return { name, token, covered };
 }
 
-function loadPlayers(value: unknown): PerSeat<Player | null> | string {
-  if (!Array.isArray(value) || value.length !== TABLE.seats) return `players must be ${TABLE.seats} seats`;
+function loadPlayers(value: unknown, table: Table): PerSeat<Player | null> | string {
+  if (!Array.isArray(value) || value.length !== table.seats) return `players must be ${table.seats} seats`;
   const loaded = value.map(loadPlayer);
   const problem = loaded.find((p) => typeof p === "string");
   if (problem !== undefined) return problem;
   return loaded.filter((p) => typeof p !== "string");
 }
 
-function loadSeats(value: unknown): readonly Seat[] | null {
-  return Array.isArray(value) && value.every((seat) => isSeatAt(TABLE, seat)) ? value : null;
+function loadSeats(value: unknown, table: Table): readonly Seat[] | null {
+  return Array.isArray(value) && value.every((seat) => isSeatAt(table, seat)) ? value : null;
 }
 
-function loadTable(raw: Fields): Table | string {
-  const players = loadPlayers(raw.players);
+function loadSeating(raw: Fields, table: Table): Seating | string {
+  const players = loadPlayers(raw.players, table);
   if (typeof players === "string") return players;
-  const leader = raw.leader === null ? null : isSeatAt(TABLE, raw.leader) ? raw.leader : undefined;
+  const leader = raw.leader === null ? null : isSeatAt(table, raw.leader) ? raw.leader : undefined;
   if (leader === undefined || (leader !== null && players[leader] === null)) return "the leader is not a player";
-  const ready = loadSeats(raw.ready);
+  const ready = loadSeats(raw.ready, table);
   if (ready === null) return "the ready seats are wrong";
   return { leader, players, ready };
 }
 
-function loadMove(value: unknown): SavedMove | null {
+function loadMove(value: unknown, table: Table): SavedMove | null {
   if (!isFields(value)) return null;
   if (isSeed(value.deal)) return { deal: value.deal };
-  return isSeatAt(TABLE, value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
+  return isSeatAt(table, value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
 }
 
-function loadMatch(value: unknown, options: Options): Match | null | string {
+function loadMatch(value: unknown, game: GameId, options: Options): Match | null | string {
   if (value === null) return null;
   if (!isFields(value)) return "the match is not an object";
   const { seed, firstEvent, moves } = value;
@@ -99,27 +101,34 @@ function loadMatch(value: unknown, options: Options): Match | null | string {
     return "the match's first event number is wrong";
   }
   if (!Array.isArray(moves)) return "the match's moves are not a list";
-  const loaded = moves.map(loadMove);
+  const loaded = moves.map((move) => loadMove(move, GAMES[game].table));
   if (loaded.includes(null)) return "a move is not a seat's action or a deal";
   return replayMatch(
-    options,
-    seed,
-    firstEvent,
+    { game, options, seed, firstEvent },
     loaded.filter((m) => m !== null),
   );
+}
+
+/** The game a saved room plays: the one it names, or Texas 42 for a file from before there was a choice. */
+function gameOf(raw: Fields): unknown {
+  return raw.format === TEXAS_42_ONLY_FORMAT ? "t42" : raw.game;
 }
 
 /** A room from its saved JSON, or why it can't be loaded. */
 export function fromSaved(raw: unknown): RoomRecord | string {
   if (!isFields(raw)) return "not an object";
-  if (raw.format !== SAVED_FORMAT) return `saved in format ${String(raw.format)}, not ${SAVED_FORMAT}`;
+  if (raw.format !== SAVED_FORMAT && raw.format !== TEXAS_42_ONLY_FORMAT) {
+    return `saved in format ${String(raw.format)}, not ${SAVED_FORMAT}`;
+  }
+  const game = gameOf(raw);
+  if (!isGameId(game)) return "the game is wrong";
   const { code } = raw;
   if (typeof code !== "string" || !JOIN_CODE_PATTERN.test(code)) return "the join code is wrong";
-  const options = parseOptions(raw.options);
+  const options = GAMES[game].parseOptions(raw.options);
   if (typeof options === "string") return options;
-  const table = loadTable(raw);
-  if (typeof table === "string") return table;
-  const match = loadMatch(raw.match, options);
+  const seating = loadSeating(raw, GAMES[game].table);
+  if (typeof seating === "string") return seating;
+  const match = loadMatch(raw.match, game, options);
   if (typeof match === "string") return match;
-  return { code, options, ...table, match };
+  return { code, game, options, ...seating, match };
 }

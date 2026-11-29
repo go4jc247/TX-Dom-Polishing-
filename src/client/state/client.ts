@@ -71,7 +71,7 @@ export class GameClient {
 
   /** Opens a new room. False if this client is in one, or already asked to enter one. */
   create(name: string, options: Options): boolean {
-    return this.#enter({ t: "create", name, options });
+    return this.#enter({ t: "create", game: "t42", name, options });
   }
 
   /** Joins the room with this code. False if this client is in one, or already asked to enter one. */

@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { SavedRoom } from "../../../src/host/saved.ts";
 import { fromSaved, toSaved } from "../../../src/host/saved.ts";
 import type { Table } from "./harness.ts";
@@ -75,6 +76,36 @@ test("a lobby room with no game saves and loads too", () => {
   assert.deepEqual(loaded, t.store.records.get(ann.room.code));
 });
 
+test("a room file written in format 1 by the code before rooms named their game loads as that Texas 42 room", () => {
+  const file = JSON.parse(readFileSync(new URL("format-1-room.json", import.meta.url), "utf8")) as Json;
+  assert.equal(file.format, 1);
+  const loaded = fromSaved(file);
+  if (typeof loaded === "string") throw new Error(loaded);
+  assert.equal(loaded.game, "t42");
+  assert.deepEqual(
+    loaded.players.map((p) => p?.name ?? null),
+    ["Ann", null, "Bo", null],
+  );
+  assert.equal(loaded.match?.moves.length, 60, "every saved move replays");
+  assert.equal(loaded.match?.game.game, "t42");
+  assert.deepEqual(
+    toSaved(loaded),
+    { ...file, format: 2, game: "t42" },
+    "saved again, only the format and game change",
+  );
+});
+
+test("a room saved in format 1, before rooms named their game, loads as Texas 42 and replays", () => {
+  const { t, code } = midGame();
+  const { game, ...rest } = onDisk(t, code);
+  assert.equal(game, "t42");
+  const loaded = fromSaved({ ...rest, format: 1 });
+  if (typeof loaded === "string") throw new Error(loaded);
+  assert.equal(loaded.game, "t42");
+  assert.deepEqual(loaded, t.store.records.get(code), "the same room, game and all");
+  assert.equal(toSaved(loaded).format, 2, "it is saved again in the current format");
+});
+
 test("a damaged or out-of-date saved room is refused with a reason", () => {
   const { t, code } = midGame();
   const good = onDisk(t, code) as Json & { match: Json & { moves: Json[] } };
@@ -82,7 +113,9 @@ test("a damaged or out-of-date saved room is refused with a reason", () => {
   const firstMove = good.match.moves[0];
   if (firstMove === undefined) throw new Error("no moves were made");
   const damaged: Json[] = [
-    { ...good, format: 2 },
+    { ...good, format: 3 },
+    { ...good, game: "tn51" },
+    { ...good, game: undefined },
     { ...good, code: "AAAAA" },
     { ...good, options: { ...(good.options as Json), marksToWin: "seven" } },
     { ...good, players: players.slice(0, 3) },

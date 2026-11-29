@@ -4,10 +4,8 @@
 
 import type { Seed } from "../engine/rng.ts";
 import type { Seat } from "../engine/seats.ts";
-import { apply, applyHost, newGame } from "../engine/t42/game.ts";
-import { findMove } from "../engine/t42/moves.ts";
-import type { Options } from "../engine/t42/options.ts";
-import type { Action, Applied, ApplyResult, GameEvent, GameState } from "../engine/t42/state.ts";
+import type { Action, Applied, ApplyResult, GameEvent, GameId, GameState, Options, SeatView } from "../engine/games.ts";
+import { GAMES, rulesOf } from "../engine/games.ts";
 
 export interface LoggedEvent {
   readonly n: number;
@@ -47,9 +45,18 @@ function advance(match: Match, applied: Applied, move: Move): Step {
   return { match: next, events };
 }
 
-/** A new game; its events are numbered from `firstEvent`. */
-export function startMatch(options: Options, seed: Seed, firstEvent: number): Step {
-  const dealt = newGame(options, seed);
+/** How a match begins: which game, its options, the first seed, and the number its first event gets. */
+export interface MatchStart {
+  readonly game: GameId;
+  readonly options: Options;
+  readonly seed: Seed;
+  readonly firstEvent: number;
+}
+
+/** A new game. */
+export function startMatch(start: MatchStart): Step {
+  const { seed, firstEvent } = start;
+  const dealt = GAMES[start.game].newGame(start.options, seed);
   const events = dealt.events.map((event, i) => ({ n: firstEvent + i, event }));
   const match = { game: dealt.state, seed, moves: [], log: events, nextEvent: firstEvent + events.length };
   return { match, events };
@@ -57,15 +64,21 @@ export function startMatch(options: Options, seed: Seed, firstEvent: number): St
 
 /** `seat` makes the move `sent` (untrusted), if the engine accepts it. */
 export function playMove(match: Match, seat: Seat, sent: unknown): Step | Refusal {
-  const result = apply(match.game, seat, sent);
+  const rules = rulesOf(match.game);
+  const result = rules.apply(match.game, seat, sent);
   if (!result.ok) return result;
-  const action = findMove(match.game, seat, sent);
+  const action = rules.findMove(match.game, seat, sent);
   if (action === null) throw new Error("the engine accepted a move it doesn't list");
   return advance(match, result, { seat, action });
 }
 
+/** What `seat` may see and do in the match now. */
+export function viewOf(match: Match, seat: Seat): SeatView {
+  return rulesOf(match.game).view(match.game, seat);
+}
+
 export function dealNext(match: Match, seed: Seed): Step {
-  const result = applyHost(match.game, { type: "nextHand", seed });
+  const result = rulesOf(match.game).applyHost(match.game, { type: "nextHand", seed });
   if (!result.ok) throw new Error(`can't deal now: ${result.message}`);
   return advance(match, result, { deal: seed });
 }
@@ -82,13 +95,8 @@ function replayMove(match: Match, move: SavedMove): Match | string {
 }
 
 /** A match played again from its first seed and moves, or why a move was refused (the rules changed since). */
-export function replayMatch(
-  options: Options,
-  seed: Seed,
-  firstEvent: number,
-  moves: readonly SavedMove[],
-): Match | string {
-  let match = startMatch(options, seed, firstEvent).match;
+export function replayMatch(start: MatchStart, moves: readonly SavedMove[]): Match | string {
+  let match = startMatch(start).match;
   for (const [i, move] of moves.entries()) {
     const next = replayMove(match, move);
     if (typeof next === "string") return `move ${i}: ${next}`;

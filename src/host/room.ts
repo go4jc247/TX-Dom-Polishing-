@@ -6,11 +6,10 @@
 import { chooseAction } from "../engine/ai/bot.ts";
 import type { Seat } from "../engine/seats.ts";
 import { isSeatAt } from "../engine/seats.ts";
-import { SEATS, TABLE } from "../engine/t42/table.ts";
-import { view } from "../engine/t42/view.ts";
+import { GAMES } from "../engine/games.ts";
 import type { ClientMessage, Reason, ServerMessage } from "../protocol/messages.ts";
 import type { LoggedEvent, Match, Step } from "./match.ts";
-import { dealNext, eventsAfter, playMove, startMatch } from "./match.ts";
+import { dealNext, eventsAfter, playMove, startMatch, viewOf } from "./match.ts";
 import type { Pacing } from "./pacing.ts";
 import { Presence } from "./presence.ts";
 import type { RoomRecord } from "./room-record.ts";
@@ -24,6 +23,7 @@ import {
   readyToDeal,
   roomInfo,
   seatOfToken,
+  seatsOfRoom,
   withConnectedLeader,
   withoutCovered,
   withPlayer,
@@ -58,7 +58,7 @@ export function refuse(conn: Connection, reason: Reason, message: string): void 
 
 function sendUpdate(conn: Connection, seat: Seat, match: Match, events: readonly LoggedEvent[]): void {
   const n = events[0]?.n ?? match.nextEvent;
-  conn.send({ t: "update", n, events: events.map((e) => e.event), view: view(match.game, seat) });
+  conn.send({ t: "update", n, events: events.map((e) => e.event), view: viewOf(match, seat) });
 }
 
 /**
@@ -97,8 +97,8 @@ export class Room {
       idle: () => this.close(),
     });
     this.#loadedAt = rec.match?.nextEvent ?? 0;
-    for (const seat of SEATS) if (playerAt(rec, seat) !== null) this.#presence.away(seat);
-    for (const seat of SEATS) if (playerAt(rec, seat) !== null) this.#unsure.add(seat);
+    for (const seat of seatsOfRoom(rec)) if (playerAt(rec, seat) !== null) this.#presence.away(seat);
+    for (const seat of seatsOfRoom(rec)) if (playerAt(rec, seat) !== null) this.#unsure.add(seat);
   }
 
   /** A new player takes the first open seat. False if the room refused them (it told them why). */
@@ -180,7 +180,7 @@ export class Room {
 
   #sit(conn: Connection, from: Seat, to: Seat): void {
     if (from === to) return;
-    if (!isSeatAt(TABLE, to)) return refuse(conn, "badMessage", `this table has no seat ${to}`);
+    if (!isSeatAt(GAMES[this.#rec.game].table, to)) return refuse(conn, "badMessage", `this table has no seat ${to}`);
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "seats can't change during a game");
     if (playerAt(this.#rec, to) !== null) return refuse(conn, "seatTaken", "someone sits there");
     const token = playerAt(this.#rec, from)?.token ?? "";
@@ -195,7 +195,8 @@ export class Room {
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "a game is already on");
     const firstEvent = this.#rec.match?.nextEvent ?? 0;
     this.#update({ ...this.#rec, ready: [] });
-    this.#commit(startMatch(this.#rec.options, this.#deps.random.seed(), firstEvent));
+    const { game, options } = this.#rec;
+    this.#commit(startMatch({ game, options, seed: this.#deps.random.seed(), firstEvent }));
   }
 
   #act(conn: Connection, seat: Seat, action: unknown): void {
@@ -264,7 +265,7 @@ export class Room {
     if (match === null) throw new Error("a bot move was timed with no game");
     const seat = match.game.turn;
     if (!botPlays(this.#rec, seat)) return this.#schedule();
-    const action = chooseAction(view(match.game, seat));
+    const action = chooseAction(viewOf(match, seat));
     if (action === null) throw new Error(`the bot in seat ${seat} found no move`);
     const result = playMove(match, seat, action);
     if ("ok" in result) throw new Error(`the bot in seat ${seat} made a refused move: ${result.message}`);

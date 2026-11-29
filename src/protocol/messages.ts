@@ -1,14 +1,15 @@
 // The messages between a client and the room host, as JSON. The host checks every client message (parse.ts) and
 // every action against the engine; clients trust the host's messages. Each player receives only their own seat's view.
 
+import type { ErrorCode, GameEvent, GameId, Options, SeatView } from "../engine/games.ts";
 import type { PerSeat, Seat } from "../engine/seats.ts";
-import type { Options } from "../engine/t42/options.ts";
-import type { ErrorCode, GameEvent } from "../engine/t42/state.ts";
-import type { SeatView } from "../engine/t42/view.ts";
 
 export type ClientMessage =
-  /** Opens a new room with these rules; the creator takes seat 0 and leads the room. */
-  | { readonly t: "create"; readonly name: string; readonly options: Options }
+  /**
+   * Opens a new room for this game with these rules; the creator takes seat 0 and leads the room. A client from before
+   * there was a choice of game sends no `game`, which means Texas 42.
+   */
+  | { readonly t: "create"; readonly game: GameId; readonly name: string; readonly options: Options }
   | { readonly t: "join"; readonly code: string; readonly name: string }
   /**
    * Takes back a seat after a dropped connection; `after` is the number of the last event the client has, or null
@@ -38,6 +39,7 @@ export type SeatInfo =
 
 export interface RoomInfo {
   readonly code: string;
+  readonly game: GameId;
   readonly phase: RoomPhase;
   readonly leader: Seat | null;
   readonly options: Options;

@@ -16,7 +16,7 @@ function step(result: ReturnType<typeof playMove>): Step {
 
 /** Plays a match to its end with bots, dealing each hand from a counted seed. */
 function botMatch(firstEvent: number): Match {
-  let match = startMatch(DEFAULT_OPTIONS, [1, 2, 3, 4], firstEvent).match;
+  let match = startMatch({ game: "t42", options: DEFAULT_OPTIONS, seed: [1, 2, 3, 4], firstEvent }).match;
   for (let deal = 10; match.game.phase !== "gameOver";) {
     if (match.game.phase === "handOver") {
       match = dealNext(match, [deal++, 0, 0, 0]).match;
@@ -38,7 +38,7 @@ test("events are numbered on from the first number, with no gaps", () => {
 
 test("the seed and the moves replay the match exactly", () => {
   const match = botMatch(0);
-  let replay = startMatch(match.game.options, match.seed, 0).match;
+  let replay = startMatch({ game: "t42", options: match.game.options, seed: match.seed, firstEvent: 0 }).match;
   for (const move of match.moves) {
     replay = "deal" in move ? dealNext(replay, move.deal).match : step(playMove(replay, move.seat, move.action)).match;
   }
@@ -46,7 +46,7 @@ test("the seed and the moves replay the match exactly", () => {
 });
 
 test("a refused move leaves the match as it was", () => {
-  const { match } = startMatch(DEFAULT_OPTIONS, [5, 6, 7, 8], 0);
+  const { match } = startMatch({ game: "t42", options: DEFAULT_OPTIONS, seed: [5, 6, 7, 8], firstEvent: 0 });
   const notTheirTurn = ((match.game.turn + 1) % 4) as 0 | 1 | 2 | 3;
   const result = playMove(match, notTheirTurn, { type: "pass" });
   assert.ok("ok" in result && result.code === "notYourTurn");

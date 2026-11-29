@@ -13,7 +13,11 @@ test("well-formed messages come back typed and cleaned", () => {
   const cases: [unknown, unknown][] = [
     [
       { t: "create", name: " Ann ", options: DEFAULT_OPTIONS, extra: 1 },
-      { t: "create", name: "Ann", options: DEFAULT_OPTIONS },
+      { t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS },
+    ],
+    [
+      { t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS },
+      { t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS },
     ],
     [
       { t: "join", code: " bcdfg ", name: "Bo" },
@@ -33,7 +37,7 @@ test("well-formed messages come back typed and cleaned", () => {
     ],
     [
       { t: "create", name: "Ann" },
-      { t: "create", name: "Ann", options: DEFAULT_OPTIONS },
+      { t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS },
     ],
     [{ t: "start" }, { t: "start" }],
     [
@@ -58,6 +62,8 @@ test("malformed messages are refused with a reason", () => {
     {},
     { t: "toString" },
     { t: "create", name: "Ann", options: "fast" },
+    { t: "create", game: "tn51", name: "Ann", options: DEFAULT_OPTIONS },
+    { t: "create", game: null, name: "Ann", options: DEFAULT_OPTIONS },
     { t: "create", name: "Ann", options: { nelloDoubles: "sometimes" } },
     { t: "create", name: "", options: DEFAULT_OPTIONS },
     { t: "create", name: "x".repeat(NAME_MAX + 1), options: DEFAULT_OPTIONS },

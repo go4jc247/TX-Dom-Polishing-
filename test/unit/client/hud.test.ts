@@ -19,6 +19,7 @@ import { randomGame } from "./games.ts";
 
 const ROOM: RoomInfo = {
   code: "ABCD",
+  game: "t42",
   phase: "playing",
   leader: 0,
   options: DEFAULT_OPTIONS,

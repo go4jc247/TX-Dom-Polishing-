@@ -2,9 +2,10 @@
 // change makes a new record, so the room can save it whole. A seat is a player's identity in the room; the token in it
 // proves who they are when they come back.
 
+import type { GameId, Options } from "../engine/games.ts";
+import { GAMES } from "../engine/games.ts";
 import type { PerSeat, Seat } from "../engine/seats.ts";
-import { SEATS } from "../engine/t42/table.ts";
-import type { Options } from "../engine/t42/options.ts";
+import { seatsOf } from "../engine/seats.ts";
 import type { RoomInfo, RoomPhase, SeatInfo } from "../protocol/messages.ts";
 import type { Match } from "./match.ts";
 
@@ -17,6 +18,8 @@ export interface Player {
 
 export interface RoomRecord {
   readonly code: string;
+  /** The game the room plays; its table says how many seats the room has. */
+  readonly game: GameId;
   readonly options: Options;
   /** Who may start a game: passes to the lowest seat with a player when the leader goes, or to a connected one. */
   readonly leader: Seat | null;
@@ -27,8 +30,14 @@ export interface RoomRecord {
   readonly ready: readonly Seat[];
 }
 
-export function newRoom(code: string, options: Options): RoomRecord {
-  return { code, options, leader: null, players: SEATS.map(() => null), match: null, ready: [] };
+/** The seats at the room's table. */
+export function seatsOfRoom(rec: Pick<RoomRecord, "game">): readonly Seat[] {
+  return seatsOf(GAMES[rec.game].table);
+}
+
+export function newRoom(code: string, game: GameId, options: Options): RoomRecord {
+  const players = seatsOfRoom({ game }).map(() => null);
+  return { code, game, options, leader: null, players, match: null, ready: [] };
 }
 
 export function phaseOf(rec: RoomRecord): RoomPhase {
@@ -42,15 +51,15 @@ export function playerAt(rec: RoomRecord, seat: Seat): Player | null {
 }
 
 export function openSeat(rec: RoomRecord): Seat | null {
-  return SEATS.find((seat) => playerAt(rec, seat) === null) ?? null;
+  return seatsOfRoom(rec).find((seat) => playerAt(rec, seat) === null) ?? null;
 }
 
 export function seatOfToken(rec: RoomRecord, token: string): Seat | null {
-  return SEATS.find((seat) => playerAt(rec, seat)?.token === token) ?? null;
+  return seatsOfRoom(rec).find((seat) => playerAt(rec, seat)?.token === token) ?? null;
 }
 
 export function hasPlayers(rec: RoomRecord): boolean {
-  return SEATS.some((seat) => playerAt(rec, seat) !== null);
+  return seatsOfRoom(rec).some((seat) => playerAt(rec, seat) !== null);
 }
 
 function replaced<T>(items: PerSeat<T>, seat: Seat, value: T): PerSeat<T> {
@@ -59,7 +68,7 @@ function replaced<T>(items: PerSeat<T>, seat: Seat, value: T): PerSeat<T> {
 
 function withLeader(rec: RoomRecord): RoomRecord {
   if (rec.leader !== null && playerAt(rec, rec.leader) !== null) return rec;
-  return { ...rec, leader: SEATS.find((seat) => playerAt(rec, seat) !== null) ?? null };
+  return { ...rec, leader: seatsOfRoom(rec).find((seat) => playerAt(rec, seat) !== null) ?? null };
 }
 
 /** Puts `player` in `seat`, or empties it; the leader passes on if they left. */
@@ -70,7 +79,10 @@ export function withPlayer(rec: RoomRecord, seat: Seat, player: Player | null): 
 
 /** Opens the seats of covered players: they were gone for the rest of a game that has ended. */
 export function withoutCovered(rec: RoomRecord): RoomRecord {
-  return SEATS.reduce((r, seat) => (playerAt(r, seat)?.covered === true ? withPlayer(r, seat, null) : r), rec);
+  return seatsOfRoom(rec).reduce(
+    (r, seat) => (playerAt(r, seat)?.covered === true ? withPlayer(r, seat, null) : r),
+    rec,
+  );
 }
 
 /** Moves the player in `from` to the empty seat `to`; a leader stays leader. */
@@ -82,7 +94,7 @@ export function movePlayer(rec: RoomRecord, from: Seat, to: Seat): RoomRecord {
 /** Hands the lead to the lowest connected seat when the leader is not connected; kept if nobody is. */
 export function withConnectedLeader(rec: RoomRecord, connected: ReadonlySet<Seat>): RoomRecord {
   if (rec.leader !== null && connected.has(rec.leader)) return rec;
-  const seat = SEATS.find((s) => connected.has(s) && playerAt(rec, s) !== null);
+  const seat = seatsOfRoom(rec).find((s) => connected.has(s) && playerAt(rec, s) !== null);
   return seat === undefined ? rec : { ...rec, leader: seat };
 }
 
@@ -107,9 +119,10 @@ export function roomInfo(rec: RoomRecord, connected: ReadonlySet<Seat>): RoomInf
   const info = (seat: Seat): SeatInfo => seatInfo(rec, seat, connected);
   return {
     code: rec.code,
+    game: rec.game,
     phase: phaseOf(rec),
     leader: rec.leader,
     options: rec.options,
-    seats: SEATS.map(info),
+    seats: seatsOfRoom(rec).map(info),
   };
 }

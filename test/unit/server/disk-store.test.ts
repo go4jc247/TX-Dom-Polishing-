@@ -36,7 +36,7 @@ function setup(t: TestContext, dir = folder(t)): Setup {
 }
 
 function room(code: string, name = "Ann"): RoomRecord {
-  const rec = newRoom(code, DEFAULT_OPTIONS);
+  const rec = newRoom(code, "t42", DEFAULT_OPTIONS);
   return {
     ...rec,
     leader: 0,

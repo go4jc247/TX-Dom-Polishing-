@@ -6,7 +6,7 @@
 // closes (its players are told, and its saved file goes, so a restart can't hit the same bug again) and every other
 // room carries on.
 
-import type { Options } from "../engine/t42/options.ts";
+import type { GameId, Options } from "../engine/games.ts";
 import type { ClientMessage } from "../protocol/messages.ts";
 import { parseClientMessage } from "../protocol/parse.ts";
 import type { Connection, HostDeps } from "./room.ts";
@@ -95,7 +95,7 @@ export class Rooms {
 
   #enter(conn: Connection, message: EntryMessage): Room | null {
     if (message.t === "create") {
-      const room = this.#open(message.options);
+      const room = this.#open(message.game, message.options);
       return guarded(room, () => room.join(conn, message.name), false, conn) ? room : null;
     }
     const room = this.#rooms.get(message.code);
@@ -125,10 +125,10 @@ export class Rooms {
     for (const room of this.#rooms.values()) room.stop();
   }
 
-  #open(options: Options): Room {
+  #open(game: GameId, options: Options): Room {
     let code = this.#deps.random.code();
     while (this.#rooms.has(code)) code = this.#deps.random.code();
-    return this.#add(newRoom(code, options));
+    return this.#add(newRoom(code, game, options));
   }
 
   #add(rec: RoomRecord): Room {

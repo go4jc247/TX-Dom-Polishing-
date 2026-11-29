@@ -35,6 +35,8 @@ export interface HandResult {
 }
 
 export interface GameState {
+  /** Which game this is, so a saved or sent state finds its rules (engine/games.ts). */
+  readonly game: "t42";
   readonly options: Options;
   readonly phase: Phase;
   readonly marks: PerTeam<number>;

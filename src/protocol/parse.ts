@@ -2,7 +2,7 @@
 // dropped. Actions are only checked for being present here: the engine matches them against the seat's legal moves.
 
 import { isSeat } from "../engine/seats.ts";
-import { parseOptions } from "../engine/t42/options.ts";
+import { GAME_IDS, GAMES, isGameId } from "../engine/games.ts";
 import type { ClientMessage } from "./messages.ts";
 
 export const NAME_MAX = 20;
@@ -38,8 +38,10 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
   create: (m) => {
     const name = parseText(m.name, "name", NAME_MAX);
     if (typeof name !== "string") return name.error;
-    const options = parseOptions(m.options);
-    return typeof options === "string" ? options : { t: "create", name, options };
+    const game = m.game === undefined ? "t42" : m.game;
+    if (!isGameId(game)) return `game must be one of ${GAME_IDS.join(", ")}`;
+    const options = GAMES[game].parseOptions(m.options);
+    return typeof options === "string" ? options : { t: "create", game, name, options };
   },
   join: (m) => {
     const code = parseCode(m.code);

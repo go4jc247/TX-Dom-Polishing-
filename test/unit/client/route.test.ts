@@ -15,6 +15,7 @@ function room(phase: RoomPhase): RoomInfo {
   const bot = { kind: "bot" } as const;
   return {
     code: "ABCDE",
+    game: "t42",
     phase,
     leader: 0,
     options: DEFAULT_OPTIONS,

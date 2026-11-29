@@ -1,0 +1,53 @@
+// The games the engine plays, by id. Rooms, the protocol and saves name a game and reach its rules only through here,
+// so Tennessee 51 and Texas Moon join by adding an entry (docs/PLAN-TN51-MOON.md). A game's state says which game it
+// is (`state.game`), so a saved or sent state always finds its own rules.
+
+import type { Seed } from "./rng.ts";
+import type { Seat, Table } from "./seats.ts";
+import { apply, applyHost, newGame } from "./t42/game.ts";
+import { findMove } from "./t42/moves.ts";
+import type { Options } from "./t42/options.ts";
+import { parseOptions } from "./t42/options.ts";
+import type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction } from "./t42/state.ts";
+import { TABLE } from "./t42/table.ts";
+import type { SeatView } from "./t42/view.ts";
+import { view } from "./t42/view.ts";
+
+export const GAME_IDS = ["t42"] as const;
+export type GameId = (typeof GAME_IDS)[number];
+
+// What every game's rules are made of. Texas 42's types stand for all games while it is the only one; each will be the
+// union of the games' own types as the others are added.
+export type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction, Options, SeatView };
+export type { ErrorCode } from "./t42/state.ts";
+
+/** One game's rules, as the host, protocol and saves use them. */
+export interface Game {
+  /** How many sit at the table, and who scores together. */
+  readonly table: Table;
+  /** The game's options from untrusted input: missing ones take their default, a bad one is refused with why. */
+  readonly parseOptions: (input: unknown) => Options | string;
+  /** A new game dealt from `seed` (the host's; a bad seed is a host bug and throws). */
+  readonly newGame: (options: Options, seed: Seed) => Applied;
+  /** One player's move, straight from a client: applied only when it is one of the seat's legal moves. */
+  readonly apply: (state: GameState, seat: Seat, action: unknown) => ApplyResult;
+  /** A move the table makes, such as dealing the next hand. */
+  readonly applyHost: (state: GameState, action: HostAction) => ApplyResult;
+  /** What `seat` may see and do. */
+  readonly view: (state: GameState, seat: Seat) => SeatView;
+  /** The legal move a sent action asks for, as the engine lists it, or null. */
+  readonly findMove: (state: GameState, seat: Seat, action: unknown) => Action | null;
+}
+
+export const GAMES: { readonly [Id in GameId]: Game } = {
+  t42: { table: TABLE, parseOptions, newGame, apply, applyHost, view, findMove },
+};
+
+export function isGameId(value: unknown): value is GameId {
+  return typeof value === "string" && (GAME_IDS as readonly string[]).includes(value);
+}
+
+/** The rules a state is played by. */
+export function rulesOf(state: GameState): Game {
+  return GAMES[state.game];
+}

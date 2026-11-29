@@ -56,6 +56,7 @@ export function newGame(options: Options, seed: Seed): Applied {
   const [draw, rng] = next(seedRng(seed));
   const empty: PerSeat<readonly Tile[]> = [[], [], [], []];
   const blank: GameState = {
+    game: "t42",
     options,
     phase: "bidding",
     marks: [0, 0],

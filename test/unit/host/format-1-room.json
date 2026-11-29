@@ -1,0 +1,388 @@
+{
+  "format": 1,
+  "code": "BCDFG",
+  "options": {
+    "marksToWin": 3,
+    "callForDouble": true,
+    "mustDeclareNello": false,
+    "nelloRestrictFirst": true,
+    "nelloDoubles": "regular",
+    "doublesFollowMe": "on"
+  },
+  "leader": 0,
+  "players": [
+    {
+      "name": "Ann",
+      "token": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "covered": false
+    },
+    null,
+    {
+      "name": "Bo",
+      "token": "1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+      "covered": true
+    },
+    null
+  ],
+  "ready": [],
+  "match": {
+    "seed": [42, 7, 7, 7],
+    "firstEvent": 0,
+    "moves": [
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [0, 1, 2, 3]
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [1, 1, 2, 3]
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [2, 1, 2, 3]
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "bid",
+          "bid": {
+            "points": 30,
+            "marks": 1,
+            "nello": false
+          }
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "contract",
+          "contract": {
+            "kind": "pip",
+            "pip": 5
+          }
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "play",
+          "tile": "55"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "play",
+          "tile": "53"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "play",
+          "tile": "50"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "play",
+          "tile": "51"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "play",
+          "tile": "65"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "play",
+          "tile": "10"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "play",
+          "tile": "32"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "play",
+          "tile": "52"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "play",
+          "tile": "64"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "play",
+          "tile": "21"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "play",
+          "tile": "60"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "play",
+          "tile": "61"
+        }
+      },
+      {
+        "deal": [3, 1, 2, 3]
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [4, 1, 2, 3]
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [5, 1, 2, 3]
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [6, 1, 2, 3]
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [7, 1, 2, 3]
+      },
+      {
+        "seat": 0,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 3,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "deal": [8, 1, 2, 3]
+      },
+      {
+        "seat": 1,
+        "action": {
+          "type": "pass"
+        }
+      },
+      {
+        "seat": 2,
+        "action": {
+          "type": "pass"
+        }
+      }
+    ]
+  }
+}
