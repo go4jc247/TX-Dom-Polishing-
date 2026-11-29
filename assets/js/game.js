@@ -1116,22 +1116,22 @@ function acceptLayDown() {
 
   if (!layDownState) return;
 
-  // Award all remaining tricks to the bidder's team
-  const bidderTeam = layDownState.seat % 2; // 0 = Team 1 index, 1 = Team 2 index
+  // Award all remaining tricks to the bidder's team (Moon: to the bidder, who scores alone)
+  const gs = session.game;
+  const bidderTeam = gs.team_of(layDownState.seat);
   const hand = layDownState.hand;
 
   // V12.10.20: Fix lay-down scoring
-  // Remaining tricks = tiles in one player's hand (each trick uses one tile per player)
-  const gs = session.game;
-  const remainingTricks = (gs.hands[0] || []).length;
-  let remainingPoints = 0;
+  // Remaining tricks = tiles in the bidder's hand (each trick uses one tile per player)
+  const remainingTricks = (gs.hands[layDownState.seat] || []).length;
+  // 1 base point per trick; Moon has no count tiles
+  let remainingPoints = remainingTricks;
+  // Moon scores the tricks themselves, and a hand only ends once all its tricks are counted
+  for (let k = 0; k < remainingTricks; k++) gs.tricks_team[bidderTeam].push(gs.hands.map(h => (h || [])[k] || null));
+  gs.trick_number += remainingTricks;
 
-  if (GAME_MODE === 'MOON') {
-    // Moon: 1 point per trick only, no count tiles
-    remainingPoints = remainingTricks;
-  } else {
-    // TN51/T42: 1 base point per trick + count tiles (pip sum 5 or 10) from ALL hands
-    remainingPoints = remainingTricks;
+  if (GAME_MODE !== 'MOON') {
+    // TN51/T42: count tiles (pip sum 5 or 10) from ALL hands
     for (let s = 0; s < gs.player_count; s++) {
       const h = gs.hands[s] || [];
       for (const t of h) {
@@ -1168,24 +1168,14 @@ function acceptLayDown() {
   team2Score = gs.team_points[1];
   updateScoreDisplay();
 
-  // Check if the hand/game should end
-  if (session.maybe_finish_hand()) {
-    team1Marks = session.team_marks[0];
-    team2Marks = session.team_marks[1];
-    updateScoreDisplay();
-    logEvent('HAND_END', { status: session.status });
-    autoSave();
-    setTimeout(() => showHandEndPopup(), 800);
-  } else {
-    // Force hand end even if maybe_finish_hand didn't trigger
-    // (all tiles are gone, so hand must end)
-    team1Marks = session.team_marks[0];
-    team2Marks = session.team_marks[1];
-    updateScoreDisplay();
-    logEvent('HAND_END', { status: session.status, layDown: true });
-    autoSave();
-    setTimeout(() => showHandEndPopup(), 800);
-  }
+  // Every remaining trick is credited above, so this always scores the hand and ends it
+  session.maybe_finish_hand();
+  team1Marks = session.team_marks[0];
+  team2Marks = session.team_marks[1];
+  updateScoreDisplay();
+  logEvent('HAND_END', { status: session.status, layDown: true });
+  autoSave();
+  setTimeout(() => showHandEndPopup(), 800);
 }
 
 function contestLayDown() {
@@ -9795,7 +9785,7 @@ async function aiPlayTurn(){
   if(session.game.current_trick.length === 0) {
     checkLayDown();
     // Only block if AI laid down (human gets button + can still play)
-    if(layDownState && session.game.current_player !== 0) { isAnimating = false; return; }
+    if(layDownState && layDownState.seat !== 0) { isAnimating = false; return; }
   }
 
   while(session.phase === PHASE_PLAYING && session.game.current_player !== 0){
@@ -9911,7 +9901,7 @@ async function aiPlayTurn(){
 
       // Check for lay down opportunity (shows button for human, AI auto-lays down)
       checkLayDown();
-      if(layDownState && session.game.current_player !== 0) return; // AI laid down
+      if(layDownState && layDownState.seat !== 0) return; // AI laid down
     }
 
     // If it's now player 0's turn, exit the loop
