@@ -1,0 +1,33 @@
+// Recorded Texas 42 games replay step by step to the same states, events and views they had when recorded.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import type { ApplyResult, GameState } from "../../../../src/engine/t42/state.ts";
+import { view } from "../../../../src/engine/t42/view.ts";
+import type { RecordedGame, RecordedMove } from "./recorded.ts";
+import { RECORDED_FILE, stepDigest } from "./recorded.ts";
+
+const GAMES = JSON.parse(readFileSync(RECORDED_FILE, "utf8")) as readonly RecordedGame[];
+
+function replayMove(state: GameState, move: RecordedMove): ApplyResult {
+  if ("deal" in move) return applyHost(state, { type: "nextHand", seed: move.deal });
+  return apply(state, move.seat, move.action);
+}
+
+test("recorded games replay to the same state, events and view after every step", () => {
+  assert.equal(GAMES.length, 12);
+  for (const [g, game] of GAMES.entries()) {
+    const started = newGame(game.options, game.seed);
+    let state = started.state;
+    assert.equal(stepDigest(state, started.events, view(state, 0)), game.digests[0], `game ${g}: the deal`);
+    for (const [i, move] of game.moves.entries()) {
+      const result = replayMove(state, move);
+      if (!result.ok) throw new assert.AssertionError({ message: `game ${g} move ${i}: ${result.message}` });
+      state = result.state;
+      assert.equal(stepDigest(state, result.events, view(state, 0)), game.digests[i + 1], `game ${g} move ${i}`);
+    }
+    assert.equal(state.phase, "gameOver", `game ${g} ends`);
+  }
+});

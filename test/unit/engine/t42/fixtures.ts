@@ -11,9 +11,22 @@ import { apply, newGame } from "../../../../src/engine/t42/game.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { Action, Applied, ApplyResult, GameState } from "../../../../src/engine/t42/state.ts";
+import type { SeatView } from "../../../../src/engine/t42/view.ts";
 
 /** A seed for tests. The host draws real ones from a crypto RNG; tests only need a fixed, distinct seed per number. */
 export const testSeed = (n: number): Seed => [n, 0, 0, 0];
+
+/** A player: the move it makes from a seat's view. */
+export type Chooser = (v: SeatView) => Action | null;
+
+/** A player that picks any legal move, from a small seeded generator so games repeat. */
+export function randomPlayer(seed: number): Chooser {
+  let s = seed;
+  return (v) => {
+    s = (s * 1103515245 + 12345) % 2 ** 31;
+    return v.legal[s % Math.max(1, v.legal.length)] ?? null;
+  };
+}
 
 export interface PlaySetup {
   readonly hands: PerSeat<readonly Tile[]>;

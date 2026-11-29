@@ -14,20 +14,9 @@ import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { Action, GameEvent, GameState } from "../../../../src/engine/t42/state.ts";
-import type { SeatView } from "../../../../src/engine/t42/view.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
-import { accepted, inPlay, playAll, testSeed } from "../t42/fixtures.ts";
-
-type Chooser = (v: SeatView) => Action | null;
-
-/** A player that picks any legal move, from a small seeded generator so games repeat. */
-function randomPlayer(seed: number): Chooser {
-  let s = seed;
-  return (v) => {
-    s = (s * 1103515245 + 12345) % 2 ** 31;
-    return v.legal[s % Math.max(1, v.legal.length)] ?? null;
-  };
-}
+import type { Chooser } from "../t42/fixtures.ts";
+import { accepted, inPlay, playAll, randomPlayer, testSeed } from "../t42/fixtures.ts";
 
 interface Finished {
   readonly state: GameState;
