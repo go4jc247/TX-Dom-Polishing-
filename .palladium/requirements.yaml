@@ -88,6 +88,11 @@ feedback:
 - id: F-024
   date: 2026-11-29 14:09
   said: alright yeah build it
+- id: F-025
+  date: 2026-11-29 15:28
+  said: There are layout problems. First two show clear violation of the save margin at the bottom. After
+    changing layout to horizontal and back I get the issue in the third (cutting off at the top and bones
+    button gone
 requirements:
 - id: R-001
   status: active
@@ -327,3 +332,16 @@ requirements:
       no reviews from our side; the handoff is a ''Palladium Lite'' (checks that run without Palladium
       or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the
       design is documented now and sent to Pallas when we are done'
+- id: R-021
+  status: active
+  area: layout
+  text: On the installed iPhone app the table and the home screen stay inside the safe margins (nothing
+    cut off at the bottom), and stay right after turning the phone sideways and back (nothing cut off
+    at the top, BONES still there)
+  history:
+  - date: 2026-11-29 15:28
+    change: added
+    feedback: F-025
+    text: On the installed iPhone app the table and the home screen stay inside the safe margins (nothing
+      cut off at the bottom), and stay right after turning the phone sideways and back (nothing cut off
+      at the top, BONES still there)

@@ -20,19 +20,14 @@ body {
   overscroll-behavior: none;
 }
 
-/* MW-011: WebKit lays an installed page out one status-bar height short. */
+/* MW-011: WebKit lays an installed page out one status-bar height short. The page, and the full-screen layers
+   (.game, .home, .banners, placed with position:absolute and --screen-h tall, I5), are exactly the screen below the
+   status bar. Never bare 100lvh: with the opaque status bar (MW-010) it counts the status bar too, so the page was
+   taller than the screen, its bottom cut off, and iOS scrolled it after a turn (R-021). The 100% is the screen's box
+   wherever this is used: the page's, or the layers' (absolute, with no placed parent). */
 html.standalone {
-  min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
-}
-
-/* I5, proven on John's iPhone (iOS 27, his v14.5.1): an installed page is given 797 of the screen's 844pt, and a
-   position:fixed element is cut off at 797, but the page itself draws to 844 (100lvh). So the full-screen layers
-   (.game, .home, .banners) are placed in the page with position:absolute and are --screen-h tall. Only when
-   installed: in a browser tab, 100lvh would reach under the browser's own bars. */
-html.standalone,
-html.standalone body {
-  height: 100lvh;
-  --screen-h: 100lvh;
+  --screen-h: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  height: var(--screen-h);
 }
 
 /* I2: an iPhone home-screen app (iOS 27) paints its status bar the colour of a fixed strip at the very top, solid

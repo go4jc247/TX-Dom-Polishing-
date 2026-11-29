@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (20)
+## Active (21)
 
 ### Architecture
 
@@ -21,6 +21,11 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 - **R-003** The multiplayer server is hosted on MINI as one of Josh's joshparrott.com apps.
   > "hosting on mini on joshparrott.com for now as one of my apps."
+
+### Layout
+
+- **R-021** On the installed iPhone app the table and the home screen stay inside the safe margins (nothing cut off at the bottom), and stay right after turning the phone sideways and back (nothing cut off at the top, BONES still there)
+  > "There are layout problems. First two show clear violation of the save margin at the bottom. After changing layout to horizontal and back I get the issue in the third (cutting off at the top and bones ..."
 
 ### Multiplayer
 
