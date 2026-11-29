@@ -436,7 +436,7 @@ function mpHandleMessage(msg) {
     return;
   }
   if (msg.type === 'chat_clear') {
-    mpHandleChatClear();
+    mpHandleChatClear(msg);
     return;
   }
   if (msg.type === 'no_table_talk') {
@@ -666,7 +666,7 @@ function mpHandleMessage(msg) {
     case 'rematch_invite':
       // Host is inviting players to play again
       if (!mpIsHost) {
-        mpShowRematchVote();
+        mpShowRematchVote(move);
       }
       break;
     case 'rematch_vote':
@@ -678,7 +678,7 @@ function mpHandleMessage(msg) {
     case 'rematch_start':
       // Host is starting a rematch
       if (!mpIsHost) {
-        mpHandleRematchStart();
+        mpHandleRematchStart(move);
       }
       break;
     case 'missed_plays_request':

@@ -46,6 +46,8 @@ function mpSendRematchInvite() {
 function mpHandleRematchVote(move) {
   if (!mpIsHost) return;
   const seat = move.seat;
+  // One vote per human guest seat: a repeated or made-up seat must not decide the rematch
+  if (seat === mpSeat || mpIsAI(seat) || seat in _rematchVotes) return;
   const accepted = move.accepted;
   _rematchVotes[seat] = accepted;
   _rematchReceivedVotes++;
@@ -110,15 +112,23 @@ function mpStartRematch(acceptedSeats) {
   }
 
   // Broadcast rematch_start so guests know to reset
-  mpSendMove({ action: 'rematch_start' });
+  mpSendMove({ action: 'rematch_start', hostSeat: mpSeat });
   mpBroadcastPlayerList();
 
   // Deal new hand
   mpHostDeal();
 }
 
+// Guests: did this message come from the host? The player list marks the host's seat. (The relay
+// authenticates nobody, so this stops other guests' clients, not a forged sender seat.)
+function _mpFromHost(seat) {
+  const player = mpPlayers[seat];
+  return !!(player && player.isHost);
+}
+
 // Guest: Show vote overlay when host sends rematch invite
-function mpShowRematchVote() {
+function mpShowRematchVote(move) {
+  if (!_mpFromHost(move.hostSeat)) return;
   triggerHaptic([50, 30, 50]); // V11.4: Haptic for rematch prompt
   const overlay = document.getElementById('gameEndOverlay');
   if (!overlay) return;
@@ -187,7 +197,8 @@ function mpDisconnectAndGoHome() {
 }
 
 // Guest: Handle rematch_start from host — reset and prepare for new deal
-function mpHandleRematchStart() {
+function mpHandleRematchStart(move) {
+  if (!_mpFromHost(move.hostSeat)) return;
   // V11.4: If guest declined, ignore rematch start
   if (_rematchDeclined) {
     console.log('[MP] Ignoring rematch_start — we declined');
@@ -290,6 +301,7 @@ function mpHandleChat(data) {
 }
 
 function mpHandleNoTableTalk(data) {
+  if (!_mpFromHost(data.seat)) return; // only the host sets No Table Talk
   _noTableTalk = !!data.enabled;
   _updateNoTableTalkUI();
 }
@@ -309,7 +321,7 @@ function _toggleNoTableTalk() {
   // Broadcast to all guests
   if (mpSocket && mpSocket.readyState === WebSocket.OPEN) {
     try {
-      mpSocket.send(JSON.stringify({ type: 'no_table_talk', room: mpRoom, enabled: _noTableTalk }));
+      mpSocket.send(JSON.stringify({ type: 'no_table_talk', room: mpRoom, seat: mpSeat, enabled: _noTableTalk }));
     } catch(e) {}
   }
 }
@@ -356,12 +368,13 @@ function mpClearAllChat() {
   mpClearMyChat();
   if (mpSocket && mpSocket.readyState === WebSocket.OPEN) {
     try {
-      mpSocket.send(JSON.stringify({ type: 'chat_clear', room: mpRoom }));
+      mpSocket.send(JSON.stringify({ type: 'chat_clear', room: mpRoom, seat: mpSeat }));
     } catch(e) {}
   }
 }
 
-function mpHandleChatClear() {
+function mpHandleChatClear(data) {
+  if (!_mpFromHost(data.seat)) return; // only the host clears everyone's chat
   mpClearMyChat();
 }
 
