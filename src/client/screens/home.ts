@@ -15,6 +15,7 @@ export interface HomeActions {
   resume(): void; // back to the stored solo game
   create(name: string, options: Options): void; // online room
   join(code: string, name: string): void;
+  cancel(): void; // gives up a create or join still waiting
 }
 
 const NAME_KEY = "tx42.name";
@@ -274,13 +275,20 @@ export class HomeScreen {
     });
     const joinRow = el("div", "pair");
     joinRow.append(this.#code, this.#join);
-    const back = button("Back", "plain", () => this.#tap(() => this.#view(false)));
+    const back = button("Back", "plain", () => this.#tap(() => this.#back()));
     this.#online.append(this.#name, this.#create, joinRow, back);
   }
 
   #tap(then: () => void): void {
     this.#sounds.play("click");
     then();
+  }
+
+  /** Back to the main buttons, giving up a create or join that is still waiting. */
+  #back(): void {
+    if (this.#busy) this.#actions.cancel();
+    this.reset();
+    this.#view(false);
   }
 
   #view(online: boolean): void {
@@ -292,12 +300,14 @@ export class HomeScreen {
     const named = cleanName(this.#name.value) !== null;
     this.#create.disabled = this.#busy || !named;
     this.#join.disabled = this.#busy || !named || !JOIN_CODE_PATTERN.test(this.#code.value.trim());
-    this.#rules.lock(this.#busy);
+    // Only an online create waits on the server; a solo game can always start.
+    this.#rules.lock(this.#busy && this.#mode === "online");
   }
 
   #openRules(mode: Mode): void {
     this.#sounds.play("click");
     this.#mode = mode;
+    this.#refresh();
     this.#rules.open(mode === "solo" ? "Start" : "Create");
   }
 

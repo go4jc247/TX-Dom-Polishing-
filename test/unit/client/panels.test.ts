@@ -10,7 +10,7 @@ import type { Contract } from "../../../src/engine/t42/contract.ts";
 import type { Action } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { BidMenu, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
-import { canLayDown, nelloFor, panelOf } from "../../../src/client/ui/panels.ts";
+import { canLayDown, currentMarks, NO_MARKS, nelloFor, panelOf } from "../../../src/client/ui/panels.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
@@ -103,4 +103,14 @@ test("a hand's and a game's end read the right way round for each team", () => {
     assert.match(panel.end.detail, table.result.bidder === table.seat ? /^You / : /^Bot /);
   }
   assert.ok(thrown > 0, "no hand was thrown in");
+});
+
+test("Next Hand and a refused lay-down hold only in the hand and phase they were made in", () => {
+  const marks = { ready: 3, declined: 3 };
+  assert.deepEqual(currentMarks(marks, { phase: "handOver", handNo: 3 }), { ready: 3, declined: null });
+  assert.deepEqual(currentMarks(marks, { phase: "play", handNo: 3 }), { ready: null, declined: 3 });
+  // Hand numbers start again with each game: a mark from hand 3 of the last game must not hold in this one's.
+  const later = currentMarks(currentMarks(marks, { phase: "bidding", handNo: 0 }), { phase: "handOver", handNo: 3 });
+  assert.deepEqual(later, NO_MARKS);
+  assert.deepEqual(currentMarks(marks, { phase: "handOver", handNo: 4 }), NO_MARKS);
 });

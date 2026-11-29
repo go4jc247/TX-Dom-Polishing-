@@ -4,6 +4,7 @@
 import type { Seat } from "../../engine/seats.ts";
 import { SEATS, teamOf } from "../../engine/seats.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
+import { leaderName } from "../ui/panels.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
 import "./home.css";
@@ -18,12 +19,6 @@ function seatLabel(info: SeatInfo, mine: boolean): string {
   if (mine) return "You";
   if (info.kind === "human") return info.name;
   return info.kind === "bot" ? "Bot" : "Open";
-}
-
-function leaderName(room: RoomInfo): string {
-  if (room.leader === null) return "the leader";
-  const info = room.seats[room.leader];
-  return info.kind === "human" ? info.name : "the leader";
 }
 
 export class LobbyScreen {
@@ -64,7 +59,7 @@ export class LobbyScreen {
     for (const seat of SEATS) this.#drawSeat(seat, room.seats[seat], seat === me);
     const leading = room.leader === me;
     this.#start.disabled = !leading;
-    this.#start.textContent = leading ? "Start Game" : `Waiting for ${leaderName(room)}…`;
+    this.#start.textContent = leading ? "Start Game" : `Waiting for ${leaderName(room, me) ?? "the leader"}…`;
     this.#start.classList.toggle("go", leading);
     this.#start.classList.toggle("waiting", !leading);
   }

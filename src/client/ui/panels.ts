@@ -142,3 +142,20 @@ export function leaderName(room: RoomInfo | null, me: Seat): string | null {
   if (room === null || room.leader === null || room.leader === me) return null;
   return nameOf(room.leader, me, room.seats[room.leader]);
 }
+
+/** What the player has answered in a hand: Next Hand tapped (ready), or the lay-down offer refused (declined). */
+export interface Marks {
+  readonly ready: number | null;
+  readonly declined: number | null;
+}
+
+export const NO_MARKS: Marks = { ready: null, declined: null };
+
+/** The marks that still hold for a table: each only in the hand and phase it was made in, as hand numbers start
+ * again with every game. */
+export function currentMarks(marks: Marks, table: Pick<Table, "phase" | "handNo">): Marks {
+  return {
+    ready: table.phase === "handOver" && marks.ready === table.handNo ? marks.ready : null,
+    declined: table.phase === "play" && marks.declined === table.handNo ? marks.declined : null,
+  };
+}

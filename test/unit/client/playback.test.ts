@@ -126,3 +126,16 @@ test("skipping shows the last frame waiting at once, and drops the rest", () => 
   playback.skip();
   assert.equal(shown.length, 2, "nothing waiting, nothing shown");
 });
+
+test("clearing drops what waits and shows nothing more, so a mode that left the screen stops drawing on it", () => {
+  const { playback, shown, tick } = rig();
+  playback.push([frame(300), frame(400), frame(700)]);
+  playback.clear();
+  tick(); // the first frame's wait, cancelled
+  assert.equal(shown.length, 1);
+  assert.ok(playback.idle);
+  playback.skip();
+  assert.equal(shown.length, 1, "nothing left to skip to");
+  playback.push([frame(500)]);
+  assert.deepEqual(shown.at(-1), { ms: 500, speed: 1, latest: true });
+});

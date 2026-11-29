@@ -23,13 +23,13 @@ import type { Change, ClientState } from "./state/state.ts";
 import { initialState } from "./state/state.ts";
 import { plan } from "./ui/plan.ts";
 import { Playback } from "./ui/playback.ts";
+import type { Mode } from "./ui/route.ts";
+import { gone, screenOf } from "./ui/route.ts";
 
 const SOLO_ROOM = "tx42.solo.room";
 const SOLO_SEAT = "tx42.solo.seat";
 const ONLINE_SEAT = "tx42.online.seat";
 const SOLO_NAME = "You";
-
-export type Mode = "home" | "solo" | "online";
 
 /** A way of playing: its client, the playback queue drawing it, and the view last drawn. */
 interface Play {
@@ -78,6 +78,7 @@ export class App {
         resume: () => this.#show("solo"),
         create: (name, options) => this.#enter((c) => c.create(name, options)),
         join: (code, name) => this.#enter((c) => c.join(code, name)),
+        cancel: () => this.#show("home"),
       },
       storage,
       this.#sounds,
@@ -172,21 +173,27 @@ export class App {
     this.#show("online");
   }
 
-  /** Home from single player keeps the game for Resume; leaving online gives up the seat. */
+  /** Home from single player keeps the game for Resume; leaving online gives up the seat (#show drops it). */
   #exit(): void {
-    const online = this.#online;
-    if (this.#mode === "online" && online !== null) {
-      online.client.leave();
-      online.client.stop();
-      online.playback.skip();
-      this.#online = null;
-    }
     this.#show("home");
+  }
+
+  /** Gives up the online client: its seat, or a create or join still waiting for the connection. */
+  #dropOnline(): void {
+    const online = this.#online;
+    if (online === null) return;
+    this.#online = null;
+    online.client.leave();
+    online.client.stop();
+    online.playback.clear();
   }
 
   /** Brings a mode to the front, drawing its client's current view fresh. */
   #show(mode: Mode): void {
+    const left = this.#front();
     this.#mode = mode;
+    if (mode !== "online") this.#dropOnline();
+    left?.playback.clear();
     const play = mode === "solo" ? this.#soloPlay() : this.#front();
     this.#game.reset();
     if (play !== null) {
@@ -227,31 +234,11 @@ export class App {
 
   #woke(): void {
     if (document.visibilityState !== "visible") return;
-    for (const play of [this.#solo, this.#online]) {
-      play?.client.wake();
-      play?.playback.skip();
-    }
+    for (const play of [this.#solo, this.#online]) play?.client.wake();
+    this.#front()?.playback.skip();
   }
 }
 
 function socketUrl(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
-}
-
-export type ScreenName = "home" | "lobby" | "game";
-
-/** The screen a mode's client state calls for. Online without a seat (left, or the entry failed) shows home. */
-export function screenOf(mode: Mode, state: ClientState | null): ScreenName {
-  if (mode === "home" || state === null) return "home";
-  if (mode === "solo") return "game";
-  if (state.seating === null) return "home";
-  return state.room?.phase === "lobby" ? "lobby" : "game";
-}
-
-/**
- * An online client with no seat, not asking for one, and no problem to show: the player is out of the game. Not while
- * it connects: a create or join asked for before the first connection opens is held by the client until it does.
- */
-function gone(state: ClientState): boolean {
-  return state.link === "online" && state.seating === null && state.waiting === null && state.problem === null;
 }

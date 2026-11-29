@@ -11,8 +11,8 @@ import type { Pip } from "../../engine/tiles.ts";
 import { pipSquare } from "../ui/domino.ts";
 import { bidText } from "../ui/hud.ts";
 import type { Box, Geometry } from "../ui/layout.ts";
-import type { BidMenu, ContractMenu, HandEnd, Panel } from "../ui/panels.ts";
-import { canLayDown, leaderName, nelloFor, panelOf } from "../ui/panels.ts";
+import type { BidMenu, ContractMenu, HandEnd, Marks, Panel } from "../ui/panels.ts";
+import { canLayDown, currentMarks, leaderName, NO_MARKS, nelloFor, panelOf } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
@@ -62,9 +62,8 @@ export class PanelView {
   #last: { readonly table: Table; readonly room: RoomInfo | null; readonly latest: boolean } | null = null;
   /** A choice has been sent and the card waits for the frame it brings. */
   #busy = false;
-  /** The hand you said you were done looking at, and the hand you said no to laying down in. */
-  #readyHand = -1;
-  #declined = -1;
+  /** Next Hand tapped, or the lay-down offer refused, in this hand. */
+  #marks: Marks = NO_MARKS;
 
   constructor(root: HTMLElement, actions: PanelActions, sounds: Sounds) {
     this.#actions = actions;
@@ -78,8 +77,12 @@ export class PanelView {
     this.#fit();
   }
 
-  draw(table: Table, room: RoomInfo | null, latest: boolean): void {
+  /** fresh: a new frame is being shown, not a redraw of the one showing. */
+  draw(table: Table, room: RoomInfo | null, latest: boolean, fresh = false): void {
     this.#last = { table, room, latest };
+    this.#marks = currentMarks(this.#marks, table);
+    // A new latest frame answers whatever was sent, even one lost on a dropped connection and resumed unchanged.
+    if (fresh && latest) this.#busy = false;
     const content = this.#contentOf(table, room, latest);
     const key = JSON.stringify([
       content?.kind ?? null,
@@ -87,7 +90,7 @@ export class PanelView {
       table.handNo,
       table.legal,
       latest,
-      this.#readyHand === table.handNo,
+      this.#marks.ready === table.handNo,
       room?.leader ?? null,
     ]);
     this.#latest = latest;
@@ -107,6 +110,13 @@ export class PanelView {
     this.#enable();
   }
 
+  /** Forgets what was drawn and answered: a new game, or another way of playing, comes next. */
+  reset(): void {
+    this.#key = "";
+    this.#busy = false;
+    this.#marks = NO_MARKS;
+  }
+
   /** A sent choice was refused: the card may be used again. */
   unlock(): void {
     this.#busy = false;
@@ -116,7 +126,7 @@ export class PanelView {
   #contentOf(table: Table, room: RoomInfo | null, latest: boolean): Content | null {
     const panel = panelOf(table, room, latest);
     if (panel !== null) return panel;
-    return latest && canLayDown(table) && this.#declined !== table.handNo ? { kind: "layDown" } : null;
+    return latest && canLayDown(table) && this.#marks.declined !== table.handNo ? { kind: "layDown" } : null;
   }
 
   #build(content: Content, table: Table, room: RoomInfo | null, latest: boolean): HTMLElement[] {
@@ -217,7 +227,7 @@ export class PanelView {
   #layDown(handNo: number): HTMLElement[] {
     const no = this.#tap("No Thanks", "no", () => {
       this.#sounds.play("click");
-      this.#declined = handNo;
+      this.#marks = { ...this.#marks, declined: handNo };
       shown(this.#card, false);
     });
     return [el("div", "head", "Lay down your hand?"), row([this.#move("Lay Down", "go", { type: "layDown" }), no])];
@@ -231,11 +241,11 @@ export class PanelView {
       el("div", "line", `Marks: Team 1 ${end.marks[0]} · Team 2 ${end.marks[1]}`),
     ];
     if (!latest) return nodes;
-    const waiting = this.#readyHand === handNo;
+    const waiting = this.#marks.ready === handNo;
     const next = this.#tap(waiting ? "Waiting for the others…" : "Next Hand", "go", () => {
       this.#sounds.play("click");
       if (!this.#actions.ready()) return;
-      this.#readyHand = handNo;
+      this.#marks = { ...this.#marks, ready: handNo };
       next.textContent = "Waiting for the others…";
       next.disabled = true;
     });

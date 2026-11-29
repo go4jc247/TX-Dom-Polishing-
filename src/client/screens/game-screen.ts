@@ -45,6 +45,9 @@ export class GameScreen implements Screen {
   #cast: Cast | null = null;
   #table: Table | null = null;
   #room: RoomInfo | null = null;
+  /** The frame showing is the latest. */
+  #frameLatest = false;
+  /** Its moves may be made: the latest, and no move sent from it yet. */
   #latest = false;
   #frameQueued = false;
 
@@ -80,6 +83,7 @@ export class GameScreen implements Screen {
   reset(): void {
     this.#cast = null;
     this.#table = null;
+    this.#panel.reset();
     this.#bones.close();
   }
 
@@ -88,22 +92,25 @@ export class GameScreen implements Screen {
     this.#redraw();
   }
 
-  /** A sent move was refused: the card may be used again. */
+  /** A sent move was refused: the card and the tiles may be used again. */
   unlock(): void {
+    this.#latest = this.#frameLatest;
     this.#panel.unlock();
   }
 
   show(frame: Frame, speed: number, latest: boolean): number {
     const table = frame.table;
     this.#table = table;
+    this.#frameLatest = latest;
     this.#latest = latest;
     const ms = this.#move(table, frame.event, speed);
-    this.#redraw();
+    this.#redraw(true);
     if (speed <= QUIET_SPEED) this.#sound(frame.event, table, ms);
     return ms;
   }
 
   outdated(): void {
+    this.#frameLatest = false;
     this.#latest = false;
     this.#panel.outdated();
   }
@@ -124,11 +131,12 @@ export class GameScreen implements Screen {
     return this.#tiles.run(next.steps, speed, reducedMotion());
   }
 
-  #redraw(): void {
+  /** fresh: a new frame is showing. */
+  #redraw(fresh = false): void {
     const table = this.#table;
     if (table === null) return;
     this.#hud.draw(hud(table, this.#room));
-    this.#panel.draw(table, this.#room, this.#latest);
+    this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
   }
 

@@ -54,6 +54,14 @@ export class Playback {
     this.#show(last, 1);
   }
 
+  /** Drops what waits and stops the frame showing: its way of playing has left the screen. */
+  clear(): void {
+    this.#cancel?.();
+    this.#cancel = null;
+    this.#queue.length = 0;
+    this.#latest = false;
+  }
+
   /** Nothing waits and nothing is moving. */
   get idle(): boolean {
     return this.#cancel === null;
