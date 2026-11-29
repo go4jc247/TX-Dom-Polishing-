@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="tx42-version" content="{{version}}" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0a3e8a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Texas 42" />
+    <title>Texas 42</title>
+    <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
+    <link rel="icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <script>
+      if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) {
+        document.documentElement.classList.add("standalone");
+      }
+    </script>
+    <style>{{style}}</style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script>{{script}}</script>
+  </body>
+</html>

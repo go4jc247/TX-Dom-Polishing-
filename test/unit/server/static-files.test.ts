@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { assetFor } from "../../../src/server/static-files.ts";
+import { assetFor, etagOf } from "../../../src/server/static-files.ts";
 
 const ROOT = resolve("dist-test-root");
 
@@ -20,11 +20,21 @@ test("a query string is ignored", () => {
 test("hashed bundles are cached for good; other files are not", () => {
   assert.equal(assetFor(ROOT, "/assets/main-AB23CD45.js")?.cache, "public, max-age=31536000, immutable");
   assert.equal(assetFor(ROOT, "/assets/table-QRST2345.css")?.cache, "public, max-age=31536000, immutable");
+  for (const path of ["/assets/wood-AB23CD45.jpg", "/assets/play-AB23CD45.mp3", "/assets/logo-AB23CD45.png"]) {
+    assert.equal(assetFor(ROOT, path)?.cache, "public, max-age=31536000, immutable", path);
+  }
   for (const path of ["/sw.js", "/assets/main-ab23cd45.js", "/assets/main-AB12CD34.js", "/main-AB23CD45.js"]) {
     assert.equal(assetFor(ROOT, path)?.cache, "no-cache", path);
   }
   assert.equal(assetFor(ROOT, "/my-settings.json")?.cache, "no-cache");
   assert.equal(assetFor(ROOT, "/manifest.webmanifest")?.type, "application/manifest+json");
+});
+
+test("a file's tag changes with its size or its modified time", () => {
+  const tag = etagOf({ size: 100, mtimeMs: 5_000.7 });
+  assert.equal(tag, etagOf({ size: 100, mtimeMs: 5_000.2 }));
+  assert.notEqual(tag, etagOf({ size: 101, mtimeMs: 5_000 }));
+  assert.notEqual(tag, etagOf({ size: 100, mtimeMs: 5_001 }));
 });
 
 test("paths that reach outside the folder are refused", () => {

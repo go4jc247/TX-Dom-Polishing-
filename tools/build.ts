@@ -1,0 +1,114 @@
+// Builds the client into dist/ (or the folder given): `node tools/build.ts [outDir]`.
+//
+// - index.html: the template with the bundled script and styles inline and a version stamp (tools/page.ts).
+// - assets/<name>-<hash>.<ext>: images and sounds the client imports, named by content and cached for good. Files
+//   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
+// - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
+//
+// Every file is written whole and renamed into place, and the page last, so it never refers to files not yet written.
+
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { BuildOptions, OutputFile } from "esbuild";
+import { build as bundle } from "esbuild";
+import { assemblePage } from "./page.ts";
+
+const HERE = fileURLToPath(import.meta.url);
+const ROOT = resolve(dirname(HERE), "..");
+const WEB = join(ROOT, "src/client/web");
+
+/** Icons at fixed addresses, from the old game's images: [from, to]. */
+const ICONS: readonly (readonly [string, string])[] = [
+  ["assets/images/manifest-icon-192.png", "icons/icon-192.png"],
+  ["assets/images/manifest-icon-512.png", "icons/icon-512.png"],
+  ["assets/images/icon-180.png", "icons/apple-touch-icon.png"],
+];
+
+const COMMON: BuildOptions = {
+  bundle: true,
+  write: false,
+  format: "iife",
+  target: ["es2022", "safari16"],
+  minify: true,
+  legalComments: "none",
+  charset: "utf8",
+  logLevel: "silent",
+};
+
+export interface Built {
+  readonly version: string;
+  /** Every file written, relative to the output folder. */
+  readonly files: readonly string[];
+}
+
+/** Writes a whole file and then renames it into place, so the server never reads half of one. */
+function write(outDir: string, path: string, contents: string | Uint8Array): void {
+  const file = join(outDir, path);
+  const temp = `${file}.${process.pid}.tmp`;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(temp, contents);
+  renameSync(temp, file);
+}
+
+/** Size of a file already written, or -1 if there is none. */
+function sizeOf(file: string): number {
+  return existsSync(file) ? statSync(file).size : -1;
+}
+
+function only(outputs: readonly OutputFile[], outDir: string, path: string): string {
+  const found = outputs.find((o) => relative(outDir, o.path).replaceAll("\\", "/") === path);
+  return found?.text ?? "";
+}
+
+/** Bundles the page's script and styles, and names each file they import by its content. */
+async function bundlePage(outDir: string): Promise<{ script: string; style: string; assets: readonly OutputFile[] }> {
+  const { outputFiles = [] } = await bundle({
+    ...COMMON,
+    entryPoints: [join(ROOT, "src/client/main.ts")],
+    outdir: outDir,
+    entryNames: "[name]",
+    assetNames: "assets/[name]-[hash]",
+    publicPath: "/",
+    loader: { ".png": "file", ".jpg": "file", ".mp3": "file" },
+  });
+  const assets = outputFiles.filter((o: OutputFile) =>
+    relative(outDir, o.path).replaceAll("\\", "/").startsWith("assets/"),
+  );
+  return { script: only(outputFiles, outDir, "main.js"), style: only(outputFiles, outDir, "main.css"), assets };
+}
+
+async function bundleWorker(outDir: string): Promise<string> {
+  const { outputFiles = [] } = await bundle({
+    ...COMMON,
+    entryPoints: [join(WEB, "sw.ts")],
+    outfile: join(outDir, "sw.js"),
+  });
+  return outputFiles[0]?.text ?? "";
+}
+
+export async function buildClient(outDir: string): Promise<Built> {
+  const { script, style, assets } = await bundlePage(outDir);
+  if (script === "") throw new Error("the page's bundle came out empty");
+  const page = assemblePage(readFileSync(join(WEB, "index.html"), "utf8"), script, style);
+  const files: string[] = [];
+  for (const asset of assets) {
+    const path = relative(outDir, asset.path).replaceAll("\\", "/");
+    // Same name, same content; one of another size is a write an earlier build never finished.
+    if (sizeOf(asset.path) !== asset.contents.byteLength) write(outDir, path, asset.contents);
+    files.push(path);
+  }
+  write(outDir, "sw.js", await bundleWorker(outDir));
+  write(outDir, "manifest.json", readFileSync(join(WEB, "manifest.json")));
+  for (const [from, to] of ICONS) write(outDir, to, readFileSync(join(ROOT, from)));
+  write(outDir, "index.html", page.html);
+  files.push("sw.js", "manifest.json", ...ICONS.map(([, to]) => to), "index.html");
+  return { version: page.version, files };
+}
+
+// Run as a command, not imported by a test.
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === HERE) {
+  const outDir = resolve(process.argv[2] ?? join(ROOT, "dist"));
+  const { version, files } = await buildClient(outDir);
+  console.log(`built ${files.length} files into ${outDir}, version ${version}`);
+}

@@ -21,7 +21,8 @@ and for Tennessee 51 and Texas Moon, until the new app replaces it. Plan and pro
 | `src/client/net/` | Transports with one interface: WebSocket (online, reconnects with a growing pause) and local (single player, a `src/host` room in the page), plus `local-store.ts`, which keeps the single-player room in the browser's storage. | `src/protocol/`, `src/host/` (local only) |
 | `src/client/state/` | The client's state as plain data and the pure reducer for each server message (`state.ts`), the controller that holds it, resumes the seat on every new connection and sends the player's moves (`client.ts`), and the seat kept across page loads (`memory.ts`). | `src/client/net/`, `src/protocol/`, `src/engine/` (types and the seat validator) |
 | `src/client/ui/` | Draws the table from the latest view and animates events; turns taps into actions. Never decides an outcome. | `src/client/state/`, `src/engine/` (types and pure helpers) |
-| `tools/` | Build (esbuild bundles the client into `dist/` with hashed file names), dev server, and `calibrate-bots.ts`, which refits the bots' bidding weights by simulation. | — |
+| `src/client/web/` | The page's shell: `index.html` (the template the build fills), `style.css`, `manifest.json`, the service worker (`offline.ts`, the rules, tested in Node; `sw.ts`, which wires them to the browser) and `worker-link.ts`, the page's side of it. `src/client/main.ts` is the page's entry point. | — |
+| `tools/` | Build (`build.ts`: esbuild bundles the client; its script and styles go inline in `index.html` with a version stamp, by `page.ts`; images and sounds get content-hashed names under `dist/assets/`, kept across builds), and `calibrate-bots.ts`, which refits the bots' bidding weights by simulation. | — |
 | `test/` | Unit tests per module (node:test), bot-client tests against a real server, Playwright end-to-end tests with four phones. | everything |
 
 ## Rules for this project

@@ -207,3 +207,13 @@ environment.
   transport, the WebSocket transport over fake sockets, single-player games to the end through the local transport
   with a page reload from storage, and two phones over real WebSockets to a real server finishing a game while one
   connection is cut three times, and after a reload.
+- 2026-11-29: step 7, part 2: the build and the offline shell. `tools/build.ts` bundles the client with esbuild and
+  puts its script and styles inside `index.html` (`tools/page.ts`, which refuses a bundle that would end its element
+  early and stamps a version from the filled page), so a phone never pairs a saved page with other scripts. Images
+  and sounds the client imports get content-hashed names under `dist/assets/`; files from earlier builds are kept,
+  and the page is written last by renaming a finished file. The service worker (`src/client/web/offline.ts`, tested
+  in Node over a fake cache) opens the page from its saved copy at once and fetches a fresh one behind it; a new
+  version stamp replaces the saved copy, drops bundles it no longer uses and tells open pages. It answers only
+  navigations to `/` that carry the join code, so the gate can still add the code to a bare address, and saves a
+  copy that is never marked redirected and carries no cookie. The server answers `If-None-Match` with 304 and
+  caches the hashed images and sounds for good. Manifest and icons sit at fixed addresses.

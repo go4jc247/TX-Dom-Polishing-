@@ -1,10 +1,13 @@
 // Serves the built client from its folder. A request path maps to a file only inside that folder; anything that
 // would reach outside it, or names a hidden file, is not found. Bundles with a content hash in their name are cached
-// for good; the page, service worker and manifest are checked on every load so a new build is picked up.
+// for good; the page, service worker and manifest are checked on every load so a new build is picked up, and a load
+// that finds the file unchanged gets a bare 304.
 
-import { createReadStream, statSync } from "node:fs";
+import type { Stats } from "node:fs";
+import { closeSync, createReadStream, fstatSync, openSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
+import { pipeline } from "node:stream";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -22,10 +25,10 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 
 /**
- * A bundle the build named by its content: in assets/, ending in esbuild's hash (8 base-32 letters and digits) before
- * .js or .css, as the build's `assets/[name]-[hash]` names give. Only these may be cached for good.
+ * A file the build named by its content: in assets/, ending in esbuild's hash (8 base-32 letters and digits) before
+ * its extension, as the build's `assets/[name]-[hash]` names give. Only these may be cached for good.
  */
-const HASHED = /^assets\/[^/]+-[A-Z2-7]{8}\.(?:js|css)$/;
+const HASHED = /^assets\/[^/]+-[A-Z2-7]{8}\.(?:js|css|svg|png|jpg|webp|mp3|woff2)$/;
 
 export interface Asset {
   readonly file: string;
@@ -55,12 +58,28 @@ export function assetFor(root: string, urlPath: string): Asset | null {
   return { file, type, cache };
 }
 
-function isFile(file: string): boolean {
+/** An open file and its stats, read from the same handle, so a build replacing the file can't split them. */
+interface OpenFile {
+  readonly fd: number;
+  readonly stats: Stats;
+}
+
+function openFile(file: string): OpenFile | null {
+  let fd: number;
   try {
-    return statSync(file).isFile();
+    fd = openSync(file, "r");
   } catch {
-    return false;
+    return null;
   }
+  const stats = fstatSync(fd);
+  if (stats.isFile()) return { fd, stats };
+  closeSync(fd);
+  return null;
+}
+
+/** A tag that changes whenever the file's size or modified time does. */
+export function etagOf(stats: Pick<Stats, "size" | "mtimeMs">): string {
+  return `W/"${stats.size.toString(36)}-${Math.trunc(stats.mtimeMs).toString(36)}"`;
 }
 
 /** Answers a GET or HEAD for the built client; other methods are refused. */
@@ -70,16 +89,27 @@ export function serveStatic(root: string, req: IncomingMessage, res: ServerRespo
     return;
   }
   const asset = assetFor(root, req.url ?? "/");
-  if (asset === null || !isFile(asset.file)) {
+  const open = asset === null ? null : openFile(asset.file);
+  if (asset === null || open === null) {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("not found");
     return;
   }
-  res.writeHead(200, { "content-type": asset.type, "cache-control": asset.cache, "x-content-type-options": "nosniff" });
-  if (req.method === "HEAD") {
+  const { fd, stats } = open;
+  const etag = etagOf(stats);
+  const fresh = req.headers["if-none-match"] === etag;
+  const headers = { "cache-control": asset.cache, etag, "x-content-type-options": "nosniff" };
+  if (fresh) {
+    closeSync(fd);
+    res.writeHead(304, headers).end();
+    return;
+  }
+  res.writeHead(200, { ...headers, "content-type": asset.type, "content-length": stats.size });
+  if (req.method === "HEAD" || stats.size === 0) {
+    closeSync(fd);
     res.end();
     return;
   }
-  createReadStream(asset.file)
-    .on("error", () => res.destroy())
-    .pipe(res);
+  // Exactly the length announced, even if the file grows while it is sent.
+  // pipeline closes the file if the client goes away part way.
+  pipeline(createReadStream("", { fd, start: 0, end: stats.size - 1 }), res, () => undefined);
 }

@@ -2,9 +2,11 @@
 // requests outside the built client.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { connect } from "node:net";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
@@ -110,6 +112,36 @@ test("the page is never cached, hashed bundles are cached for good", async (t: T
   assert.equal(bundle.status, 200);
   assert.match(bundle.headers.get("cache-control") ?? "", /immutable/);
   await bundle.arrayBuffer();
+});
+
+test("a load that sends the file's tag back gets a bare 304 until the file changes", async (t: TestContext) => {
+  const server = await live(t);
+  const first = await fetch(`http://${server.url}/`);
+  const etag = first.headers.get("etag") ?? "";
+  await first.arrayBuffer();
+  assert.match(etag, /^W\/"/);
+  const again = await fetch(`http://${server.url}/`, { headers: { "if-none-match": etag } });
+  assert.equal(again.status, 304);
+  assert.equal(again.headers.get("cache-control"), "no-cache");
+  assert.equal(await again.text(), "");
+  writeFileSync(join(server.config.distDir, "index.html"), "<!doctype html><title>43</title>");
+  const changed = await fetch(`http://${server.url}/`, { headers: { "if-none-match": etag } });
+  assert.equal(changed.status, 200);
+  assert.match(await changed.text(), /<title>43<\/title>/);
+});
+
+test("a HEAD gets the headers and length without the body, and an empty file is served empty", async (t: TestContext) => {
+  const server = await live(t);
+  writeFileSync(join(server.config.distDir, "index.html"), "<!doctype html>");
+  const head = await fetch(`http://${server.url}/`, { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("content-length"), "15");
+  assert.equal(await head.text(), "");
+  writeFileSync(join(server.config.distDir, "empty.json"), "");
+  const empty = await fetch(`http://${server.url}/empty.json`);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.headers.get("content-length"), "0");
+  assert.equal(await empty.text(), "");
 });
 
 /** The status of a GET for `path` sent exactly as written (fetch would tidy away the dot segments). */

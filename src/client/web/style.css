@@ -1,0 +1,29 @@
+/* The page's base: full screen, safe areas, no page scroll. The screens' own styles come with the UI. */
+
+:root {
+  --home: #0a3e8a;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--home);
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* MW-011: WebKit lays an installed page out one status-bar height short. */
+html.standalone {
+  min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+}
+
+#app {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
