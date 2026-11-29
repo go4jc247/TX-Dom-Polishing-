@@ -2,8 +2,9 @@
    their box (dom.ts shown()); a fade-out holds visibility until it ends, so nothing teleports. */
 
 .banners {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--screen-h);
   z-index: 4;
   pointer-events: none;
 }
@@ -90,7 +91,7 @@
 }
 
 .btn.bones-btn {
-  position: fixed;
+  position: absolute;
   z-index: 3;
   box-sizing: border-box;
   min-height: 0;
@@ -102,7 +103,7 @@
   pointer-events: auto;
 }
 .bones-drawer {
-  position: fixed;
+  position: absolute;
   z-index: 3;
   box-sizing: border-box;
   display: grid;

@@ -19,6 +19,7 @@ import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
 import { FILES } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
+import { StatusTint } from "./screens/status-tint.ts";
 import { GameClient } from "./state/client.ts";
 import { storedSeat } from "./state/memory.ts";
 import type { Change, ClientState } from "./state/state.ts";
@@ -49,6 +50,7 @@ export class App {
   readonly #home: HomeScreen;
   readonly #lobby: LobbyScreen;
   readonly #banners: Banners;
+  readonly #tint = new StatusTint(document);
   #mode: Mode = "home";
   #solo: Play | null = null;
   #online: Play | null = null;
@@ -213,6 +215,7 @@ export class App {
     const state = this.#front()?.client.state ?? null;
     if (this.#mode === "online" && state !== null && gone(state)) this.#mode = "home";
     const screen = screenOf(this.#mode, state);
+    this.#tint.show(screen);
     if (screen === "home") this.#home.show(this.#canResume());
     else this.#home.hide();
     this.#showLobby(screen === "lobby" ? state : null);

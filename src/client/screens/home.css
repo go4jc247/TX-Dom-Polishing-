@@ -1,8 +1,11 @@
 /* The home screen and the lobby (home.ts, lobby.ts): full-screen layers over the table, layer 5. */
 
 .home {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--screen-h);
+  /* The rules card waits below the screen; kept inside the layer, it can't make the page taller. */
+  overflow: hidden;
   z-index: 5;
   color: #fff;
   background: radial-gradient(#0178ff, #01001e);

@@ -59,13 +59,13 @@
 
 /* Layers: felt 0, HUD 1, tiles 2, card / drawer / menu 3, banners 4. */
 .felt {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   background: radial-gradient(ellipse at center, #1a8f37 0%, #0f6e2a 55%, #0a4f1d 100%);
 }
 .hud {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
@@ -272,7 +272,7 @@
 
 /* The choice card (panel-view.ts). Sizes scale with --k. */
 .panel {
-  position: fixed;
+  position: absolute;
   z-index: 3;
   box-sizing: border-box;
   display: flex;
@@ -432,8 +432,10 @@
 
 /* The game screen (game-screen.ts). */
 .game {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--screen-h);
+  overflow: hidden;
   transition:
     opacity 200ms var(--ease),
     visibility 0s linear 0s;

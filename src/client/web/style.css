@@ -2,6 +2,8 @@
 
 :root {
   --home: #0a3e8a;
+  /* The full-screen layers' height (I5). */
+  --screen-h: 100%;
   color-scheme: dark;
 }
 
@@ -9,6 +11,7 @@ html,
 body {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   background: var(--home);
   color: #fff;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -22,6 +25,36 @@ html.standalone {
   min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
 }
 
+/* I5, proven on John's iPhone (iOS 27, his v14.5.1): an installed page is given 797 of the screen's 844pt, and a
+   position:fixed element is cut off at 797, but the page itself draws to 844 (100lvh). So the full-screen layers
+   (.game, .home, .banners) are placed in the page with position:absolute and are --screen-h tall. Only when
+   installed: in a browser tab, 100lvh would reach under the browser's own bars. */
+html.standalone,
+html.standalone body {
+  height: 100lvh;
+  --screen-h: 100lvh;
+}
+
+/* I2: an iPhone home-screen app (iOS 27) paints its status bar the colour of a fixed strip at the very top, solid
+   and unblurred; screens/status-tint.ts sets its colour. Upright only: sideways there is no status bar, and the
+   strip would lie over the page. */
+#statusTint {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  z-index: 10;
+  pointer-events: none;
+  background: var(--home);
+}
+@media (orientation: portrait) {
+  html.standalone #statusTint {
+    display: block;
+  }
+}
+
 #app {
   box-sizing: border-box;
   min-height: 100%;
@@ -31,7 +64,7 @@ html.standalone {
 /* The tiles (ui/tile-layer.ts): one element per tile at the page's top-left corner, moved by its transform. The
    front and back lie back to back, so turning the element over shows the other side. */
 .tiles {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
 }
