@@ -111,6 +111,11 @@ feedback:
 - id: F-031
   date: 2026-11-29 17:46
   said: I don't know anything about Texas Moon or Tennessee 51 so you just handle it
+- id: F-032
+  date: 2026-11-29 18:15
+  said: Also, as a framework for how dominoes go front table to the log (or whatever we call it), have
+    the domines leav toward the player that one the trick, then drop in place from top. Don't one off
+    this. Make it a function/framework that's reusable
 requirements:
 - id: R-001
   status: active
@@ -410,3 +415,16 @@ requirements:
     feedback: F-029
     text: Highlight trumps is an option in Game Settings (on by default); when on, trump tiles show the
       stronger mark only (white face plus a gold edge), when off every tile looks alike.
+- id: R-025
+  status: active
+  area: ui
+  text: When a trick is taken, its dominoes leave the table toward the seat that won it, then drop into
+    their place in the trick history from above; built as one reusable motion framework (any game, any
+    tile move), not a one-off
+  history:
+  - date: 2026-11-29 18:15
+    change: added
+    feedback: F-032
+    text: When a trick is taken, its dominoes leave the table toward the seat that won it, then drop into
+      their place in the trick history from above; built as one reusable motion framework (any game, any
+      tile move), not a one-off
