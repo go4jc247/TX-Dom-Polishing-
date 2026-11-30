@@ -90,12 +90,13 @@ export function plainContracts(rules: Pick<Ruleset, "pips">): Contract[] {
   ];
 }
 
-const NELLO_CONTRACT: Contract & { kind: "nello" } = { kind: "nello", doublesOwnSuit: false };
-
-/** The chance of making `bid`, naming the best contract for it. */
-export function chanceOfBid(judge: HandJudge, hand: readonly Tile[], bid: Bid): number {
-  if (bid.nello) return nelloChance(judge, hand, NELLO_CONTRACT);
-  return Math.max(...plainContracts(judge.rules).map((c) => chanceWith(judge, hand, c, bid.points)));
+/**
+ * The chance of making `bid`, naming the best contract for it. A Nello bid names the better of `nellos`, the Nellos
+ * the table lets its bidder play (with Bidder picks, Regular or Doubles catch doubles: R-033).
+ */
+export function chanceOfBid(judge: HandJudge, hand: readonly Tile[], bid: Bid, nellos: readonly Contract[]): number {
+  const contracts = bid.nello ? nellos : plainContracts(judge.rules);
+  return Math.max(...contracts.map((c) => chanceWith(judge, hand, c, bid.points)));
 }
 
 function confidenceFor(judge: HandJudge, bid: Bid): number {
@@ -109,17 +110,19 @@ export function bidValue(b: Bid): number {
 
 /**
  * The bid to make from `choices`, or null to pass: the biggest one this hand is confident of making. `teamHigh` is
- * the standing high bid when a team-mate made it; then the bot only takes the bid over with points to spare.
+ * the standing high bid when a team-mate made it; then the bot only takes the bid over with points to spare. `nellos`
+ * are the Nellos the table lets a bidder play.
  */
 export function chooseBid(
   judge: HandJudge,
   hand: readonly Tile[],
   choices: readonly Bid[],
   teamHigh: Bid | null,
+  nellos: readonly Contract[],
 ): Bid | null {
   let best: Bid | null = null;
   for (const b of choices) {
-    if (chanceOfBid(judge, hand, b) < confidenceFor(judge, b)) continue;
+    if (chanceOfBid(judge, hand, b, nellos) < confidenceFor(judge, b)) continue;
     if (best === null || bidValue(b) > bidValue(best)) best = b;
   }
   if (best === null || teamHigh === null) return best;

@@ -24,6 +24,7 @@ import { accepted, inPlay, must, pass, points, testSeed } from "../t42/fixtures.
 const pts = (n: number): Bid => ({ points: n, marks: 1, nello: false });
 const marks = (n: number, nello = false): Bid => ({ points: 51, marks: n, nello });
 const NELLO: Contract = { kind: "nello", doublesOwnSuit: false };
+const NELLO_DOUBLES: Contract = { kind: "nello", doublesOwnSuit: true };
 const NO_TRUMP: Contract = { kind: "noTrump" };
 const SEVENS: Contract = { kind: "pip", pip: 7 };
 
@@ -163,8 +164,8 @@ test("2.5 Nello may be declared with any bid, and is 1x only until someone bids 
 test("3.1/3.3 the bid winner names a pip 0 to 7, doubles or no trump, or Nel-O where it could have declared it", () => {
   const kinds = (choices: Contract[]): string[] => choices.map((c) => (c.kind === "pip" ? `pip${c.pip}` : c.kind));
   const pipsAndMore = ["pip0", "pip1", "pip2", "pip3", "pip4", "pip5", "pip6", "pip7", "doubles", "noTrump"];
-  assert.deepEqual(kinds(contractChoices(TN51, pts(40), null, DEFAULT_OPTIONS)), [...pipsAndMore, "nello"]);
-  assert.deepEqual(kinds(contractChoices(TN51, pts(51), null, DEFAULT_OPTIONS)), [...pipsAndMore, "nello"]);
+  assert.deepEqual(kinds(contractChoices(TN51, pts(40), null, DEFAULT_OPTIONS)), [...pipsAndMore, "nello", "nello"]);
+  assert.deepEqual(kinds(contractChoices(TN51, pts(51), null, DEFAULT_OPTIONS)), [...pipsAndMore, "nello", "nello"]);
   assert.deepEqual(kinds(contractChoices(TN51, marks(2), pts(40), DEFAULT_OPTIONS)), pipsAndMore);
   const declaredOnly = { ...DEFAULT_OPTIONS, mustDeclareNello: true };
   assert.deepEqual(kinds(contractChoices(TN51, pts(40), null, declaredOnly)), pipsAndMore);
@@ -183,7 +184,7 @@ test("3.2 the bid winner names the contract and leads the first trick", () => {
   assert.deepEqual(played.sittingOut, []);
 });
 
-test("3.1.1/3.4 a declared Nello skips trump: the bidder only picks which opponent sits out with their team-mates", () => {
+test("3.1.1/3.4 a declared Nello skips trump: the bidder picks how doubles play and which opponent sits out with their team-mates", () => {
   const start = newTn51(12);
   const bidder = start.turn;
   const state = auction(start, marks(1, true));
@@ -192,7 +193,9 @@ test("3.1.1/3.4 a declared Nello skips trump: the bidder only picks which oppone
   const opponents = opponentsOf(TN51, bidder);
   assert.deepEqual(
     offered,
-    opponents.map((opponentOut) => ({ type: "contract", contract: NELLO, opponentOut })),
+    [NELLO, NELLO_DOUBLES].flatMap((contract) =>
+      opponents.map((opponentOut) => ({ type: "contract", contract, opponentOut })),
+    ),
   );
   const [chosen] = opponents;
   if (chosen === undefined) throw new Error("no opponents");

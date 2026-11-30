@@ -4,7 +4,7 @@
 // (double-six or double-seven) decides which tiles and suits there are, so each game passes its own.
 
 import type { Pip, Tile } from "../tiles.ts";
-import { countPoints, hasPip, high, isDouble, tile } from "../tiles.ts";
+import { countPoints, hasPip, high, isDouble, low, tile } from "../tiles.ts";
 import type { Contract, Suit } from "../core/contract.ts";
 import { follows, isTrump, ledSuit, rankIn } from "../core/contract.ts";
 import type { Ruleset } from "../t42/ruleset.ts";
@@ -55,9 +55,9 @@ export function shapeOf(set: TileSet, hand: readonly Tile[], c: Contract): Shape
   };
 }
 
-/** Every suit `t` follows: both of its pips, or only the doubles when they are a suit of their own. */
-function suitsFollowed(set: TileSet, t: Tile, c: Contract): Suit[] {
-  const all: Suit[] = ["doubles", ...set.pips];
+/** Every suit `t` follows in a hand with no trump: its pips, or only the doubles when they are a suit of their own. */
+export function suitsFollowed(t: Tile, c: Contract): Suit[] {
+  const all: Suit[] = ["doubles", ...new Set([high(t), low(t)])];
   return all.filter((s) => follows(t, s, c));
 }
 
@@ -80,7 +80,7 @@ function openingLeadExposure(set: TileSet, hand: readonly Tile[], c: Contract): 
 export function nelloExposure(set: TileSet, hand: readonly Tile[], c: Contract): number {
   let exposure = openingLeadExposure(set, hand, c);
   for (const t of hand) {
-    for (const suit of suitsFollowed(set, t, c)) {
+    for (const suit of suitsFollowed(t, c)) {
       const rank = rankIn(t, suit, c);
       exposure += set.tiles.filter(
         (u) => !hand.includes(u) && ledSuit(u, c) === suit && rankIn(u, suit, c) < rank,
