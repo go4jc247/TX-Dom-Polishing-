@@ -9,8 +9,8 @@ import type { Ruleset } from "../../../src/engine/t42/ruleset.ts";
 import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import { legalActions } from "../../../src/engine/t42/moves.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
-import type { GameEvent, GameState } from "../../../src/engine/t42/state.ts";
-import { accepted } from "../engine/t42/fixtures.ts";
+import type { Action, GameEvent, GameState } from "../../../src/engine/t42/state.ts";
+import { accepted, movedBeforeR031 } from "../engine/t42/fixtures.ts";
 import { applyMoon, applyMoonHost, newMoonGame } from "../../../src/engine/moon/game.ts";
 import { legalMoonActions } from "../../../src/engine/moon/moves.ts";
 import type { MoonEvent, MoonState } from "../../../src/engine/moon/state.ts";
@@ -53,6 +53,16 @@ function pick<A extends { readonly type: string }>(legal: readonly A[], draw: (c
   return action;
 }
 
+/**
+ * The moves a random seat picks from: Nello only with a bid of all the points, as before R-031. Nello with every bid
+ * would make half of all bids Nellos, and these display tests need the trump hands, lay-downs and thrown-in hands
+ * their games had.
+ */
+function randomChoices(ruleset: Ruleset, state: GameState): Action[] {
+  const high = state.high?.bid;
+  return legalActions(state, state.turn).filter((move) => movedBeforeR031(ruleset, high, move));
+}
+
 /** Game `n` (from 1) of a partnership game, from its opening deal to its end; marks to win is 3 to keep it short. */
 export function* randomGame(n: number, ruleset: Ruleset = T42): Generator<Move> {
   const draw = drawer(n);
@@ -63,7 +73,7 @@ export function* randomGame(n: number, ruleset: Ruleset = T42): Generator<Move> 
     const { state: after, events } = accepted(
       host
         ? applyHost(state, { type: "nextHand", seed: [n, moves, 0, 0] })
-        : apply(state, state.turn, pick(legalActions(state, state.turn), draw)),
+        : apply(state, state.turn, pick(randomChoices(ruleset, state), draw)),
     );
     yield { before: state, events, after, host };
     state = after;

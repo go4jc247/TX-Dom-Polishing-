@@ -8,7 +8,7 @@ import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
-import type { GameState } from "../../../../src/engine/t42/state.ts";
+import type { Action, GameState } from "../../../../src/engine/t42/state.ts";
 import { legalActions } from "../../../../src/engine/t42/moves.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
 import { accepted, inPlay, must, pass, playAll, points, testSeed } from "./fixtures.ts";
@@ -131,8 +131,10 @@ test("the auction's winner names a contract allowed for the bid, then leads", ()
   const named = bidRound(start, [points(30), pass, pass, pass]);
   assert.equal(named.phase, "contract");
   assert.equal(named.turn, bidder);
-  const nello = apply(named, bidder, { type: "contract", contract: { kind: "nello", doublesOwnSuit: false } });
-  assert.equal(nello.ok, false);
+  const nello: Action = { type: "contract", contract: { kind: "nello", doublesOwnSuit: false } };
+  assert.equal(apply(named, bidder, nello).ok, true);
+  const declaredOnly = newGame(T42, { ...DEFAULT_OPTIONS, mustDeclareNello: true }, testSeed(5)).state;
+  assert.equal(apply(bidRound(declaredOnly, [points(30), pass, pass, pass]), bidder, nello).ok, false);
   const sixes = must(named, bidder, { type: "contract", contract: SIXES });
   assert.equal(sixes.state.phase, "play");
   assert.equal(sixes.state.turn, bidder);
@@ -157,6 +159,23 @@ test("Nello skips the partner and ends the moment the bidder takes a trick", () 
   const end = must(second.state, 3, { type: "play", tile: "00" });
   assert.equal(end.state.result?.outcome, "nelloCaught");
   assert.deepEqual(end.state.marks, [0, 1]);
+});
+
+test("a Nello declared with a points bid is worth 1 mark, and with a mark bid its marks", () => {
+  const nello = { kind: "nello", doublesOwnSuit: false } as const;
+  const start = newGame(T42, DEFAULT_OPTIONS, testSeed(6)).state;
+  const low = bidRound(start, [{ type: "bid", bid: { points: 30, marks: 1, nello: true } }, pass, pass, pass]);
+  assert.equal(low.phase, "play");
+  assert.deepEqual(low.contract, nello);
+  for (const [bid, worth] of [
+    [{ points: 30, marks: 1, nello: true }, 1],
+    [{ points: 42, marks: 2, nello: true }, 2],
+  ] as const) {
+    const state = inPlay({ hands: HANDS, bidder: 0, bid, contract: nello });
+    const end = playAll(state, ["54", "50", "00"]);
+    assert.equal(end.state.result?.outcome, "nelloCaught");
+    assert.deepEqual(end.state.marks, [0, worth]);
+  }
 });
 
 test("Call for the Double: the bidder decides, then the double's holder must play it", () => {

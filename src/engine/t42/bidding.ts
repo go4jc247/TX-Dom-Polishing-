@@ -3,8 +3,9 @@
 //
 // A bid is points from the game's minimum to all the points in a hand (42 in Texas 42, 51 in Tennessee 51) for 1
 // mark, or a mark bid ("2x", "3x" ...): all the points for N marks. The opening bid is at most 2x; once someone has
-// bid marks, the only higher bid is one more mark. Nello is declared as part of a bid of all the points, so "Nello
-// declared" belongs to the bid that wins, never to whoever declared it last.
+// bid marks, the only higher bid is one more mark. Nello may be declared with any bid, which still ranks by its points
+// or marks alone (a 30 Nello is beaten by 31), so "Nello declared" belongs to the bid that wins, never to whoever
+// declared it last.
 
 import type { Contract } from "../core/contract.ts";
 import { trumpContracts } from "../core/contract.ts";
@@ -25,8 +26,7 @@ const OPENING_MARKS = 2;
 function wellFormed(rules: Ruleset, bid: Bid): boolean {
   if (!Number.isInteger(bid.points) || !Number.isInteger(bid.marks)) return false;
   if (bid.points < rules.minBid || bid.points > rules.allPoints || bid.marks < 1) return false;
-  const allIn = bid.points === rules.allPoints;
-  return (bid.marks === 1 || allIn) && (!bid.nello || allIn);
+  return bid.marks === 1 || bid.points === rules.allPoints;
 }
 
 /** Whether `bid` beats the standing high bid under the jump rules. */
@@ -48,14 +48,14 @@ export function isLegalBid(rules: Ruleset, bid: Bid, high: Bid | null, options: 
   return wellFormed(rules, bid) && beats(bid, high) && nelloAllowed(rules, bid, high, options);
 }
 
-/** Every bid legal over `high`, lowest first, each bid of all the points with and without Nello. */
+/** Every bid legal over `high`, lowest first, without Nello and then with it. */
 export function bidChoices(rules: Ruleset, high: Bid | null, options: Options): Bid[] {
   const candidates: Bid[] = [];
   for (let points = rules.minBid; points <= rules.allPoints; points++)
     candidates.push({ points, marks: 1, nello: false });
   const topMarks = high === null || high.marks === 1 ? OPENING_MARKS : high.marks + 1;
   for (let marks = 2; marks <= topMarks; marks++) candidates.push({ points: rules.allPoints, marks, nello: false });
-  const withNello = candidates.filter((b) => b.points === rules.allPoints).map((b) => ({ ...b, nello: true }));
+  const withNello = candidates.map((b) => ({ ...b, nello: true }));
   return [...candidates, ...withNello].filter((b) => isLegalBid(rules, b, high, options));
 }
 

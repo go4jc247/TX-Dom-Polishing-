@@ -6,6 +6,9 @@ import { createHash } from "node:crypto";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
+import type { Action, BidEntry } from "../../../../src/engine/t42/state.ts";
+import { movedBeforeR031 } from "../t42/fixtures.ts";
 
 /** A player's move, or the host dealing the next hand. */
 export type RecordedMove = { readonly seat: Seat; readonly action: unknown } | { readonly deal: Seed };
@@ -41,12 +44,32 @@ function asRecorded(sittingOut: unknown): unknown {
 }
 
 /**
+ * A view's moves as recorded. Nello with a bid under 42, declared or named after it, came in with R-031, after these
+ * games were recorded, so it is left out; every other move stays, in its order.
+ */
+function asRecordedMoves(legal: unknown, whole: object): unknown {
+  if (!Array.isArray(legal)) return legal;
+  const high = "high" in whole ? (whole.high as BidEntry | null)?.bid : undefined;
+  return (legal as Action[]).filter((move) => movedBeforeR031(T42, high, move));
+}
+
+const AS_RECORDED: { readonly [key: string]: (value: unknown, whole: object) => unknown } = {
+  sittingOut: asRecorded,
+  legal: asRecordedMoves,
+};
+
+/**
  * A state or view as recorded. The top-level `game` field is left out: it names the game and came in with the games
  * registry, after these games were recorded.
  */
 function recordedShape(whole: object): unknown {
   const kept = Object.entries(whole).filter(([key]) => key !== "game");
-  return Object.fromEntries(kept.map(([key, value]) => [key, key === "sittingOut" ? asRecorded(value) : value]));
+  return Object.fromEntries(
+    kept.map(([key, value]) => {
+      const shape = AS_RECORDED[key];
+      return [key, shape === undefined ? value : shape(value, whole)];
+    }),
+  );
 }
 
 /**

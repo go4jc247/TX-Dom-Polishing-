@@ -257,8 +257,18 @@ type Move = { readonly seat: Seat; readonly action: Action } | { readonly seat: 
  * Any legal move, but passing half the time while bidding, so whole hands get thrown in, and laying down half the
  * times it is offered: picked among the tiles at random, a lay-down would come up in a few hundred games, not tens.
  */
+/**
+ * A random bid: every bid may declare Nello (R-031), so half of the bids do; a random bidder declares one of them only
+ * 1 time in 8, so trump hands and their lay-downs still come up as often as Nellos of every level.
+ */
+function randomBid(legal: readonly Action[], dice: Dice): Action {
+  const nello = legal.filter((a) => a.type === "bid" && a.bid.nello);
+  const plain = legal.filter((a) => !nello.includes(a));
+  return dice.pick(nello.length > 0 && (plain.length === 0 || dice.below(8) === 0) ? nello : plain);
+}
+
 function randomMove(state: GameState, legal: readonly Action[], dice: Dice): Action {
-  if (state.phase === "bidding" && dice.below(2) === 0) return { type: "pass" };
+  if (state.phase === "bidding") return dice.below(2) === 0 ? { type: "pass" } : randomBid(legal, dice);
   const layDown = legal.find((a) => a.type === "layDown");
   if (layDown !== undefined && dice.below(2) === 0) return layDown;
   return dice.pick(legal);
