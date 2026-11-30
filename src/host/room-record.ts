@@ -28,6 +28,11 @@ export interface RoomRecord {
   readonly match: Match | null;
   /** Seats done looking at the last hand's result. */
   readonly ready: readonly Seat[];
+  /**
+   * Since when nobody has been connected (milliseconds since 1970), or null while someone is. Saved with the room, so
+   * its idle time runs from when its players left, not from the last restart.
+   */
+  readonly emptySince: number | null;
 }
 
 /** The seats at the room's table. */
@@ -37,7 +42,13 @@ export function seatsOfRoom(rec: Pick<RoomRecord, "game">): readonly Seat[] {
 
 export function newRoom(code: string, game: GameId, options: Options): RoomRecord {
   const players = seatsOfRoom({ game }).map(() => null);
-  return { code, game, options, leader: null, players, match: null, ready: [] };
+  return { code, game, options, leader: null, players, match: null, ready: [], emptySince: null };
+}
+
+/** Notes since when nobody has been connected: kept while the room stays empty (from `now` if it just emptied). */
+export function withConnected(rec: RoomRecord, connected: ReadonlySet<Seat>, now: number): RoomRecord {
+  const emptySince = connected.size > 0 ? null : (rec.emptySince ?? now);
+  return emptySince === rec.emptySince ? rec : { ...rec, emptySince };
 }
 
 export function phaseOf(rec: RoomRecord): RoomPhase {

@@ -14,6 +14,7 @@ import type { Connection } from "../../../src/host/room.ts";
 import type { Session } from "../../../src/host/rooms.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
 import type { RoomRecord } from "../../../src/host/room-record.ts";
+import { fromSaved, toSaved } from "../../../src/host/saved.ts";
 import type { Cancel, Randomness, RoomStore, Timers } from "../../../src/host/sources.ts";
 import { Inbox } from "../inbox.ts";
 
@@ -24,9 +25,14 @@ interface Timer {
 }
 
 export class FakeClock implements Timers {
-  #now = 0;
+  #now: number;
   #timers: Timer[] = [];
   #order = 0;
+
+  /** A clock reading `start`: a later start is a host started again after some time. */
+  constructor(start = 0) {
+    this.#now = start;
+  }
 
   after(ms: number, run: () => void): Cancel {
     const timer = { at: this.#now + ms, order: this.#order++, run };
@@ -36,7 +42,7 @@ export class FakeClock implements Timers {
     };
   }
 
-  get now(): number {
+  now(): number {
     return this.#now;
   }
 
@@ -186,15 +192,46 @@ export interface Table {
   readonly logs: string[];
 }
 
-/** A host with fresh doubles; pass `store` to start it from the rooms an earlier host saved, as after a restart. */
-export function table(store = new MemoryStore()): Table {
-  const clock = new FakeClock();
+/**
+ * A host with fresh doubles; pass `store` to start it from the rooms an earlier host saved, as after a restart, and
+ * `startAt` for the time it starts at.
+ */
+export function table(store = new MemoryStore(), startAt = 0): Table {
+  const clock = new FakeClock(startAt);
   const random = new CountingRandomness();
   const logs: string[] = [];
   const log = (line: string): void => void logs.push(line);
   const rooms = new Rooms({ timers: clock, random, pacing: PACING, store, log });
   rooms.restore([...store.records.values()]);
   return { clock, random, store, rooms, logs };
+}
+
+type Json = Record<string, unknown>;
+
+/** The room's saved form as the JSON a disk store would write and read back. */
+export function onDisk(t: Table, code: string): Json {
+  const rec = t.store.records.get(code);
+  if (rec === undefined) throw new Error(`the store has no room ${code}`);
+  return JSON.parse(JSON.stringify(toSaved(rec))) as Json;
+}
+
+/**
+ * A new host started from what `t` saved, each room read back from JSON as after a restart, `downMs` after `t`'s
+ * clock reads now (the time the server was down).
+ */
+export function restarted(t: Table, downMs = 0): Table {
+  const store = new MemoryStore();
+  for (const code of t.store.records.keys()) {
+    const loaded = fromSaved(onDisk(t, code));
+    if (typeof loaded === "string") throw new Error(`room ${code} did not load: ${loaded}`);
+    store.save(loaded);
+  }
+  return table(store, t.clock.now() + downMs);
+}
+
+/** Takes `n` steps of play: a client's turn when one can move, else the next timer. */
+export function playSome(t: Table, clients: readonly Client[], n: number): void {
+  for (let i = 0; i < n; i++) if (!clients.some((c) => c.takeTurn())) t.clock.step();
 }
 
 /** A client that created a room, and so leads it from seat 0. */

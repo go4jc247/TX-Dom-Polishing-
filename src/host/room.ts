@@ -24,6 +24,7 @@ import {
   roomInfo,
   seatOfToken,
   seatsOfRoom,
+  withConnected,
   withConnectedLeader,
   withoutCovered,
   withPlayer,
@@ -92,10 +93,10 @@ export class Room {
     this.#rec = rec;
     this.#deps = deps;
     this.#emptied = emptied;
-    this.#presence = new Presence(deps.timers, deps.pacing, {
-      graceOver: (seat) => this.#graceOver(seat),
-      idle: () => this.close(),
-    });
+    const now = deps.timers.now();
+    this.#update(withConnected(rec, new Set(), now));
+    const events = { graceOver: (seat: Seat) => this.#graceOver(seat), idle: () => this.close() };
+    this.#presence = new Presence(deps.timers, deps.pacing, events, this.#rec.emptySince ?? now);
     this.#loadedAt = rec.match?.nextEvent ?? 0;
     for (const seat of seatsOfRoom(rec)) if (playerAt(rec, seat) !== null) this.#presence.away(seat);
     for (const seat of seatsOfRoom(rec)) if (playerAt(rec, seat) !== null) this.#unsure.add(seat);
@@ -283,10 +284,13 @@ export class Room {
     this.#schedule();
   }
 
-  /** Tells everyone the room's state, first handing the lead to someone connected if the leader is away. */
+  /**
+   * Tells everyone the room's state, first handing the lead to someone connected if the leader is away, and noting
+   * whether anyone is connected.
+   */
   #refreshRoom(): void {
     const connected = this.#presence.connectedSeats();
-    this.#update(withConnectedLeader(this.#rec, connected));
+    this.#update(withConnected(withConnectedLeader(this.#rec, connected), connected, this.#deps.timers.now()));
     const info = roomInfo(this.#rec, connected);
     for (const [, conn] of this.#presence.entries()) conn.send({ t: "room", room: info });
   }

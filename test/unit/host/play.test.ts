@@ -99,7 +99,7 @@ test("a bot waits before it moves, and longer after a trick so people can see it
   const times: number[] = [];
   class TimedClient extends Client {
     override send(message: ServerMessage): void {
-      if (message.t === "update") times.push(t.clock.now);
+      if (message.t === "update") times.push(t.clock.now());
       super.send(message);
     }
   }
@@ -173,8 +173,8 @@ test("a dropped player is covered by a bot after the grace period and takes the 
   assert.deepEqual(ann.room.seats[1], { kind: "human", name: "Bo", connected: false, covered: false });
 
   // Ann keeps playing; once Bo's grace runs out a bot plays for Bo.
-  const start = t.clock.now;
-  for (let i = 0; i < 400 && t.clock.now < start + PACING.graceMs + 20_000; i++) if (!ann.takeTurn()) t.clock.step();
+  const start = t.clock.now();
+  for (let i = 0; i < 400 && t.clock.now() < start + PACING.graceMs + 20_000; i++) if (!ann.takeTurn()) t.clock.step();
   assert.deepEqual(ann.room.seats[1], { kind: "human", name: "Bo", connected: false, covered: true });
 
   const back = new Client(t.rooms);

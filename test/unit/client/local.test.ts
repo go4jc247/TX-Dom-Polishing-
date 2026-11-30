@@ -267,3 +267,38 @@ test("a game plays on with storage turned off, and simply isn't kept", () => {
   storage.broken = false;
   assert.equal(storage.map.size, 0);
 });
+
+/** A single-player game of `game` a few moves into its first hand, as the page plays it. */
+function midHand(game: GameId): Page {
+  const page = soloGame(new MapStorage(), game);
+  for (let i = 0; i < 6; i++) {
+    page.queue.drain();
+    if (!page.takeTurn()) page.clock.step();
+  }
+  page.queue.drain();
+  assert.equal(page.client.state.room?.phase, "playing");
+  return page;
+}
+
+for (const game of ["t42", "tn51", "moon"] as const) {
+  test(`${game}: the menu's New Game mid-hand closes the old room in the page; none of its timers is left`, () => {
+    const page = midHand(game);
+    const old = page.client.state.room?.code;
+    // What the app's New Game does: give up the seat, then create the new room.
+    page.client.leave();
+    page.client.create("Ann", game, DEFAULT_OPTIONS);
+    page.queue.drain();
+    assert.equal(page.rooms.size, 1, "only the new room is open");
+    assert.notEqual(page.client.state.room?.code, old);
+    assert.equal(page.clock.pending, 0, "the new room waits in its lobby, and no bot of the old one is timed");
+  });
+
+  test(`${game}: Home mid-hand keeps the game in the page; bots play to the player's turn, then nothing is timed`, () => {
+    const page = midHand(game);
+    for (let i = 0; i < 100 && page.clock.step(); i++) page.queue.drain();
+    page.queue.drain();
+    assert.equal(page.clock.pending, 0);
+    assert.equal(page.rooms.size, 1, "the game is kept for Resume");
+    assert.ok(page.takeTurn(), "it is the player's move when they come back");
+  });
+}

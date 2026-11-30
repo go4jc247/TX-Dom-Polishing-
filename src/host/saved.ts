@@ -13,7 +13,10 @@ import type { Match, SavedMove } from "./match.ts";
 import { firstEventOf, replayMatch } from "./match.ts";
 import type { Player, RoomRecord } from "./room-record.ts";
 
-/** Bumped when the saved form changes. Format 2 names the room's game; a format-1 file is a Texas 42 room. */
+/**
+ * Bumped when the saved form changes. Format 2 names the room's game; a format-1 file is a Texas 42 room. Format 2
+ * later gained `emptySince`, which older code ignores: a file without it loads as a room someone was connected to.
+ */
 export const SAVED_FORMAT = 2;
 const TEXAS_42_ONLY_FORMAT = 1;
 
@@ -23,11 +26,15 @@ export interface SavedMatch {
   readonly moves: readonly SavedMove[];
 }
 
-/** Who sits where in a room: the part of the record that is not the game, its options or the match. */
+/**
+ * Who sits where in a room, and since when nobody has been connected: the part of the record that is not the game,
+ * its options or the match.
+ */
 interface Seating {
   readonly leader: Seat | null;
   readonly players: PerSeat<Player | null>;
   readonly ready: readonly Seat[];
+  readonly emptySince: number | null;
 }
 
 export interface SavedRoom extends Seating {
@@ -49,9 +56,15 @@ function saveMatch(match: Match): SavedMatch {
 }
 
 export function toSaved(rec: RoomRecord): SavedRoom {
-  const { code, game, options, leader, players, ready } = rec;
+  const { code, game, options, leader, players, ready, emptySince } = rec;
   const match = rec.match && saveMatch(rec.match);
-  return { format: SAVED_FORMAT, code, game, options, leader, players, ready, match };
+  return { format: SAVED_FORMAT, code, game, options, leader, players, ready, match, emptySince };
+}
+
+/** Since when nobody was connected: null when the file doesn't say (it was written before rooms kept it). */
+function loadEmptySince(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) return null;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
 function loadPlayer(value: unknown): Player | null | string {
@@ -83,7 +96,9 @@ function loadSeating(raw: Fields, ring: SeatRing): Seating | string {
   if (leader === undefined || (leader !== null && players[leader] === null)) return "the leader is not a player";
   const ready = loadSeats(raw.ready, ring);
   if (ready === null) return "the ready seats are wrong";
-  return { leader, players, ready };
+  const emptySince = loadEmptySince(raw.emptySince);
+  if (emptySince === undefined) return "the time the room emptied is wrong";
+  return { leader, players, ready, emptySince };
 }
 
 function loadMove(value: unknown, ring: SeatRing): SavedMove | null {
