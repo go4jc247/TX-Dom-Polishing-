@@ -8,8 +8,6 @@ import type { Box, Corner, LeadSize, Point, TablePart, TableRoom, TagSpot } from
 import {
   biggestFitting,
   GAP,
-  LABEL_W,
-  labelBox,
   leadAt,
   MAX_OPPONENT,
   MIN_OPPONENT,
@@ -180,15 +178,7 @@ export function fitCrossWith(room: TableRoom, head: Head): { readonly part: Tabl
   const { size, columns } = cross;
   const { area, top } = room;
   const step = PITCH * TILE_W * size.scale;
-  // A side seat's tag ends a gap short of the tile lying at its spot; its label keeps within that tile.
-  const sideLabelW = Math.min(LABEL_W, TILE_H * size.scale);
   const part: TablePart = {
-    labels: [
-      labelBox(cross.spots[0]),
-      labelBox(cross.spots[1], sideLabelW),
-      labelBox(cross.spots[2]),
-      labelBox(cross.spots[3], sideLabelW),
-    ],
     rows: [
       room.hand,
       { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },

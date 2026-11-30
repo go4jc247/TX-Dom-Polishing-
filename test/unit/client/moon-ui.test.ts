@@ -170,3 +170,25 @@ test("the boxes show each player's score and, once a bid wins, the bid and the t
   }
   assert.ok(notes > 0);
 });
+
+test("every bid lies in its seat's cutout while bidding; from the widow on only the bid that won stays (R-027)", () => {
+  let kept = 0;
+  for (const table of tables(4)) {
+    const labels = hud(table, null).labels;
+    const shown = labels.filter((label) => label !== null);
+    if (table.phase === "bidding") {
+      assert.equal(shown.length, table.bids.length);
+      continue;
+    }
+    const high = table.high;
+    if (high === null || high.bid === null) {
+      assert.equal(shown.length, 0, table.phase);
+      continue;
+    }
+    const place = (high.seat - table.seat + SEATS.length) % SEATS.length;
+    assert.deepEqual(shown, [{ text: high.bid.shoot ? "Shoot" : String(high.bid.tricks), kind: "high" }]);
+    assert.notEqual(labels[place], null, `${table.phase}: the bid that won is not in its bidder's cutout`);
+    if (table.phase === "play") kept += 1;
+  }
+  assert.ok(kept > 0, "no hand was played with the bid that won showing");
+});

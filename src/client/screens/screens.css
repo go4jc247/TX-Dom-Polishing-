@@ -216,16 +216,35 @@
   opacity: 0.5;
 }
 
+/* A bid fills the inside of its cutout (hud-view.ts), or grows past it, centred, when its writing needs more room than
+   the cutout has (a long bid, or the tiny tiles of a cramped table). It fades in and out with the motion's easing. */
 .bidLabel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  min-width: 100%;
+  min-height: 100%;
+  width: max-content;
+  padding: 1px 3px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: max(0px, calc(var(--r) - 3px));
   font-size: 14px;
   font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
-  overflow: hidden;
   background: rgba(0, 0, 0, 0.55);
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s;
+}
+.bidLabel.off {
+  transition:
+    opacity 150ms var(--ease),
+    visibility 0s linear 150ms;
 }
 .bidLabel.high {
   background: #b45309;
@@ -242,9 +261,17 @@
   justify-content: center;
   gap: 2px;
 }
+/* The LEAD box and the seats' cutouts share one outline, light enough to keep 3:1 on the felt's brightest middle
+   (UI-050). A cutout's corners follow its tile's (--r, hud-view.ts), so a tile lying in it covers the outline. */
+.lead,
+.cutout {
+  border: 3px solid rgba(255, 255, 255, 0.75);
+}
 .lead {
-  border: 3px solid rgba(255, 255, 255, 0.4);
   border-radius: 8px;
+}
+.cutout {
+  border-radius: var(--r);
 }
 /* The trump marker, modelled on John's (R-009): a white square as wide as the marker, shadowed, its TRUMP caption
    under it. Its writing grows with it: --k is its size against a phone's (hud-view.ts). */
@@ -629,6 +656,8 @@
   .panel,
   .panel.off,
   .tag,
+  .bidLabel,
+  .bidLabel.off,
   .btn {
     transition: none;
   }

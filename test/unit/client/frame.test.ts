@@ -19,7 +19,7 @@ test("Texas 42's board: four places, seven tricks, seven BONES rows, laid out as
   assert.deepEqual([board.places, board.tricks, board.bonesRows], [4, 7, 7]);
   for (const [w, h, insets] of SIZES) {
     const g = layout(w, h, insets, board);
-    for (const perPlace of [g.rows, g.spots, g.tags, g.labels]) assert.equal(perPlace.length, 4, `${w}x${h}`);
+    for (const perPlace of [g.rows, g.spots, g.tags, g.cutouts]) assert.equal(perPlace.length, 4, `${w}x${h}`);
     assert.deepEqual([g.history.slots, g.history.cells], [7, 4]);
     assert.deepEqual(
       g.rows.map((row) => row.rot),
@@ -51,7 +51,7 @@ test("the frame carries a shape's places: six seats, six tricks and eight BONES 
   for (const [w, h, insets] of SIZES) {
     const g = layout(w, h, insets, TN51_BOARD);
     const label = `${w}x${h}`;
-    for (const perPlace of [g.rows, g.spots, g.tags, g.labels]) assert.equal(perPlace.length, 6, label);
+    for (const perPlace of [g.rows, g.spots, g.tags, g.cutouts]) assert.equal(perPlace.length, 6, label);
     assert.deepEqual([g.history.slots, g.history.cells], [6, 6], label);
     const hand = atPlace(g.rows, 0);
     assert.ok(

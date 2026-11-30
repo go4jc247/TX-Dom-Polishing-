@@ -14,7 +14,8 @@ import { TILE_H, TILE_W } from "./layout/frame.ts";
 
 const W = TILE_W;
 const H = TILE_H;
-const RADIUS = 0.214 * W;
+/** A tile's corner radius at scale 1; a cutout's corners follow it, so a tile lying in one covers its outline. */
+export const RADIUS = 0.214 * W;
 const PIP_R = 0.127 * W;
 const OFFSET = 0.27 * W;
 const LINE_W = Math.max(2, 0.6 * PIP_R);
