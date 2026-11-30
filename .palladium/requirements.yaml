@@ -119,6 +119,17 @@ feedback:
 - id: F-033
   date: 2026-11-30 07:04
   said: This is a problem with tn51 pop up
+- id: F-034
+  date: 2026-11-30 08:12
+  said: On 42 the bids should be in the slots the dominoes fit during play. Also the winning bid should
+    stay in that cutout during play (and the cutouts should stay). Same design for the other games
+- id: F-035
+  date: 2026-11-30 08:12
+  said: Confirm ending games in the middle doesn't leave stray bot processes.  Including if I host a multiplayer
+    game and I'm the last person to leave.
+- id: F-036
+  date: 2026-11-30 08:12
+  said: Move all the game start settings into a game settings button instead of showing it by default
 requirements:
 - id: R-001
   status: active
@@ -440,3 +451,34 @@ requirements:
     change: added
     feedback: F-033
     text: The TN51 bid pop-up must not cover seat tags, tiles or its own slider thumb
+- id: R-027
+  status: active
+  area: ui
+  text: Bids sit in outlined slots where the dominoes go during play; the slots stay during play and the
+    winning bid stays in its slot; same design in every game
+  history:
+  - date: 2026-11-30 08:12
+    change: added
+    feedback: F-034
+    text: Bids sit in outlined slots where the dominoes go during play; the slots stay during play and
+      the winning bid stays in its slot; same design in every game
+- id: R-028
+  status: active
+  area: server
+  text: Ending a game in the middle leaves no stray bot processes, including a hosted multiplayer game
+    when the last person leaves
+  history:
+  - date: 2026-11-30 08:12
+    change: added
+    feedback: F-035
+    text: Ending a game in the middle leaves no stray bot processes, including a hosted multiplayer game
+      when the last person leaves
+- id: R-029
+  status: active
+  area: ui
+  text: The game start settings sit behind a game settings button instead of being shown by default
+  history:
+  - date: 2026-11-30 08:12
+    change: added
+    feedback: F-036
+    text: The game start settings sit behind a game settings button instead of being shown by default

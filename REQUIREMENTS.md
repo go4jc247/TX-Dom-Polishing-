@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (26)
+## Active (29)
 
 ### Architecture
 
@@ -43,6 +43,11 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 - **R-020** The project is handed over to John, who manages the repo afterwards: no full Palladium and no reviews from our side; the handoff is a 'Palladium Lite' (checks that run without Palladium or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the design is documented now and sent to Pallas when we are done
   > "Document this design approach and when we are done at a later point, we can send it to Pallas. One correction though we will be handing over the project to John. We're not going to be running full pal..."
 
+### Server
+
+- **R-028** Ending a game in the middle leaves no stray bot processes, including a hosted multiplayer game when the last person leaves
+  > "Confirm ending games in the middle doesn't leave stray bot processes. Including if I host a multiplayer game and I'm the last person to leave."
+
 ### Ui
 
 - **R-008** Keep building on our own screens: fix John's recorded feedback (docs/JOHN-FEEDBACK.md) and Josh's to-dos on top of them; no full redesign to John's look for now _(changed 2026-11-29)_
@@ -77,3 +82,7 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "Also, as a framework for how dominoes go front table to the log (or whatever we call it), have the domines leav toward the player that one the trick, then drop in place from top. Don't one off this. M..."
 - **R-026** The TN51 bid pop-up must not cover seat tags, tiles or its own slider thumb
   > "This is a problem with tn51 pop up"
+- **R-027** Bids sit in outlined slots where the dominoes go during play; the slots stay during play and the winning bid stays in its slot; same design in every game
+  > "On 42 the bids should be in the slots the dominoes fit during play. Also the winning bid should stay in that cutout during play (and the cutouts should stay). Same design for the other games"
+- **R-029** The game start settings sit behind a game settings button instead of being shown by default
+  > "Move all the game start settings into a game settings button instead of showing it by default"
