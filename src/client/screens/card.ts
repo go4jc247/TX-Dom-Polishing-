@@ -2,7 +2,7 @@
 // table and shrunk until it fits there; a bid card keeps beside the bid labels. Its rows of buttons at the foot stay
 // pinned in view while the parts above them scroll, when it is taller than its room (D5).
 
-import type { Box, Geometry } from "../ui/layout/frame.ts";
+import { type Box, type Geometry, tagBox } from "../ui/layout/frame.ts";
 import { pinnedFrom } from "../ui/panels.ts";
 import { el, shown } from "./dom.ts";
 
@@ -16,9 +16,18 @@ const FLOOR_K = 0.6;
 const K_STEP = 0.05;
 /** A card narrowed to fit beside the bid labels keeps at least this share of its width: room for a usable slider. */
 const NARROWEST = 0.55;
+/**
+ * Choosing a bid card's room: covering one seat's tag costs as much as shrinking the card by a quarter, so a full-size
+ * card over the seat across beats a much smaller one over the empty history, but not one covering two seats (R-026).
+ */
+const TAG_COST = 4;
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
+}
+
+function meets(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 function withChildren(node: HTMLElement, children: readonly HTMLElement[]): HTMLElement {
@@ -33,6 +42,8 @@ export class Card {
   #bidRooms: readonly Box[] = [];
   /** The card shows a bid, so it keeps to the bid rooms. */
   #bidding = false;
+  /** The seats' tags at their shortest: a bid card keeps off them where it can (R-026). */
+  #tags: readonly Box[] = [];
   #k = 1;
 
   constructor(root: HTMLElement) {
@@ -42,6 +53,7 @@ export class Card {
   place(geo: Geometry): void {
     this.#open = geo.open;
     this.#bidRooms = geo.bidRooms;
+    this.#tags = geo.tags.map((spot) => tagBox(spot, spot.minW));
     this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
     this.#fit();
   }
@@ -66,9 +78,10 @@ export class Card {
 
   /**
    * Sizes the card to the screen and centres it in the open space, shrunk until it fits. A bid card goes beside the
-   * bid labels: in the first room where it fits at full size, or else the one where it shrinks least; only where none
-   * holds it (the smallest phones on their side) does it cover them. A card that still doesn't fit at its smallest is
-   * held to the room's height: its body scrolls and its buttons stay in view (D5).
+   * bid labels or over the empty history, in the room where it hides least: each seat's tag it covers counts one, and
+   * shrinking counts TAG_COST for the whole card (R-026). Only where no room holds it (the smallest phones on their
+   * side) does it cover the labels. A card that still doesn't fit at its smallest is held to the room's height: its
+   * body scrolls and its buttons stay in view (D5).
    */
   #fit(): void {
     const open = this.#open;
@@ -76,19 +89,28 @@ export class Card {
     const rooms = this.#bidding ? this.#bidRooms : [];
     const fitted = rooms.flatMap((room) => {
       const k = this.#shrink(room);
-      return k === null ? [] : [{ room, k }];
+      if (k === null) return [];
+      const covers = this.#tags.filter((tag) => meets(this.#at(room), tag)).length;
+      return [{ room, k, cost: covers + TAG_COST * (1 - k / this.#k) }];
     });
-    const biggest = fitted.reduce<(typeof fitted)[number] | undefined>(
-      (a, b) => (a !== undefined && a.k >= b.k ? a : b),
+    const best = fitted.reduce<(typeof fitted)[number] | undefined>(
+      (a, b) => (a !== undefined && a.cost <= b.cost ? a : b),
       undefined,
-    );
-    const best = fitted.find((f) => f.k >= this.#k) ?? biggest ?? { room: open, k: this.#shrink(open) ?? FLOOR_K };
+    ) ?? { room: open, k: this.#shrink(open) ?? FLOOR_K };
     const { room } = best;
     this.#size(best.k, room);
     const card = this.node;
+    const at = this.#at(room);
     card.style.maxHeight = `${Math.floor(room.h)}px`;
-    card.style.left = `${Math.round(room.x + (room.w - card.offsetWidth) / 2)}px`;
-    card.style.top = `${Math.round(room.y + Math.max(0, room.h - card.offsetHeight) / 2)}px`;
+    card.style.left = `${Math.round(at.x)}px`;
+    card.style.top = `${Math.round(at.y)}px`;
+  }
+
+  /** The card's box as sized now: centred across the room, and down it where it is shorter. */
+  #at(room: Box): Box {
+    const w = this.node.offsetWidth;
+    const h = Math.min(this.node.offsetHeight, room.h);
+    return { x: room.x + (room.w - w) / 2, y: room.y + (room.h - h) / 2, w, h };
   }
 
   /** The biggest scale, down to FLOOR_K, at which the card fits the room both ways; null if it never does. */

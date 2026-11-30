@@ -127,7 +127,8 @@ export interface Geometry extends TablePart {
   readonly open: Box;
   /**
    * Where the bid card may go: the parts of the open middle above, below, left and right of the bid labels, so the
-   * card never covers a bid (D3). Parts with no room are left out.
+   * card never covers a bid (D3), then the trick history's part of the screen, which is empty while bidding (R-026).
+   * Parts with no room are left out.
    */
   readonly bidRooms: readonly Box[];
 }
@@ -360,6 +361,7 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
   const bones: Box = { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H };
   // Sideways the drawer may take from under the BONES button to the bottom margin, and left to the left margin (R-022).
   const room: Box = { x: menu.x, y: top, w: bones.x + bones.w - menu.x, h: safe.y + safe.h - margin - top };
+  const table = fitTable(area, tableTop, margin, sideways ? menu : null, board);
   return {
     w,
     h,
@@ -369,7 +371,9 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     drawer: sideways ? drawerIn(room, board.bonesRows) : { ...panel, h: drawerHeight(panel.w, board.bonesRows) },
     history,
     scores,
-    ...fitTable(area, tableTop, margin, sideways ? menu : null, board),
+    ...table,
+    // The history holds only this hand's tricks, so it is empty while bidding: the bid card may sit over it (R-026).
+    bidRooms: [...table.bidRooms, { x: panel.x, y: history.box.y, w: panel.w, h: history.box.h }],
   };
 }
 

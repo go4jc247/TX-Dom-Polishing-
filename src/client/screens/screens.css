@@ -604,7 +604,9 @@
   border-radius: 999px;
   background: linear-gradient(to right, #bfdbfe var(--pct, 0%), rgba(255, 255, 255, 0.25) var(--pct, 0%));
   outline: none;
-  margin: calc(8px * var(--k, 1)) 0;
+  /* The thumb keeps its size while the track shrinks with the card: room above and below for the thumb and its
+     shadow, so the scrolling body never clips it (R-026). */
+  margin: calc(18px - 7px * var(--k, 1)) 0;
 }
 .slider::-webkit-slider-thumb {
   -webkit-appearance: none;

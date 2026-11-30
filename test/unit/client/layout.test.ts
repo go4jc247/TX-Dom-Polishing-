@@ -52,9 +52,16 @@ test("the bid rooms are parts of the open middle clear of every bid label, which
       const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
       assert.ok(Math.hypot(centre.x - spot.x, centre.y - spot.y) < 0.01, `${label}: label ${place} off its spot`);
     }
-    assert.ok(g.bidRooms.length > 0, `${label}: no bid room`);
-    for (const room of g.bidRooms) {
+    assert.ok(g.bidRooms.length > 1, `${label}: no bid room on the table`);
+    // The last room is the history's part of the screen, empty while bidding (R-026); the others are on the table.
+    const history = g.bidRooms.at(-1);
+    if (history === undefined) return assert.fail(`${label}: no history room`);
+    assert.ok(history.y === g.history.box.y && history.h === g.history.box.h);
+    assert.ok(inside(g.history.box, history), `${label}: the history's room is not round the history`);
+    for (const room of g.bidRooms.slice(0, -1)) {
       assert.ok(inside(room, g.open), `${label}: a bid room is off the open middle`);
+    }
+    for (const room of g.bidRooms) {
       for (const box of g.labels) assert.ok(!overlap(room, box), `${label}: a bid room covers a label`);
     }
   }

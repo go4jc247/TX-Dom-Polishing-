@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (25)
+## Active (26)
 
 ### Architecture
 
@@ -75,3 +75,5 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "What's with the different shade of these two dominoes? ... Make it an option and only show stronger."
 - **R-025** When a trick is taken, its dominoes leave the table toward the seat that won it, then drop into their place in the trick history from above; built as one reusable motion framework (any game, any tile move), not a one-off
   > "Also, as a framework for how dominoes go front table to the log (or whatever we call it), have the domines leav toward the player that one the trick, then drop in place from top. Don't one off this. M..."
+- **R-026** The TN51 bid pop-up must not cover seat tags, tiles or its own slider thumb
+  > "This is a problem with tn51 pop up"
