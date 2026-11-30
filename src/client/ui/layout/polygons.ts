@@ -2,7 +2,8 @@
 // as its corners, and whether two shapes come closer than a gap (by separating axes: two convex shapes are apart when
 // their shadows on some edge's normal are apart).
 
-import type { Box, Point } from "./frame.ts";
+import type { Box, Point, Row } from "./frame.ts";
+import { rowLength, TILE_H } from "./frame.ts";
 
 /** A convex shape's corners, in order round it. */
 export type Polygon = readonly Point[];
@@ -26,6 +27,11 @@ export function turnedBox(centre: Point, w: number, h: number, rot: number): Pol
     y: centre.y + (i * w * along.y + j * h * across.y) / 2,
   });
   return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+}
+
+/** The shape a row of a full hand of `tricks` tiles covers. */
+export function rowShape(row: Row, tricks: number): Polygon {
+  return turnedBox(row, rowLength(row.scale, tricks), TILE_H * row.scale, row.rot);
 }
 
 /** The smallest upright box round a shape. */

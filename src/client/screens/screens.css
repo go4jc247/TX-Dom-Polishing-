@@ -231,7 +231,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: max(0px, calc(var(--r) - 3px));
+  border-radius: max(0px, calc(var(--r) - var(--edge, 3px)));
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
@@ -271,6 +271,7 @@
   border-radius: 8px;
 }
 .cutout {
+  border-width: var(--edge, 3px);
   border-radius: var(--r);
 }
 /* The trump marker, modelled on John's (R-009): a white square as wide as the marker, shadowed, its TRUMP caption

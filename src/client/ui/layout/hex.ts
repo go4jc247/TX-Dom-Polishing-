@@ -22,7 +22,7 @@ import {
   trumpScale,
 } from "./frame.ts";
 import type { Polygon } from "./polygons.ts";
-import { bounds, boxCorners, near, turnedBox } from "./polygons.ts";
+import { bounds, boxCorners, near, rowShape, turnedBox } from "./polygons.ts";
 
 /**
  * The played tiles are never smaller than this while the seats' rows can shrink instead, so their pips stay readable
@@ -252,11 +252,6 @@ function within(inner: Box, outer: Box): boolean {
 
 function overlapping(shapes: readonly Polygon[]): boolean {
   return shapes.some((a, i) => shapes.slice(i + 1).some((b) => near(a, b, -ROUNDING)));
-}
-
-/** The shape a row of a full hand covers. */
-function rowShape(row: Row, tricks: number): Polygon {
-  return turnedBox(row, rowLength(row.scale, tricks), TILE_H * row.scale, row.rot);
 }
 
 /**

@@ -10,6 +10,7 @@ import { tally } from "../ui/hud.ts";
 import type { Strip } from "../ui/history.ts";
 import type { Geometry, TagSpot } from "../ui/layout/frame.ts";
 import { atPlace, TAG_H } from "../ui/layout/frame.ts";
+import { noteBox } from "../ui/layout/note.ts";
 import { pipSquare, RADIUS } from "../ui/domino.ts";
 import { el, placeAt, shown } from "./dom.ts";
 
@@ -133,14 +134,15 @@ export class HudView {
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));
     placeAt(this.#lead, geo.lead);
-    const below = geo.lead.y + geo.lead.h + 6;
-    placeAt(this.#note, { x: geo.lead.x + geo.lead.w / 2 - 90, y: below, w: 180, h: TAG_H });
+    placeAt(this.#note, noteBox(geo));
     this.#seat(geo.tags.length);
     geo.tags.forEach((tag, place) => placeTag(atPlace(this.#tags, place), tag));
     geo.cutouts.forEach((box, place) => {
       const cutout = atPlace(this.#cutouts, place);
       placeAt(cutout, box);
       cutout.style.setProperty("--r", `${RADIUS * geo.played}px`);
+      // A tiny cutout (Tennessee 51 on the smallest phones) keeps an outline round an open middle, not a solid bar.
+      cutout.style.setProperty("--edge", `${Math.max(1, Math.min(3, Math.min(box.w, box.h) / 6))}px`);
       fitText(atPlace(this.#labels, place), cutout);
     });
   }
