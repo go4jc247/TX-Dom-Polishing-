@@ -22,8 +22,11 @@ export const testSeed = (n: number): Seed => [n, 0, 0, 0];
 /** A player: the move it makes from a seat's view. */
 export type Chooser = (v: SeatView) => Action | null;
 
-/** A player that picks any legal move, from a small seeded generator so games repeat. */
-export function randomPlayer(seed: number): Chooser {
+/** A player of any game: it picks one of the moves its view lists. */
+export type AnyGameChooser = <Move>(v: { readonly legal: readonly Move[] }) => Move | null;
+
+/** A player that picks any legal move, in any game, from a small seeded generator so games repeat. */
+export function randomPlayer(seed: number): AnyGameChooser {
   let s = seed;
   return (v) => {
     s = (s * 1103515245 + 12345) % 2 ** 31;

@@ -4,7 +4,8 @@
 // come from the game's ruleset, so Texas 42's partner and Tennessee 51's two team-mates are played alike.
 
 import type { Tile } from "../tiles.ts";
-import { countPoints } from "../tiles.ts";
+import { countPoints, tile } from "../tiles.ts";
+import type { Contract } from "../core/contract.ts";
 import { isTrump } from "../core/contract.ts";
 import { opponentsOf } from "../t42/ruleset.ts";
 import type { Knowledge } from "./knowledge.ts";
@@ -31,11 +32,12 @@ function winScore(k: Knowledge, t: Tile): number {
   return keepValue(k, t) - countPoints(t) * 3;
 }
 
-function opponentsMayHoldTrump(k: Knowledge): boolean {
+export function opponentsMayHoldTrump(k: Knowledge): boolean {
   return k.contract.kind !== "noTrump" && opponentsOf(k.rules, k.me).some((s) => mightHoldTrump(k, s));
 }
 
-function sureWinners(k: Knowledge, legal: readonly Tile[]): Tile[] {
+/** The tiles in `legal` that would win the trick now and that nobody still to play on the other side could take. */
+export function sureWinners(k: Knowledge, legal: readonly Tile[]): Tile[] {
   return legal.filter((t) => wouldLead(k, t) && !couldBeTaken(k, withMine(k, t)));
 }
 
@@ -76,6 +78,12 @@ function follow(k: Knowledge, legal: readonly Tile[]): Tile {
   const winners = legal.filter((t) => wouldLead(k, t));
   if (worthFighting && winners.length > 0) return lowest(winners, (t) => -keepValue(k, t));
   return lowest(legal, (t) => costToThrow(k, t));
+}
+
+/** Call for the trump double only when `hand` doesn't hold it: calling then forces it out on the first trick. */
+export function callsForDouble(hand: readonly Tile[], c: Contract | null): boolean {
+  const double = c?.kind === "pip" ? tile(c.pip, c.pip) : null;
+  return double !== null && !hand.includes(double);
 }
 
 export const trumpPlay: PlayStrategy = {

@@ -1,10 +1,10 @@
 // A computer player. It sees exactly what a person in its seat would see (a SeatView) and answers with one of the
 // moves listed in that view, so a bot can never cheat or make an illegal move. The same view always gets the same
 // move: bots hold no state and use no randomness, which keeps games replayable from their event log. Given a
-// partnership game's view (Texas 42, Tennessee 51) it answers with that game's move; given any game's, with any.
+// partnership game's view (Texas 42, Tennessee 51) it answers with that game's move; given any game's (Texas Moon's bot
+// is ai/moon/player.ts), with any.
 
 import type { Tile } from "../tiles.ts";
-import { tile } from "../tiles.ts";
 import type { Bid } from "../t42/bidding.ts";
 import type { Contract } from "../core/contract.ts";
 import type { ContractMove } from "../t42/moves.ts";
@@ -18,9 +18,10 @@ import { TN51 } from "../tn51/ruleset.ts";
 import type { HandJudge } from "./bidding.ts";
 import { chooseBid, chooseContract } from "./bidding.ts";
 import { know } from "./knowledge.ts";
+import { moonMove } from "./moon/player.ts";
 import { nelloPlay } from "./nello.ts";
 import type { PlayStrategy } from "./play.ts";
-import { trumpPlay } from "./play.ts";
+import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
 import { chooseOpponentOut } from "./sit-out.ts";
@@ -63,15 +64,9 @@ function contractAction(judge: HandJudge, view: SeatView): Action | null {
   return { type: "contract", contract, opponentOut: chooseOpponentOut(view, opponents) };
 }
 
-/** Call for the trump double only when this hand doesn't hold it: calling then forces it out on the first trick. */
-function callAction(view: SeatView): Action {
-  const c = view.contract;
-  const double = c?.kind === "pip" ? tile(c.pip, c.pip) : null;
-  return { type: "callDouble", call: double !== null && !view.hand.includes(double) };
-}
-
 function playAction(view: SeatView): Action | null {
-  if (view.legal.some((a) => a.type === "callDouble")) return callAction(view);
+  if (view.legal.some((a) => a.type === "callDouble"))
+    return { type: "callDouble", call: callsForDouble(view.hand, view.contract) };
   if (view.legal.some((a) => a.type === "layDown")) return { type: "layDown" };
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (tiles.length === 0) return null;
@@ -94,18 +89,11 @@ const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
   tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }),
 };
 
-/**
- * Texas Moon's bot until stage 6 of docs/PLAN-TN51-MOON.md fits its own: a PLACEHOLDER that makes the first legal move
- * (the lowest bid, the first swap, the first trump, the first playable tile), so a room with bots never waits on it.
- */
-function moonPlaceholder(view: MoonView): MoonAction | null {
-  return view.legal[0] ?? null;
-}
-
 /** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */
 export function chooseAction(view: SeatView): Action | null;
+export function chooseAction(view: MoonView): MoonAction | null;
 export function chooseAction(view: AnyView): AnyAction | null;
 export function chooseAction(view: AnyView): AnyAction | null {
-  if (view.game === "moon") return moonPlaceholder(view);
+  if (view.game === "moon") return moonMove(view) ?? view.legal[0] ?? null;
   return movesBy(PLAYERS[view.game], view) ?? view.legal[0] ?? null;
 }

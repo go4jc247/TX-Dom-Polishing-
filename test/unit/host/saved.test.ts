@@ -268,7 +268,7 @@ const OTHER_GAMES: readonly OtherGame[] = [
     won: (view) => view.game === "tn51" && Math.max(...view.marks) >= 3,
   },
   {
-    // Texas Moon's bots are stage 6's; the placeholder bot (the first legal move) plays its empty seats until then.
+    // Texas Moon's bots (src/engine/ai/moon/) play its empty seats.
     game: "moon",
     name: "Texas Moon",
     seats: 3,

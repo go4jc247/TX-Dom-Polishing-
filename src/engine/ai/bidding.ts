@@ -44,16 +44,19 @@ const ALL_POINTS_CONFIDENCE = 0.85;
 /** A team-mate already holds the bid: raise it only with this many points to spare. */
 const TEAM_MATE_MARGIN = 4;
 
-function logistic(x: number): number {
+export function logistic(x: number): number {
   return 1 / (1 + Math.exp(-x));
 }
 
-export function expectedPoints(judge: HandJudge, hand: readonly Tile[], c: Contract & { kind: Kind }): number {
-  const model = judge.model.points[c.kind];
-  const shape = shapeOf(judge.rules, hand, c);
+/** What `model` predicts for a hand of `shape`. */
+export function predicted(model: PointsModel, shape: Shape): number {
   let points = model.base;
   for (const key of Object.keys(model.weights) as (keyof Shape)[]) points += model.weights[key] * shape[key];
   return points;
+}
+
+export function expectedPoints(judge: HandJudge, hand: readonly Tile[], c: Contract & { kind: Kind }): number {
+  return predicted(judge.model.points[c.kind], shapeOf(judge.rules, hand, c));
 }
 
 /** Chance of taking at least `points` with contract `c` (normal curve, by its logistic approximation). */
@@ -79,7 +82,7 @@ export function chanceWith(judge: HandJudge, hand: readonly Tile[], c: Contract,
 }
 
 /** Every trump, doubles and no-trump contract of a game, for judging a bid before its contract choices are known. */
-export function plainContracts(rules: Ruleset): Contract[] {
+export function plainContracts(rules: Pick<Ruleset, "pips">): Contract[] {
   return [
     ...rules.pips.map((pip): Contract => ({ kind: "pip", pip })),
     { kind: "doubles", followMe: true },

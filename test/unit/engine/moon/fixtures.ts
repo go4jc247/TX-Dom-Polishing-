@@ -1,15 +1,24 @@
-// Builders for Texas Moon tests: a new game, a hand in play with chosen tiles, moves that must be accepted, and the
-// tiles a seat may know of, which the engine's and the host's hidden-information checks share.
+// Builders for Texas Moon tests: a new game, a hand in play with chosen tiles, moves that must be accepted, whole games
+// played by the players given, and the tiles a seat may know of, which the engine's and the host's hidden-information
+// checks share.
 
 import assert from "node:assert/strict";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
 import { atSeat } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
-import { applyMoon, newMoonGame } from "../../../../src/engine/moon/game.ts";
+import { applyMoon, applyMoonHost, newMoonGame } from "../../../../src/engine/moon/game.ts";
 import { legalMoonActions } from "../../../../src/engine/moon/moves.ts";
-import type { MoonAction, MoonApplied, MoonApplyResult, MoonBid } from "../../../../src/engine/moon/state.ts";
+import type {
+  MoonAction,
+  MoonApplied,
+  MoonApplyResult,
+  MoonBid,
+  MoonEvent,
+} from "../../../../src/engine/moon/state.ts";
 import type { MoonState } from "../../../../src/engine/moon/state.ts";
+import type { MoonView } from "../../../../src/engine/moon/view.ts";
+import { moonView } from "../../../../src/engine/moon/view.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import { testSeed } from "../t42/fixtures.ts";
@@ -97,4 +106,44 @@ export function knownTo(state: MoonState, seat: Seat): Set<Tile> {
   if (state.widowShown || bidderChoosing) known.add(state.widow);
   for (const tile of state.result?.unplayed.flat() ?? []) known.add(tile);
   return known;
+}
+
+/** A Texas Moon player: the move it makes from a seat's view. */
+export type MoonChooser = (v: MoonView) => MoonAction | null;
+
+export interface FinishedMoon {
+  readonly state: MoonState;
+  readonly events: readonly MoonEvent[];
+}
+
+/**
+ * Plays a Texas Moon game to the end with `players[seat]` choosing each move from its view; every move must be
+ * accepted. The host deals each next hand from the seed.
+ */
+export function playMoonGame(
+  seed: number,
+  players: PerSeat<MoonChooser>,
+  options: Partial<Options> = {},
+): FinishedMoon {
+  let state = newMoon(seed, options);
+  const events: MoonEvent[] = [];
+  for (let moves = 0; state.phase !== "gameOver"; moves++) {
+    assert.ok(moves < 20_000, "the game should end");
+    if (state.phase === "handOver") {
+      const dealt = acceptedMoon(
+        applyMoonHost(state, { type: "nextHand", seed: [seed, state.handNo, 7, 7] }),
+        "dealing",
+      );
+      events.push(...dealt.events);
+      state = dealt.state;
+      continue;
+    }
+    const seat = state.turn;
+    const action = atSeat(players, seat)(moonView(state, seat));
+    if (action === null) throw new Error(`seat ${seat} found no move in phase ${state.phase}`);
+    const applied = must(state, seat, action);
+    events.push(...applied.events);
+    state = applied.state;
+  }
+  return { state, events };
 }

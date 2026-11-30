@@ -46,7 +46,7 @@ export function teamMatesOf(rules: Ruleset, seat: Seat): Seat[] {
 }
 
 /** The seats on the other team from `seat`. */
-export function opponentsOf(rules: Ruleset, seat: Seat): Seat[] {
+export function opponentsOf(rules: Pick<Ruleset, "seatRing">, seat: Seat): Seat[] {
   const { seatRing } = rules;
   return seatsOf(seatRing).filter((s) => seatRing.sideOf(s) !== seatRing.sideOf(seat));
 }

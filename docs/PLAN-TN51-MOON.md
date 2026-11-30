@@ -2,7 +2,11 @@
 
 Status: decisions settled (R-018, below). Built: stage 1 (groundwork), stage 2 (the Tennessee 51 engine) and stage 3 (Tennessee 51 bots: the shared AI reads seats, teams and the set from the ruleset; bidding weights fitted by `node tools/calibrate-bots.ts tn51 4000`; a Nello bidder sits out the opponent whose bidding showed least, `src/engine/ai/sit-out.ts`), stage 4 (TN51 on screen) and
 stage 5 (the Texas Moon engine, `src/engine/moon/`, registered as `moon` and accepted by rooms and saves; the client
-doesn't offer it until stage 7, and its bot is a placeholder making the first legal move until stage 6). Moon is played
+doesn't offer it until stage 7) and stage 6 (Texas Moon bots, `src/engine/ai/moon/`: tricks expected per contract
+fitted by `node tools/calibrate-bots.ts moon 4000`, a bid weighing every tile the widow could be, a shoot from a 45%
+chance of all seven tricks (a made shoot all but wins the game; the threshold was chosen by simulated games), the
+widow trade that leaves the hand bidding best, and play on the shared
+reading with the bidder against the other two while the bid is open, then each for themselves). Moon is played
 with the table options, reading Call for the Double and Doubles Follow Me, so `moon/` has no `options.ts`; it has a
 `moves.ts` (every legal move, as `t42/` has) beyond the layout below. Rules: `docs/RULES-TN51.md`, `docs/RULES-MOON.md`.
 
