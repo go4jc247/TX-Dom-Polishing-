@@ -1,6 +1,7 @@
 // The first screen: a new game against bots, back to the stored game, or a room to play online (make one or join one
-// by its code). The rules card picks the game and its house rules. They and the player's name are kept. Quiet
-// About and Check for Updates links sit under the buttons (E7), and John's living sunburst turns behind the logo (G1).
+// by its code). The rules card picks the game, with its house rules behind a Game Settings button (R-029). They and
+// the player's name are kept. Quiet About and Check for Updates links sit under the buttons (E7), and John's living
+// sunburst turns behind the logo (G1).
 
 import logo from "../../../assets/images/home-logo.png";
 import type { GameId, Options } from "../../engine/games.ts";
@@ -89,14 +90,7 @@ export class HomeScreen {
     body.append(this.#logo, stage);
     this.#buildMain();
     this.#buildOnline();
-    this.#layer.append(
-      this.#burst.canvas,
-      body,
-      this.#rules.scrim,
-      this.#rules.sheet,
-      this.#about.scrim,
-      this.#about.card,
-    );
+    this.#layer.append(this.#burst.canvas, body, ...this.#rules.nodes, this.#about.scrim, this.#about.card);
     root.append(this.#layer);
   }
 

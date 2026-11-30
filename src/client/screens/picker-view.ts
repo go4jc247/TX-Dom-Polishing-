@@ -28,8 +28,9 @@ import {
   withSwatch,
 } from "../ui/dominoes.ts";
 import type { ChipGroup } from "./dom.ts";
-import { button, chipGroup, el, shown } from "./dom.ts";
+import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
+import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
 /** The look in use, and keeping a new one. */
@@ -102,15 +103,7 @@ export class DominoPicker {
     );
     this.#card.append(el("div", "pkHead", "Dominoes"), this.#main(), this.#foot());
     root.append(this.#scrim, this.#card);
-    this.#layer = layers.add({
-      parts: [this.#card],
-      dismissable: true,
-      modal: true,
-      show: (open) => {
-        shown(this.#scrim, open);
-        shown(this.#card, open);
-      },
-    });
+    this.#layer = scrimLayer(layers, this.#scrim, this.#card);
   }
 
   /** Opens it on the look in use, scrolled to the top. */

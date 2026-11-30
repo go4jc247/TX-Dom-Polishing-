@@ -5,6 +5,7 @@
 
 import type { LayerRule } from "../ui/layers.ts";
 import { LayerState } from "../ui/layers.ts";
+import { shown } from "./dom.ts";
 
 export interface LayerSpec extends LayerRule {
   /** Its elements: a press on any of them is inside it. */
@@ -19,6 +20,9 @@ export interface LayerSpec extends LayerRule {
 
 /** One layer, as its owner uses it. Each call only draws when what is open changes. */
 export interface Layer {
+  /** Its id, for a layer that opens over it (LayerRule.over). */
+  readonly id: number;
+  /** It is open, on top or under a layer opened over it. */
   readonly isOpen: boolean;
   open(): void;
   close(): void;
@@ -49,8 +53,9 @@ export class Layers {
     const id = this.#state.add(spec);
     this.#specs.push(spec);
     spec.toggle?.setAttribute("aria-expanded", "false");
-    const isOpen = (): boolean => this.#state.open === id;
+    const isOpen = (): boolean => this.#state.isOpen(id);
     return {
+      id,
       get isOpen() {
         return isOpen();
       },
@@ -61,14 +66,13 @@ export class Layers {
   }
 
   #open(id: number): void {
-    if (this.#state.open === id) return;
-    const closed = this.#state.show(id);
-    if (closed !== null) this.#draw(closed, false);
-    this.#draw(id, true);
+    const was = this.#state.isOpen(id);
+    for (const closed of this.#state.show(id)) this.#draw(closed, false);
+    if (!was) this.#draw(id, true);
   }
 
   #close(id: number): void {
-    if (this.#state.hide(id)) this.#draw(id, false);
+    for (const closed of this.#state.hide(id)) this.#draw(closed, false);
   }
 
   #draw(id: number, open: boolean): void {
@@ -133,4 +137,17 @@ export class Layers {
     e.preventDefault();
     this.#dismissed(closed);
   }
+}
+
+/**
+ * A card over its own scrim (the home screen's cards, the game's settings sheet, the domino picker): a press outside
+ * it, or Escape, closes it. `over` is the layer it opens on, which stays open under it.
+ */
+export function scrimLayer(layers: Layers, scrim: HTMLElement, card: HTMLElement, over?: Layer): Layer {
+  const show = (open: boolean): void => {
+    shown(scrim, open);
+    shown(card, open);
+  };
+  const spec: LayerSpec = { parts: [card], dismissable: true, modal: true, show };
+  return layers.add(over === undefined ? spec : { ...spec, over: over.id });
 }
