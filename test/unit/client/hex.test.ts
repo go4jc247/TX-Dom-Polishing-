@@ -188,6 +188,8 @@ test("every split of six tricks fits the history; upright it takes at most a fif
     const label = `${g.w}x${g.h}`;
     assert.deepEqual([g.history.slots, g.history.cells, g.history.across], [6, 6, !g.sideways], label);
     if (!g.sideways) assert.ok(g.history.box.h <= 0.2 * safe.h + 1e-9, `${label}: history ${g.history.box.h}px tall`);
+    // Sideways its tiles lie flat on a phone (R-015), and stand on a desktop's roomier panel.
+    if (g.sideways) assert.equal(g.history.rot, g.h < 500 ? 90 : 0, label);
     for (let first = 0; first <= 6; first += 1) {
       const counts: readonly [number, number] = [first, 6 - first];
       const cells = teams.flatMap((team) =>

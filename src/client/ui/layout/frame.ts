@@ -173,6 +173,8 @@ const SCORES_H = 44;
 /** Sideways a score box holds its name and points on one line and its marks under them (B7). */
 const SCORES_TALL = 62;
 const HISTORY_PAD = 4;
+/** Sideways, the history's tiles stand only at this scale or more: on a phone they lie flat (R-015). */
+const STANDING_MIN = 0.5;
 /**
  * The trump marker at its smallest, when the LEAD box is at its smallest: a square as wide as the marker (John's is
  * 34px, R-009) with its TRUMP caption under it.
@@ -337,8 +339,8 @@ function topHistory(column: Box, board: Board, tallest: number): History {
 
 /**
  * Sideways: the box turned a quarter, in the panel on the right: a slot (row) per trick, team 2's filled from the
- * bottom. Turned with the box, the tiles stand, as your hand does; where the panel is too short for that (a phone on
- * its side) they lie flat, which keeps them bigger (R-015). Never bigger than the other seats' tiles.
+ * bottom. On a roomy panel (a desktop's) the tiles stand, turned with the box as your hand is, where that keeps them
+ * bigger and at least half size; on a phone on its side they lie flat (R-015). Never bigger than the other seats' tiles.
  */
 function sideHistory(column: Box, board: Board): History {
   const { tricks: slots, places: cells } = board;
@@ -355,7 +357,7 @@ function sideHistory(column: Box, board: Board): History {
   };
   const standing = fit(0);
   const flat = fit(90);
-  return standing.scale >= flat.scale ? standing : flat;
+  return standing.scale >= flat.scale && standing.scale >= STANDING_MIN ? standing : flat;
 }
 
 /** Your hand: as big as fits the width and 22% of the height (at most 1.6), its centre above the bottom margin. */
