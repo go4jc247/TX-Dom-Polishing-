@@ -9,7 +9,7 @@ import { GAMES } from "../../../../src/engine/games.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import type { RecordedGame, RecordedMove } from "./recorded.ts";
-import { RECORDED_FILE, stepDigest } from "./recorded.ts";
+import { RECORDED_FILE, RECORDED_SEATS, stepDigest } from "./recorded.ts";
 
 const T42 = GAMES.t42;
 const RECORDED = JSON.parse(readFileSync(RECORDED_FILE, "utf8")) as readonly RecordedGame[];
@@ -19,17 +19,21 @@ function replayMove(state: GameState, move: RecordedMove): ApplyResult {
   return T42.apply(state, move.seat, move.action);
 }
 
-test("recorded games replay to the same state, events and view after every step", () => {
+function viewsOf(state: GameState): object[] {
+  return RECORDED_SEATS.map((seat) => T42.view(state, seat));
+}
+
+test("recorded games replay to the same state, events and every seat's view after every step", () => {
   assert.equal(RECORDED.length, 12);
   for (const [g, game] of RECORDED.entries()) {
     const started = T42.newGame(game.options, game.seed);
     let state = started.state;
-    assert.equal(stepDigest(state, started.events, T42.view(state, 0)), game.digests[0], `game ${g}: the deal`);
+    assert.equal(stepDigest(state, started.events, viewsOf(state)), game.digests[0], `game ${g}: the deal`);
     for (const [i, move] of game.moves.entries()) {
       const result = replayMove(state, move);
       if (!result.ok) throw new assert.AssertionError({ message: `game ${g} move ${i}: ${result.message}` });
       state = result.state;
-      assert.equal(stepDigest(state, result.events, T42.view(state, 0)), game.digests[i + 1], `game ${g} move ${i}`);
+      assert.equal(stepDigest(state, result.events, viewsOf(state)), game.digests[i + 1], `game ${g} move ${i}`);
     }
     assert.equal(state.phase, "gameOver", `game ${g} ends`);
   }

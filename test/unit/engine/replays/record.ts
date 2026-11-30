@@ -1,5 +1,6 @@
-// Records the games in t42-games.json: `node test/unit/engine/replays/record.ts`. Run once, before the engine was
-// generalised; running it again only rewrites the file from the engine as it is now, which defeats its purpose.
+// Records the games in t42-games.json: `node test/unit/engine/replays/record.ts`. Run from a checkout of commit 708c149,
+// before the engine was generalised (with this file's newGame call taking no ruleset, as it did then); running it here
+// only rewrites the file from the engine as it is now, which defeats its purpose.
 
 import { writeFileSync } from "node:fs";
 import type { Seed } from "../../../../src/engine/rng.ts";
@@ -13,7 +14,7 @@ import { view } from "../../../../src/engine/t42/view.ts";
 import type { Chooser } from "../t42/fixtures.ts";
 import { randomPlayer } from "../t42/fixtures.ts";
 import type { RecordedGame, RecordedMove } from "./recorded.ts";
-import { RECORDED_FILE, stepDigest } from "./recorded.ts";
+import { RECORDED_FILE, RECORDED_SEATS, stepDigest } from "./recorded.ts";
 
 const HOUSE_RULES: Options = {
   marksToWin: 3,
@@ -39,17 +40,21 @@ function nextStep(
   return { move: { seat, action }, next: apply(state, seat, action) };
 }
 
+function viewsOf(state: GameState): object[] {
+  return RECORDED_SEATS.map((seat) => view(state, seat));
+}
+
 function recordGame(seed: number, options: Options, players: readonly Chooser[]): RecordedGame {
   const first: Seed = [seed, 11, 22, 33];
   const started = newGame(T42, options, first);
   let state = started.state;
   const moves: RecordedMove[] = [];
-  const digests = [stepDigest(state, started.events, view(state, 0))];
+  const digests = [stepDigest(state, started.events, viewsOf(state))];
   while (state.phase !== "gameOver") {
     const { move, next: result } = nextStep(state, seed, players);
     if (!result.ok) throw new Error(`a recorded move was refused: ${result.message}`);
     moves.push(move);
-    digests.push(stepDigest(result.state, result.events, view(result.state, 0)));
+    digests.push(stepDigest(result.state, result.events, viewsOf(result.state)));
     state = result.state;
   }
   return { options, seed: first, moves, digests };

@@ -1,6 +1,6 @@
-// Recorded Texas 42 games: the seeds and moves of whole games, and a digest of the state, events and seat 0's view
-// after every step. They were recorded before the engine was generalised for more games (docs/PLAN-TN51-MOON.md
-// stage 1), so replaying them checks the engine still plays every game exactly as it did.
+// Recorded Texas 42 games: the seeds and moves of whole games, and a digest of the state, events and every seat's view
+// after every step. They were recorded from the engine before it was generalised for more games (commit 708c149,
+// docs/PLAN-TN51-MOON.md stage 1), so replaying them checks the engine still plays every game exactly as it did.
 
 import { createHash } from "node:crypto";
 import type { Seed } from "../../../../src/engine/rng.ts";
@@ -19,6 +19,9 @@ export interface RecordedGame {
 }
 
 export const RECORDED_FILE = new URL("t42-games.json", import.meta.url);
+
+/** The seats of a Texas 42 table, whose views each step's digest covers. */
+export const RECORDED_SEATS: readonly Seat[] = [0, 1, 2, 3];
 
 /** JSON with every object's keys sorted, so the digest doesn't depend on the order fields were written in. */
 function canonical(value: unknown): unknown {
@@ -55,9 +58,9 @@ function recordedEvent(event: unknown): unknown {
   return Object.fromEntries(Object.entries(event).filter(([key]) => key !== "sittingOut"));
 }
 
-/** A short digest of a step, of the state, events and view in the shape they were recorded in. */
-export function stepDigest(state: object, events: readonly unknown[], view: object): string {
-  const step = { state: recordedShape(state), events: events.map(recordedEvent), view: recordedShape(view) };
+/** A short digest of a step, of the state, events and every seat's view, in the shape they were recorded in. */
+export function stepDigest(state: object, events: readonly unknown[], views: readonly object[]): string {
+  const step = { state: recordedShape(state), events: events.map(recordedEvent), views: views.map(recordedShape) };
   const text = JSON.stringify(canonical(step));
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
