@@ -3,16 +3,18 @@
 import assert from "node:assert/strict";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
+import { atSeat } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Bid } from "../../../../src/engine/t42/bidding.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
-import { apply, newGame } from "../../../../src/engine/t42/game.ts";
+import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import type { Ruleset } from "../../../../src/engine/t42/ruleset.ts";
 import { T42, teamMatesOf } from "../../../../src/engine/t42/ruleset.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
-import type { Action, Applied, ApplyResult, GameState } from "../../../../src/engine/t42/state.ts";
+import type { Action, Applied, ApplyResult, GameEvent, GameState } from "../../../../src/engine/t42/state.ts";
 import type { SeatView } from "../../../../src/engine/t42/view.ts";
+import { view } from "../../../../src/engine/t42/view.ts";
 
 /** A seed for tests. The host draws real ones from a crypto RNG; tests only need a fixed, distinct seed per number. */
 export const testSeed = (n: number): Seed => [n, 0, 0, 0];
@@ -84,6 +86,40 @@ export function playAll(state: GameState, tiles: readonly Tile[]): Applied {
   let applied: Applied = { ok: true, state, events: [] };
   for (const tile of tiles) applied = must(applied.state, applied.state.turn, { type: "play", tile });
   return applied;
+}
+
+export interface Finished {
+  readonly state: GameState;
+  readonly events: readonly GameEvent[];
+}
+
+/**
+ * Plays a game of `rules` to the end with `players[seat]` choosing each move from its view; every move must be
+ * accepted. The host deals each next hand from the seed.
+ */
+export function playGame(
+  rules: Ruleset,
+  seed: number,
+  players: PerSeat<Chooser>,
+  options: Options = DEFAULT_OPTIONS,
+): Finished {
+  let state = newGame(rules, options, testSeed(seed)).state;
+  const events: GameEvent[] = [];
+  for (let moves = 0; state.phase !== "gameOver"; moves++) {
+    assert.ok(moves < 20_000, "the game should end");
+    if (state.phase === "handOver") {
+      const dealt = applyHost(state, { type: "nextHand", seed: [seed, state.handNo, 9, 9] });
+      state = accepted(dealt, "dealing").state;
+      continue;
+    }
+    const seat = state.turn;
+    const action = atSeat(players, seat)(view(state, seat));
+    assert.ok(action !== null, `seat ${seat} found no move in phase ${state.phase}`);
+    const applied = accepted(apply(state, seat, action), `seat ${seat}'s ${JSON.stringify(action)}`);
+    events.push(...applied.events);
+    state = applied.state;
+  }
+  return { state, events };
 }
 
 export const pass: Action = { type: "pass" };

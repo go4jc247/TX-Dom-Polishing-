@@ -13,54 +13,26 @@ import type { HandJudge } from "../../../../src/engine/ai/bidding.ts";
 import { chooseBid, chooseContract } from "../../../../src/engine/ai/bidding.ts";
 import { T42_BIDDING } from "../../../../src/engine/ai/t42/weights.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
-import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import { T42 } from "../../../../src/engine/t42/ruleset.ts";
-import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
-import type { Action, GameEvent, GameState } from "../../../../src/engine/t42/state.ts";
+import type { Action, GameState } from "../../../../src/engine/t42/state.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
 import type { Chooser } from "../t42/fixtures.ts";
-import { accepted, inPlay, playAll, randomPlayer, testSeed } from "../t42/fixtures.ts";
-
-interface Finished {
-  readonly state: GameState;
-  readonly events: readonly GameEvent[];
-}
-
-/** Plays a game to the end with `players[seat]` choosing each move; every move must be accepted. */
-function playGame(seed: number, players: PerSeat<Chooser>): Finished {
-  let state = newGame(T42, DEFAULT_OPTIONS, testSeed(seed)).state;
-  const events: GameEvent[] = [];
-  for (let moves = 0; state.phase !== "gameOver"; moves++) {
-    assert.ok(moves < 20_000, "the game should end");
-    if (state.phase === "handOver") {
-      const dealt = applyHost(state, { type: "nextHand", seed: [seed, state.handNo, 9, 9] });
-      state = accepted(dealt, "dealing").state;
-      continue;
-    }
-    const seat = state.turn;
-    const action = atSeat(players, seat)(view(state, seat));
-    assert.ok(action !== null, `seat ${seat} found no move in phase ${state.phase}`);
-    const applied = accepted(apply(state, seat, action), `seat ${seat}'s ${JSON.stringify(action)}`);
-    events.push(...applied.events);
-    state = applied.state;
-  }
-  return { state, events };
-}
+import { inPlay, playAll, playGame, randomPlayer } from "../t42/fixtures.ts";
 
 const bots: PerSeat<Chooser> = [chooseAction, chooseAction, chooseAction, chooseAction];
 
 test("four bots play whole games, every move legal, and the same seed plays the same game", () => {
   for (let seed = 1; seed <= 30; seed++) {
-    const game = playGame(seed, bots);
+    const game = playGame(T42, seed, bots);
     assert.notEqual(game.state.winner, null);
-    if (seed <= 3) assert.deepEqual(playGame(seed, bots).events, game.events);
+    if (seed <= 3) assert.deepEqual(playGame(T42, seed, bots).events, game.events);
   }
 });
 
 test("bots bid, name contracts and make some of them", () => {
   const outcomes = new Set<string>();
   for (let seed = 1; seed <= 20; seed++) {
-    for (const e of playGame(seed, bots).events) if (e.type === "handEnded") outcomes.add(e.result.outcome);
+    for (const e of playGame(T42, seed, bots).events) if (e.type === "handEnded") outcomes.add(e.result.outcome);
   }
   assert.ok(outcomes.has("made"), "bots should make bids");
   assert.ok(outcomes.has("set"), "bots should sometimes be set");
@@ -71,7 +43,7 @@ test("a bot team beats a random team", () => {
   const games = 40;
   for (let seed = 1; seed <= games; seed++) {
     const random = randomPlayer(seed);
-    const game = playGame(seed, [chooseAction, random, chooseAction, random]);
+    const game = playGame(T42, seed, [chooseAction, random, chooseAction, random]);
     if (game.state.winner === teamOf(0)) wins++;
   }
   assert.ok(wins >= games * 0.85, `bots won ${wins} of ${games}`);
