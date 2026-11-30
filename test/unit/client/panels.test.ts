@@ -7,12 +7,15 @@ import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
 import { seatsOf, teamOf } from "../../../src/engine/seats.ts";
 import type { Bid } from "../../../src/engine/t42/bidding.ts";
-import { bidChoices } from "../../../src/engine/t42/bidding.ts";
+import { bidChoices, nelloChoices } from "../../../src/engine/t42/bidding.ts";
 import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import { rulesetOf } from "../../../src/engine/t42/rulesets.ts";
 import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import type { Contract } from "../../../src/engine/core/contract.ts";
+import type { NelloDoubles } from "../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
+import { apply, newGame } from "../../../src/engine/t42/game.ts";
+import type { GameState } from "../../../src/engine/t42/state.ts";
 import type { Action } from "../../../src/engine/games.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
@@ -33,6 +36,7 @@ import {
 import type { PartnershipTable as Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
+import { accepted } from "../engine/t42/fixtures.ts";
 
 /** Every seat's view of real games: Texas 42's, then Tennessee 51's, whose Nello sits out an opponent. */
 function* tables(): Generator<Table> {
@@ -308,4 +312,59 @@ test("the move for a Nello that sits an opponent out lists its fields as the eng
     JSON.stringify({ type: "contract", contract: nello, opponentOut: 3 }),
   );
   assert.deepEqual(contractMove(nello, null), { type: "contract", contract: nello });
+});
+
+/** Each game, with "Nello only when bidding" off and on. */
+const NELLO_TABLES = [T42, TN51].flatMap((ruleset) =>
+  [false, true].map((mustDeclareNello) => ({ ruleset, mustDeclareNello })),
+);
+
+/**
+ * The hand's first bidder bids the opening bid, declaring Nello with it or not, and everyone else passes: the state once
+ * the auction is over, and the card its winner sees.
+ */
+function afterOpening(
+  table: (typeof NELLO_TABLES)[number],
+  nelloDoubles: NelloDoubles,
+  nello: boolean,
+): { readonly state: GameState; readonly panel: Panel | null; readonly where: string } {
+  const { ruleset, mustDeclareNello } = table;
+  let state: GameState = newGame(ruleset, { ...DEFAULT_OPTIONS, mustDeclareNello, nelloDoubles }, [36, 1, 0, 0]).state;
+  const bidder = state.turn;
+  state = accepted(apply(state, bidder, { type: "bid", bid: { points: ruleset.minBid, marks: 1, nello } })).state;
+  while (state.phase === "bidding") state = accepted(apply(state, state.turn, { type: "pass" })).state;
+  const where = `${state.game}, Nello only when bidding ${mustDeclareNello}, doubles ${nelloDoubles}`;
+  return { state, panel: panelOf(fromView(view(state, bidder)), null, true), where };
+}
+
+test("a Nello declared with the bid shows no Choose trump card with a lone Nel-O: the doubles question comes first (R-036)", () => {
+  for (const table of NELLO_TABLES) {
+    const { state, panel, where } = afterOpening(table, "bidderPicks", true);
+    assert.equal(state.phase, "contract", `${where}: the bidder picks how the doubles play`);
+    assert.equal(panel?.kind, "nelloOnly", `${where}: no trump card`);
+    const ways = panel?.kind === "nelloOnly" ? panel.menu.nello : [];
+    assert.deepEqual(ways, nelloChoices(state.options), `${where}: Regular or Doubles catch doubles`);
+  }
+});
+
+test("a Nello declared with the bid, its doubles fixed: Texas 42 starts play, Tennessee 51 asks only who sits out", () => {
+  for (const table of NELLO_TABLES) {
+    for (const fixed of ["regular", "ownSuit"] as const) {
+      const { state, panel, where } = afterOpening(table, fixed, true);
+      const nello: Contract = { kind: "nello", doublesOwnSuit: fixed === "ownSuit" };
+      if (state.game === "t42") assert.deepEqual([state.phase, state.contract], ["play", nello], where);
+      else
+        assert.deepEqual([panel?.kind, panel?.kind === "nelloOnly" && panel.menu.nello], ["nelloOnly", [nello]], where);
+    }
+  }
+});
+
+test("a plain bid's trump card offers the trumps, and Nel-O among them unless Nello is only declared with a bid", () => {
+  for (const table of NELLO_TABLES) {
+    const { panel, where } = afterOpening(table, "bidderPicks", false);
+    assert.equal(panel?.kind, "contract", where);
+    if (panel?.kind !== "contract") continue;
+    assert.ok(panel.menu.pips.length > 0, `${where}: the trumps`);
+    assert.equal(panel.menu.nello.length > 0, !table.mustDeclareNello, `${where}: Nel-O`);
+  }
 });
