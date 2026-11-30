@@ -53,6 +53,12 @@ test("a Texas Moon screen has three places, seven slots of three cells, and a wi
   }
 });
 
+test("no bid room covers a score box, where each player's bid shows (D3, R-026)", () => {
+  for (const { g } of GEOMETRIES) {
+    for (const room of g.bidRooms) assert.ok(!overlap(room, g.scores), `${g.w}x${g.h}: a bid room covers the scores`);
+  }
+});
+
 test("the fixed parts and the widow fit the safe area without covering each other, on every phone and tablet", () => {
   assert.deepEqual(new Set(MUST_FIT.map(({ g }) => `${g.w}x${g.h}`)), new Set(PHONES));
   for (const screen of MUST_FIT) {

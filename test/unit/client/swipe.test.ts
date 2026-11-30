@@ -65,6 +65,7 @@ test("the page may scroll only under a press that can't become the swipe", () =>
   assert.equal(holdsScroll("still", -3), true);
   assert.equal(holdsScroll("listTop", 3), true);
   assert.equal(holdsScroll("listTop", -3), false, "the list scrolls on down");
+  assert.equal(holdsScroll("listTop", 0), false, "a move across might yet scroll the list");
   assert.equal(holdsScroll("scrolled", 3), false);
   assert.equal(holdsScroll("control", 3), false);
 });

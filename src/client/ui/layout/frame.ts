@@ -372,8 +372,9 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     history,
     scores,
     ...table,
-    // The history holds only this hand's tricks, so it is empty while bidding: the bid card may sit over it (R-026).
-    bidRooms: [...table.bidRooms, { x: panel.x, y: history.box.y, w: panel.w, h: history.box.h }],
+    // The history holds only this hand's tricks, so it is empty while bidding: the bid card may sit over it (R-026),
+    // but not past it, where Texas Moon's score boxes beside it show the bids.
+    bidRooms: [...table.bidRooms, history.box],
   };
 }
 

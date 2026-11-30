@@ -40,10 +40,11 @@ export function claimPress(place: PressPlace, dx: number, dy: number): PressOwne
 
 /**
  * The page must not scroll under a press that may still become the swipe: a part that doesn't scroll has nothing to
- * scroll anyway, and a list at its top can't scroll further up.
+ * scroll anyway, and a list at its top can't scroll further up. A list at its top is held only while the finger goes
+ * down: a move across or still might yet scroll it, and some browsers drop a press's scrolling once a move is cancelled.
  */
 export function holdsScroll(place: PressPlace, dy: number): boolean {
-  return place === "still" || (place === "listTop" && dy >= 0);
+  return place === "still" || (place === "listTop" && dy > 0);
 }
 
 /** Where the sheet sits for a finger moved `dy` down since the press: with the finger going down, resisting up. */

@@ -62,8 +62,7 @@ test("the bid rooms are parts of the open middle clear of every cutout, where th
     // The last room is the history's part of the screen, empty while bidding (R-026); the others are on the table.
     const history = g.bidRooms.at(-1);
     if (history === undefined) return assert.fail(`${label}: no history room`);
-    assert.ok(history.y === g.history.box.y && history.h === g.history.box.h);
-    assert.ok(inside(g.history.box, history), `${label}: the history's room is not round the history`);
+    assert.deepEqual(history, g.history.box, `${label}: the history's room is not the history's box`);
     for (const room of g.bidRooms.slice(0, -1)) {
       assert.ok(inside(room, g.open), `${label}: a bid room is off the open middle`);
     }

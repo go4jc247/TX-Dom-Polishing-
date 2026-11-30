@@ -22,8 +22,9 @@ export function keptGame(text: string | null): GameId {
 }
 
 /**
- * Rules kept since R-033 carry this mark. Rules kept before it say Regular for Doubles in Nello only because that was
- * the default then and the bidder couldn't pick, so they take today's default, Bidder picks; every other rule stays.
+ * Rules kept since R-033 carry this mark. Rules kept before it that say Regular for Doubles in Nello can't tell a
+ * player's choice from the old default, so they take today's default, Bidder picks, once (a deliberate Regular has to
+ * be chosen again); every other rule stays.
  */
 const KEPT_SINCE_R033 = { kept: "R-033" } as const;
 

@@ -10,6 +10,8 @@ import { reducedMotion } from "./dom.ts";
 
 /** With reduced motion a closing release fades the sheet out this fast (ms), as its reduced-motion close does. */
 const FADE_MS = 150;
+/** A click from a finger's swipe, if one comes, comes within this long of the finger leaving (ms). */
+const CLICK_AFTER_TOUCH_MS = 400;
 
 /** A press on the sheet, followed until it ends. */
 interface Press {
@@ -102,8 +104,11 @@ class SheetSwipe {
     this.#begin({ id: e.pointerId, touch: false, x: e.clientX, y: e.clientY }, e.target, e.timeStamp);
   }
 
+  /** A move with no button held ends the press: its button was let go outside the window, where no pointerup came. */
   #mouseMove(e: PointerEvent): void {
-    if (this.#isMouse(e)) this.#move(e.clientX, e.clientY, e.timeStamp);
+    if (!this.#isMouse(e)) return;
+    if (e.buttons === 0) this.#end(e.timeStamp);
+    else this.#move(e.clientX, e.clientY, e.timeStamp);
   }
 
   #mouseUp(e: PointerEvent): void {
@@ -159,6 +164,8 @@ class SheetSwipe {
     const press = this.#press;
     this.#press = null;
     if (press?.owner !== "swipe") return;
+    // A finger's swipe usually ends in no click at all, so its guard lapses soon rather than eat a later one.
+    if (press.touch) setTimeout(() => (this.#swallowClick = false), CLICK_AFTER_TOUCH_MS);
     cancelAnimationFrame(this.#frame);
     this.#frame = 0;
     // The glide starts where the finger let go, even if that frame wasn't painted yet.
