@@ -1,9 +1,12 @@
-// The BONES drawer through every view of real games: all 28 tiles once each, in their row and column, played tiles
+// The BONES drawer through every view of real games: all the set's tiles (28, or 36 in Tennessee 51) once each, in their row and column, played tiles
 // marked as they fall, your own tiles as yours, and nobody else's hand given away.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEATS } from "../../../src/engine/t42/table.ts";
+import { seatsOf } from "../../../src/engine/seats.ts";
+import type { Ruleset } from "../../../src/engine/t42/ruleset.ts";
+import { T42 } from "../../../src/engine/t42/ruleset.ts";
+import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import type { Tile } from "../../../src/engine/tiles.ts";
 import { DOUBLE_SEVEN, DOUBLE_SIX, high, low, MOON_SET } from "../../../src/engine/tiles.ts";
 import { view } from "../../../src/engine/t42/view.ts";
@@ -12,17 +15,22 @@ import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
 
-function* tables(): Generator<Table> {
+/** Every seat's view of real games of `ruleset`. */
+function* tables(ruleset: Ruleset): Generator<Table> {
   for (let n = 1; n <= 8; n += 1) {
-    for (const move of randomGame(n)) for (const seat of SEATS) yield fromView(view(move.after, seat));
+    for (const move of randomGame(n, ruleset)) {
+      for (const seat of seatsOf(ruleset.seatRing)) yield fromView(view(move.after, seat));
+    }
   }
 }
 
-function checkGrid(table: Table): void {
+/** The game's set in its triangle: a row per high end, 7 rows of double-six or 8 of double-seven. */
+function checkGrid(table: Table, set: readonly Tile[]): void {
   const grid = bones(table);
+  const rows = set === DOUBLE_SEVEN ? 8 : 7;
   assert.deepEqual(
     grid.map((row) => row.length),
-    [1, 2, 3, 4, 5, 6, 7],
+    Array.from({ length: rows }, (_, i) => i + 1),
   );
   const places = grid.flatMap((row, hi) => row.map((b, lo) => [high(b.tile) - hi, low(b.tile) - lo]));
   assert.ok(
@@ -34,14 +42,14 @@ function checkGrid(table: Table): void {
       .flat()
       .map((b) => b.tile)
       .sort(),
-    [...DOUBLE_SIX].sort(),
+    [...set].sort(),
   );
 }
 
 function checkStates(table: Table): void {
   const all = bones(table).flat();
   const played = playedTiles(table);
-  // A Nello trick has three plays: the bidder's partner sits out.
+  // A Nello trick has fewer plays: the bidder's team-mates (and in Tennessee 51 an opponent) sit out.
   const plays = table.tricks.reduce((sum, t) => sum + t.plays.length, table.trick.length);
   assert.equal(played.size, plays);
   const expected = (t: Tile): string => {
@@ -56,10 +64,25 @@ function checkStates(table: Table): void {
 }
 
 test("every view of real games: 28 tiles in a triangle, each played, yours or out", () => {
-  for (const table of tables()) {
-    checkGrid(table);
+  for (const table of tables(T42)) {
+    checkGrid(table, DOUBLE_SIX);
     checkStates(table);
   }
+});
+
+test("every view of Tennessee 51 games: 36 tiles in eight rows, each played, yours or out", () => {
+  for (const table of tables(TN51)) {
+    checkGrid(table, DOUBLE_SEVEN);
+    checkStates(table);
+  }
+});
+
+test("the biggest eight-row drawer in a sideways room fills its height (R-022)", () => {
+  const room = { x: 55, y: 42, w: 734, h: 319 };
+  const drawer = drawerIn(room, 8);
+  assert.ok(Math.abs(drawer.h - 319) < 1e-9 && drawer.w <= 734, JSON.stringify(drawer));
+  assert.ok(Math.abs(drawer.x + drawer.w - 789) < 1e-9, "its right edge at the room's");
+  assert.equal(drawerHeight(drawer.w, 8), drawer.h, "its cells are 2:1, as bits.css lays them out");
 });
 
 test("the drawer's height follows its width as bits.css lays it out: 2:1 cells, seven rows, its edges and gaps", () => {
