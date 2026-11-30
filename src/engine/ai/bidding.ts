@@ -100,7 +100,7 @@ function confidenceFor(judge: HandJudge, bid: Bid): number {
 }
 
 /** A bid's size on one scale: points, then one more per mark above the first. */
-function bidValue(b: Bid): number {
+export function bidValue(b: Bid): number {
   return b.points + b.marks - 1;
 }
 

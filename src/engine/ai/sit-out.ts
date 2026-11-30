@@ -12,13 +12,14 @@
 // 36.4% on average.
 
 import type { Seat } from "../seats.ts";
+import { bidValue } from "./bidding.ts";
 import type { BidEntry } from "../t42/state.ts";
 import { rulesetOf } from "../t42/rulesets.ts";
 import type { SeatView } from "../t42/view.ts";
 
-/** A bid's size on one scale: points, then one more per mark above the first. */
-function bidValue(entry: BidEntry): number {
-  return entry.bid === null ? 0 : entry.bid.points + entry.bid.marks - 1;
+/** A bid entry's size on bidValue's scale; a pass counts as nothing. */
+function entryValue(entry: BidEntry): number {
+  return entry.bid === null ? 0 : bidValue(entry.bid);
 }
 
 /**
@@ -29,8 +30,8 @@ function strengthShown(bids: readonly BidEntry[], seat: Seat, minBid: number): n
   const at = bids.findIndex((e) => e.seat === seat);
   const own = bids[at];
   if (own === undefined) return minBid - 1;
-  if (own.bid !== null) return own.bid.nello ? minBid - 2 : bidValue(own);
-  return Math.max(minBid - 1, ...bids.slice(0, at).map(bidValue));
+  if (own.bid !== null) return own.bid.nello ? minBid - 2 : bidValue(own.bid);
+  return Math.max(minBid - 1, ...bids.slice(0, at).map(entryValue));
 }
 
 /** The opponent to sit out of this seat's Nello, from `opponents` (never empty): the one whose bidding showed least. */
