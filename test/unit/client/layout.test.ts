@@ -11,15 +11,13 @@ import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
-import { boardOf } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
 import { sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, footprint, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
-
-const T42_BOARD = boardOf("t42");
+import { T42_BOARD } from "./phone.ts";
 
 const NOTCH: Insets = { top: 47, right: 0, bottom: 34, left: 0 };
 const NOTCH_SIDEWAYS: Insets = { top: 0, right: 47, bottom: 21, left: 47 };

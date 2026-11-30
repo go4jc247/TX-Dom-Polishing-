@@ -94,5 +94,5 @@ test("the frame carries a shape's places: six seats, six tricks and eight BONES 
 test("the hand holds a full hand of the game's tricks: six tiles fit wider than seven", () => {
   const six = layout(390, 844, NOTCH, { places: 4, tricks: 6, bonesRows: 7, fit: ring(4) });
   const seven = layout(390, 844, NOTCH, boardOf("t42"));
-  assert.ok(atPlace(six.rows, 0).scale * TILE_W >= atPlace(seven.rows, 0).scale * TILE_W);
+  assert.ok(atPlace(six.rows, 0).scale * TILE_W > atPlace(seven.rows, 0).scale * TILE_W);
 });
