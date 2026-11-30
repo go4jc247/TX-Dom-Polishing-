@@ -6,6 +6,7 @@
 import type { LayerRule } from "../ui/layers.ts";
 import { LayerState } from "../ui/layers.ts";
 import { shown } from "./dom.ts";
+import { swipeToClose } from "./sheet-swipe.ts";
 
 export interface LayerSpec extends LayerRule {
   /** Its elements: a press on any of them is inside it. */
@@ -150,4 +151,14 @@ export function scrimLayer(layers: Layers, scrim: HTMLElement, card: HTMLElement
   };
   const spec: LayerSpec = { parts: [card], dismissable: true, modal: true, show };
   return layers.add(over === undefined ? spec : { ...spec, over: over.id });
+}
+
+/**
+ * A sheet from the bottom over its own scrim (the home screen's rules card and its Game Settings sheet, the game's
+ * settings sheet): a scrimLayer that a swipe down also closes (R-030), and only it: a layer under it stays open.
+ */
+export function sheetLayer(layers: Layers, scrim: HTMLElement, sheet: HTMLElement, over?: Layer): Layer {
+  const layer = scrimLayer(layers, scrim, sheet, over);
+  swipeToClose(sheet, scrim, () => layer.close());
+  return layer;
 }
