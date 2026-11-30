@@ -6,7 +6,7 @@
 
 import type { Seed } from "../src/engine/rng.ts";
 import type { Seat } from "../src/engine/seats.ts";
-import { atSeat, nextSeat, seatsOf, teamOf } from "../src/engine/seats.ts";
+import { atSeat, nextSeat, seatsOf } from "../src/engine/seats.ts";
 import type { Tile } from "../src/engine/tiles.ts";
 import { countPoints } from "../src/engine/tiles.ts";
 import type { Kind } from "../src/engine/ai/bidding.ts";
@@ -65,19 +65,32 @@ function nelloSitOuts(rules: Ruleset, bidder: Seat): Seat[][] {
   return opponentsOf(rules, bidder).map((opponent) => [...mates, opponent].sort((a, b) => a - b));
 }
 
+/** Points taken by each side of a game's table, indexed by side (`Table.sideOf`); a side yet to take any is missing. */
+type SidePoints = number[];
+
+function credit(points: SidePoints, side: number, amount: number): void {
+  points[side] = (points[side] ?? 0) + amount;
+}
+
+/** The points `seat`'s side took. */
+function pointsOf(points: SidePoints, rules: Ruleset, seat: Seat): number {
+  return points[rules.table.sideOf(seat)] ?? 0;
+}
+
 /**
- * Plays every trick with bots, past the point where the engine would end the hand, and returns the points each team
- * took. A bot's lay-down gives its team the rest, as the engine does.
+ * Plays every trick with bots, past the point where the engine would end the hand, and returns the points each side
+ * took. A bot's lay-down gives its side the rest, as the engine does.
  */
-function playOut(start: GameState): [number, number] {
+function playOut(start: GameState): SidePoints {
   let state = start;
-  const points: [number, number] = [0, 0];
+  const points: SidePoints = [];
+  const { table } = rulesetOf(state.game);
   while (state.hands.some((h, seat) => !state.sittingOut.some((out) => out === seat) && h.length > 0)) {
     const action = chooseAction(view(state, state.turn));
     if (action?.type === "layDown") {
       const rest = state.hands.flat();
-      points[teamOf(state.turn)] +=
-        rest.reduce((sum, t) => sum + countPoints(t), 0) + atSeat(state.hands, state.turn).length;
+      const taken = rest.reduce((sum, t) => sum + countPoints(t), 0) + atSeat(state.hands, state.turn).length;
+      credit(points, table.sideOf(state.turn), taken);
       return points;
     }
     if (action?.type !== "play") throw new Error(`bot made no play: ${JSON.stringify(action)}`);
@@ -86,7 +99,7 @@ function playOut(start: GameState): [number, number] {
   return points;
 }
 
-function afterPlay(state: GameState, tile: Tile, points: [number, number]): GameState {
+function afterPlay(state: GameState, tile: Tile, points: SidePoints): GameState {
   const seat = state.turn;
   const { table } = rulesetOf(state.game);
   const { hands, trick } = withPlay(state.hands, state.trick, { seat, tile });
@@ -95,7 +108,7 @@ function afterPlay(state: GameState, tile: Tile, points: [number, number]): Game
   }
   if (state.contract === null) throw new Error("no contract");
   const taken = takenTrick(trick, state.contract, trickPoints);
-  points[teamOf(taken.winner)] += taken.points;
+  credit(points, table.sideOf(taken.winner), taken.points);
   return { ...state, hands, trick: [], tricks: [...state.tricks, taken], turn: taken.winner };
 }
 
@@ -214,10 +227,10 @@ function sampleSeat(samples: Samples, dealt: GameState, bidder: Seat): void {
     const shape = shapeOf(rules, hand, c);
     if (!worthBidding(shape, c.kind)) continue;
     samples.rows[c.kind].push([1, ...FEATURES.map((f) => shape[f])]);
-    samples.ys[c.kind].push(playOut(startHand(dealt, bidder, c))[teamOf(bidder)]);
+    samples.ys[c.kind].push(pointsOf(playOut(startHand(dealt, bidder, c)), rules, bidder));
   }
   for (const out of nelloSitOuts(rules, bidder)) {
-    const ours = playOut(startHand(dealt, bidder, NELLO, out))[teamOf(bidder)];
+    const ours = pointsOf(playOut(startHand(dealt, bidder, NELLO, out)), rules, bidder);
     samples.nelloX.push(nelloExposure(rules, hand, NELLO));
     samples.nelloOk.push(ours === 0);
   }
