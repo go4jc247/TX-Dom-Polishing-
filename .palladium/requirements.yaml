@@ -298,9 +298,11 @@ requirements:
 - id: R-012
   status: active
   area: ui
-  text: 'Sounds are timed exactly: each animation move carries its sound cue (start, landing, trick gathered),
-    scheduled on the Web Audio clock for the moment the tile lands, re-checked if the animation is cancelled
-    or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap; no audio library'
+  text: 'Sounds are timed exactly: each animation move carries its sound cue (start, landing, and the
+    trick''s pour as its first tile lands in the trick history, R-037), scheduled on the Web Audio clock
+    for the moment the tile lands, each sound started at its first audible sample, re-checked if the animation
+    is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap;
+    no audio library'
   history:
   - date: 2026-11-29 12:04
     change: added
@@ -314,6 +316,14 @@ requirements:
       gathered), scheduled on the Web Audio clock for the moment the tile lands, re-checked if the animation
       is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap;
       no audio library'
+  - date: 2026-11-30 18:37
+    change: clarified
+    feedback: F-045
+    text: 'Sounds are timed exactly: each animation move carries its sound cue (start, landing, and the
+      trick''s pour as its first tile lands in the trick history, R-037), scheduled on the Web Audio clock
+      for the moment the tile lands, each sound started at its first audible sample, re-checked if the
+      animation is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the
+      first tap; no audio library'
 - id: R-013
   status: active
   area: ui
