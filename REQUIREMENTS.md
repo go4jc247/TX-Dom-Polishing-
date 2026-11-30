@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (29)
+## Active (33)
 
 ### Architecture
 
@@ -42,6 +42,13 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "we are fixing the game, you are free to make any changes needed."
 - **R-020** The project is handed over to John, who manages the repo afterwards: no full Palladium and no reviews from our side; the handoff is a 'Palladium Lite' (checks that run without Palladium or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the design is documented now and sent to Pallas when we are done
   > "Document this design approach and when we are done at a later point, we can send it to Pallas. One correction though we will be handing over the project to John. We're not going to be running full pal..."
+
+### Rules
+
+- **R-031** Nello is offered at every bid when it is enabled in game settings, not only when the bid slider is on 42
+  > "Nello only shows up when bid slider is on 42 (should always be available if enabled in game settings"
+- **R-033** Nello can be played doubles-catch-doubles (doubles are their own suit) or regular; the bidder declares it after winning the bid and the table is told then; bots play both ways; also in Moon/TN51 where it fits naturally; built last, after telemetry is run and documented
+  > "When going nil (nelo) you can go doubles catch doubles (doubles are their own suit) or regular (the way nelo works in 42 now). Implement this (along with bots understanding how to play the new way). T..."
 
 ### Server
 
@@ -86,3 +93,7 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "On 42 the bids should be in the slots the dominoes fit during play. Also the winning bid should stay in that cutout during play (and the cutouts should stay). Same design for the other games"
 - **R-029** The game start settings sit behind a game settings button instead of being shown by default
   > "Move all the game start settings into a game settings button instead of showing it by default"
+- **R-030** The popup drawers on the menu (new game and game settings) close with a swipe down that follows the finger, not an instant snap
+  > "Pop up draws on menu for new game and game settings need swipe down close control (it should move with finger, not instant snapping)"
+- **R-032** A won trick moves all the way to the trick winner, pauses, then goes into place; the pause follows fast/normal speed
+  > "When trick goes toward the winner of the trick, it should too the trick all the way to the winner, pause then go into place (account for how long to pause based on fast/normal mode as well)"

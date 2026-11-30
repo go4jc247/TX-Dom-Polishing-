@@ -130,6 +130,25 @@ feedback:
 - id: F-036
   date: 2026-11-30 08:12
   said: Move all the game start settings into a game settings button instead of showing it by default
+- id: F-037
+  date: 2026-11-30 13:59
+  said: Pop up draws on menu for new game and game settings need swipe down close control (it should move
+    with finger, not instant snapping)
+- id: F-038
+  date: 2026-11-30 13:59
+  said: Nello only shows up when bid slider is on 42 (should always be available if enabled in game settings
+- id: F-039
+  date: 2026-11-30 13:59
+  said: When trick goes toward the winner of the trick, it should too the trick all the way to the winner,
+    pause then go into place (account for how long to pause based on fast/normal mode as well)
+- id: F-040
+  date: 2026-11-30 13:59
+  said: When going nil (nelo) you can go doubles catch doubles (doubles are their own suit) or regular
+    (the way nelo works in 42 now). Implement this (along with bots understanding how to play the new
+    way). This change should be done after each of the other changes. Run telemetry after everything but
+    doubles catch doubles feature, document it, then continue with that feature. I don't know how to play
+    Texas moon or tn51, so if doubles catch doubles naturally fits there feel free to implement it.  After
+    winning the bid is when you declare doubles catch doubles, and the table gets to know at that point
 requirements:
 - id: R-001
   status: active
@@ -482,3 +501,49 @@ requirements:
     change: added
     feedback: F-036
     text: The game start settings sit behind a game settings button instead of being shown by default
+- id: R-030
+  status: active
+  area: ui
+  text: The popup drawers on the menu (new game and game settings) close with a swipe down that follows
+    the finger, not an instant snap
+  history:
+  - date: 2026-11-30 13:59
+    change: added
+    feedback: F-037
+    text: The popup drawers on the menu (new game and game settings) close with a swipe down that follows
+      the finger, not an instant snap
+- id: R-031
+  status: active
+  area: rules
+  text: Nello is offered at every bid when it is enabled in game settings, not only when the bid slider
+    is on 42
+  history:
+  - date: 2026-11-30 13:59
+    change: added
+    feedback: F-038
+    text: Nello is offered at every bid when it is enabled in game settings, not only when the bid slider
+      is on 42
+- id: R-032
+  status: active
+  area: ui
+  text: A won trick moves all the way to the trick winner, pauses, then goes into place; the pause follows
+    fast/normal speed
+  history:
+  - date: 2026-11-30 13:59
+    change: added
+    feedback: F-039
+    text: A won trick moves all the way to the trick winner, pauses, then goes into place; the pause follows
+      fast/normal speed
+- id: R-033
+  status: active
+  area: rules
+  text: Nello can be played doubles-catch-doubles (doubles are their own suit) or regular; the bidder
+    declares it after winning the bid and the table is told then; bots play both ways; also in Moon/TN51
+    where it fits naturally; built last, after telemetry is run and documented
+  history:
+  - date: 2026-11-30 13:59
+    change: added
+    feedback: F-040
+    text: Nello can be played doubles-catch-doubles (doubles are their own suit) or regular; the bidder
+      declares it after winning the bid and the table is told then; bots play both ways; also in Moon/TN51
+      where it fits naturally; built last, after telemetry is run and documented
