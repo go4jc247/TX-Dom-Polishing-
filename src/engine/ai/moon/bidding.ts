@@ -18,7 +18,11 @@ const CONFIDENCE = 0.6;
  * against two shooting from 0.55, the one shooting from 0.45 won 42% of games, from 0.3 or 0.2 44%, from 0.7 24%;
  * against two shooting from 0.3, the one shooting from 0.45 won 34% (a fair third), from 0.55 26%. From 0.2 to 0.45
  * the results are within the noise, so the bot shoots from 0.45, the least often of them (bots shooting from 0.3 shot
- * in nine hands in ten).
+ * in nine hands in ten). Higher lose (1500 games each): one bot shooting from 0.5 against two from 0.45 won 33%, from
+ * 0.55 29%, from 0.6 26%; one shooting from 0.45 against two from 0.5 won 36%. The shoot is a bet on the whole game
+ * (made, it wins; failed, the shooter is out of it), so it pays from close to a seat's fair third, and three bots
+ * shooting from 0.45 shoot in two hands in three. The chance is not overconfident: shoots judged 0.5 were made 55% of
+ * the time, 0.7 75%, 0.9 98%.
  */
 const SHOOT_CONFIDENCE = 0.45;
 
