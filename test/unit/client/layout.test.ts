@@ -15,7 +15,7 @@ import { drawerHeight } from "../../../src/client/ui/bones.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
-import { NONE, NOTCH, NOTCH_LEFT, NOTCH_RIGHT, NOTCH_SIDEWAYS, SCREENS, T42_BOARD } from "./phone.ts";
+import { BAR, NONE, NOTCH, NOTCH_LEFT, NOTCH_RIGHT, NOTCH_SIDEWAYS, SCREENS, T42_BOARD } from "./phone.ts";
 import { assertFixedPartsFit, assertLabelsClearOfTags, assertTableFits, screensFor } from "./table-checks.ts";
 
 const PLACES: readonly Place[] = [0, 1, 2, 3];
@@ -198,6 +198,18 @@ test("the trump marker's square is at least as big as John's 34px one on every s
     assert.ok(g.trump.w >= 34, `${g.w}x${g.h}: trump ${g.trump.w}px wide`);
     // Its caption goes under the square: the box is the square plus 14px.
     assert.ok(Math.abs(g.trump.h - g.trump.w * (48 / 34)) < 0.01, `${g.w}x${g.h}`);
+  }
+});
+
+test("upright the history spans the screen's width however tall that makes it (only Tennessee 51's is capped)", () => {
+  for (const [w, h] of [
+    [768, 1024],
+    [800, 900],
+    [1024, 1366],
+  ] as const) {
+    const g = layout(w, h, BAR, T42_BOARD);
+    assert.equal(g.history.box.w, g.scores.w, `${w}x${h}`);
+    assert.ok(g.history.box.h > 0.2 * (h - BAR.top), `${w}x${h}: a cap would have shrunk it`);
   }
 });
 

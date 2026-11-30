@@ -74,8 +74,8 @@ export interface TagSpot extends Point {
 /** What a table shape places: everything at the seats, the LEAD box and the trump marker. */
 export interface TablePart {
   /**
-   * The bids lying at the played spots while bidding (hud-view.ts draws them). A side seat's is no wider than the tile
-   * that lies there, so it stays clear of the seat's tag.
+   * The bids lying at the played spots while bidding (hud-view.ts draws them). Each table shape sizes them to stay clear
+   * of the seats' tags and rows.
    */
   readonly labels: PerPlace<Box>;
   /** Each seat's hand; yours (place 0) is the frame's. */
@@ -153,6 +153,11 @@ export interface Board {
   /** The BONES drawer's rows (as many as its columns). */
   readonly bonesRows: number;
   readonly fit: TableShape;
+  /**
+   * Upright, the most of the safe area's height the history may take (Tennessee 51's six cells a trick would take
+   * too much at the screen's width), or null where it spans the width whatever its height.
+   */
+  readonly historyShare: number | null;
 }
 
 /** A tile at scale 1, upright. */
@@ -164,6 +169,8 @@ export const TAG_H = 22;
 export const GAP = 6;
 /** A bid label at its widest. */
 export const LABEL_W = 80;
+/** The other seats' tiles at their smallest, the floor every table shape searches down to. */
+export const MIN_OPPONENT = 0.15;
 /** The other seats' tiles at their biggest, and so the history's. */
 export const MAX_OPPONENT = 0.9;
 const BUTTON_H = 40;
@@ -182,8 +189,6 @@ const STANDING_MIN = 0.5;
 const TRUMP_W = 34;
 const TRUMP_H = 48;
 const LEAD_MIN = 40;
-/** Upright, the history takes at most this share of the safe area's height. */
-const HISTORY_SHARE = 0.2;
 /** Team 2's slots sit this many slots further along, apart from team 1's. */
 const TEAM_GAP = 0.25;
 
@@ -298,7 +303,8 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
   const column: Box = sideways
     ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top - scoresH - 4 }
     : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
-  const history = sideways ? sideHistory(column, board) : topHistory(column, board, HISTORY_SHARE * safe.h);
+  const tallest = board.historyShare === null ? Infinity : board.historyShare * safe.h;
+  const history = sideways ? sideHistory(column, board) : topHistory(column, board, tallest);
   const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: scoresH };
   const menu: Box = { x: safe.x + margin, y: buttonsY, w: 96, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;

@@ -53,6 +53,10 @@ function shadow(shape: Polygon, axis: Point): { readonly low: number; readonly h
 
 /** Whether two convex shapes come closer than `gap`: no edge normal of either keeps their shadows that far apart. */
 export function near(a: Polygon, b: Polygon, gap: number): boolean {
+  // Most pairs are far apart: their upright boxes show it without the edges' normals (the x and y axes separate too).
+  const [ba, bb] = [bounds(a), bounds(b)];
+  const boxesNear = ba.x < bb.x + bb.w + gap && bb.x < ba.x + ba.w + gap && ba.y < bb.y + bb.h + gap;
+  if (!boxesNear || bb.y >= ba.y + ba.h + gap) return false;
   return [...normals(a), ...normals(b)].every((axis) => {
     const length = Math.hypot(axis.x, axis.y);
     if (length === 0) return true;

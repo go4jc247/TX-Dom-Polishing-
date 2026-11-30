@@ -10,6 +10,7 @@ import {
   labelBox,
   leadAt,
   MAX_OPPONENT,
+  MIN_OPPONENT,
   PITCH,
   rowLength,
   TAG_H,
@@ -22,7 +23,6 @@ import {
 const SIDE_TAG = 44;
 const WIDE_TAG = 140;
 const TAG_MIN = 56;
-const MIN_OPPONENT = 0.15;
 
 /** The sizes the cross is built from, for an opponent scale. */
 interface Sizes extends LeadSize {

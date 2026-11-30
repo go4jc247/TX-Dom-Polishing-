@@ -14,6 +14,7 @@ import {
   labelBox,
   leadAt,
   MAX_OPPONENT,
+  MIN_OPPONENT,
   PITCH,
   rowLength,
   TAG_H,
@@ -25,7 +26,6 @@ import {
 import type { Polygon } from "./polygons.ts";
 import { bounds, boxCorners, near, turnedBox } from "./polygons.ts";
 
-const MIN_OPPONENT = 0.15;
 /**
  * The played tiles are never smaller than this while the seats' rows can shrink instead, so their pips stay readable
  * on a phone; six rows round a phone's hexagon leave them less room than that.
@@ -43,6 +43,8 @@ const LABEL_MIN = 48;
 const STRETCHES = [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0];
 const ROOT3 = Math.sqrt(3);
 const ROUNDING = 1e-6;
+/** A size step no finer than the search's own, for asking whether a room beats the best so far. */
+const STEP = 0.003;
 const PLACES = [0, 1, 2, 3, 4, 5] as const;
 /** The other seats' places, whose rows lie on the hexagon's upper edges. */
 const OTHERS = PLACES.slice(1);
@@ -305,14 +307,35 @@ function better(a: Found<Hex>, b: Found<Hex>): boolean {
 }
 
 /**
+ * Whether a room might give a better table than `best`: whether a table a step bigger than best's fits in it. Most
+ * rooms don't, and are passed over without a search.
+ */
+function couldBeat(room: Room, best: Found<Hex>): boolean {
+  if (!best.ok) return true;
+  const { scale, played } = best.table;
+  const readable = played === Math.max(scale, READABLE);
+  const bigger = readable
+    ? build(scale + STEP, Math.max(scale + STEP, READABLE), room)
+    : build(scale, played + STEP, room);
+  return fits(bigger, room);
+}
+
+/**
  * The hexagon, for the trump corner and placing that let it be biggest (the first on a tie: the top-left corner, the
  * widest stretch, centred).
  */
 export function fitHex(room: TableRoom): TablePart {
-  const options = room.corners.flatMap((trump) =>
-    placings(room).map((placing) => ({ trump, ...biggest({ ...room, trump, placing }) })),
-  );
-  const { table: hex, trump } = options.reduce((a, b) => (better(a, b) ? b : a));
+  const rooms = room.corners.flatMap((trump) => placings(room).map((placing): Room => ({ ...room, trump, placing })));
+  const first = rooms[0];
+  if (first === undefined) throw new Error("no trump corner to try");
+  let best = { room: first, ...biggest(first) };
+  for (const next of rooms.slice(1)) {
+    if (!couldBeat(next, best)) continue;
+    const found = { room: next, ...biggest(next) };
+    if (better(best, found)) best = found;
+  }
+  const { table: hex } = best;
+  const { trump } = best.room;
   return {
     labels: hex.labels,
     rows: [room.hand, ...hex.rows],
