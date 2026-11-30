@@ -18,20 +18,21 @@ import type { Action, GameState } from "../../../../src/engine/t42/state.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
 import type { Chooser } from "../t42/fixtures.ts";
 import { inPlay, playAll, playGame, randomPlayer } from "../t42/fixtures.ts";
+import { games } from "../../scale.ts";
 
 const bots: PerSeat<Chooser> = [chooseAction, chooseAction, chooseAction, chooseAction];
 
 test("four bots play whole games, every move legal, and the same seed plays the same game", () => {
-  for (let seed = 1; seed <= 30; seed++) {
+  for (let seed = 1; seed <= games(3, 30); seed++) {
     const game = playGame(T42, seed, bots);
     assert.notEqual(game.state.winner, null);
-    if (seed <= 3) assert.deepEqual(playGame(T42, seed, bots).events, game.events);
+    if (seed <= games(1, 3)) assert.deepEqual(playGame(T42, seed, bots).events, game.events);
   }
 });
 
 test("bots bid, name contracts and make some of them", () => {
   const outcomes = new Set<string>();
-  for (let seed = 1; seed <= 20; seed++) {
+  for (let seed = 1; seed <= games(4, 20); seed++) {
     for (const e of playGame(T42, seed, bots).events) if (e.type === "handEnded") outcomes.add(e.result.outcome);
   }
   assert.ok(outcomes.has("made"), "bots should make bids");
@@ -40,13 +41,13 @@ test("bots bid, name contracts and make some of them", () => {
 
 test("a bot team beats a random team", () => {
   let wins = 0;
-  const games = 40;
-  for (let seed = 1; seed <= games; seed++) {
+  const played = 40;
+  for (let seed = 1; seed <= played; seed++) {
     const random = randomPlayer(seed);
     const game = playGame(T42, seed, [chooseAction, random, chooseAction, random]);
     if (game.state.winner === teamOf(0)) wins++;
   }
-  assert.ok(wins >= games * 0.85, `bots won ${wins} of ${games}`);
+  assert.ok(wins >= played * 0.85, `bots won ${wins} of ${played}`);
 });
 
 const JUDGE: HandJudge = { rules: T42, model: T42_BIDDING };

@@ -22,9 +22,10 @@ import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES } from "../../../../src/engine/t42/options.ts";
 import type { Action, GameEvent, GameState, HostAction } from "../../../../src/engine/t42/state.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
+import { games } from "../../scale.ts";
 import { accepted } from "./fixtures.ts";
 
-const GAMES = 400;
+const GAMES = games(60, 400);
 
 /** The same text for equal values whatever order their fields were written in. */
 function actionKey(value: unknown): string {
@@ -298,6 +299,17 @@ function checkLayDownSound(start: GameState, dice: Dice): void {
 
 type Move = { readonly seat: Seat; readonly action: Action } | { readonly seat: "host"; readonly action: HostAction };
 
+/**
+ * Any legal move, but passing half the time while bidding, so whole hands get thrown in, and laying down half the
+ * times it is offered: picked among the tiles at random, a lay-down would come up in a few hundred games, not tens.
+ */
+function randomMove(state: GameState, legal: readonly Action[], dice: Dice): Action {
+  if (state.phase === "bidding" && dice.below(2) === 0) return { type: "pass" };
+  const layDown = legal.find((a) => a.type === "layDown");
+  if (layDown !== undefined && dice.below(2) === 0) return layDown;
+  return dice.pick(legal);
+}
+
 /** One step of the game; returns the move made. */
 function step(run: Run, state: GameState, dice: Dice): [GameState, Move] {
   if (state.phase === "handOver") {
@@ -311,9 +323,7 @@ function step(run: Run, state: GameState, dice: Dice): [GameState, Move] {
   const legal = legalActions(state, state.turn);
   assert.ok(legal.length > 0, `seat ${state.turn} has no move in ${state.phase}`);
   checkLayDownSound(state, dice);
-  // Pass half the time while bidding, so whole hands get thrown in; otherwise any legal move.
-  const passing = state.phase === "bidding" && dice.below(2) === 0;
-  const action: Action = passing ? { type: "pass" } : dice.pick(legal);
+  const action = randomMove(state, legal, dice);
   const result = accepted(apply(state, state.turn, action), `legal ${actionKey(action)}`);
   checkHandEnd(state, result.events, result.state);
   checkDecided(run, result.events, result.state);

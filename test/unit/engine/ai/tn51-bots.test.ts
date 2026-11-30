@@ -21,6 +21,7 @@ import { view } from "../../../../src/engine/t42/view.ts";
 import { TN51 } from "../../../../src/engine/tn51/ruleset.ts";
 import type { Chooser } from "../t42/fixtures.ts";
 import { inPlay, playAll, playGame, randomPlayer, testSeed } from "../t42/fixtures.ts";
+import { games } from "../../scale.ts";
 import { STAND_IN } from "./stand-in.ts";
 
 const SHORT_GAME = { ...DEFAULT_OPTIONS, marksToWin: 3 };
@@ -39,17 +40,17 @@ const checkedBot: Chooser = (seatView) => {
 const sixBots: PerSeat<Chooser> = seatsOf(TN51.seatRing).map(() => checkedBot);
 
 test("six bots play whole Tennessee 51 games, every move legal and repeatable, and the same seed plays the same game", () => {
-  for (let seed = 1; seed <= 10; seed++) {
+  for (let seed = 1; seed <= games(3, 10); seed++) {
     const game = playGame(TN51, seed, sixBots, SHORT_GAME);
     assert.notEqual(game.state.winner, null);
-    if (seed <= 2) assert.deepEqual(playGame(TN51, seed, sixBots, SHORT_GAME).events, game.events);
+    if (seed <= games(1, 2)) assert.deepEqual(playGame(TN51, seed, sixBots, SHORT_GAME).events, game.events);
   }
 });
 
 test("Tennessee 51 bots bid, name pip and no-trump contracts, make most and are set in some", () => {
   const outcomes = new Map<string, number>();
   const bots = seatsOf(TN51.seatRing).map(() => chooseAction);
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 1; seed <= games(6, 12); seed++) {
     for (const e of playGame(TN51, seed, bots, SHORT_GAME).events) {
       if (e.type !== "handEnded") continue;
       for (const key of [e.result.outcome, e.result.contract.kind]) outcomes.set(key, (outcomes.get(key) ?? 0) + 1);
@@ -75,15 +76,17 @@ function botWins(games: number, rival: (seed: number) => Chooser): number {
 
 // Measured over 500 seeded games to 7 marks each, the bots taking each team in turn: they won 498 against random
 // players and all 500 against the stand-in. The tests play fewer, shorter games and ask for nine in ten.
+const WIN_RATE_GAMES = games(20, 40);
+
 test("a team of Tennessee 51 bots beats a team of random players", () => {
-  const wins = botWins(40, randomPlayer);
-  assert.ok(wins >= 36, `bots won ${wins} of 40`);
+  const wins = botWins(WIN_RATE_GAMES, randomPlayer);
+  assert.ok(wins >= WIN_RATE_GAMES * 0.9, `bots won ${wins} of ${WIN_RATE_GAMES}`);
 });
 
 test("a team of Tennessee 51 bots beats the stand-in that played before them", () => {
   const standIn: Chooser = (seatView) => movesBy(STAND_IN, seatView);
-  const wins = botWins(40, () => standIn);
-  assert.ok(wins >= 36, `bots won ${wins} of 40`);
+  const wins = botWins(WIN_RATE_GAMES, () => standIn);
+  assert.ok(wins >= WIN_RATE_GAMES * 0.9, `bots won ${wins} of ${WIN_RATE_GAMES}`);
 });
 
 const JUDGE: HandJudge = { rules: TN51, model: TN51_BIDDING };
