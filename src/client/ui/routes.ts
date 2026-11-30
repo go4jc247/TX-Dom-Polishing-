@@ -3,10 +3,10 @@
 // more keyframes on the element's one animation, so cut-ins, pausing and speed work as for any move, and the move's
 // cue still sounds at its end.
 //
-// A route is built from legs (toward, above, down; dropInto is the last two), and `route` joins them so the element
-// keeps its speed through a waypoint as far as its path goes on the same way: straight on at full speed, round a
-// right angle or back the way it came from a standstill. Which moves take a route is one table, RULES, keyed by where
-// the tile lies before and after the move.
+// A route is built from legs (toward, hold, above, down; dropInto is the last two), and `route` joins them so the
+// element keeps its speed through a waypoint as far as its path goes on the same way: straight on at full speed, round
+// a right angle or back the way it came from a standstill, and into and out of a hold from one. Which moves take a
+// route is one table, RULES, keyed by where the tile lies before and after the move.
 
 import type { Seat } from "../../engine/seats.ts";
 import type { Geometry, Point } from "./layout/frame.ts";
@@ -51,6 +51,8 @@ const LEAVE: Curve = [0.4, 0, 0.6, 1];
 const TRAVEL: Curve = [0.3, 0, 0.6, 1];
 /** Falling: faster and faster until it lands, then still. */
 const FALL: Curve = [0.5, 0, 0.8, 0.5];
+/** Going nowhere: any curve looks the same, so the straight one. */
+const STILL: Curve = [0, 0, 1, 1];
 
 /** Heads `part` of the way from where the element is toward `point`, still turned and sized as it was. */
 export function toward(point: Point, part: number, ms: number): Leg {
@@ -64,6 +66,11 @@ export function toward(point: Point, part: number, ms: number): Leg {
 /** Goes to `depth` pixels above the end pose, turned and sized as it will lie there. */
 export function above(depth: number, ms: number): Leg {
   return { to: (_, end) => ({ ...end, y: end.y - depth }), ms, curve: TRAVEL };
+}
+
+/** Stays where it is for `ms`: the legs either side of it arrive at rest and leave from rest. */
+export function hold(ms: number): Leg {
+  return { to: (at) => at, ms, curve: STILL };
 }
 
 /** Comes down into the end pose, falling. */
@@ -137,11 +144,15 @@ export function easedAt(curve: Curve, x: number): number {
   return at(y1, y2, (lo + hi) / 2);
 }
 
-/** What a rule may look at: the table the frame ends on, its layout, and the sprite each element shows on it. */
+/**
+ * What a rule may look at: the table the frame ends on, its layout, the sprite each element shows on it, and how long
+ * a straight move between two poses takes, so a route's legs go at the pace every other move does.
+ */
 export interface Scene {
   readonly table: Table;
   readonly geo: Geometry;
   readonly shows: ReadonlyMap<number, Sprite>;
+  readonly duration: (from: Pose, to: Pose) => number;
 }
 
 /** A kind of move, by where its tile lies before and after, and the moves of that kind routed, all together. */
@@ -151,28 +162,31 @@ interface Rule {
   readonly route: (moves: readonly Move[], scene: Scene) => Move[];
 }
 
-/** A trick taken heads this much of the way toward the winner's tag before it goes to the history. */
-export const TOWARD_WINNER = 1 / 3;
-/** It goes that way for this share of the longest straight move it replaces. */
-export const LEAVE_SHARE = 0.3;
-/** The last tile lands this much later than the straight moves would have ended (more if a trick has many tiles). */
-export const EXTRA_MS = 150;
+/**
+ * A trick taken gathers on its winner's name tag (R-032) as the group it lay in on the table, its tiles this share as
+ * far apart, so it reads as one trick and every tile still shows. Tiles lie above the tags, so they cover the tag
+ * rather than vanish behind it.
+ */
+export const GATHER_SPREAD = 0.5;
+/**
+ * It stays there this long at the usual pace before going to the history. Like every move it plays faster at Fast
+ * (half as long) and when catching up, and takes no time with reduced motion.
+ */
+export const PAUSE_MS = 350;
 /** The tiles land this far apart, in seat order from yours. */
 export const LAND_GAP_MS = 40;
 /** Each falls the last part of its way, from this many tile widths (at the history's size) above its cell. */
 export const DROP_TILES = 1;
 /** How long the fall takes. */
 export const FALL_MS = 130;
-/** However many tiles a trick has, each takes at least this long between leaving and falling. */
-export const MIN_TRAVEL_MS = 120;
 
 /** Every kind of move that takes a route; any other goes straight. */
 const RULES: readonly Rule[] = [{ from: "trick", to: "history", route: collect }];
 
 /**
- * Tricks taken: each trick's tiles head together toward its winner's name tag, then each comes to just above its own
- * cell in the trick history and drops into it, landing one after another in seat order. (A frame skipped to can take
- * more than one trick at once.)
+ * Tricks taken: each trick's tiles go together all the way to its winner's name tag and pause there, then each comes
+ * to just above its own cell in the trick history and drops into it, landing one after another in seat order. (A
+ * frame skipped to can take more than one trick at once.)
  */
 function collect(moves: readonly Move[], scene: Scene): Move[] {
   return scene.table.tricks.flatMap((trick) => {
@@ -182,20 +196,35 @@ function collect(moves: readonly Move[], scene: Scene): Move[] {
   });
 }
 
-/** One trick's tiles, toward the tag of `winner`, then down into their cells. */
+/**
+ * One trick's tiles, to the tag of `winner` together, a pause, then down into their cells. Each way takes as long as
+ * a straight move of its farthest tile, so the group arrives and leaves as one.
+ */
 function toWinner(moves: readonly Move[], winner: Seat, scene: Scene): Move[] {
   const { table, geo } = scene;
   const spot = atPlace(geo.tags, placeOf(winner, table));
   const tag = tagBox(spot, spot.minW);
-  const point = { x: tag.x + tag.w / 2, y: tag.y + tag.h / 2 };
-  const longest = Math.max(...moves.map((m) => m.ms));
-  const leave = Math.round(LEAVE_SHARE * longest);
+  const gathered = gather(moves, { x: tag.x + tag.w / 2, y: tag.y + tag.h / 2 });
   const depth = DROP_TILES * TILE_W * geo.history.scale;
+  const atTag = (m: Move): Pose => ({ ...m.from, ...gathered(m) });
+  const overCell = (m: Move): Pose => ({ ...m.to, y: m.to.y - depth });
+  const going = Math.max(...moves.map((m) => scene.duration(m.from, atTag(m))));
+  const leaving = Math.max(...moves.map((m) => scene.duration(atTag(m), overCell(m))));
   const order = [...moves].sort((a, b) => seatOrder(a, scene) - seatOrder(b, scene));
-  const first = Math.max(leave + MIN_TRAVEL_MS + FALL_MS, longest + EXTRA_MS - LAND_GAP_MS * (order.length - 1));
-  return order.map((m, k) => {
-    const travel = first + LAND_GAP_MS * k - leave - FALL_MS;
-    return route(m, [toward(point, TOWARD_WINNER, leave), ...dropInto(depth, travel, FALL_MS)]);
+  return order.map((m, k) =>
+    route(m, [toward(gathered(m), 1, going), hold(PAUSE_MS), ...dropInto(depth, leaving + LAND_GAP_MS * k, FALL_MS)]),
+  );
+}
+
+/** Where each move's tile lies in the group gathered on `point`: placed as on the table, GATHER_SPREAD as far apart. */
+function gather(moves: readonly Move[], point: Point): (m: Move) => Point {
+  const middle = {
+    x: moves.reduce((sum, m) => sum + m.from.x, 0) / moves.length,
+    y: moves.reduce((sum, m) => sum + m.from.y, 0) / moves.length,
+  };
+  return (m) => ({
+    x: point.x + (m.from.x - middle.x) * GATHER_SPREAD,
+    y: point.y + (m.from.y - middle.y) * GATHER_SPREAD,
   });
 }
 

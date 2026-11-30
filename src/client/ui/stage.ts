@@ -90,7 +90,7 @@ export function transition(was: Cast, table: Table, geo: Geometry): { readonly c
   const poses = posesOf(list, ids, table);
   const shows = new Map(list.map((s) => [ids.get(s.key) ?? -1, s]));
   const areas = Array.from({ length: list.length }, (_, id) => shows.get(id)?.area ?? "pile");
-  const scene = { table, geo, shows };
+  const scene = { table, geo, shows, duration };
   const steps: Step[] = [];
   if (table.handNo === was.handNo)
     steps.push(

@@ -14,16 +14,18 @@ import {
   dropInto,
   EMPHASIZED,
   easedAt,
+  GATHER_SPREAD,
+  hold,
   LAND_GAP_MS,
-  MIN_TRAVEL_MS,
+  PAUSE_MS,
   route,
   routed,
   toward,
-  TOWARD_WINNER,
 } from "../../../src/client/ui/routes.ts";
 import type { Area, Sprite } from "../../../src/client/ui/sprites.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { Move, Pose } from "../../../src/client/ui/stage.ts";
+import { duration } from "../../../src/client/ui/stage.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { opening } from "./games.ts";
 import { PHONE as GEO } from "./phone.ts";
@@ -153,34 +155,61 @@ function taken(tricks: readonly { readonly tiles: readonly Tile[]; readonly winn
   );
   const was: Area[] = all.map(() => "trick");
   const now: Area[] = all.map(() => "history");
-  return { step, scene: { table, geo: GEO, shows }, was, now };
+  return { step, scene: { table, geo: GEO, shows, duration }, was, now };
 }
 
-test("a trick of many tiles still lands them LAND_GAP_MS apart, each with time to travel", () => {
+test("a trick of many tiles pauses together at the tag, then lands them LAND_GAP_MS apart", () => {
   const { step, scene, was, now } = taken([{ tiles: ["66", "65", "64", "63", "62", "61"], winner: 1 }], 200);
   const out = routed(step, was, now, scene);
   const ends = out.map((m) => m.delay + m.ms).sort((a, b) => a - b);
   ends.slice(1).forEach((end, i) => close(end - (ends[i] ?? 0), LAND_GAP_MS, "landings apart"));
-  for (const m of out) {
-    const travel = (m.route?.via[1]?.share ?? 0) * m.ms;
-    assert.ok(travel >= MIN_TRAVEL_MS - 1e-9, `travel ${travel}`);
+  const pauses = out.map((m) => {
+    const [atTag, held] = m.route?.via ?? [];
+    if (atTag === undefined || held === undefined) throw new Error(`element ${m.id} goes straight`);
+    assert.deepEqual(held.pose, atTag.pose, "it stays put through the pause");
+    return [atTag.share * m.ms, (atTag.share + held.share) * m.ms];
+  });
+  for (const [from, to] of pauses) {
+    close(from ?? 0, pauses[0]?.[0] ?? 0, "the pause starts as the group arrives");
+    close((to ?? 0) - (from ?? 0), PAUSE_MS, "the pause");
   }
 });
 
-test("two tricks taken in one frame each head toward their own winner's tag", () => {
+test("two tricks taken in one frame each gather on their own winner's tag, as they lay, closer together", () => {
   const tricks = [
     { tiles: ["66", "65", "64", "63"] as Tile[], winner: 1 as Seat },
     { tiles: ["55", "54", "53", "52"] as Tile[], winner: 3 as Seat },
   ];
   const { step, scene, was, now } = taken(tricks, 400);
-  routed(step, was, now, scene).forEach((m, id) => {
-    const spot = atPlace(GEO.tags, placeOf(id < 4 ? 1 : 3, scene.table));
+  const out = routed(step, was, now, scene);
+  for (const [winner, ids] of [
+    [1, [0, 1, 2, 3]],
+    [3, [4, 5, 6, 7]],
+  ] as const) {
+    const spot = atPlace(GEO.tags, placeOf(winner, scene.table));
     const tag = tagBox(spot, spot.minW);
-    const out = m.route?.via[0]?.pose;
-    if (out === undefined) throw new Error(`element ${id} goes straight`);
-    close(out.x, m.from.x + (tag.x + tag.w / 2 - m.from.x) * TOWARD_WINNER, `element ${id} x`);
-    close(out.y, m.from.y + (tag.y + tag.h / 2 - m.from.y) * TOWARD_WINNER, `element ${id} y`);
-  });
+    const gathered = ids.map((id) => out[id]?.route?.via[0]?.pose ?? PLAYED);
+    const mean = (values: readonly number[]): number => values.reduce((sum, v) => sum + v, 0) / values.length;
+    close(mean(gathered.map((p) => p.x)), tag.x + tag.w / 2, `trick won by ${winner}: centred on the tag`);
+    close(mean(gathered.map((p) => p.y)), tag.y + tag.h / 2, `trick won by ${winner}: centred on the tag`);
+    const [a, b] = ids.map((id) => out[id]?.from ?? PLAYED);
+    const [p, q] = gathered;
+    close((q?.x ?? 0) - (p?.x ?? 0), ((b?.x ?? 0) - (a?.x ?? 0)) * GATHER_SPREAD, "laid out as on the table, closer");
+  }
+});
+
+test("a hold stays where the element is, and the legs either side arrive at rest and leave from rest", () => {
+  assert.deepEqual(hold(300).to(PLAYED, CELL), PLAYED);
+  const ahead = { ...PLAYED, x: 600 };
+  const m = route({ ...MOVE, to: ahead }, [toward({ x: 400, y: 400 }, 1, 100), hold(300), down(100)]);
+  const [there, held] = m.route?.via ?? [];
+  const last = m.route?.last;
+  if (there === undefined || held === undefined || last === undefined) throw new Error("not routed");
+  assert.equal(m.ms, 500);
+  assert.deepEqual(held.pose, there.pose);
+  close(held.share, 300 / 500, "the hold's time");
+  close(speedAt(there.curve, 200, 100, true), 0, "it arrives at rest, though the path goes straight on");
+  close(speedAt(last, 200, 100, false), 0, "and leaves from rest");
 });
 
 test("a move of any other kind goes straight, and so does a tile that stays put", () => {
