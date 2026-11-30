@@ -3,10 +3,16 @@
 // property to the value the tiles had before any picker, so nothing saved can leak into it (JOHN-FEEDBACK F5). The
 // look is kept on this device only, as text under LOOK_KEY; anything kept that doesn't read back whole is Original.
 
-import type { DotPip } from "./domino.ts";
 import { DOT_PIPS, LOOK_VARS, pipVar, textureId } from "./domino.ts";
 
 export const LOOK_KEY = "tx42.dominoes";
+
+/**
+ * The numbers Custom gives a colour in the picker: those of the double-six set. A seven (Tennessee 51) takes its colour
+ * from the style, or Custom's kept one, as every look holds a colour for each number 0 to 7.
+ */
+export const PICKED_PIPS = [1, 2, 3, 4, 5, 6] as const;
+export type PickedPip = (typeof PICKED_PIPS)[number];
 
 export const FACE_IDS = ["ivory", "white", "cream", "wood", "navy", "black", "marble", "flowers"] as const;
 export type FaceId = (typeof FACE_IDS)[number];
@@ -229,7 +235,7 @@ function same(a: string | undefined, b: string | undefined): boolean {
 export function makeUnique(each: Dots): Dots {
   const out = [...each];
   const used: string[] = [];
-  for (const n of DOT_PIPS) {
+  for (const n of PICKED_PIPS) {
     if (used.some((u) => same(u, out[n]))) {
       const later = out.slice(n + 1, 7);
       const free = SWATCHES.find((c) => !used.some((u) => same(u, c)) && !later.some((u) => same(u, c)));
@@ -254,7 +260,7 @@ export function withFace(look: Look, faceId: FaceId): Look {
 }
 
 /** Custom with another dot mode; going to one colour keeps the selected number's, and All different evens out repeats. */
-export function withMode(look: Look, mode: DotMode, selected: DotPip): Look {
+export function withMode(look: Look, mode: DotMode, selected: PickedPip): Look {
   const c = look.custom;
   const one = mode === "one" && c.mode !== "one" ? (c.each[selected] ?? c.one) : c.one;
   const each = mode === "unique" ? makeUnique(c.each) : c.each;
@@ -265,22 +271,22 @@ export function withMode(look: Look, mode: DotMode, selected: DotPip): Look {
  * Custom with a swatch picked for the selected number (or for every number, with one colour), and the number selected
  * next. With All different a colour belongs to one number: the number that had it takes the selected one's old colour.
  */
-export function withSwatch(look: Look, selected: DotPip, colour: string): { look: Look; selected: DotPip } {
+export function withSwatch(look: Look, selected: PickedPip, colour: string): { look: Look; selected: PickedPip } {
   const c = look.custom;
   if (c.mode === "one") return { look: { ...look, preset: "custom", custom: { ...c, one: colour } }, selected };
   const each = [...c.each];
   if (c.mode === "unique") {
-    for (const n of DOT_PIPS) if (n !== selected && same(each[n], colour)) each[n] = each[selected] ?? colour;
+    for (const n of PICKED_PIPS) if (n !== selected && same(each[n], colour)) each[n] = each[selected] ?? colour;
   }
   each[selected] = colour;
-  const next = DOT_PIPS[DOT_PIPS.indexOf(selected) + 1] ?? selected;
+  const next = PICKED_PIPS[PICKED_PIPS.indexOf(selected) + 1] ?? selected;
   return { look: { ...look, preset: "custom", custom: { ...c, each } }, selected: next };
 }
 
 /** The number that already has this colour with All different (shown on its swatch), or null. */
-export function ownerOf(c: Custom, selected: DotPip, colour: string): DotPip | null {
+export function ownerOf(c: Custom, selected: PickedPip, colour: string): PickedPip | null {
   if (c.mode !== "unique") return null;
-  return DOT_PIPS.find((n) => n !== selected && same(c.each[n], colour)) ?? null;
+  return PICKED_PIPS.find((n) => n !== selected && same(c.each[n], colour)) ?? null;
 }
 
 /** Black or white, whichever stands out more on a swatch's colour (a number written on it). */
@@ -306,6 +312,6 @@ export function surprise(look: Look, random: () => number): Look {
     [bag[i], bag[j]] = [bag[j] ?? "", bag[i] ?? ""];
   }
   const each = [...look.custom.each];
-  for (const n of DOT_PIPS) each[n] = mode === "unique" ? (bag[n - 1] ?? "") : pick(pool);
+  for (const n of PICKED_PIPS) each[n] = mode === "unique" ? (bag[n - 1] ?? "") : pick(pool);
   return { ...look, preset: "custom", custom: { ...look.custom, face: faceId, mode, each } };
 }

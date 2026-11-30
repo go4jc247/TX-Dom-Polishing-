@@ -16,6 +16,7 @@ import {
   lookVars,
   makeUnique,
   ownerOf,
+  PICKED_PIPS,
   STYLE_IDS,
   surprise,
   SWATCHES,
@@ -195,4 +196,14 @@ test("a number on a swatch is black on light colours and white on dark ones", ()
   assert.equal(inkOn("#39ff88"), "#000");
   assert.equal(inkOn("#141416"), "#fff");
   assert.equal(inkOn("#1d4ed8"), "#fff");
+});
+
+test("every style colours the sevens too, from John's eighth dot colour; the picker still offers 1 to 6", () => {
+  assert.equal(lookVars(withPreset(DEFAULT_LOOK, "classic"))["--dm-p7"], "#3b82f6");
+  assert.equal(lookVars(withPreset(DEFAULT_LOOK, "neon"))["--dm-p7"], "#4d7cff");
+  assert.equal(lookVars(withPreset(DEFAULT_LOOK, "tournament"))["--dm-p7"], "#141416");
+  assert.equal(lookVars(DEFAULT_LOOK)["--dm-p7"], "rgba(59,130,246,.98)");
+  const one = withMode(withPreset(DEFAULT_LOOK, "custom"), "one", 1);
+  assert.equal(lookVars(withSwatch(one, 1, "#d62828").look)["--dm-p7"], "#d62828");
+  assert.deepEqual([...PICKED_PIPS], [1, 2, 3, 4, 5, 6]);
 });

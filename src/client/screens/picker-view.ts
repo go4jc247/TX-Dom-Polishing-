@@ -6,9 +6,8 @@
 
 import "./picker.css";
 import type { Tile } from "../../engine/tiles.ts";
-import type { DotPip } from "../ui/domino.ts";
-import { DOT_PIPS, face } from "../ui/domino.ts";
-import type { DotMode, Look, Pattern, StyleId } from "../ui/dominoes.ts";
+import { face } from "../ui/domino.ts";
+import type { DotMode, Look, Pattern, PickedPip, StyleId } from "../ui/dominoes.ts";
 import {
   DOT_MODES,
   FACE_IDS,
@@ -17,6 +16,7 @@ import {
   lookVars,
   ownerOf,
   PATTERNS,
+  PICKED_PIPS,
   STYLE_IDS,
   STYLE_NAMES,
   surprise,
@@ -65,14 +65,14 @@ export class DominoPicker {
   readonly #body = el("div", "pkBody");
   readonly #cards = new Map<StyleId, HTMLButtonElement>();
   readonly #faces: ChipGroup;
-  readonly #nums = new Map<DotPip, HTMLButtonElement>();
+  readonly #nums = new Map<PickedPip, HTMLButtonElement>();
   readonly #numRow = el("div", "pkNums");
   readonly #swatches = new Map<string, HTMLButtonElement>();
   readonly #pattern: ChipGroup;
   readonly #mode: ChipGroup;
   readonly #layer: Layer;
   #draft: Look;
-  #selected: DotPip = 1;
+  #selected: PickedPip = 1;
 
   constructor(root: HTMLElement, actions: PickerActions, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
@@ -175,7 +175,7 @@ export class DominoPicker {
   }
 
   #buildNums(): HTMLElement {
-    for (const n of DOT_PIPS) {
+    for (const n of PICKED_PIPS) {
       const num = button("", "pkNum", () => {
         this.#sounds.play("click");
         this.#selected = n;

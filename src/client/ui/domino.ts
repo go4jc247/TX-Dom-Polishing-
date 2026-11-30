@@ -29,10 +29,7 @@ const TEX_CROP = Math.hypot(W, H);
 /** How far the glow (Neon's) spreads round a pip. */
 const GLOW = 0.8 * PIP_R;
 
-/** The pips a face is drawn with: the 7 comes with Tennessee 51 (docs/PLAN-TN51-MOON.md stage 1). */
-type FacePip = Exclude<Pip, 7>;
-
-const PIP_COLOURS: Readonly<Record<FacePip, string>> = {
+const PIP_COLOURS: Readonly<Record<Pip, string>> = {
   0: "rgba(20,20,22,.95)",
   1: "rgba(54,178,88,.98)",
   2: "rgba(240,199,61,.98)",
@@ -40,10 +37,12 @@ const PIP_COLOURS: Readonly<Record<FacePip, string>> = {
   4: "rgba(0,178,255,.98)",
   5: "rgba(155,89,182,.98)",
   6: "rgba(167,110,52,.98)",
+  /** Tennessee 51's sevens: John's bright blue (game.js PIP_COLORS). */
+  7: "rgba(59,130,246,.98)",
 };
 
 /** The numbers that have pips: a blank has none. */
-export const DOT_PIPS = [1, 2, 3, 4, 5, 6] as const;
+export const DOT_PIPS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type DotPip = (typeof DOT_PIPS)[number];
 
 /** The CSS custom property holding pip `n`'s colour. */
@@ -78,7 +77,7 @@ function v(name: string): string {
 }
 
 /** Where each pip sits in its half, in steps of OFFSET from the half's centre. */
-const LAYOUTS: Readonly<Record<FacePip, readonly (readonly [number, number])[]>> = {
+const LAYOUTS: Readonly<Record<Pip, readonly (readonly [number, number])[]>> = {
   0: [],
   1: [[0, 0]],
   2: [
@@ -109,6 +108,16 @@ const LAYOUTS: Readonly<Record<FacePip, readonly (readonly [number, number])[]>>
     [-1, 1],
     [1, -1],
     [1, 0],
+    [1, 1],
+  ],
+  /** John's seven (game.js drawFace): the six with one more in the middle. */
+  7: [
+    [-1, -1],
+    [1, -1],
+    [-1, 0],
+    [0, 0],
+    [1, 0],
+    [-1, 1],
     [1, 1],
   ],
 };
@@ -166,10 +175,9 @@ function pipShine(cx: number, cy: number): string {
 }
 
 /** Where the pips of both ends sit: the top half holds the high end. */
-function spots(t: Tile): { readonly n: FacePip; readonly x: number; readonly y: number }[] {
+function spots(t: Tile): { readonly n: Pip; readonly x: number; readonly y: number }[] {
   return [high(t), low(t)].flatMap((n, half) => {
     const cy = H / 4 + (half * H) / 2;
-    if (n === 7) return [];
     return LAYOUTS[n].map(([dx, dy]) => ({ n, x: W / 2 + dx * OFFSET, y: cy + dy * OFFSET }));
   });
 }
@@ -274,7 +282,6 @@ export function back(): string {
 
 /** One end's pips on a white square: the trump marker and the LEAD box show a suit this way, in Original colours. */
 export function pipSquare(n: Pip): string {
-  if (n === 7) return pipSquare(0);
   const colour = PIP_COLOURS[n];
   const pips = LAYOUTS[n]
     .map(([dx, dy]) => {

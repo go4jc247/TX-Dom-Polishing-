@@ -4,14 +4,14 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DOUBLE_SIX, high, low } from "../../../src/engine/tiles.ts";
+import { DOUBLE_SEVEN, DOUBLE_SIX, high, low } from "../../../src/engine/tiles.ts";
 import { back, face, LOOK_VARS, pipSquare, textureCut } from "../../../src/client/ui/domino.ts";
 
 const PLAIN = { trump: false, dim: false };
 
-function pips(markup: string): { readonly cy: number; readonly fill: string }[] {
-  return [...markup.matchAll(/<circle class="pip" cx="[\d.]+" cy="([\d.]+)" r="[\d.]+" style="fill:([^"]+)"/g)].map(
-    (m) => ({ cy: Number(m[1]), fill: m[2] ?? "" }),
+function pips(markup: string): { readonly cx: number; readonly cy: number; readonly fill: string }[] {
+  return [...markup.matchAll(/<circle class="pip" cx="([\d.]+)" cy="([\d.]+)" r="[\d.]+" style="fill:([^"]+)"/g)].map(
+    (m) => ({ cx: Number(m[1]), cy: Number(m[2]), fill: m[3] ?? "" }),
   );
 }
 
@@ -81,4 +81,35 @@ test("each tile shows its own part of a texture, inside the texture, turned its 
     assert.ok(c.spin >= 0 && c.spin < 360);
   }
   assert.ok(cuts.some((c) => c.flip === 180) && cuts.some((c) => c.flip === 0));
+});
+
+test("a seven is John's face: the six with one more in the middle, in his bright blue", () => {
+  const blue = "rgba(59,130,246,.98)";
+  for (const t of DOUBLE_SEVEN.filter((tile) => high(tile) === 7)) {
+    const all = pips(face(t, PLAIN));
+    const top = all.filter((p) => p.cy < 56);
+    assert.equal(top.length, 7, t);
+    assert.equal(all.filter((p) => p.cy > 56).length, low(t), t);
+    assert.ok(
+      top.every((p) => p.fill === `var(--dm-p7,${blue})`),
+      t,
+    );
+  }
+  // Steps of 0.27 tile widths from the half's centre (28, 28): both side columns of three, and the middle.
+  const step = 0.27 * 56;
+  const at = pips(face("70", PLAIN)).map((p) => [Math.round((p.cx - 28) / step), Math.round((p.cy - 28) / step)]);
+  const john = [
+    [-1, -1],
+    [1, -1],
+    [-1, 0],
+    [0, 0],
+    [1, 0],
+    [-1, 1],
+    [1, 1],
+  ];
+  assert.deepEqual(at.map(String).sort(), john.map(String).sort());
+  assert.equal(LOOK_VARS["--dm-p7"], blue);
+  const square = pipSquare(7);
+  assert.equal(square.match(/<circle class="pip" /g)?.length, 7);
+  assert.match(square, new RegExp(`fill="${blue.replace(/[().]/g, "\\$&")}"`));
 });
