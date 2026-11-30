@@ -1,5 +1,5 @@
-// The BONES drawer through every view of real games: all the set's tiles (28, or 36 in Tennessee 51) once each, in their row and column, played tiles
-// marked as they fall, your own tiles as yours, and nobody else's hand given away.
+// The BONES drawer through every view of real games: all the set's tiles (28, or 36 in Tennessee 51) once each, in
+// their row and column, played tiles marked as they fall, your own tiles as yours, and nobody else's hand given away.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

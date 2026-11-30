@@ -1,20 +1,21 @@
-// The games and house rules as the screens name them: the games a new game may be, the game last chosen on this
-// device, and each option's label and its choices' names. The rules card on the home screen offers them as logo
+// The games and house rules as the screens name them: the games a new game may be (those the screen can lay out), the
+// game last chosen on this device, and each option's label and its choices' names. The rules card on the home screen offers them as logo
 // buttons and chips; the in-game settings sheet lists the game's own rules, read-only.
 
 import type { GameId, Options } from "../../engine/games.ts";
-import { isGameId } from "../../engine/games.ts";
+import { GAME_IDS } from "../../engine/games.ts";
 import { MARKS_TO_WIN_CHOICES } from "../../engine/t42/options.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
+import { drawable } from "./boards.ts";
 
-export const GAME_NAMES: { readonly [Id in GameId]: string } = {
-  t42: "Texas 42",
-  tn51: "Tennessee 51",
-};
+export const GAME_NAMES: { readonly [Id in GameId]: string } = { t42: "Texas 42", tn51: "Tennessee 51" };
 
-/** The game last chosen, from what this device kept: Texas 42 when nothing kept is a game. */
+/** The games a new game may be: those the screen can lay out, so a game without its table is never offered. */
+export const GAMES_OFFERED: readonly GameId[] = GAME_IDS.filter(drawable);
+
+/** The game last chosen, from what this device kept: Texas 42 when nothing kept is a game on offer. */
 export function keptGame(text: string | null): GameId {
-  return isGameId(text) ? text : "t42";
+  return GAMES_OFFERED.find((game) => game === text) ?? "t42";
 }
 
 export type Choice = readonly [unknown, string];
@@ -34,22 +35,10 @@ const ON_OFF: readonly Choice[] = [
 export function rulesFor(game: GameId): readonly Rule[] {
   const allPoints = rulesetOf(game).allPoints;
   return [
-    {
-      key: "marksToWin",
-      label: "Marks to win",
-      choices: MARKS_TO_WIN_CHOICES.map((n) => [n, String(n)] as const),
-    },
+    { key: "marksToWin", label: "Marks to win", choices: MARKS_TO_WIN_CHOICES.map((n) => [n, String(n)] as const) },
     { key: "callForDouble", label: "Call for the double", choices: ON_OFF },
-    {
-      key: "mustDeclareNello",
-      label: "Nello only when bidding",
-      choices: ON_OFF,
-    },
-    {
-      key: "nelloRestrictFirst",
-      label: `Nello is 1 mark until a ${allPoints} bid`,
-      choices: ON_OFF,
-    },
+    { key: "mustDeclareNello", label: "Nello only when bidding", choices: ON_OFF },
+    { key: "nelloRestrictFirst", label: `Nello is 1 mark until a ${allPoints} bid`, choices: ON_OFF },
     {
       key: "nelloDoubles",
       label: "Doubles in Nello",

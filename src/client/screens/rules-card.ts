@@ -5,12 +5,11 @@
 import logoT42 from "../../../assets/images/logo-t42.png";
 import logoTn51 from "../../../assets/images/logo-tn51.png";
 import type { GameId, Options } from "../../engine/games.ts";
-import { GAME_IDS } from "../../engine/games.ts";
 import { DEFAULT_OPTIONS, parseOptions } from "../../engine/t42/options.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
 import type { Rule } from "../ui/rules.ts";
-import { GAME_NAMES, keptGame, rulesFor } from "../ui/rules.ts";
+import { GAME_NAMES, GAMES_OFFERED, keptGame, rulesFor } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el, shown } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
@@ -19,10 +18,7 @@ import type { Sounds } from "./sound.ts";
 const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
 
-const LOGOS: { readonly [Id in GameId]: string } = {
-  t42: logoT42,
-  tn51: logoTn51,
-};
+const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51 };
 
 function loadOptions(storage: KeyValue): Options {
   const text = readKey(storage, OPTIONS_KEY);
@@ -100,11 +96,11 @@ export class RulesCard {
   /** A logo button for each game; the logo is the button's whole face, named for screen readers by its alt text. */
   #gameRow(): ChipGroup {
     const group = chipGroup(
-      GAME_IDS.map((game) => GAME_NAMES[game]),
-      (i) => this.#pickGame(GAME_IDS[i]),
+      GAMES_OFFERED.map((game) => GAME_NAMES[game]),
+      (i) => this.#pickGame(GAMES_OFFERED[i]),
     );
     group.node.classList.add("games");
-    GAME_IDS.forEach((game, i) => {
+    GAMES_OFFERED.forEach((game, i) => {
       const logo = el("img", "gameLogo");
       logo.src = LOGOS[game];
       logo.alt = GAME_NAMES[game];
@@ -144,7 +140,7 @@ export class RulesCard {
   }
 
   #paint(): void {
-    this.#games.paint(GAME_IDS.indexOf(this.#game));
+    this.#games.paint(GAMES_OFFERED.indexOf(this.#game));
     for (const rule of rulesFor(this.#game)) {
       const name = this.#names.get(rule.key);
       if (name !== undefined) name.textContent = rule.label;

@@ -174,12 +174,7 @@ export class GameClient {
 
   #resume({ code, token }: Seating): void {
     this.#set({ ...this.#state, link: "online", waiting: "resume" }, null);
-    this.#transport.send({
-      t: "resume",
-      code,
-      token,
-      after: resumeAfter(this.#state),
-    });
+    this.#transport.send({ t: "resume", code, token, after: resumeAfter(this.#state) });
   }
 
   #received(message: ServerMessage): void {

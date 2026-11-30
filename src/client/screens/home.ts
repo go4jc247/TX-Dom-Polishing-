@@ -66,10 +66,7 @@ export class HomeScreen {
   readonly #logo = el("img", "logo");
   readonly #burst = new BurstView((canvas) => {
     const box = this.#logo.getBoundingClientRect();
-    return {
-      x: box.left + box.width / 2 - canvas.left,
-      y: box.top + box.height / 2 - canvas.top,
-    };
+    return { x: box.left + box.width / 2 - canvas.left, y: box.top + box.height / 2 - canvas.top };
   });
   #mode: Mode = "solo";
   /** A create or join was sent: its buttons wait for reset() or hide(). */

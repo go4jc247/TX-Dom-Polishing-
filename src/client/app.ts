@@ -179,13 +179,7 @@ export class App {
   #soloPlay(): Play {
     if (this.#solo !== null) return this.#solo;
     const store = new LocalStore(this.#storage, SOLO_ROOM);
-    const rooms = new Rooms({
-      timers: realTimers,
-      random: cryptoRandomness,
-      pacing: PACING,
-      store,
-      log: () => {},
-    });
+    const rooms = new Rooms({ timers: realTimers, random: cryptoRandomness, pacing: PACING, store, log: () => {} });
     rooms.restore(store.load());
     this.#solo = this.#play(new LocalTransport(rooms), SOLO_SEAT, "solo");
     return this.#solo;
