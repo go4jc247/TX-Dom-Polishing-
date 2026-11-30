@@ -4,7 +4,7 @@
 
 import type { PerSeat, Seat } from "../seats.ts";
 import { atSeat, teamOf } from "../seats.ts";
-import { partnerOf, seatAfter } from "../t42/table.ts";
+import { partnerOf, seatAfter, TABLE } from "../t42/table.ts";
 import type { Tile } from "../tiles.ts";
 import { DOUBLE_SIX } from "../tiles.ts";
 import type { Contract, Play, Suit } from "../core/contract.ts";
@@ -75,7 +75,7 @@ export function possibleTiles(k: Knowledge, seat: Seat): Tile[] {
 
 /** The seats still to play on the current trick after this seat, in order (the sitting-out partner never plays). */
 export function seatsAfterMe(k: Knowledge): Seat[] {
-  const inPlay = 4 - k.sittingOut.length;
+  const inPlay = TABLE.seats - k.sittingOut.length;
   const later: Seat[] = [];
   let seat = k.me;
   for (let left = inPlay - k.trick.length - 1; left > 0; left--) {
