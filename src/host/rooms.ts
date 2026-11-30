@@ -133,7 +133,10 @@ export class Rooms {
 
   #add(rec: RoomRecord): Room {
     const { code } = rec;
-    const timers: Timers = { after: (ms, run) => this.#deps.timers.after(ms, () => guarded(room, run, undefined)) };
+    const timers: Timers = {
+      after: (ms, run) => this.#deps.timers.after(ms, () => guarded(room, run, undefined)),
+      now: () => this.#deps.timers.now(),
+    };
     const room = new Room(rec, { ...this.#deps, timers }, () => {
       if (this.#rooms.get(code) === room) this.#rooms.delete(code);
     });

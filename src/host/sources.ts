@@ -30,6 +30,8 @@ export const noStore: RoomStore = {
 export interface Timers {
   /** Runs `run` after `ms` milliseconds unless the returned function is called first. */
   after(ms: number, run: () => void): Cancel;
+  /** The time in milliseconds since 1970: a time saved with a room still means the same after a restart. */
+  now(): number;
 }
 
 export interface Randomness {
@@ -46,6 +48,7 @@ export const realTimers: Timers = {
     const id = setTimeout(run, ms);
     return () => clearTimeout(id);
   },
+  now: () => Date.now(),
 };
 
 function randomBytes(n: number): Uint8Array {

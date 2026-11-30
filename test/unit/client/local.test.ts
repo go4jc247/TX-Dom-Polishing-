@@ -40,13 +40,15 @@ class Queue {
 /** One page: a host in the page, its transport and a client, with storage that outlives the page. */
 class Page {
   readonly queue = new Queue();
-  readonly clock = new FakeClock();
+  readonly clock: FakeClock;
   readonly rooms: Rooms;
   readonly client: GameClient;
   #readyHand = -1;
 
-  constructor(storage: MapStorage) {
-    const clock = this.clock;
+  /** `startAt` is the time the page opens at, for a page opened again much later. */
+  constructor(storage: MapStorage, startAt = 0) {
+    const clock = new FakeClock(startAt);
+    this.clock = clock;
     const store = new LocalStore(storage, ROOM_KEY);
     this.rooms = new Rooms({ timers: clock, random: new CountingRandomness(), pacing: PACING, store, log: () => {} });
     this.rooms.restore(store.load());
@@ -267,3 +269,56 @@ test("a game plays on with storage turned off, and simply isn't kept", () => {
   storage.broken = false;
   assert.equal(storage.map.size, 0);
 });
+
+test("a page opened long after its stored room was last left empty resumes the game rather than closing it", () => {
+  const storage = new MapStorage();
+  const first = midHand("t42", storage);
+  first.client.stop();
+  first.rooms.stop();
+  const stored = JSON.parse(storage.map.get(ROOM_KEY) ?? "null") as Record<string, unknown>;
+  storage.map.set(ROOM_KEY, JSON.stringify({ ...stored, emptySince: 0 }));
+
+  const second = new Page(storage, 3 * PACING.idleMs);
+  second.clock.advance(2 * PACING.idleMs);
+  second.queue.drain();
+  assert.equal(second.rooms.size, 1, "the page's own player came back at once, so the room stays");
+  assert.equal(second.client.state.room?.phase, "playing");
+  assert.ok(second.takeTurn(), "and the game goes on");
+});
+
+/** A single-player game of `game` a few moves into its first hand, as the page plays it. */
+function midHand(game: GameId, storage = new MapStorage()): Page {
+  const page = soloGame(storage, game);
+  for (let i = 0; i < 6; i++) {
+    page.queue.drain();
+    if (!page.takeTurn()) page.clock.step();
+  }
+  page.queue.drain();
+  assert.equal(page.client.state.room?.phase, "playing");
+  return page;
+}
+
+for (const game of ["t42", "tn51", "moon"] as const) {
+  test(`${game}: the menu's New Game mid-hand closes the old room in the page; none of its timers is left`, () => {
+    const page = midHand(game);
+    const old = page.client.state.room?.code;
+    // What the app's New Game does: give up the seat, then create the new room.
+    page.client.leave();
+    page.client.create("Ann", game, DEFAULT_OPTIONS);
+    page.queue.drain();
+    assert.equal(page.rooms.size, 1, "only the new room is open");
+    assert.notEqual(page.client.state.room?.code, old);
+    assert.equal(page.clock.pending, 0, "the new room waits in its lobby, and no bot of the old one is timed");
+  });
+
+  test(`${game}: Home mid-hand keeps the game in the page; bots play to the player's turn, then nothing is timed`, () => {
+    const page = midHand(game);
+    // The app's Home only changes the screen: the single-player client stays connected to the room in the page, so
+    // running the clock with the player making no move is what the room sees.
+    for (let i = 0; i < 100 && page.clock.step(); i++) page.queue.drain();
+    page.queue.drain();
+    assert.equal(page.clock.pending, 0);
+    assert.equal(page.rooms.size, 1, "the game is kept for Resume");
+    assert.ok(page.takeTurn(), "it is the player's move when they come back");
+  });
+}

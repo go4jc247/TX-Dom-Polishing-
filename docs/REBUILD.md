@@ -109,13 +109,17 @@ environment.
   write (changes in between collect into one write) and removed when the room closes. Each file is written to a
   temporary name and renamed over the old one. A write that fails keeps its change and is tried again every 500 ms;
   the failure is logged once, and the recovery once. The file holds the options, players, leader,
-  ready list and the match as its seed plus every move (`src/host/saved.ts`, format 1); loading replays the moves
+  ready list, since when nobody has been connected (`emptySince`, null while someone is) and the match as its seed
+  plus every move (`src/host/saved.ts`, format 2, which names the room's game; a format-1 file is a Texas 42 room,
+  and a file without `emptySince` loads as a room someone was connected to); loading replays the moves
   through the engine. A file that is damaged, from another format, or holds another room's code is renamed `.bad`
   and logged, and the server starts without it.
 - **Restart.** Saved rooms open under their old codes with every player away and the grace period running. A lobby
   nobody returns to closes after grace; in a game, bots cover seats after grace, and the room closes after the idle
   time if nobody comes back.
-- **Idle cleanup.** A room with nobody connected closes after 12 hours. The idle clock starts again on a restart.
+- **Idle cleanup.** A room with nobody connected closes 12 hours after it emptied. The time it emptied is saved with
+  the room, so a restart doesn't reset it: the server restarts every few hours, and before R-028 rooms everyone had
+  dropped out of were kept for ever. Bots make no move while nobody is connected.
 - **A room that errors closes, alone.** An exception inside a room, from a message or from one of its timers, is
   logged with the room's code, every player in it (and one coming in when it failed) gets `roomClosed`, and the room
   is closed and its file removed.

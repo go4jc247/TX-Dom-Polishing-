@@ -8,7 +8,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fromSaved } from "../../../src/host/saved.ts";
-import type { Table } from "./live.ts";
+import type { Live, Table } from "./live.ts";
 import { assertContinuous, fullTable, live, WsClient } from "./live.ts";
 
 /** A new connection for `old`'s seat, resumed after the last event `old` got, and playing with the bot. */
@@ -108,4 +108,47 @@ test("after a restart from an older room file, players start again from the view
   }
   await allOver(backs);
   for (const back of backs) back.events.forEach((e, i) => assert.equal(e.n, (back.all("update")[0]?.n ?? 0) + i));
+});
+
+/** Ann hosting a Tennessee 51 game with Bo and four bots, both playing with the bot, some way into it; and its file. */
+async function twoPlaying(server: Live): Promise<{ ann: WsClient; bo: WsClient; file: string }> {
+  const ann = await WsClient.open(server.url);
+  ann.say({ t: "create", game: "tn51", name: "Ann", options: {} });
+  const { code } = await ann.wait("joined");
+  const bo = await WsClient.open(server.url);
+  bo.say({ t: "join", code, name: "Bo" });
+  await bo.wait("joined");
+  ann.autoplay();
+  bo.autoplay();
+  ann.say({ t: "start" });
+  await ann.wait("update", (u) => u.n > 10);
+  const file = join(server.config.dataDir, `${code}.json`);
+  await fileOnceWritten(file);
+  return { ann, bo, file };
+}
+
+/** The file's saved room once `done` holds for it (the server saves a moment after a change), or null once removed. */
+async function savedOnce(file: string, done: (saved: Record<string, unknown> | null) => boolean): Promise<void> {
+  for (let tries = 0; ; tries++) {
+    const saved = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>) : null;
+    if (done(saved)) return;
+    assert.ok(tries < 500, `${file} never got there`);
+    await sleep(10);
+  }
+}
+
+test("when the guest and then the host leave a hosted game from the menu, its room file goes", async (t: TestContext) => {
+  const server = await live(t);
+  const { ann, bo, file } = await twoPlaying(server);
+  bo.say({ t: "leave" });
+  ann.say({ t: "leave" });
+  await savedOnce(file, (saved) => saved === null);
+});
+
+test("when the host of a hosted game drops last, its file is kept and says since when nobody is there", async (t: TestContext) => {
+  const server = await live(t);
+  const { ann, bo, file } = await twoPlaying(server);
+  bo.say({ t: "leave" });
+  ann.ws.terminate();
+  await savedOnce(file, (saved) => typeof saved?.emptySince === "number");
 });

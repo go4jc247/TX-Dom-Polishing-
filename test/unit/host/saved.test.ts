@@ -9,32 +9,9 @@ import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { SavedRoom } from "../../../src/host/saved.ts";
 import { fromSaved, toSaved } from "../../../src/host/saved.ts";
 import type { Table } from "./harness.ts";
-import { Client, host, joiner, MemoryStore, PACING, playToEnd, table } from "./harness.ts";
+import { Client, host, joiner, MemoryStore, onDisk, PACING, playSome, playToEnd, restarted, table } from "./harness.ts";
 
 type Json = Record<string, unknown>;
-
-/** The room's saved form as the JSON a disk store would write and read back. */
-function onDisk(t: Table, code: string): Json {
-  const rec = t.store.records.get(code);
-  if (rec === undefined) throw new Error(`the store has no room ${code}`);
-  return JSON.parse(JSON.stringify(toSaved(rec))) as Json;
-}
-
-/** A new host started from what `t` saved, each room read back from JSON as after a restart. */
-function restarted(t: Table): Table {
-  const store = new MemoryStore();
-  for (const code of t.store.records.keys()) {
-    const loaded = fromSaved(onDisk(t, code));
-    if (typeof loaded === "string") throw new Error(`room ${code} did not load: ${loaded}`);
-    store.save(loaded);
-  }
-  return table(store);
-}
-
-/** Takes `n` steps of play: a client's turn when one can move, else the next timer. */
-function playSome(t: Table, clients: readonly Client[], n: number): void {
-  for (let i = 0; i < n; i++) if (!clients.some((c) => c.takeTurn())) t.clock.step();
-}
 
 function resumer(t: Table, code: string, from: Client): Client {
   const client = new Client(t.rooms);
@@ -92,8 +69,8 @@ test("a room file written in format 1 by the code before rooms named their game 
   assert.equal(loaded.match?.game.game, "t42");
   assert.deepEqual(
     toSaved(loaded),
-    { ...file, format: 2, game: "t42" },
-    "saved again, only the format and game change",
+    { ...file, format: 2, game: "t42", emptySince: null },
+    "saved again, only the format and game change, and it says nobody was away (the old file doesn't say)",
   );
 });
 
@@ -127,6 +104,8 @@ test("a damaged or out-of-date saved room is refused with a reason", () => {
     { ...good, leader: 4 },
     { ...good, ready: [4] },
     { ...good, ready: [6] },
+    { ...good, emptySince: "an hour ago" },
+    { ...good, emptySince: -1 },
     { ...good, match: { ...good.match, seed: [1, 2] } },
     { ...good, match: { ...good.match, firstEvent: -1 } },
     { ...good, match: { ...good.match, moves: [{ ...firstMove, action: { type: "bid", amount: 999 } }] } },

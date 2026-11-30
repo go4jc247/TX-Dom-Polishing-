@@ -22,12 +22,17 @@ export class Presence {
   readonly #grace = new Map<Seat, Cancel>();
   #idle: Cancel | null = null;
 
-  /** Starts with nobody connected, so the idle timer runs from now. */
-  constructor(timers: Timers, pacing: Pacing, events: PresenceEvents) {
+  /**
+   * Starts with nobody connected, as nobody has been since `emptySince` (a room loaded after a restart may have been
+   * empty for a while), so the idle timer has what is left of the idle time from then. Never more than the idle time:
+   * a clock set back can make `emptySince` look later than now.
+   */
+  constructor(timers: Timers, pacing: Pacing, events: PresenceEvents, emptySince: number) {
     this.#timers = timers;
     this.#pacing = pacing;
     this.#events = events;
-    this.#watchIdle();
+    const left = emptySince + pacing.idleMs - timers.now();
+    this.#watchIdle(Math.min(pacing.idleMs, Math.max(0, left)));
   }
 
   get count(): number {
@@ -99,13 +104,13 @@ export class Presence {
     this.#grace.delete(seat);
   }
 
-  /** Runs the idle timer while nobody is connected, and stops it when someone is. */
-  #watchIdle(): void {
+  /** Runs the idle timer while nobody is connected (for `ms` when it starts), and stops it when someone is. */
+  #watchIdle(ms = this.#pacing.idleMs): void {
     if (this.#connections.size > 0) {
       this.#idle?.();
       this.#idle = null;
     } else if (this.#idle === null) {
-      this.#idle = this.#timers.after(this.#pacing.idleMs, () => {
+      this.#idle = this.#timers.after(ms, () => {
         this.#idle = null;
         this.#events.idle();
       });
