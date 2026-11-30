@@ -1,23 +1,25 @@
 // Fits the bots' bidding weights (src/engine/ai/bidding.ts) to how the bots really play. It deals many hands and, for
 // each seat and each contract it could name, plays the whole hand out with bots and records the points the seat's
 // team took. A least-squares fit of points against the hand's shape gives each contract kind's weights and spread; for
-// Nello, a logistic fit of "never took a trick" against exposure. Run: node tools/calibrate-bots.ts [deals]
+// Nello, a logistic fit of "never took a trick" against exposure. Each partnership game is fitted on its own, by its
+// ruleset (seats, set, hand size, who sits out a Nello). Run: node tools/calibrate-bots.ts <t42|tn51> [deals]
 
 import type { Seed } from "../src/engine/rng.ts";
 import type { Seat } from "../src/engine/seats.ts";
-import { atSeat, teamOf } from "../src/engine/seats.ts";
-import { SEATS, TABLE, partnerOf, seatAfter } from "../src/engine/t42/table.ts";
+import { atSeat, nextSeat, seatsOf, teamOf } from "../src/engine/seats.ts";
 import type { Tile } from "../src/engine/tiles.ts";
 import { countPoints } from "../src/engine/tiles.ts";
 import type { Kind } from "../src/engine/ai/bidding.ts";
-import { PLAIN_CONTRACTS } from "../src/engine/ai/bidding.ts";
+import { plainContracts } from "../src/engine/ai/bidding.ts";
 import { chooseAction } from "../src/engine/ai/bot.ts";
 import type { Shape } from "../src/engine/ai/shape.ts";
 import { nelloExposure, shapeOf } from "../src/engine/ai/shape.ts";
 import type { Contract } from "../src/engine/core/contract.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../src/engine/core/trick.ts";
 import { newGame } from "../src/engine/t42/game.ts";
-import { T42 } from "../src/engine/t42/ruleset.ts";
+import type { PartnershipGameId, Ruleset } from "../src/engine/t42/ruleset.ts";
+import { opponentsOf, teamMatesOf } from "../src/engine/t42/ruleset.ts";
+import { rulesetOf } from "../src/engine/t42/rulesets.ts";
 import { trickPoints } from "../src/engine/t42/play.ts";
 import { DEFAULT_OPTIONS } from "../src/engine/t42/options.ts";
 import type { GameState } from "../src/engine/t42/state.ts";
@@ -33,10 +35,14 @@ const FEATURES: readonly (keyof Shape)[] = [
   "count",
 ];
 
-/** A hand ready for `bidder`'s first lead with `contract`. Call for the Double is off: it only moves the double. */
-function startHand(dealt: GameState, bidder: Seat, contract: Contract): GameState {
-  const bid = { points: 30, marks: 1, nello: contract.kind === "nello" };
-  const entry = { seat: bidder, bid: contract.kind === "nello" ? { ...bid, points: 42 } : bid };
+/**
+ * A hand ready for `bidder`'s first lead with `contract`, with `sittingOut` out of it (a Nello's). Call for the Double
+ * is off: it only moves the double.
+ */
+function startHand(dealt: GameState, bidder: Seat, contract: Contract, sittingOut: readonly Seat[] = []): GameState {
+  const rules = rulesetOf(dealt.game);
+  const bid = { points: rules.minBid, marks: 1, nello: contract.kind === "nello" };
+  const entry = { seat: bidder, bid: contract.kind === "nello" ? { ...bid, points: rules.allPoints } : bid };
   return {
     ...dealt,
     options: { ...DEFAULT_OPTIONS, callForDouble: false },
@@ -44,9 +50,19 @@ function startHand(dealt: GameState, bidder: Seat, contract: Contract): GameStat
     bids: [entry],
     high: entry,
     contract,
-    sittingOut: contract.kind === "nello" ? [partnerOf(bidder)] : [],
+    sittingOut,
     turn: bidder,
   };
+}
+
+/**
+ * Who may sit out `bidder`'s Nello: the team-mates, and where the bidder also picks an opponent, each choice of one.
+ * Without an auction there is nothing to choose an opponent by, so each is played: the fit is the average over them.
+ */
+function nelloSitOuts(rules: Ruleset, bidder: Seat): Seat[][] {
+  const mates = teamMatesOf(rules, bidder);
+  if (!rules.nelloOpponentSitsOut) return [mates];
+  return opponentsOf(rules, bidder).map((opponent) => [...mates, opponent].sort((a, b) => a - b));
 }
 
 /**
@@ -72,9 +88,10 @@ function playOut(start: GameState): [number, number] {
 
 function afterPlay(state: GameState, tile: Tile, points: [number, number]): GameState {
   const seat = state.turn;
+  const { table } = rulesetOf(state.game);
   const { hands, trick } = withPlay(state.hands, state.trick, { seat, tile });
-  if (!trickIsComplete(trick, TABLE.seats - state.sittingOut.length)) {
-    return { ...state, hands, trick, turn: seatAfter(seat, state.sittingOut) };
+  if (!trickIsComplete(trick, table.seats - state.sittingOut.length)) {
+    return { ...state, hands, trick, turn: nextSeat(table, seat, state.sittingOut) };
   }
   if (state.contract === null) throw new Error("no contract");
   const taken = takenTrick(trick, state.contract, trickPoints);
@@ -158,12 +175,16 @@ function worthBidding(shape: Shape, kind: Kind): boolean {
   return kind === "noTrump" ? shape.sideDoubles >= 3 : shape.trumps >= 3;
 }
 
-/** Nello hands are fitted below this exposure, for the same reason. */
-const NELLO_WORTH_BIDDING = 10;
+/**
+ * Nello hands are fitted below this exposure, for the same reason. Exposure counts unseen tiles, so it runs higher with
+ * the double-seven set's longer suits and bigger rest of the set: each game's line keeps the hands a bidder would
+ * consider (made at least about one time in five).
+ */
+const NELLO_WORTH_BIDDING: { readonly [Id in PartnershipGameId]: number } = { t42: 10, tn51: 16 };
 
 /** How often Nello was made at each exposure, to check the logistic curve fits the real rates. */
 function nelloTable(xs: readonly number[], ok: readonly boolean[]): void {
-  const bands = [0, 1, 3, 6, 10, 20, Infinity];
+  const bands = [0, 1, 3, 6, 10, 16, 20, 30, Infinity];
   for (let b = 0; b + 1 < bands.length; b++) {
     const lo = bands[b] ?? 0;
     const hi = bands[b + 1] ?? Infinity;
@@ -173,40 +194,67 @@ function nelloTable(xs: readonly number[], ok: readonly boolean[]): void {
   }
 }
 
-function main(): void {
-  const deals = Number(process.argv[2] ?? 2000);
-  const rows: Record<Kind, number[][]> = { pip: [], doubles: [], noTrump: [] };
-  const ys: Record<Kind, number[]> = { pip: [], doubles: [], noTrump: [] };
-  const nelloX: number[] = [];
-  const nelloOk: boolean[] = [];
-  const nello: Contract = { kind: "nello", doublesOwnSuit: false };
+/** What the simulation records: for each contract kind, each hand's shape and its team's points; for Nello, each hand's exposure and whether it was made. */
+interface Samples {
+  readonly rows: Record<Kind, number[][]>;
+  readonly ys: Record<Kind, number[]>;
+  readonly nelloX: number[];
+  readonly nelloOk: boolean[];
+}
+
+const NELLO: Contract = { kind: "nello", doublesOwnSuit: false };
+
+/** Plays out one seat's hand of one deal with every contract worth fitting, adding what happened to `samples`. */
+function sampleSeat(samples: Samples, dealt: GameState, bidder: Seat): void {
+  const rules = rulesetOf(dealt.game);
+  const hand = atSeat(dealt.hands, bidder);
+  for (const c of plainContracts(rules)) {
+    if (c.kind === "nello") continue;
+    const shape = shapeOf(rules, hand, c);
+    if (!worthBidding(shape, c.kind)) continue;
+    samples.rows[c.kind].push([1, ...FEATURES.map((f) => shape[f])]);
+    samples.ys[c.kind].push(playOut(startHand(dealt, bidder, c))[teamOf(bidder)]);
+  }
+  for (const out of nelloSitOuts(rules, bidder)) {
+    const ours = playOut(startHand(dealt, bidder, NELLO, out))[teamOf(bidder)];
+    samples.nelloX.push(nelloExposure(rules, hand, NELLO));
+    samples.nelloOk.push(ours === 0);
+  }
+}
+
+function simulate(rules: Ruleset, deals: number): Samples {
+  const samples: Samples = {
+    rows: { pip: [], doubles: [], noTrump: [] },
+    ys: { pip: [], doubles: [], noTrump: [] },
+    nelloX: [],
+    nelloOk: [],
+  };
   for (let d = 0; d < deals; d++) {
     const seed: Seed = [d + 1, 0x42, 0x7e, 0x51];
-    const dealt = newGame(T42, DEFAULT_OPTIONS, seed).state;
-    for (const bidder of SEATS) {
-      const hand = atSeat(dealt.hands, bidder);
-      for (const c of PLAIN_CONTRACTS) {
-        if (c.kind === "nello") continue;
-        const shape = shapeOf(hand, c);
-        if (!worthBidding(shape, c.kind)) continue;
-        rows[c.kind].push([1, ...FEATURES.map((f) => shape[f])]);
-        ys[c.kind].push(playOut(startHand(dealt, bidder, c))[teamOf(bidder)]);
-      }
-      const ours = playOut(startHand(dealt, bidder, nello))[teamOf(bidder)];
-      nelloX.push(nelloExposure(hand, nello));
-      nelloOk.push(ours === 0);
-    }
+    const dealt = newGame(rules, DEFAULT_OPTIONS, seed).state;
+    for (const bidder of seatsOf(rules.table)) sampleSeat(samples, dealt, bidder);
   }
-  for (const kind of ["pip", "doubles", "noTrump"] as const) report(kind, rows[kind], ys[kind]);
-  nelloTable(nelloX, nelloOk);
-  const bidding = nelloX.flatMap((x, i) => (x < NELLO_WORTH_BIDDING ? [i] : []));
+  return samples;
+}
+
+function reportNello(game: PartnershipGameId, xs: readonly number[], ok: readonly boolean[]): void {
+  nelloTable(xs, ok);
+  const bidding = xs.flatMap((x, i) => (x < NELLO_WORTH_BIDDING[game] ? [i] : []));
   const [b0, b1] = logisticFit(
-    bidding.map((i) => Math.log1p(nelloX[i] ?? 0)),
-    bidding.map((i) => nelloOk[i] === true),
+    bidding.map((i) => Math.log1p(xs[i] ?? 0)),
+    bidding.map((i) => ok[i] === true),
   );
-  console.log(
-    `nello: { centre: ${(-b0 / b1).toFixed(2)}, slope: ${(-b1).toFixed(3)} }  (made ${nelloOk.filter(Boolean).length} of ${nelloOk.length})`,
-  );
+  const made = `made ${ok.filter(Boolean).length} of ${ok.length}`;
+  console.log(`nello: { centre: ${(-b0 / b1).toFixed(2)}, slope: ${(-b1).toFixed(3)} }  (${made})`);
+}
+
+function main(): void {
+  const game = process.argv[2];
+  if (game !== "t42" && game !== "tn51") throw new Error("usage: node tools/calibrate-bots.ts <t42|tn51> [deals]");
+  const deals = Number(process.argv[3] ?? 2000);
+  const { rows, ys, nelloX, nelloOk } = simulate(rulesetOf(game), deals);
+  for (const kind of ["pip", "doubles", "noTrump"] as const) report(kind, rows[kind], ys[kind]);
+  reportNello(game, nelloX, nelloOk);
 }
 
 main();

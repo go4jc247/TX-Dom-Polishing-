@@ -1,12 +1,12 @@
 // How a bot plays a tile in a trump, doubles or no-trump hand. The bidding team pulls trumps, then cashes its sure
-// winners; everyone takes tricks with the cheapest tile that is sure to hold, gives count to a partner whose trick is
-// safe, and otherwise throws the tile it needs least. Nello is played differently (nello.ts).
+// winners; everyone takes tricks with the cheapest tile that is sure to hold, gives count to a team-mate whose trick is
+// safe, and otherwise throws the tile it needs least. Nello is played differently (nello.ts). Seats, teams and tiles
+// come from the game's ruleset, so Texas 42's partner and Tennessee 51's two team-mates are played alike.
 
-import { seatAt } from "../seats.ts";
-import { TABLE, partnerOf } from "../t42/table.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints } from "../tiles.ts";
 import { isTrump } from "../core/contract.ts";
+import { opponentsOf } from "../t42/ruleset.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { onMyTeam, seatsAfterMe, weBid, winningSoFar } from "./knowledge.ts";
 import { countOn, couldBeTaken, keepValue, lowest, mightHoldTrump, withMine, wouldLead } from "./reading.ts";
@@ -21,7 +21,7 @@ function costToThrow(k: Knowledge, t: Tile): number {
   return countPoints(t) * 4 + keepValue(k, t);
 }
 
-/** Feeding a trick partner will take: most count first, then the tile needed least. */
+/** Feeding a trick a team-mate will take: most count first, then the tile needed least. */
 function smearScore(k: Knowledge, t: Tile): number {
   return -countPoints(t) * 10 + keepValue(k, t);
 }
@@ -32,10 +32,7 @@ function winScore(k: Knowledge, t: Tile): number {
 }
 
 function opponentsMayHoldTrump(k: Knowledge): boolean {
-  return (
-    k.contract.kind !== "noTrump" &&
-    [seatAt(TABLE, k.me + 1), seatAt(TABLE, k.me + 3)].some((s) => mightHoldTrump(k, s))
-  );
+  return k.contract.kind !== "noTrump" && opponentsOf(k.rules, k.me).some((s) => mightHoldTrump(k, s));
 }
 
 function sureWinners(k: Knowledge, legal: readonly Tile[]): Tile[] {
@@ -70,12 +67,12 @@ function worthTrumping(k: Knowledge, t: Tile): boolean {
 
 function follow(k: Knowledge, legal: readonly Tile[]): Tile {
   const winning = winningSoFar(k);
-  const partnerHasIt = winning !== null && onMyTeam(k, winning.seat);
-  if (partnerHasIt && !couldBeTaken(k, k.trick)) return lowest(legal, (t) => smearScore(k, t));
-  const sure = sureWinners(k, legal).filter((t) => partnerHasIt || worthTrumping(k, t));
+  const teamMateHasIt = winning !== null && onMyTeam(k, winning.seat);
+  if (teamMateHasIt && !couldBeTaken(k, k.trick)) return lowest(legal, (t) => smearScore(k, t));
+  const sure = sureWinners(k, legal).filter((t) => teamMateHasIt || worthTrumping(k, t));
   if (sure.length > 0) return lowest(sure, (t) => winScore(k, t));
-  const partnerStillToPlay = seatsAfterMe(k).includes(partnerOf(k.me));
-  const worthFighting = countOn(k.trick) >= 5 && !partnerHasIt && !partnerStillToPlay;
+  const teamMateStillToPlay = seatsAfterMe(k).some((s) => onMyTeam(k, s));
+  const worthFighting = countOn(k.trick) >= 5 && !teamMateHasIt && !teamMateStillToPlay;
   const winners = legal.filter((t) => wouldLead(k, t));
   if (worthFighting && winners.length > 0) return lowest(winners, (t) => -keepValue(k, t));
   return lowest(legal, (t) => costToThrow(k, t));

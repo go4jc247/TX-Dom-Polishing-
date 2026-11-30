@@ -2,7 +2,7 @@
 // its dangerous high tiles whenever it can't follow. The defenders want the bidder to take a trick: they lead low,
 // play under the bidder, and never take a trick the bidder is winning if they can help it.
 
-import { SEATS } from "../t42/table.ts";
+import { seatsOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { high, low } from "../tiles.ts";
 import { follows, ledSuit, rankIn } from "../core/contract.ts";
@@ -20,7 +20,7 @@ function height(k: Knowledge, t: Tile): number {
 function ducksUnder(k: Knowledge, t: Tile): number {
   const suit = ledSuit(t, k.contract);
   const rank = rankIn(t, suit, k.contract);
-  const defenders = SEATS.filter((s) => s !== k.me && !k.sittingOut.includes(s));
+  const defenders = seatsOf(k.rules.table).filter((s) => s !== k.me && !k.sittingOut.includes(s));
   return k.unseen.filter(
     (u) =>
       follows(u, suit, k.contract) && rankIn(u, suit, k.contract) < rank && defenders.some((s) => couldHold(k, s, u)),

@@ -1,22 +1,25 @@
 // What a bot can work out from its seat's view during play: which tiles are gone, which it can't see, and which suits
 // each seat has shown it is out of (a seat that didn't follow the led suit has none of it left). Everything here comes
-// from the view alone, so a bot knows no more than a human in that seat could.
+// from the view alone, so a bot knows no more than a human in that seat could. The game's ruleset says how many seats
+// there are, who plays together and which tiles are in the set, so the same reading serves every partnership game.
 
 import type { PerSeat, Seat } from "../seats.ts";
-import { atSeat, teamOf } from "../seats.ts";
-import { partnerOf, seatAfter, TABLE } from "../t42/table.ts";
+import { atSeat, nextSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
-import { DOUBLE_SIX } from "../tiles.ts";
 import type { Contract, Play, Suit } from "../core/contract.ts";
 import { follows, ledSuit, trickWinner } from "../core/contract.ts";
+import type { Ruleset } from "../t42/ruleset.ts";
+import { rulesetOf } from "../t42/rulesets.ts";
 import type { SeatView } from "../t42/view.ts";
 
 export interface Knowledge {
+  /** The game being played: its table, its set and its numbers. */
+  readonly rules: Ruleset;
   readonly me: Seat;
   readonly hand: readonly Tile[];
   readonly contract: Contract;
   readonly bidder: Seat;
-  /** The bidder's partner in a Nello hand, who plays no tiles. */
+  /** The seats out of a Nello hand, who play no tiles: the bidder's team-mates, and in some games an opponent. */
   readonly sittingOut: readonly Seat[];
   readonly trick: readonly Play[];
   /** Tiles nobody can play any more: every tile in a finished trick or on the table now. */
@@ -48,7 +51,9 @@ export function know(view: SeatView): Knowledge {
   if (contract === null || high === null) throw new Error("know() needs a hand in play");
   const played = new Set(allPlays(view).flatMap((plays) => plays.map((p) => p.tile)));
   const mine = new Set(view.hand);
+  const rules = rulesetOf(view.game);
   return {
+    rules,
     me: view.seat,
     hand: view.hand,
     contract,
@@ -56,7 +61,7 @@ export function know(view: SeatView): Knowledge {
     sittingOut: view.sittingOut,
     trick: view.trick,
     played,
-    unseen: DOUBLE_SIX.filter((t) => !played.has(t) && !mine.has(t)),
+    unseen: rules.tiles.filter((t) => !played.has(t) && !mine.has(t)),
     voids: findVoids(view, contract),
   };
 }
@@ -73,25 +78,27 @@ export function possibleTiles(k: Knowledge, seat: Seat): Tile[] {
   return k.unseen.filter((t) => couldHold(k, seat, t));
 }
 
-/** The seats still to play on the current trick after this seat, in order (the sitting-out partner never plays). */
+/** The seats still to play on the current trick after this seat, in order (seats sitting out never play). */
 export function seatsAfterMe(k: Knowledge): Seat[] {
-  const inPlay = TABLE.seats - k.sittingOut.length;
+  const { table } = k.rules;
+  const inPlay = table.seats - k.sittingOut.length;
   const later: Seat[] = [];
   let seat = k.me;
   for (let left = inPlay - k.trick.length - 1; left > 0; left--) {
-    seat = seatAfter(seat, k.sittingOut);
+    seat = nextSeat(table, seat, k.sittingOut);
     later.push(seat);
   }
   return later;
 }
 
 export function onMyTeam(k: Knowledge, seat: Seat): boolean {
-  return teamOf(seat) === teamOf(k.me);
+  const { table } = k.rules;
+  return table.sideOf(seat) === table.sideOf(k.me);
 }
 
-/** Whether the bidder is this seat or its partner. */
+/** Whether the bidder is this seat or one of its team-mates. */
 export function weBid(k: Knowledge): boolean {
-  return k.bidder === k.me || k.bidder === partnerOf(k.me);
+  return onMyTeam(k, k.bidder);
 }
 
 /** The play winning the current trick so far, or null before the lead. */

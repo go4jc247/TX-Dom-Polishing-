@@ -9,7 +9,9 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { isTrump } from "../../../../src/engine/core/contract.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { DOUBLE_SIX_PIPS } from "../../../../src/engine/tiles.ts";
+import type { HandJudge } from "../../../../src/engine/ai/bidding.ts";
 import { chooseBid, chooseContract } from "../../../../src/engine/ai/bidding.ts";
+import { T42_BIDDING } from "../../../../src/engine/ai/t42/weights.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import { T42 } from "../../../../src/engine/t42/ruleset.ts";
@@ -75,27 +77,28 @@ test("a bot team beats a random team", () => {
   assert.ok(wins >= games * 0.85, `bots won ${wins} of ${games}`);
 });
 
+const JUDGE: HandJudge = { rules: T42, model: T42_BIDDING };
 const OPENING_BIDS = [30, 31, 32, 33, 34, 35, 36].map((points) => ({ points, marks: 1, nello: false }));
 const SIX_TRUMPS: readonly Tile[] = ["66", "65", "64", "63", "62", "55", "44"];
 const NOTHING: readonly Tile[] = ["52", "51", "43", "41", "31", "20", "10"];
 
 test("a hand full of top trumps bids and names them; a weak hand passes", () => {
-  const bid = chooseBid(SIX_TRUMPS, OPENING_BIDS, null);
+  const bid = chooseBid(JUDGE, SIX_TRUMPS, OPENING_BIDS, null);
   if (bid === null) throw new Error("the strong hand should bid");
   const contracts: Contract[] = [
     ...DOUBLE_SIX_PIPS.map((pip): Contract => ({ kind: "pip", pip })),
     { kind: "noTrump" },
   ];
-  assert.deepEqual(chooseContract(SIX_TRUMPS, contracts, bid), SIXES);
-  assert.equal(chooseBid(NOTHING, OPENING_BIDS, null), null);
+  assert.deepEqual(chooseContract(JUDGE, SIX_TRUMPS, contracts, bid), SIXES);
+  assert.equal(chooseBid(JUDGE, NOTHING, OPENING_BIDS, null), null);
 });
 
 test("a hand that can lay down bids marks, and a hand with nothing to fear bids Nello", () => {
   const top = [42, 84].map((points) => ({ points: 42, marks: points / 42, nello: false }));
   const allSixes: readonly Tile[] = ["66", "65", "64", "63", "62", "61", "60"];
-  assert.deepEqual(chooseBid(allSixes, top, null), { points: 42, marks: 2, nello: false });
+  assert.deepEqual(chooseBid(JUDGE, allSixes, top, null), { points: 42, marks: 2, nello: false });
   const nello = { points: 42, marks: 1, nello: true };
-  assert.deepEqual(chooseBid(atSeat(NELLO_DEAL, 0), [...OPENING_BIDS, nello], null), nello);
+  assert.deepEqual(chooseBid(JUDGE, atSeat(NELLO_DEAL, 0), [...OPENING_BIDS, nello], null), nello);
 });
 
 test("a bot takes its partner's bid only with points to spare", () => {
@@ -104,6 +107,7 @@ test("a bot takes its partner's bid only with points to spare", () => {
   const over = (points: number) => {
     const choices = OPENING_BIDS.concat([37, 38, 39, 40, 41, 42].map((p) => ({ points: p, marks: 1, nello: false })));
     return chooseBid(
+      JUDGE,
       hand,
       choices.filter((b) => b.points > points),
       { points, marks: 1, nello: false },
