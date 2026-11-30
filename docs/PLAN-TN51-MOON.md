@@ -64,7 +64,7 @@ src/engine/
 
 All three keep the T42 frame: Menu top-left, BONES top-right, history and scores above the table upright and in a
 panel on the right sideways, your hand along the bottom, trump marker in the table's top-left corner, the bid and
-round-end cards in the open middle. The table is sized by the same search as `biggest()` in layout.ts: the largest
+round-end cards in the open middle. The table is sized by the same search as `biggest()` in layout/cross.ts: the largest
 opponent scale at which no box comes near another (rows, tags, played tiles, LEAD, trump, hand, Menu sideways).
 
 ### Tennessee 51, upright (6 seats)
