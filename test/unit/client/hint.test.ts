@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { chooseAction } from "../../../src/engine/ai/bot.ts";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
+import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import { canHint, hintOf, moveKey } from "../../../src/client/ui/hint.ts";
+import { contractMove } from "../../../src/client/ui/panels.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
 
@@ -34,4 +36,20 @@ test("on your move the hint is the bot's move from your view; otherwise there is
   }
   assert.ok(hints > 100, `only ${hints} hints`);
   assert.equal(hintOf(null, true), null, "no table, no hint");
+});
+
+test("in Tennessee 51 a hint for a Nello names its sit-out the way the card's buttons do", () => {
+  let nellos = 0;
+  for (let n = 1; n <= 16; n += 1) {
+    for (const move of randomGame(n, TN51)) {
+      if (move.after.phase !== "contract") continue;
+      const table = fromView(view(move.after, move.after.turn));
+      const hint = hintOf(table, true);
+      if (hint?.type !== "contract" || hint.contract.kind !== "nello") continue;
+      nellos += 1;
+      assert.notEqual(hint.opponentOut, undefined);
+      assert.equal(moveKey(hint), moveKey(contractMove(hint.contract, hint.opponentOut ?? null)));
+    }
+  }
+  assert.ok(nellos > 0, "no bot chose a Nello");
 });
