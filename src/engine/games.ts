@@ -14,6 +14,7 @@ import { T42 } from "./t42/ruleset.ts";
 import { TN51 } from "./tn51/ruleset.ts";
 import type { SeatView } from "./t42/view.ts";
 import { view } from "./t42/view.ts";
+import type { Tile } from "./tiles.ts";
 
 export const GAME_IDS = ["t42", "tn51"] as const;
 export type GameId = (typeof GAME_IDS)[number];
@@ -27,6 +28,10 @@ export type { ErrorCode } from "./t42/state.ts";
 export interface Game {
   /** How many sit at the table, and who scores together. */
   readonly table: Table;
+  /** The set it is played with, every tile of it on the table all game. */
+  readonly tiles: readonly Tile[];
+  /** Tiles in each hand, and so tricks in a hand. */
+  readonly handSize: number;
   /** The game's options from untrusted input: missing ones take their default, a bad one is refused with why. */
   readonly parseOptions: (input: unknown) => Options | string;
   /** A new game dealt from `seed` (the host's; a bad seed is a host bug and throws). */
@@ -44,7 +49,17 @@ export interface Game {
 /** A partnership game: the shared state machine, dealt by the game's ruleset; after the deal a state names its own. */
 function partnershipGame(rules: Ruleset): Game {
   const deal = (options: Options, seed: Seed): Applied => newGame(rules, options, seed);
-  return { table: rules.table, parseOptions, newGame: deal, apply, applyHost, view, findMove };
+  return {
+    table: rules.table,
+    tiles: rules.tiles,
+    handSize: rules.handSize,
+    parseOptions,
+    newGame: deal,
+    apply,
+    applyHost,
+    view,
+    findMove,
+  };
 }
 
 export const GAMES: { readonly [Id in GameId]: Game } = {

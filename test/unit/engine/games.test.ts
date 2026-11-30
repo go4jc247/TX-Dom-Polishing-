@@ -28,6 +28,12 @@ test("Texas 42's table: four seats, partners opposite", () => {
   assert.deepEqual(seatsOf(table).map(table.sideOf), [0, 1, 0, 1]);
 });
 
+test("each game names its set and hand size, which the client draws: 28 tiles in hands of 7, 36 in hands of 6", () => {
+  assert.deepEqual([GAMES.t42.tiles.length, GAMES.t42.handSize], [28, 7]);
+  assert.deepEqual([GAMES.tn51.tiles.length, GAMES.tn51.handSize], [36, 6]);
+  for (const id of GAME_IDS) assert.equal(GAMES[id].tiles.length, GAMES[id].table.seats * GAMES[id].handSize, id);
+});
+
 test("a game's options are parsed by its own rules", () => {
   assert.deepEqual(GAMES.t42.parseOptions(undefined), DEFAULT_OPTIONS);
   assert.deepEqual(GAMES.t42.parseOptions({ marksToWin: 3 }), { ...DEFAULT_OPTIONS, marksToWin: 3 });
