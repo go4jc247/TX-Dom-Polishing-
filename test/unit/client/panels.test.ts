@@ -4,11 +4,13 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { teamOf } from "../../../src/engine/seats.ts";
-import { SEATS } from "../../../src/engine/t42/table.ts";
+import type { Seat } from "../../../src/engine/seats.ts";
+import { seatsOf, teamOf } from "../../../src/engine/seats.ts";
 import type { Bid } from "../../../src/engine/t42/bidding.ts";
 import { bidChoices } from "../../../src/engine/t42/bidding.ts";
 import { T42 } from "../../../src/engine/t42/ruleset.ts";
+import { rulesetOf } from "../../../src/engine/t42/rulesets.ts";
+import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import type { Contract } from "../../../src/engine/core/contract.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Action } from "../../../src/engine/t42/state.ts";
@@ -17,6 +19,7 @@ import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
 import type { BidMenu, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
 import {
   bidMenu,
+  contractMove,
   canBid,
   canLayDown,
   currentMarks,
@@ -32,9 +35,14 @@ import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
 
+/** Every seat's view of real games: Texas 42's, then Tennessee 51's, whose Nello sits out an opponent. */
 function* tables(): Generator<Table> {
-  for (let n = 1; n <= 16; n += 1) {
-    for (const move of randomGame(n)) for (const seat of SEATS) yield fromView(view(move.after, seat));
+  for (const ruleset of [T42, TN51]) {
+    for (let n = 1; n <= 16; n += 1) {
+      for (const move of randomGame(n, ruleset)) {
+        for (const seat of seatsOf(ruleset.seatRing)) yield fromView(view(move.after, seat));
+      }
+    }
   }
 }
 
@@ -49,15 +57,22 @@ function bidMoves(menu: BidMenu): Action[] {
   return menu.pass ? [...moves, { type: "pass" }] : moves;
 }
 
+/** Every move a trump card can send: each choice, and each Nello once for each opponent it may sit out. */
 function contractMoves(menu: ContractMenu): Action[] {
   const pips: Contract[] = menu.pips.map((pip) => ({ kind: "pip", pip }));
-  const all = [...pips, ...menu.doubles, ...(menu.noTrump === null ? [] : [menu.noTrump]), ...menu.nello];
-  return all.map((contract) => ({ type: "contract", contract }));
+  const all = [...pips, ...menu.doubles, ...(menu.noTrump === null ? [] : [menu.noTrump])];
+  return [...all.map((contract) => contractMove(contract, null)), ...nelloMoves(menu)];
+}
+
+function nelloMoves(menu: ContractMenu): Action[] {
+  const opponents = menu.sitOut.length === 0 ? [null] : menu.sitOut.map((choice) => choice.seat);
+  return menu.nello.flatMap((contract) => opponents.map((seat) => contractMove(contract, seat)));
 }
 
 function movesOf(panel: Panel | null): Action[] {
   if (panel?.kind === "bid") return bidMoves(panel.menu);
   if (panel?.kind === "contract") return contractMoves(panel.menu);
+  if (panel?.kind === "sitOut") return nelloMoves(panel.menu);
   if (panel?.kind === "call") {
     return [
       { type: "callDouble", call: true },
@@ -67,7 +82,7 @@ function movesOf(panel: Panel | null): Action[] {
   return [];
 }
 
-function checkSteps(menu: BidMenu): void {
+function checkSteps(menu: BidMenu, table: Table): void {
   const order = menu.steps.map((b) => (b.marks > 1 ? 100 + b.marks : b.points));
   assert.deepEqual(
     order,
@@ -78,7 +93,8 @@ function checkSteps(menu: BidMenu): void {
     menu.steps.every((b) => !b.nello),
     "Nello is a button, not a step",
   );
-  assert.deepEqual(menu.steps[0], { points: 30, marks: 1, nello: false }, "the card opens on the opening bid");
+  const opening = { points: rulesetOf(table.game).minBid, marks: 1, nello: false };
+  assert.deepEqual(menu.steps[0], opening, "the card opens on the game's opening bid");
 }
 
 test("every view of real games: a panel offers exactly the seat's moves, apart from tile plays and lay-down", () => {
@@ -86,7 +102,7 @@ test("every view of real games: a panel offers exactly the seat's moves, apart f
   for (const table of tables()) {
     const panel = panelOf(table, null, true);
     if (panel !== null) seen.add(panel.kind);
-    if (panel?.kind === "bid") checkSteps(panel.menu);
+    if (panel?.kind === "bid") checkSteps(panel.menu, table);
     const offered = table.legal.filter((a) => a.type !== "play" && a.type !== "layDown");
     assert.deepEqual(sorted(movesOf(panel)), sorted(offered), `${table.phase}, seat ${table.seat}`);
     assert.equal(
@@ -94,7 +110,8 @@ test("every view of real games: a panel offers exactly the seat's moves, apart f
       table.legal.some((a) => a.type === "layDown"),
     );
   }
-  for (const kind of ["bid", "contract", "call", "handEnd", "gameEnd"]) assert.ok(seen.has(kind), `never ${kind}`);
+  for (const kind of ["bid", "contract", "sitOut", "call", "handEnd", "gameEnd"])
+    assert.ok(seen.has(kind), `never ${kind}`);
 });
 
 test("an earlier frame offers no move, but still shows how a hand or game ended", () => {
@@ -169,7 +186,7 @@ test("Next Hand and a refused lay-down hold only in the hand and phase they were
 /** The bid card over a high bid, from the engine's own legal bids, with pass. */
 function menuOver(high: Bid | null): BidMenu {
   const bids: Action[] = bidChoices(T42, high, DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
-  return bidMenu([...bids, { type: "pass" }]);
+  return bidMenu("t42", [...bids, { type: "pass" }]);
 }
 
 const one = (points: number): Bid => ({ points, marks: 1, nello: false });
@@ -228,4 +245,54 @@ test("a card pins the rows of buttons at its foot and lets the parts above them 
   assert.equal(pinnedFrom([false, true, false]), 3);
   assert.equal(pinnedFrom([false, false]), 2);
   assert.equal(pinnedFrom([]), 0);
+});
+
+test("Tennessee 51's bid card opens on 34 and runs to 51, then the mark bids", () => {
+  const legal: Action[] = bidChoices(TN51, one(40), DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
+  const menu = bidMenu("tn51", [...legal, { type: "pass" }]);
+  const points = Array.from({ length: 51 - 34 + 1 }, (_, i) => String(34 + i));
+  assert.deepEqual(menu.steps.map(bidText), [...points, "2x"]);
+  assert.equal(bidText(menu.steps[menu.firstLegal] ?? one(0)), "41", "the first step that beats 40");
+});
+
+test("a Tennessee 51 Nello offers the three opponents by name, from your left round to your right", () => {
+  const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
+  const names = ["Ann", "Ben", "Cy", "Di", "Ed", "Flo"];
+  const room: RoomInfo = {
+    code: "WXYZ",
+    game: "tn51",
+    phase: "playing",
+    leader: null,
+    options: DEFAULT_OPTIONS,
+    seats: names.map(player),
+  };
+  let asked = 0;
+  for (const table of tables()) {
+    const panel = panelOf(table, room, true);
+    if (panel?.kind !== "contract" && panel?.kind !== "sitOut") continue;
+    if (table.game === "t42") {
+      assert.deepEqual(panel.menu.sitOut, [], "Texas 42's Nello sits out no opponent");
+      continue;
+    }
+    if (panel.menu.nello.length === 0) continue;
+    asked += 1;
+    const at = (n: number): Seat => seatsOf(TN51.seatRing)[(table.seat + n) % 6] ?? 0;
+    assert.deepEqual(panel.menu.sitOut, [
+      { seat: at(1), name: names[at(1)], place: "Left" },
+      { seat: at(3), name: names[at(3)], place: "Across" },
+      { seat: at(5), name: names[at(5)], place: "Right" },
+    ]);
+    const onlyNello = table.legal.every((a) => a.type === "contract" && a.contract.kind === "nello");
+    assert.equal(panel.kind, onlyNello ? "sitOut" : "contract", "a declared Nello asks only who sits out");
+  }
+  assert.ok(asked > 0, "no Tennessee 51 Nello was offered");
+});
+
+test("the move for a Nello that sits an opponent out lists its fields as the engine does, so a hint finds it", () => {
+  const nello: Contract = { kind: "nello", doublesOwnSuit: false };
+  assert.equal(
+    JSON.stringify(contractMove(nello, 3)),
+    JSON.stringify({ type: "contract", contract: nello, opponentOut: 3 }),
+  );
+  assert.deepEqual(contractMove(nello, null), { type: "contract", contract: nello });
 });

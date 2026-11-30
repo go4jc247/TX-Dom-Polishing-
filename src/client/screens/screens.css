@@ -416,6 +416,26 @@
   grid-template-columns: repeat(4, auto);
   gap: calc(8px * var(--k, 1));
 }
+/* Who sits out a Tennessee 51 Nello: each opponent's name over where they sit, the three buttons one width. */
+.panel .btn.sitOut {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-left: calc(6px * var(--k, 1));
+  padding-right: calc(6px * var(--k, 1));
+}
+.panel .sitName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel .sitPlace {
+  font-size: calc(12px * var(--k, 1));
+  font-weight: 600;
+}
 .panel .btn.pip {
   width: calc(52px * var(--k, 1));
   height: calc(52px * var(--k, 1));

@@ -12,10 +12,11 @@ import { pipSquare } from "../ui/domino.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
 import { bidText } from "../ui/hud.ts";
 import type { Box, Geometry } from "../ui/layout/frame.ts";
-import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, TeamLine } from "../ui/panels.ts";
+import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, SitOutChoice, TeamLine } from "../ui/panels.ts";
 import {
   canBid,
   canLayDown,
+  contractMove,
   currentMarks,
   leaderName,
   NO_MARKS,
@@ -173,6 +174,8 @@ export class PanelView {
         return this.#bid(content.menu, content.high);
       case "contract":
         return this.#contract(content.menu);
+      case "sitOut":
+        return this.#nelloOnly(content.menu);
       case "call":
         return this.#call();
       case "layDown":
@@ -233,41 +236,87 @@ export class PanelView {
 
   #contract(menu: ContractMenu): HTMLElement[] {
     const pips = menu.pips.map((pip) => {
-      const b = this.#move("", "pip", { type: "contract", contract: { kind: "pip", pip } });
+      const b = this.#move("", "pip", contractMove({ kind: "pip", pip }, null));
       b.innerHTML = pipButtonMarkup(pip);
       return b;
     });
     const others: HTMLElement[] = [];
-    if (menu.doubles.length > 0) others.push(this.#variants("Doubles", "go", menu.doubles));
-    if (menu.noTrump !== null) others.push(this.#move("No Trump", "go", { type: "contract", contract: menu.noTrump }));
-    if (menu.nello.length > 0) others.push(this.#variants("Nel-O", "nello", menu.nello));
+    if (menu.doubles.length > 0) others.push(this.#variants("Doubles", "go", menu.doubles, []));
+    if (menu.noTrump !== null) others.push(this.#move("No Trump", "go", contractMove(menu.noTrump, null)));
+    if (menu.nello.length > 0) others.push(this.#variants("Nel-O", "nello", menu.nello, menu.sitOut));
     return [el("div", "head", "Choose trump"), withChildren(el("div", "pips"), pips), row(others)];
   }
 
-  /** A choice with one variant is made at once; with two, the card asks which. */
-  #variants(label: string, kind: string, choices: readonly Contract[]): HTMLElement {
-    const only = choices.length === 1 ? choices[0] : undefined;
-    if (only !== undefined) return this.#move(label, kind, { type: "contract", contract: only });
-    const group = this.#tap(label, kind, () => {
-      this.#sounds.play("click");
-      this.#fill(this.#which(choices));
-    });
-    for (const contract of choices) this.#hints.set(moveKey({ type: "contract", contract }), () => group);
-    return group;
+  /** A Nello declared with the bid: the card asks only what is left, the doubles rule if the bidder picks it, and who
+   * sits out. Its first question has no Back, as there is nothing before it. */
+  #nelloOnly(menu: ContractMenu): HTMLElement[] {
+    const only = menu.nello.length === 1 ? menu.nello[0] : undefined;
+    if (only !== undefined) return this.#sitOut(only, menu.sitOut, false);
+    return this.#which(menu.nello, menu.sitOut, false);
   }
 
-  #which(choices: readonly Contract[]): HTMLElement[] {
+  /**
+   * A choice with one variant is made at once, or with a Nello where the bidder picks who sits out, the card asks who;
+   * with two variants, the card asks which.
+   */
+  #variants(label: string, kind: string, choices: readonly Contract[], sitOut: readonly SitOutChoice[]): HTMLElement {
+    const only = choices.length === 1 ? choices[0] : undefined;
+    if (only === undefined) return this.#asks(label, kind, choices, sitOut, () => this.#which(choices, sitOut, true));
+    if (sitOut.length === 0) return this.#move(label, kind, contractMove(only, null));
+    return this.#asks(label, kind, [only], sitOut, () => this.#sitOut(only, sitOut, true));
+  }
+
+  #which(choices: readonly Contract[], sitOut: readonly SitOutChoice[], back: boolean): HTMLElement[] {
     const nello = choices.some((c) => c.kind === "nello");
     const label = (c: Contract): string => {
       if (c.kind === "doubles") return c.followMe ? "Yes" : "No";
       return c.kind === "nello" && c.doublesOwnSuit ? "Own suit" : "High in suit";
     };
-    const moves = choices.map((c) => this.#move(label(c), "go", { type: "contract", contract: c }));
-    const back = this.#tap("Back", "plain", () => {
+    const moves = choices.map((c) =>
+      sitOut.length === 0
+        ? this.#move(label(c), "go", contractMove(c, null))
+        : this.#asks(label(c), "go", [c], sitOut, () => this.#sitOut(c, sitOut, true)),
+    );
+    const head = el("div", "head", nello ? "Doubles in Nel-O?" : "Doubles follow me?");
+    return back ? [head, row(moves), row([this.#back()])] : [head, row(moves)];
+  }
+
+  /** Tennessee 51's Nello: the bidder picks which opponent sits out, each named as the tags name them, and placed. */
+  #sitOut(contract: Contract, choices: readonly SitOutChoice[], back: boolean): HTMLElement[] {
+    const picks = choices.map((choice) => {
+      const pick = this.#move("", "go sitOut", contractMove(contract, choice.seat));
+      pick.append(el("span", "sitName", choice.name), el("span", "sitPlace", choice.place));
+      return pick;
+    });
+    const head = el("div", "head", "Who sits out?");
+    return back ? [head, row(picks), row([this.#back()])] : [head, row(picks)];
+  }
+
+  /** A button that asks the card's next question; a hint for any move that question leads to marks it. */
+  #asks(
+    label: string,
+    kind: string,
+    contracts: readonly Contract[],
+    sitOut: readonly SitOutChoice[],
+    next: () => HTMLElement[],
+  ): HTMLElement {
+    const node = this.#tap(label, kind, () => {
+      this.#sounds.play("click");
+      this.#fill(next());
+    });
+    const opponents = sitOut.length === 0 ? [null] : sitOut.map((choice) => choice.seat);
+    for (const contract of contracts) {
+      for (const opponent of opponents) this.#hints.set(moveKey(contractMove(contract, opponent)), () => node);
+    }
+    return node;
+  }
+
+  /** Back to the card's first question. */
+  #back(): HTMLButtonElement {
+    return this.#tap("Back", "plain", () => {
       this.#sounds.play("click");
       this.#rebuild();
     });
-    return [el("div", "head", nello ? "Doubles in Nel-O?" : "Doubles follow me?"), row(moves), row([back])];
   }
 
   #call(): HTMLElement[] {

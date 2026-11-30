@@ -6,7 +6,10 @@ import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
 import { teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
-import { T42 } from "../../engine/t42/ruleset.ts";
+import type { Ruleset } from "../../engine/t42/ruleset.ts";
+import { rulesetOf } from "../../engine/t42/rulesets.ts";
+import type { GameId } from "../../engine/games.ts";
+import { GAMES } from "../../engine/games.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import type { Action } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
@@ -25,12 +28,21 @@ export interface BidMenu {
   readonly pass: boolean;
 }
 
+/** An opponent a Nello bidder may sit out (Tennessee 51): named as the tags name them, and where they sit from you. */
+export interface SitOutChoice {
+  readonly seat: Seat;
+  readonly name: string;
+  readonly place: "Left" | "Across" | "Right";
+}
+
 /** The contracts on offer, grouped as the trump panel asks for them; each list holds the choices' variants. */
 export interface ContractMenu {
   readonly pips: readonly Pip[];
   readonly doubles: readonly Contract[];
   readonly noTrump: Contract | null;
   readonly nello: readonly Contract[];
+  /** Who a Nello may sit out, one of whom the bidder picks, from your left round to your right; none in Texas 42. */
+  readonly sitOut: readonly SitOutChoice[];
 }
 
 /** One team on the hand's end: its name, its points this hand and its marks in the game. */
@@ -55,6 +67,8 @@ export interface HandEnd {
 export type Panel =
   | { readonly kind: "bid"; readonly menu: BidMenu; readonly high: string }
   | { readonly kind: "contract"; readonly menu: ContractMenu }
+  /** A Nello declared with the bid, where the bidder picks an opponent to sit out: the card asks only that. */
+  | { readonly kind: "sitOut"; readonly menu: ContractMenu }
   | { readonly kind: "call" }
   | { readonly kind: "handEnd"; readonly end: HandEnd }
   | {
@@ -69,19 +83,20 @@ function stepKey(bid: Bid): number {
   return bid.marks > 1 ? 100 + bid.marks : bid.points;
 }
 
-/** The bids from the opening bid up to just under `lowest`: points, then marks. */
-function under(lowest: Bid): Bid[] {
+/** The bids from the game's opening bid up to just under `lowest`: points, then marks. */
+function under(rules: Ruleset, lowest: Bid): Bid[] {
   const bids: Bid[] = [];
-  for (let points = T42.minBid; points <= T42.allPoints; points++) bids.push({ points, marks: 1, nello: false });
-  for (let marks = 2; marks < lowest.marks; marks++) bids.push({ points: T42.allPoints, marks, nello: false });
+  for (let points = rules.minBid; points <= rules.allPoints; points++) bids.push({ points, marks: 1, nello: false });
+  for (let marks = 2; marks < lowest.marks; marks++) bids.push({ points: rules.allPoints, marks, nello: false });
   return bids.filter((b) => stepKey(b) < stepKey(lowest));
 }
 
-export function bidMenu(legal: readonly Action[]): BidMenu {
+/** The bid card of `game` (its opening bid and all its points) from the seat's legal moves. */
+export function bidMenu(game: GameId, legal: readonly Action[]): BidMenu {
   const bids = legal.flatMap((a) => (a.type === "bid" ? [a.bid] : []));
   const offered = bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b));
   const lowest = offered[0];
-  const below = lowest === undefined ? [] : under(lowest);
+  const below = lowest === undefined ? [] : under(rulesetOf(game), lowest);
   return {
     steps: [...below, ...offered],
     firstLegal: below.length,
@@ -113,14 +128,55 @@ export function nelloFor(menu: BidMenu, step: Bid): Bid | null {
   return menu.nello.get(stepKey(step)) ?? null;
 }
 
-export function contractMenu(legal: readonly Action[]): ContractMenu {
-  const choices = legal.flatMap((a) => (a.type === "contract" ? [a.contract] : []));
+/** Where a seat `round` places to your left sits at a table of `seats`: on your left, on your right, or across. */
+function placeOf(round: number, seats: number): SitOutChoice["place"] {
+  if (round === 1) return "Left";
+  return round === seats - 1 ? "Right" : "Across";
+}
+
+/** The opponents the legal Nello moves may sit out, from your left round to your right. */
+function sitOutChoices(table: Pick<Table, "legal" | "seat" | "game">, room: RoomInfo | null): SitOutChoice[] {
+  const seats = GAMES[table.game].seatRing.seats;
+  const round = (seat: Seat): number => (seat - table.seat + seats) % seats;
+  const out = table.legal.flatMap((a) => (a.type === "contract" && a.opponentOut !== undefined ? [a.opponentOut] : []));
+  return [...new Set(out)]
+    .sort((a, b) => round(a) - round(b))
+    .map((seat) => ({
+      seat,
+      name: nameOf(seat, table.seat, room?.seats[seat]),
+      place: placeOf(round(seat), seats),
+    }));
+}
+
+/** The trump card's choices, each once: a Nello offered once for each opponent it may sit out is one Nello here. */
+export function contractMenu(table: Pick<Table, "legal" | "seat" | "game">, room: RoomInfo | null): ContractMenu {
+  const choices = table.legal.flatMap((a) =>
+    a.type === "contract" && a.opponentOut === undefined ? [a.contract] : [],
+  );
+  const nello = new Map(
+    table.legal.flatMap((a) =>
+      a.type === "contract" && a.contract.kind === "nello" ? [[JSON.stringify(a.contract), a.contract] as const] : [],
+    ),
+  );
   return {
     pips: choices.flatMap((c) => (c.kind === "pip" ? [c.pip] : [])),
     doubles: choices.filter((c) => c.kind === "doubles"),
     noTrump: choices.find((c) => c.kind === "noTrump") ?? null,
-    nello: choices.filter((c) => c.kind === "nello"),
+    nello: [...nello.values()],
+    sitOut: sitOutChoices(table, room),
   };
+}
+
+/** The move that plays `contract`, sitting out `opponent` where the bidder picks one (its fields in the engine's order). */
+export function contractMove(contract: Contract, opponent: Seat | null): Action {
+  return opponent === null ? { type: "contract", contract } : { type: "contract", contract, opponentOut: opponent };
+}
+
+/** The panel for the contract phase: the trump card, or only the sit-out question when Nello is the one choice. */
+function contractPanel(table: Table, room: RoomInfo | null): Panel {
+  const menu = contractMenu(table, room);
+  const onlyNello = menu.pips.length === 0 && menu.doubles.length === 0 && menu.noTrump === null;
+  return { kind: onlyNello && menu.sitOut.length > 0 ? "sitOut" : "contract", menu };
 }
 
 function teamLines(points: PerTeam<number>, marks: PerTeam<number>): readonly [TeamLine, TeamLine] {
@@ -148,9 +204,8 @@ export function panelOf(table: Table, room: RoomInfo | null, latest: boolean): P
   if (table.phase === "handOver") return { kind: "handEnd", end: handEnd(table) };
   if (!latest) return null;
   if (table.phase === "bidding" && table.legal.length > 0)
-    return { kind: "bid", menu: bidMenu(table.legal), high: highLine(table, room) };
-  if (table.phase === "contract" && table.legal.length > 0)
-    return { kind: "contract", menu: contractMenu(table.legal) };
+    return { kind: "bid", menu: bidMenu(table.game, table.legal), high: highLine(table, room) };
+  if (table.phase === "contract" && table.legal.length > 0) return contractPanel(table, room);
   if (table.legal.some((a) => a.type === "callDouble")) return { kind: "call" };
   return null;
 }
