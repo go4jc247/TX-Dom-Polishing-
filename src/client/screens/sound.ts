@@ -16,8 +16,18 @@ const KEY = "tx42.sound";
 export const LATE_S = 0.1;
 /** The most a sound is started early for the output's delay; a bigger reported delay is not trusted. */
 export const MAX_LEAD_S = 0.2;
-/** A sound is heard from its first sample this share of its loudest: anything quieter before it is lead-in. */
-export const AUDIBLE_SHARE = 1 / 16;
+/**
+ * A sound is heard from its first sample this share of its loudest (-40 dB): anything quieter before it is lead-in.
+ * Low enough that a soft attack is kept whole.
+ */
+export const AUDIBLE_SHARE = 1 / 100;
+/** Only a sound's first seconds are searched for its start (and its loudest there), so a song is not read through. */
+export const SCAN_S = 2;
+/**
+ * A sound is started this long before its first audible sample, and that much earlier on the clock, so it is still
+ * heard at its time: its first sample played is below AUDIBLE_SHARE of its peak, and starting there cannot pop.
+ */
+export const PRE_ROLL_S = 0.005;
 
 /** The samples of a decoded sound, one array per channel, and how many there are a second. */
 export interface Samples {
@@ -25,16 +35,25 @@ export interface Samples {
   readonly sampleRate: number;
 }
 
-/** How far into a sound, in seconds, it starts to be heard: its first sample at AUDIBLE_SHARE of its peak. */
+/**
+ * How far into a sound, in seconds, it starts to be heard: its first sample at AUDIBLE_SHARE of its peak, both within
+ * its first SCAN_S seconds. A sound silent all that while starts at its start.
+ */
 export function onsetOf(samples: Samples): number {
+  const scanned = samples.channels.map((channel) => channel.subarray(0, Math.ceil(SCAN_S * samples.sampleRate)));
   let peak = 0;
-  for (const channel of samples.channels) for (const x of channel) peak = Math.max(peak, Math.abs(x));
+  for (const channel of scanned) for (const x of channel) peak = Math.max(peak, Math.abs(x));
   if (peak === 0) return 0;
-  const firsts = samples.channels.map((channel) => {
+  const firsts = scanned.map((channel) => {
     const i = channel.findIndex((x) => Math.abs(x) >= peak * AUDIBLE_SHARE);
     return i < 0 ? channel.length : i;
   });
   return Math.min(...firsts) / samples.sampleRate;
+}
+
+/** Where to start playing a sound heard from `onset`: PRE_ROLL_S before it, or its start. */
+export function startOf(onset: number): number {
+  return Math.max(0, onset - PRE_ROLL_S);
 }
 
 /** A decoded file and where in it its sound starts. */
@@ -172,7 +191,8 @@ export class WebAudioOut implements Output {
       gain.gain.value = volume;
       node.connect(gain).connect(this.#ctx.destination);
       node.onended = () => ended();
-      node.start(Math.max(at - this.#lead(), now), file.onset);
+      const from = startOf(file.onset);
+      node.start(Math.max(at - this.#lead() - (file.onset - from), now), from);
       source = node;
     });
     return () => {
@@ -193,9 +213,18 @@ export class WebAudioOut implements Output {
   }
 }
 
-/** The fallback: one HTMLAudio element per file, started by a timer at the sound's time on the page's clock. */
+/**
+ * The fallback: one HTMLAudio element per file, started by a timer at the sound's time on the page's clock. It cannot
+ * read the samples, so it is given where each file's sound starts (sound-onsets.ts), and plays it from there.
+ */
 export class ElementOut implements Output {
   readonly #audio = new Map<string, HTMLAudioElement>();
+  /** Where each file's sound starts, in seconds, by its URL. */
+  readonly #onsets: ReadonlyMap<string, number>;
+
+  constructor(onsets: ReadonlyMap<string, number>) {
+    this.#onsets = onsets;
+  }
 
   now(): number {
     return performance.now() / 1000;
@@ -207,16 +236,24 @@ export class ElementOut implements Output {
 
   start(url: string, volume: number, at: number, ended: () => void): () => void {
     let audio: HTMLAudioElement | null = null;
+    const onset = this.#onsets.get(url) ?? 0;
+    const from = startOf(onset);
     const timer = setTimeout(
       () => {
-        audio = this.#audio.get(url) ?? new Audio(url);
-        this.#audio.set(url, audio);
-        audio.volume = volume;
-        audio.currentTime = 0;
-        audio.onended = () => ended();
-        audio.play().catch(() => ended());
+        const element = this.#audio.get(url) ?? new Audio(url);
+        this.#audio.set(url, element);
+        element.volume = volume;
+        // A file whose length isn't known yet can't be sought into: seek once it is.
+        const seek = (): void => {
+          element.currentTime = from;
+        };
+        if (element.readyState >= element.HAVE_METADATA) seek();
+        else element.addEventListener("loadedmetadata", seek, { once: true });
+        element.onended = () => ended();
+        element.play().catch(() => ended());
+        audio = element;
       },
-      Math.max(0, (at - this.now()) * 1000),
+      Math.max(0, (at - (onset - from) - this.now()) * 1000),
     );
     return () => {
       clearTimeout(timer);
@@ -226,9 +263,13 @@ export class ElementOut implements Output {
   }
 }
 
-/** The page's sound output: Web Audio, resumed by any press or key while it isn't running, or HTMLAudio without it. */
-export function pageOutput(page: Window & typeof globalThis): Output {
-  if (typeof page.AudioContext !== "function") return new ElementOut();
+/**
+ * The page's sound output: Web Audio, resumed by any press or key while it isn't running, or HTMLAudio without it,
+ * playing each file from `onsets` (where its sound starts, by URL). Every browser the build targets (Safari 16 on) has
+ * the unprefixed AudioContext, so the fallback is only for a browser with Web Audio turned off.
+ */
+export function pageOutput(page: Window & typeof globalThis, onsets: ReadonlyMap<string, number>): Output {
+  if (typeof page.AudioContext !== "function") return new ElementOut(onsets);
   const out = new WebAudioOut(new page.AudioContext(), (url) => fetch(url).then((r) => r.arrayBuffer()));
   const unlock = (): void => out.unlock();
   page.addEventListener("pointerdown", unlock, true);

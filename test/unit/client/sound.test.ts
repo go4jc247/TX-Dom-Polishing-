@@ -4,9 +4,20 @@
 // first audible sample.
 
 import assert from "node:assert/strict";
+import type { TestContext } from "node:test";
 import { test } from "node:test";
 import type { Output } from "../../../src/client/screens/sound.ts";
-import { AUDIBLE_SHARE, LATE_S, onsetOf, Sounds, WebAudioOut } from "../../../src/client/screens/sound.ts";
+import {
+  AUDIBLE_SHARE,
+  ElementOut,
+  LATE_S,
+  onsetOf,
+  PRE_ROLL_S,
+  SCAN_S,
+  Sounds,
+  startOf,
+  WebAudioOut,
+} from "../../../src/client/screens/sound.ts";
 import type { SoundName } from "../../../src/client/screens/sound-files.ts";
 import { MapStorage } from "./fakes.ts";
 
@@ -259,15 +270,108 @@ test("a sound is heard from its first sample at the audible share of its peak, o
   assert.equal(onsetOf({ channels: [new Float32Array([1, 0, 0])], sampleRate: 1000 }), 0);
 });
 
-test("a file with a silent lead-in is started at its first audible sample, at its booked time (R-037)", async () => {
+const ms = (seconds: number | null): number => Math.round((seconds ?? Number.NaN) * 1000);
+
+test("a file with a silent lead-in is heard from its first audible sample at its booked time (R-037)", async () => {
   const { out, ctx } = webAudio();
   out.unlock();
   ctx.samples = leadIn(564);
   out.start("collect.mp3", 1, 2.4, () => undefined);
   await tick();
   assert.deepEqual(
-    ctx.sources.map((s) => [s.startedAt, s.offset]),
-    [[2.4, 0.564]],
-    "its first clack is heard at 2.4 s, not 0.564 s after",
+    ctx.sources.map((s) => [ms(s.startedAt), ms(s.offset)]),
+    [[2395, 559]],
+    "started 5 ms before its first clack and 5 ms early, so the clack is heard at 2.4 s, not 0.564 s after",
   );
+});
+
+/** 200 samples of silence, then a sound that swells evenly to its peak over 200 samples (1000 samples a second). */
+function softAttack(): Float32Array {
+  return Float32Array.from({ length: 600 }, (_, i) => (i < 200 ? 0 : 0.8 * Math.min(1, (i - 200) / 200)));
+}
+
+test("a soft attack is kept whole, and the first sample played is below the audible share, so it can't pop", async () => {
+  assert.equal(onsetOf({ channels: [softAttack()], sampleRate: 1000 }), 0.202, "its swell is heard from 2 ms in");
+  const { out, ctx } = webAudio();
+  out.unlock();
+  ctx.samples = softAttack();
+  out.start("song.mp3", 1, 2.4, () => undefined);
+  await tick();
+  const offset = ctx.sources[0]?.offset ?? Number.NaN;
+  assert.equal(ms(offset), 197);
+  assert.ok(Math.abs(softAttack()[Math.round(offset * 1000)] ?? 1) < 0.8 * AUDIBLE_SHARE);
+});
+
+test("only a sound's first seconds are searched: a song is not read through, and a louder later part changes nothing", () => {
+  const rate = 1000;
+  const song = new Float32Array((SCAN_S + 5) * rate);
+  song.fill(0.005, 100, SCAN_S * rate);
+  song.fill(1, SCAN_S * rate);
+  assert.equal(
+    onsetOf({ channels: [song], sampleRate: rate }),
+    0.1,
+    "its quiet intro, 1/200 of its later peak, is kept",
+  );
+  assert.equal(PRE_ROLL_S, 0.005);
+  assert.equal(startOf(0.002), 0, "a sound heard almost at once starts at its start");
+});
+
+/** An HTMLAudio element that records how it was played. */
+class FakeAudio {
+  readonly HAVE_METADATA = 1;
+  readonly url: string;
+  readyState = 0;
+  volume = 1;
+  currentTime = 0;
+  played = 0;
+  onended: (() => void) | null = null;
+  readonly #loaded: (() => void)[] = [];
+
+  constructor(url: string) {
+    this.url = url;
+    madeAudio.push(this);
+  }
+
+  addEventListener(_type: "loadedmetadata", listener: () => void): void {
+    this.#loaded.push(listener);
+  }
+
+  play(): Promise<void> {
+    this.played += 1;
+    return Promise.resolve();
+  }
+
+  pause(): void {}
+
+  /** The file's length is known now. */
+  loadMetadata(): void {
+    this.readyState = this.HAVE_METADATA;
+    for (const listener of this.#loaded) listener();
+  }
+}
+
+const madeAudio: FakeAudio[] = [];
+
+test("without Web Audio, a file is played from its measured onset, 5 ms early (R-037)", (t: TestContext) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = globalThis as { Audio?: unknown };
+  page.Audio = FakeAudio;
+  t.after(() => delete page.Audio);
+  const out = new ElementOut(new Map([["collect.mp3", 0.5637]]));
+  out.start("collect.mp3", 1, out.now() + 1, () => undefined);
+  t.mock.timers.tick(993);
+  assert.equal(madeAudio.length, 0, "not before its time less the pre-roll");
+  t.mock.timers.tick(4);
+  const audio = madeAudio[0] ?? assert.fail("no element was made");
+  assert.equal(audio.played, 1);
+  assert.equal(audio.currentTime, 0, "its length isn't known yet");
+  audio.loadMetadata();
+  assert.equal(ms(audio.currentTime), 559, "sought once it is");
+  out.start("collect.mp3", 1, out.now(), () => undefined);
+  audio.currentTime = 2;
+  t.mock.timers.tick(1);
+  assert.equal(ms(audio.currentTime), 559, "played again, the loaded element is sought at once");
+  out.start("click.mp3", 1, out.now(), () => undefined);
+  t.mock.timers.tick(1);
+  assert.equal(madeAudio[1]?.currentTime, 0, "a file with no onset known plays from its start");
 });

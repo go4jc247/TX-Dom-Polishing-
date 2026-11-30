@@ -19,7 +19,7 @@ import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
 import { DominoPicker } from "./screens/picker-view.ts";
 import { DevicePrefs } from "./screens/prefs.ts";
-import { FILES } from "./screens/sound-files.ts";
+import { FILES, ONSET_BY_URL } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
 import { StatusTint } from "./screens/status-tint.ts";
 import type { UpdateResult } from "./screens/update-check.ts";
@@ -71,7 +71,7 @@ export class App {
   constructor(root: HTMLElement, storage: KeyValue, site: Site) {
     this.#storage = storage;
     this.#prefs = new DevicePrefs(storage, document.documentElement);
-    this.#sounds = new Sounds(storage, FILES, pageOutput(window));
+    this.#sounds = new Sounds(storage, FILES, pageOutput(window, ONSET_BY_URL));
     const layers = new Layers(document);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers);
     this.#home = new HomeScreen(
