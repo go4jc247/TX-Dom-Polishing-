@@ -8,7 +8,6 @@ import {
   countPoints,
   high,
   isDouble,
-  isTile,
   low,
   otherEnd,
   tile,
@@ -37,13 +36,6 @@ test("each set holds its tiles once: double-six 28, double-seven 36, Moon 22", (
   assert.ok(MOON_SET.includes("00") && !MOON_SET.includes("60"), "the double blank stays, the other blanks go");
 });
 
-test("a tile of any set is a tile; anything else is not", () => {
-  assert.ok(isTile("77"));
-  assert.ok(isTile("70"));
-  assert.ok(!isTile("80"));
-  assert.ok(!isTile("07"));
-});
-
 test("the double-six set has 28 distinct tiles worth 35 count points", () => {
   assert.equal(DOUBLE_SIX.length, 28);
   assert.equal(new Set(DOUBLE_SIX).size, 28);
@@ -60,9 +52,6 @@ test("tiles are written high end first", () => {
   assert.equal(low("64"), 4);
   assert.equal(otherEnd("64", 4), 6);
   assert.equal(otherEnd("33", 3), 3);
-  assert.ok(isTile("50"));
-  assert.ok(!isTile("05"));
-  assert.ok(!isTile(64));
 });
 
 test("count tiles are the 5-5, 6-4 (10) and 5-0, 4-1, 3-2 (5)", () => {

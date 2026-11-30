@@ -10,7 +10,7 @@ import { next, seedRng } from "../../../../src/engine/rng.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
 import { atSeat, seatsOf, teamOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
-import { countPoints, DOUBLE_SEVEN, DOUBLE_SEVEN_PIPS, isTile } from "../../../../src/engine/tiles.ts";
+import { countPoints, DOUBLE_SEVEN, DOUBLE_SEVEN_PIPS } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
@@ -157,7 +157,7 @@ function checkTiles({ rules }: Run, state: GameState): void {
 }
 
 function tilesIn(value: unknown, out: Set<Tile>): Set<Tile> {
-  if (isTile(value)) out.add(value);
+  if (typeof value === "string" && DOUBLE_SEVEN.includes(value as Tile)) out.add(value as Tile);
   else if (Array.isArray(value)) for (const v of value) tilesIn(v, out);
   else if (typeof value === "object" && value !== null) for (const v of Object.values(value)) tilesIn(v, out);
   return out;

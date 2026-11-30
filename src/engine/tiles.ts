@@ -62,8 +62,3 @@ export function byHighFirst(a: Tile, b: Tile): number {
   if (a === b) return 0;
   return a > b ? -1 : 1;
 }
-
-/** Whether `value` is a tile of any set (every set's tiles are in the double-seven set). */
-export function isTile(value: unknown): value is Tile {
-  return typeof value === "string" && (DOUBLE_SEVEN as readonly string[]).includes(value);
-}
