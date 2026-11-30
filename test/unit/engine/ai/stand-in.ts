@@ -1,12 +1,12 @@
-// A stand-in player for a game whose bots aren't written yet: Tennessee 51, until its bots are fitted
-// (docs/PLAN-TN51-MOON.md stage 3). It keeps a table of bots moving with legal, plausible moves and makes no attempt to
-// play well. Like the real bots it answers from its seat's view alone, and the same view always gets the same move.
+// The stand-in that played Tennessee 51 before its bots were fitted (docs/PLAN-TN51-MOON.md stage 3), kept as a test
+// opponent the real bots must beat. It makes legal, plausible moves and no attempt to play well. Like the real bots it
+// answers from its seat's view alone, and the same view always gets the same move.
 
-import type { Pip } from "../tiles.ts";
-import { hasPip } from "../tiles.ts";
-import type { Action } from "../t42/state.ts";
-import type { SeatView } from "../t42/view.ts";
-import type { Player } from "./player.ts";
+import type { Pip } from "../../../../src/engine/tiles.ts";
+import { hasPip } from "../../../../src/engine/tiles.ts";
+import type { Action } from "../../../../src/engine/t42/state.ts";
+import type { SeatView } from "../../../../src/engine/t42/view.ts";
+import type { Player } from "../../../../src/engine/ai/player.ts";
 
 /** The dealer bids the lowest bid when everyone before has passed, so a table of stand-ins plays every hand out. */
 function bidAction(view: SeatView): Action | null {

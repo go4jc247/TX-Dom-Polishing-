@@ -6,8 +6,11 @@ import type { Tile } from "../tiles.ts";
 import { tile } from "../tiles.ts";
 import type { Bid } from "../t42/bidding.ts";
 import type { Contract } from "../core/contract.ts";
+import type { ContractMove } from "../t42/moves.ts";
+import { T42 } from "../t42/ruleset.ts";
 import type { Action } from "../t42/state.ts";
 import type { SeatView } from "../t42/view.ts";
+import { TN51 } from "../tn51/ruleset.ts";
 import type { HandJudge } from "./bidding.ts";
 import { chooseBid, chooseContract } from "./bidding.ts";
 import { know } from "./knowledge.ts";
@@ -16,9 +19,9 @@ import type { PlayStrategy } from "./play.ts";
 import { trumpPlay } from "./play.ts";
 import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
-import { STAND_IN } from "./stand-in.ts";
+import { chooseOpponentOut } from "./sit-out.ts";
 import { T42_BIDDING } from "./t42/weights.ts";
-import { T42 } from "../t42/ruleset.ts";
+import { TN51_BIDDING } from "./tn51/weights.ts";
 
 function strategyFor(c: Contract): PlayStrategy {
   return c.kind === "nello" ? nelloPlay : trumpPlay;
@@ -34,11 +37,26 @@ function bidAction(judge: HandJudge, view: SeatView): Action | null {
   return view.legal.find((a) => a.type === "pass") ?? null;
 }
 
+/**
+ * The contract most likely to make the winning bid. Where a Nello is offered once per opponent the bidder may sit out
+ * (Tennessee 51), the opponent is picked by `chooseOpponentOut`.
+ */
 function contractAction(judge: HandJudge, view: SeatView): Action | null {
-  const choices = view.legal.flatMap((a): Contract[] => (a.type === "contract" ? [a.contract] : []));
+  const moves = view.legal.filter((a): a is ContractMove => a.type === "contract");
   const bid = view.high?.bid ?? null;
-  if (choices.length === 0 || bid === null) return null;
-  return { type: "contract", contract: chooseContract(judge, view.hand, choices, bid) };
+  if (moves.length === 0 || bid === null) return null;
+  const contract = chooseContract(
+    judge,
+    view.hand,
+    moves.map((m) => m.contract),
+    bid,
+  );
+  const named = JSON.stringify(contract);
+  const opponents = moves.flatMap((m) =>
+    m.opponentOut !== undefined && JSON.stringify(m.contract) === named ? [m.opponentOut] : [],
+  );
+  if (opponents.length === 0) return { type: "contract", contract };
+  return { type: "contract", contract, opponentOut: chooseOpponentOut(view, opponents) };
 }
 
 /** Call for the trump double only when this hand doesn't hold it: calling then forces it out on the first trick. */
@@ -66,10 +84,10 @@ function partnershipPlayer(judge: HandJudge): Player {
   };
 }
 
-/** Each game's bot: Texas 42's own, and a stand-in for Tennessee 51 until its bots are fitted. */
+/** Each game's bot: the same play, each judging hands by its own game's fitted weights. */
 const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
   t42: partnershipPlayer({ rules: T42, model: T42_BIDDING }),
-  tn51: STAND_IN,
+  tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }),
 };
 
 /** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */

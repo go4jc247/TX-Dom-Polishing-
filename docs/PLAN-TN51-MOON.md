@@ -1,6 +1,6 @@
 # Plan: Tennessee 51 and Texas Moon on the new engine (R-018)
 
-Status: decisions settled (R-018, below). Built: stage 1 (groundwork) and stage 2 (the Tennessee 51 engine, with stand-in bots until stage 3). Rules: `docs/RULES-TN51.md`, `docs/RULES-MOON.md`.
+Status: decisions settled (R-018, below). Built: stage 1 (groundwork), stage 2 (the Tennessee 51 engine) and stage 3 (Tennessee 51 bots: the shared AI reads seats, teams and the set from the ruleset; bidding weights fitted by `node tools/calibrate-bots.ts tn51 4000`; a Nello bidder sits out the opponent whose bidding showed least, `src/engine/ai/sit-out.ts`). Rules: `docs/RULES-TN51.md`, `docs/RULES-MOON.md`.
 
 ## The three games side by side
 

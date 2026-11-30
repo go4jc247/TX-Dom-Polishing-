@@ -177,8 +177,9 @@ function worthBidding(shape: Shape, kind: Kind): boolean {
 
 /**
  * Nello hands are fitted below this exposure, for the same reason. Exposure counts unseen tiles, so it runs higher with
- * the double-seven set's longer suits and bigger rest of the set: each game's line keeps the hands a bidder would
- * consider (made at least about one time in five).
+ * the double-seven set's longer suits and bigger rest of the set. Each game's line keeps the bands of exposure where
+ * Nello was made about three times in ten or more (Texas 42: 36% just below 10, 17% above; Tennessee 51: 29% just
+ * below 16, 17% above).
  */
 const NELLO_WORTH_BIDDING: { readonly [Id in PartnershipGameId]: number } = { t42: 10, tn51: 16 };
 
