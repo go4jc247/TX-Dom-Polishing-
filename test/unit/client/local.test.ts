@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chooseAction } from "../../../src/engine/ai/bot.ts";
-import type { GameEvent, GameId } from "../../../src/engine/games.ts";
+import type { GameEvent, GameId, SeatView } from "../../../src/engine/games.ts";
 
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
@@ -218,10 +218,14 @@ test("a seat taken back on another connection is closed by the host; the transpo
   assert.equal(other.last("error").reason, "replaced", "taking it back here replaced the other one");
 });
 
-test("a reloaded page carries on the same game from storage, sent the view only", () => {
+/** Plays a single player's game of `game` until `until`, reloads the page, and plays the same game on to its end. */
+function reloadsAndPlaysOn(game: GameId, until: (view: SeatView) => boolean): void {
   const storage = new MapStorage();
-  const first = soloGame(storage);
-  first.playUntil(() => (first.client.state.view?.trick.length ?? 0) > 0);
+  const first = soloGame(storage, game);
+  first.playUntil(() => {
+    const view = first.client.state.view;
+    return view !== null && until(view);
+  });
   const before = first.client.state;
   first.client.stop();
   first.rooms.stop();
@@ -231,6 +235,15 @@ test("a reloaded page carries on the same game from storage, sent the view only"
   assert.deepEqual(second.client.state.view, before.view);
   assert.equal(second.client.state.next, before.next);
   second.playUntil(() => second.client.state.room?.phase === "over");
+}
+
+test("a reloaded page carries on the same game from storage, sent the view only", () => {
+  reloadsAndPlaysOn("t42", (view) => view.trick.length > 0);
+});
+
+test("a reloaded page carries on a Texas Moon hand from storage: while the widow is chosen, and mid-trick", () => {
+  reloadsAndPlaysOn("moon", (view) => view.phase === "widow");
+  reloadsAndPlaysOn("moon", (view) => view.trick.length > 0);
 });
 
 test("a room that closes is removed from storage, and the player goes home", () => {
