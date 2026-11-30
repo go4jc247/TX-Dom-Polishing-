@@ -6,11 +6,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOf, drawable } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
-import type { Board, Insets, TablePart, TableRoom } from "../../../src/client/ui/layout/frame.ts";
-import { atPlace, historyCell, labelBox, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, historyCell, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
+import { NOTCH, NOTCH_SIDEWAYS, ring, SIX_SEAT_BOARD } from "./phone.ts";
 
-const NOTCH: Insets = { top: 47, right: 0, bottom: 34, left: 0 };
-const NOTCH_SIDEWAYS: Insets = { top: 0, right: 47, bottom: 21, left: 47 };
 const SIZES = [
   [390, 844, NOTCH],
   [844, 390, NOTCH_SIDEWAYS],
@@ -42,32 +40,9 @@ test("atPlace gives a place's entry and refuses a place beyond the table", () =>
   assert.throws(() => atPlace(["a", "b", "c"], 3), RangeError);
 });
 
-/** A stand-in shape with `places` seats round a circle in the table, to see the frame carry any number of places. */
-function ring(places: number): (room: TableRoom) => TablePart {
-  return (room) => {
-    const cx = room.area.x + room.area.w / 2;
-    const cy = (room.top + room.handTop) / 2;
-    const spots = Array.from({ length: places }, (_, p) => ({
-      x: cx + 60 * Math.sin((2 * Math.PI * p) / places),
-      y: cy + 60 * Math.cos((2 * Math.PI * p) / places),
-    }));
-    return {
-      labels: spots.map((spot) => labelBox(spot)),
-      rows: spots.map((spot, p) => (p === 0 ? room.hand : { ...spot, dx: 0, dy: 0, rot: 0, scale: 0.3 })),
-      spots,
-      played: 0.3,
-      tags: spots.map((spot) => ({ ...spot, minW: 40, maxW: 60, align: "middle" as const })),
-      lead: { x: cx - 20, y: cy - 28, w: 40, h: 56 },
-      trump: atPlace(room.corners, 0)(40),
-      trumpScale: 1,
-    };
-  };
-}
-
 test("the frame carries a shape's places: six seats, six tricks and eight BONES rows (a double-seven game)", () => {
-  const board: Board = { places: 6, tricks: 6, bonesRows: 8, fit: ring(6) };
   for (const [w, h, insets] of SIZES) {
-    const g = layout(w, h, insets, board);
+    const g = layout(w, h, insets, SIX_SEAT_BOARD);
     const label = `${w}x${h}`;
     for (const perPlace of [g.rows, g.spots, g.tags, g.labels]) assert.equal(perPlace.length, 6, label);
     assert.deepEqual([g.history.slots, g.history.cells], [6, 6], label);

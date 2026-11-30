@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
-import { teamOf } from "../../../src/engine/seats.ts";
+import { seatAt, seatsOf, teamOf } from "../../../src/engine/seats.ts";
 import { SEATS } from "../../../src/engine/t42/table.ts";
+import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo } from "../../../src/protocol/messages.ts";
@@ -16,7 +17,7 @@ import { atPlace } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
-import { randomGame } from "./games.ts";
+import { opening, randomGame } from "./games.ts";
 
 const ROOM: RoomInfo = {
   code: "ABCD",
@@ -149,4 +150,27 @@ test("tally marks come in fives, team-coloured by the CSS, 2px strokes filling t
   const twelve = strokes(tally(12));
   assert.match(twelve[0] ?? "", /y1="3.5%" x2="3" y2="46.5%"/);
   assert.match(twelve[10] ?? "", /y1="53.5%" x2="3" y2="96.5%"/);
+});
+
+test("Tennessee 51: six tags and six bid labels, each place showing the seat that many to your left", () => {
+  const seats = seatsOf(TN51.table);
+  const room: RoomInfo = {
+    ...ROOM,
+    game: "tn51",
+    seats: seats.map((s) => ({ kind: "human", name: `P${s}`, connected: true, covered: false })),
+  };
+  const { state } = opening(1, TN51);
+  for (const me of seats) {
+    const table = fromView(view(state, me));
+    const out = hud(table, room);
+    assert.equal(out.tags.length, 6, `seat ${me}`);
+    assert.equal(out.labels.length, 6, `seat ${me}`);
+    for (const place of seats) {
+      const seat = seatAt(TN51.table, me + place);
+      const tag = atPlace(out.tags, place);
+      assert.equal(tag.name, place === 0 ? "You" : `P${seat}`, `seat ${me}, place ${place}`);
+      assert.equal(tag.team, teamOf(seat));
+      assert.equal(tag.turn, table.turn === seat);
+    }
+  }
 });

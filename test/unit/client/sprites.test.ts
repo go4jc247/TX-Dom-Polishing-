@@ -5,16 +5,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
+import { seatsOf } from "../../../src/engine/seats.ts";
 import { SEATS, partnerOf, seatAfter } from "../../../src/engine/t42/table.ts";
+import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Sprite } from "../../../src/client/ui/sprites.ts";
-import { sprites } from "../../../src/client/ui/sprites.ts";
+import { atPlace, tileInRow } from "../../../src/client/ui/layout/frame.ts";
+import { placeOf, sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView, step } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, footprint, inside } from "./boxes.ts";
 import type { Move } from "./games.ts";
-import { GAMES, randomGame } from "./games.ts";
-import { PHONE as G } from "./phone.ts";
+import { GAMES, opening, randomGame } from "./games.ts";
+import { PHONE as G, SIX_SEAT_PHONE } from "./phone.ts";
 
 function each(check: (before: Table, after: Table, label: string) => void): void {
   for (let n = 1; n <= GAMES; n += 1) {
@@ -146,6 +149,31 @@ test("a hand laid down glows while it is shown, through its hand end; nothing el
   for (let n = 1; n <= GAMES; n += 1) {
     for (const move of randomGame(n)) {
       for (const seat of SEATS) assertGlow(move, seat, `game ${n}, seat ${seat}`);
+    }
+  }
+});
+
+test("Tennessee 51: each of the six seats sits as many places to your left as it is seats on, with its six tiles", () => {
+  const seats = seatsOf(TN51.table);
+  const { state } = opening(1, TN51);
+  for (const me of seats) {
+    const table = fromView(view(state, me));
+    assert.deepEqual(
+      seats.map((seat) => placeOf(seat, table)),
+      seats.map((seat) => (seat - me + 6) % 6),
+      `seat ${me}`,
+    );
+    const list = sprites(table, SIX_SEAT_PHONE);
+    assert.equal(list.length, 36, `seat ${me}: every tile of the double-seven set`);
+    for (const seat of seats) {
+      if (seat === me) {
+        assert.equal(list.filter((s) => s.from === me).length, 6, `seat ${me}: your hand`);
+        continue;
+      }
+      const hidden = list.filter((s) => s.key.startsWith(`h${seat}-`));
+      assert.equal(hidden.length, 6, `seat ${me}: seat ${seat}'s hand`);
+      const first = tileInRow(atPlace(SIX_SEAT_PHONE.rows, (seat - me + 6) % 6), 0, 6);
+      assert.deepEqual([hidden[0]?.x, hidden[0]?.y], [first.x, first.y], `seat ${me}: seat ${seat} at its place`);
     }
   }
 });

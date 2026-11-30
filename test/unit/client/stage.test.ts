@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEATS } from "../../../src/engine/t42/table.ts";
+import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Geometry } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, TILE_W, tagBox } from "../../../src/client/ui/layout/frame.ts";
@@ -34,7 +35,7 @@ import {
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
-import { PHONE as G, TILES, PHONE_SIDEWAYS as WIDE } from "./phone.ts";
+import { PHONE as G, SIX_SEAT_PHONE, TILES, PHONE_SIDEWAYS as WIDE } from "./phone.ts";
 
 /** Fewer games than the other client tests: every frame of every seat is drawn. */
 const STAGE_GAMES = 12;
@@ -152,6 +153,23 @@ test("a new deal gathers every tile face down on one pile, then deals them out o
     );
   });
   assert.ok(deals > 0, "no deal was drawn");
+});
+
+test("a Tennessee 51 deal deals its 36 tiles out one at a time, round the six seats", () => {
+  const move = [...randomGame(1, TN51)].find((m) => m.host);
+  if (move === undefined) throw new Error("no second deal");
+  for (const seat of [0, 4] as const) {
+    const was = cast(fromView(view(move.before, seat)), SIX_SEAT_PHONE);
+    const table = fromView(view(move.after, seat));
+    const { steps } = transition(was, table, SIX_SEAT_PHONE);
+    const deal = steps[1];
+    if (deal === undefined) throw new Error("no deal step");
+    assert.deepEqual(
+      deal.map((m) => m.delay).sort((a, b) => a - b),
+      Array.from({ length: 36 }, (_, i) => i * DEAL_GAP_MS),
+      `seat ${seat}`,
+    );
+  }
 });
 
 test("turns go the short way round, sideways too", () => {

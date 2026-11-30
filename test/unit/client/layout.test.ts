@@ -17,10 +17,8 @@ import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, footprint, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
-import { T42_BOARD } from "./phone.ts";
+import { NOTCH, NOTCH_SIDEWAYS, T42_BOARD } from "./phone.ts";
 
-const NOTCH: Insets = { top: 47, right: 0, bottom: 34, left: 0 };
-const NOTCH_SIDEWAYS: Insets = { top: 0, right: 47, bottom: 21, left: 47 };
 /** A phone on its side with its notch on one side only, as iOS gives the insets. */
 const NOTCH_LEFT: Insets = { top: 0, right: 0, bottom: 21, left: 47 };
 const NOTCH_RIGHT: Insets = { top: 0, right: 47, bottom: 21, left: 0 };
