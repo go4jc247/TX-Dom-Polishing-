@@ -2,8 +2,7 @@
 // local-transport.ts) and keeps it in storage; online talks to the server at /ws. Each has its own GameClient; the
 // game screen draws whichever is in front, through that client's playback queue.
 
-import type { Options } from "../engine/t42/options.ts";
-import type { SeatView } from "../engine/t42/view.ts";
+import type { GameId, Options, SeatView } from "../engine/games.ts";
 import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
@@ -78,9 +77,9 @@ export class App {
     this.#home = new HomeScreen(
       root,
       {
-        newGame: (options) => this.#newGame(options),
+        newGame: (game, options) => this.#newGame(game, options),
         resume: () => this.#show("solo"),
-        create: (name, options) => this.#enter((c) => c.create(name, options)),
+        create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
         join: (code, name) => this.#enter((c) => c.join(code, name)),
         cancel: () => this.#show("home"),
         checkForUpdate: () => site.checkForUpdate(),
@@ -180,7 +179,13 @@ export class App {
   #soloPlay(): Play {
     if (this.#solo !== null) return this.#solo;
     const store = new LocalStore(this.#storage, SOLO_ROOM);
-    const rooms = new Rooms({ timers: realTimers, random: cryptoRandomness, pacing: PACING, store, log: () => {} });
+    const rooms = new Rooms({
+      timers: realTimers,
+      random: cryptoRandomness,
+      pacing: PACING,
+      store,
+      log: () => {},
+    });
     rooms.restore(store.load());
     this.#solo = this.#play(new LocalTransport(rooms), SOLO_SEAT, "solo");
     return this.#solo;
@@ -216,17 +221,17 @@ export class App {
     play.client.start();
   }
 
-  #newGame(options: Options): void {
+  #newGame(game: GameId, options: Options): void {
     const play = this.#soloPlay();
     if (play.client.state.seating !== null) play.client.leave();
-    play.client.create(SOLO_NAME, options);
+    play.client.create(SOLO_NAME, game, options);
     this.#show("solo");
   }
 
-  /** The menu's New Game: a new single-player game with the rules of the one being played. */
+  /** The menu's New Game: a new single-player game of the game being played, with its rules. */
   #restart(): void {
-    const options = this.#solo?.client.state.room?.options;
-    if (this.#mode === "solo" && options !== undefined) this.#newGame(options);
+    const room = this.#solo?.client.state.room ?? null;
+    if (this.#mode === "solo" && room !== null) this.#newGame(room.game, room.options);
   }
 
   #setSpeed(speed: Speed): void {

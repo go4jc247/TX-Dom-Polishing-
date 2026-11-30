@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_OPTIONS, parseOptions } from "../../../src/engine/t42/options.ts";
-import { RULES, ruleLines } from "../../../src/client/ui/rules.ts";
+import { keptGame, ruleLines, rulesFor } from "../../../src/client/ui/rules.ts";
 import { FAST_PACE, paceOf, SPEEDS, speedFrom, trumpsFrom } from "../../../src/client/ui/settings.ts";
 
 test("the game speed kept comes back; nothing kept, or anything else, is Normal", () => {
@@ -24,7 +24,7 @@ test("Fast plays the table faster than Normal", () => {
 });
 
 test("a game's rules are listed by name, in the rules card's order, each with its chosen value", () => {
-  assert.deepEqual(ruleLines(DEFAULT_OPTIONS), [
+  assert.deepEqual(ruleLines("t42", DEFAULT_OPTIONS), [
     { label: "Marks to win", value: "7" },
     { label: "Call for the double", value: "On" },
     { label: "Nello only when bidding", value: "Off" },
@@ -32,10 +32,14 @@ test("a game's rules are listed by name, in the rules card's order, each with it
     { label: "Doubles in Nello", value: "Regular" },
     { label: "Doubles follow me", value: "On" },
   ]);
-  const other = parseOptions({ marksToWin: 15, callForDouble: false, nelloDoubles: "bidderPicks" });
+  const other = parseOptions({
+    marksToWin: 15,
+    callForDouble: false,
+    nelloDoubles: "bidderPicks",
+  });
   if (typeof other === "string") throw new Error(other);
-  const lines = ruleLines(other);
-  assert.equal(lines.length, RULES.length);
+  const lines = ruleLines("t42", other);
+  assert.equal(lines.length, rulesFor("t42").length);
   assert.deepEqual(
     lines.map((l) => l.value),
     ["15", "Off", "Off", "On", "Bidder picks", "On"],
@@ -43,12 +47,26 @@ test("a game's rules are listed by name, in the rules card's order, each with it
 });
 
 test("every value an option may take has a name", () => {
-  for (const rule of RULES) {
+  for (const rule of rulesFor("t42")) {
     for (const [value] of rule.choices) {
       const options = parseOptions({ ...DEFAULT_OPTIONS, [rule.key]: value });
       if (typeof options === "string") throw new Error(`${rule.key} ${String(value)}: ${options}`);
-      const line = ruleLines(options).find((l) => l.label === rule.label);
+      const line = ruleLines("t42", options).find((l) => l.label === rule.label);
       assert.equal(line?.value, rule.choices.find(([v]) => v === value)?.[1]);
     }
   }
+});
+
+test("Tennessee 51's rules are named with its own numbers: Nello is 1 mark until a 51 bid", () => {
+  const labels = ruleLines("tn51", DEFAULT_OPTIONS).map((l) => l.label);
+  assert.ok(labels.includes("Nello is 1 mark until a 51 bid"));
+  assert.ok(!labels.some((l) => l.includes("42")));
+});
+
+test("the game kept on the device is a game id, or Texas 42 when nothing valid is kept", () => {
+  assert.equal(keptGame("tn51"), "tn51");
+  assert.equal(keptGame("t42"), "t42");
+  assert.equal(keptGame(null), "t42");
+  assert.equal(keptGame("moon"), "t42");
+  assert.equal(keptGame("{}"), "t42");
 });

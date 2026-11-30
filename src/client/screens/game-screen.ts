@@ -74,7 +74,7 @@ export class GameScreen implements Screen {
     this.#tiles = new TileLayer(tileLayer, sounds);
     this.#panel = new PanelView(this.#root, actions, sounds);
     this.#bones = new BonesView(this.#root, layers);
-    const items = { hint: () => this.#hint(), settings: () => this.#settings.open(this.#room?.options ?? null) };
+    const items = { hint: () => this.#hint(), settings: () => this.#settings.open(this.#room) };
     this.#menu = new Menu(this.#root, actions, items, sounds, layers);
     this.#settings = new SettingsSheet(this.#root, actions, sounds, layers);
     this.#geo = this.#layOut(this.#read());

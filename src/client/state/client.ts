@@ -8,8 +8,7 @@
 // A refused resume (too many from one address, say) is asked again after a growing pause.
 
 import type { Seat } from "../../engine/seats.ts";
-import type { Action } from "../../engine/t42/state.ts";
-import type { Options } from "../../engine/t42/options.ts";
+import type { Action, GameId, Options } from "../../engine/games.ts";
 import type { ClientMessage, ServerMessage } from "../../protocol/messages.ts";
 import type { Later, Transport } from "../net/transport.ts";
 import { timerLater } from "../net/transport.ts";
@@ -69,9 +68,9 @@ export class GameClient {
     return () => this.#listeners.delete(listener);
   }
 
-  /** Opens a new room. False if this client is in one, or already asked to enter one. */
-  create(name: string, options: Options): boolean {
-    return this.#enter({ t: "create", game: "t42", name, options });
+  /** Opens a new room for `game`. False if this client is in one, or already asked to enter one. */
+  create(name: string, game: GameId, options: Options): boolean {
+    return this.#enter({ t: "create", game, name, options });
   }
 
   /** Joins the room with this code. False if this client is in one, or already asked to enter one. */
@@ -175,7 +174,12 @@ export class GameClient {
 
   #resume({ code, token }: Seating): void {
     this.#set({ ...this.#state, link: "online", waiting: "resume" }, null);
-    this.#transport.send({ t: "resume", code, token, after: resumeAfter(this.#state) });
+    this.#transport.send({
+      t: "resume",
+      code,
+      token,
+      after: resumeAfter(this.#state),
+    });
   }
 
   #received(message: ServerMessage): void {

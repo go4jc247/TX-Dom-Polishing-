@@ -86,13 +86,20 @@ test("moves are sent only while online, seated and answered, and never queued fo
 
 test("a create asked for while connecting is sent once the connection opens", () => {
   const { transport, client } = setup();
-  assert.equal(client.create("Ann", DEFAULT_OPTIONS), true);
+  assert.equal(client.create("Ann", "t42", DEFAULT_OPTIONS), true);
   assert.deepEqual(transport.sent, []);
   transport.open();
   assert.deepEqual(transport.sent, [{ t: "create", game: "t42", name: "Ann", options: DEFAULT_OPTIONS }]);
   transport.down();
   transport.open();
   assert.equal(transport.sent.length, 1, "it is sent only once");
+});
+
+test("a create names the game chosen: a Tennessee 51 room is asked for as tn51", () => {
+  const { transport, client } = setup();
+  transport.open();
+  assert.equal(client.create("Ann", "tn51", DEFAULT_OPTIONS), true);
+  assert.deepEqual(transport.sent, [{ t: "create", game: "tn51", name: "Ann", options: DEFAULT_OPTIONS }]);
 });
 
 test("a second create or join waits until the host answers the first", () => {
@@ -113,18 +120,18 @@ test("a second create or join waits until the host answers the first", () => {
 
 test("only the newest create or join waits for the connection, and none once seated", () => {
   const { transport, client } = setup();
-  client.create("Ann", DEFAULT_OPTIONS);
+  client.create("Ann", "t42", DEFAULT_OPTIONS);
   client.join("ABCDE", "Ann");
   transport.open();
   assert.deepEqual(transport.sent, [{ t: "join", code: "ABCDE", name: "Ann" }]);
   transport.deliver({ t: "joined", ...SEATING });
-  assert.equal(client.create("Ann", DEFAULT_OPTIONS), false);
+  assert.equal(client.create("Ann", "t42", DEFAULT_OPTIONS), false);
 });
 
 test("the seat is remembered when the host gives it and forgotten when the player leaves", () => {
   const { transport, memory, client } = setup();
   transport.open();
-  client.create("Ann", DEFAULT_OPTIONS);
+  client.create("Ann", "t42", DEFAULT_OPTIONS);
   transport.deliver({ t: "joined", ...SEATING });
   assert.deepEqual(memory.seating, SEATING);
   const saves = memory.saves;
@@ -227,12 +234,12 @@ test("a resume the host refuses as malformed lets the seat go and says why", () 
 test("a create lost to a dropped connection is reported, so the player can try again", () => {
   const { transport, client } = setup();
   transport.open();
-  client.create("Ann", DEFAULT_OPTIONS);
+  client.create("Ann", "t42", DEFAULT_OPTIONS);
   transport.down();
   assert.equal(client.state.waiting, null);
   assert.equal(client.state.problem?.reason, "lost");
   transport.open();
-  assert.equal(client.create("Ann", DEFAULT_OPTIONS), true);
+  assert.equal(client.create("Ann", "t42", DEFAULT_OPTIONS), true);
 });
 
 test("a refused resume is asked again after a pause that grows, until the host answers", () => {
@@ -299,7 +306,7 @@ test("leaving while a join is unanswered drops the join and makes a new connecti
 test("wake doesn't make a new connection while a create or join is unanswered", () => {
   const { transport, client } = setup();
   transport.open();
-  client.create("Ann", DEFAULT_OPTIONS);
+  client.create("Ann", "t42", DEFAULT_OPTIONS);
   client.wake();
   assert.equal(transport.reconnects, 0);
   transport.deliver({ t: "joined", ...SEATING });

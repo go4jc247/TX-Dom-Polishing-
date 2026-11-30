@@ -1,9 +1,10 @@
-// The room before a game: its join code to share, the four seats (partners in a column), and the leader's Start.
+// The room before a game: its join code to share, its game's seats (team-mates in a column), and the leader's Start.
 // Styles are in home.css, which home.ts loads.
 
 import type { Seat } from "../../engine/seats.ts";
-import { atSeat, teamOf } from "../../engine/seats.ts";
-import { SEATS } from "../../engine/t42/table.ts";
+import { atSeat, seatsOf, teamOf } from "../../engine/seats.ts";
+import type { GameId } from "../../engine/games.ts";
+import { GAMES } from "../../engine/games.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
 import { leaderName } from "../ui/panels.ts";
 import { button, el, shown } from "./dom.ts";
@@ -25,13 +26,17 @@ function seatLabel(info: SeatInfo, mine: boolean): string {
 export class LobbyScreen {
   readonly #layer = el("div", "home off");
   readonly #code = el("div", "bigCode");
-  readonly #seats: readonly HTMLButtonElement[];
+  readonly #grid = el("div", "seats");
+  /** A card per seat of the room's game, made when the lobby first shows a room of that game. */
+  #seats: readonly HTMLButtonElement[] = [];
+  #game: GameId | null = null;
   readonly #start: HTMLButtonElement;
+  readonly #actions: LobbyActions;
   readonly #sounds: Sounds;
 
   constructor(root: HTMLElement, actions: LobbyActions, sounds: Sounds) {
+    this.#actions = actions;
     this.#sounds = sounds;
-    this.#seats = SEATS.map((seat) => this.#seatCard(seat, actions));
     this.#start = button("Start Game", "go wide", () => {
       sounds.play("click");
       this.#start.disabled = true;
@@ -44,10 +49,8 @@ export class LobbyScreen {
     const copy = button("Copy", "plain", () => this.#copy());
     const head = el("div", "codeRow");
     head.append(this.#code, copy);
-    const grid = el("div", "seats");
-    grid.append(...this.#seats);
     const column = el("div", "column");
-    column.append(head, grid, this.#start, leave);
+    column.append(head, this.#grid, this.#start, leave);
     const body = el("div", "homeBody");
     body.append(column);
     this.#layer.append(body);
@@ -57,7 +60,8 @@ export class LobbyScreen {
   /** Called on every room change while shown. */
   draw(room: RoomInfo, me: Seat): void {
     this.#code.textContent = room.code;
-    for (const seat of SEATS) this.#drawSeat(seat, atSeat(room.seats, seat), seat === me);
+    if (room.game !== this.#game) this.#build(room.game);
+    for (const seat of seatsOf(GAMES[room.game].seatRing)) this.#drawSeat(seat, atSeat(room.seats, seat), seat === me);
     const leading = room.leader === me;
     this.#start.disabled = !leading;
     this.#start.textContent = leading ? "Start Game" : `Waiting for ${leaderName(room, me) ?? "the leader"}…`;
@@ -73,12 +77,19 @@ export class LobbyScreen {
     shown(this.#layer, false);
   }
 
-  #seatCard(seat: Seat, actions: LobbyActions): HTMLButtonElement {
+  /** A card for each seat of the game, in seat order: the grid's two columns put each team in one. */
+  #build(game: GameId): void {
+    this.#game = game;
+    this.#seats = seatsOf(GAMES[game].seatRing).map((seat) => this.#seatCard(seat));
+    this.#grid.replaceChildren(...this.#seats);
+  }
+
+  #seatCard(seat: Seat): HTMLButtonElement {
     const card = el("button", `seat team${teamOf(seat)}`);
     card.type = "button";
     card.addEventListener("click", () => {
       this.#sounds.play("click");
-      actions.sit(seat);
+      this.#actions.sit(seat);
     });
     return card;
   }

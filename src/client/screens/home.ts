@@ -1,9 +1,9 @@
 // The first screen: a new game against bots, back to the stored game, or a room to play online (make one or join one
-// by its code). The rules card picks the house rules for a new game. The rules and the player's name are kept. Quiet
+// by its code). The rules card picks the game and its house rules. They and the player's name are kept. Quiet
 // About and Check for Updates links sit under the buttons (E7), and John's living sunburst turns behind the logo (G1).
 
 import logo from "../../../assets/images/home-logo.png";
-import type { Options } from "../../engine/t42/options.ts";
+import type { GameId, Options } from "../../engine/games.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/parse.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
@@ -18,9 +18,9 @@ import { updateButton } from "./update-check.ts";
 import "./home.css";
 
 export interface HomeActions {
-  newGame(options: Options): void; // solo game vs bots
+  newGame(game: GameId, options: Options): void; // solo game vs bots
   resume(): void; // back to the stored solo game
-  create(name: string, options: Options): void; // online room
+  create(name: string, game: GameId, options: Options): void; // online room
   join(code: string, name: string): void;
   cancel(): void; // gives up a create or join still waiting
   checkForUpdate(): Promise<UpdateResult>;
@@ -66,7 +66,10 @@ export class HomeScreen {
   readonly #logo = el("img", "logo");
   readonly #burst = new BurstView((canvas) => {
     const box = this.#logo.getBoundingClientRect();
-    return { x: box.left + box.width / 2 - canvas.left, y: box.top + box.height / 2 - canvas.top };
+    return {
+      x: box.left + box.width / 2 - canvas.left,
+      y: box.top + box.height / 2 - canvas.top,
+    };
   });
   #mode: Mode = "solo";
   /** A create or join was sent: its buttons wait for reset() or hide(). */
@@ -79,7 +82,7 @@ export class HomeScreen {
     this.#resume = button("Resume", "blue", () => this.#tap(() => actions.resume()));
     this.#create = button("Create Game", "go", () => this.#openRules("online"));
     this.#join = button("Join", "blue", () => this.#joinTapped());
-    this.#rules = new RulesCard(storage, sounds, { go: (o) => this.#go(o) }, layers);
+    this.#rules = new RulesCard(storage, sounds, { go: (game, options) => this.#go(game, options) }, layers);
     this.#about = new AboutCard(actions.version, layers);
     this.#logo.src = logo;
     this.#logo.alt = "Texas Dominoes";
@@ -195,16 +198,16 @@ export class HomeScreen {
     this.#rules.open(mode === "solo" ? "Start" : "Create");
   }
 
-  #go(options: Options): void {
+  #go(game: GameId, options: Options): void {
     if (this.#mode === "solo") {
-      this.#actions.newGame(options);
+      this.#actions.newGame(game, options);
       return;
     }
     const name = cleanName(this.#name.value);
     if (name === null || this.#busy) return;
     this.#busy = true;
     this.#refresh();
-    this.#actions.create(name, options);
+    this.#actions.create(name, game, options);
   }
 
   #joinTapped(): void {

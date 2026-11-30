@@ -68,7 +68,7 @@ async function seatedPair(t: TestContext): Promise<{ readonly url: string; reado
   const { url } = await live(t);
   const ann = new Phone(t, url);
   const bo = new Phone(t, url);
-  assert.equal(ann.client.create("Ann", DEFAULT_OPTIONS), true, "create waits for the connection");
+  assert.equal(ann.client.create("Ann", "t42", DEFAULT_OPTIONS), true, "create waits for the connection");
   const { seating } = await ann.until((s) => s.seating !== null, "Ann's seat");
   if (seating === null) throw new Error("no seat");
   bo.client.join(seating.code, "Bo");

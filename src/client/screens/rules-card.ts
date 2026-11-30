@@ -1,18 +1,28 @@
-// The home screen's rules card: the house rules for a new game, as chips (ui/rules.ts names them). Each change is kept
-// at once, so the next game starts with the same rules. A layer (layers.ts) with a scrim.
+// The home screen's rules card, for a new game or room: which game, as John's logos at the top, then the house rules
+// as chips (ui/rules.ts names them). Each change is kept at once, so the next game starts as this one did. A layer
+// (layers.ts) with a scrim.
 
-import type { Options } from "../../engine/t42/options.ts";
+import logoT42 from "../../../assets/images/logo-t42.png";
+import logoTn51 from "../../../assets/images/logo-tn51.png";
+import type { GameId, Options } from "../../engine/games.ts";
+import { GAME_IDS } from "../../engine/games.ts";
 import { DEFAULT_OPTIONS, parseOptions } from "../../engine/t42/options.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
 import type { Rule } from "../ui/rules.ts";
-import { RULES } from "../ui/rules.ts";
+import { GAME_NAMES, keptGame, rulesFor } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el, shown } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
 const OPTIONS_KEY = "tx42.options";
+const GAME_KEY = "tx42.game";
+
+const LOGOS: { readonly [Id in GameId]: string } = {
+  t42: logoT42,
+  tn51: logoTn51,
+};
 
 function loadOptions(storage: KeyValue): Options {
   const text = readKey(storage, OPTIONS_KEY);
@@ -26,36 +36,42 @@ function loadOptions(storage: KeyValue): Options {
 }
 
 export interface RulesCardActions {
-  go(options: Options): void;
+  go(game: GameId, options: Options): void;
 }
 
 export class RulesCard {
   readonly scrim = el("div", "scrim off");
   readonly sheet = el("div", "sheet off");
   readonly #go: HTMLButtonElement;
-  readonly #groups = new Map<Rule, ChipGroup>();
+  readonly #games: ChipGroup;
+  readonly #groups = new Map<keyof Options, ChipGroup>();
+  /** Each rule's name, which carries the game's numbers. */
+  readonly #names = new Map<keyof Options, HTMLElement>();
   readonly #storage: KeyValue;
   readonly #sounds: Sounds;
   readonly #layer: Layer;
+  #game: GameId;
   #options: Options;
 
   constructor(storage: KeyValue, sounds: Sounds, actions: RulesCardActions, layers: Layers) {
     this.#storage = storage;
     this.#sounds = sounds;
+    this.#game = keptGame(readKey(storage, GAME_KEY));
     this.#options = loadOptions(storage);
     this.#go = button("Start", "go", () => {
       sounds.play("click");
-      actions.go(this.#options);
+      actions.go(this.#game, this.#options);
     });
     const back = button("Back", "plain", () => {
       sounds.play("click");
       this.close();
     });
+    this.#games = this.#gameRow();
     const list = el("div", "rules");
-    for (const rule of RULES) list.append(this.#row(rule));
+    for (const rule of rulesFor(this.#game)) list.append(this.#row(rule));
     const buttons = el("div", "pair");
     buttons.append(back, this.#go);
-    this.sheet.append(el("div", "sheetHead", "Rules"), list, buttons);
+    this.sheet.append(this.#games.node, el("div", "sheetHead", "Rules"), list, buttons);
     this.#paint();
     this.#layer = layers.add({
       parts: [this.sheet],
@@ -81,15 +97,41 @@ export class RulesCard {
     this.#go.disabled = locked;
   }
 
+  /** A logo button for each game; the logo is the button's whole face, named for screen readers by its alt text. */
+  #gameRow(): ChipGroup {
+    const group = chipGroup(
+      GAME_IDS.map((game) => GAME_NAMES[game]),
+      (i) => this.#pickGame(GAME_IDS[i]),
+    );
+    group.node.classList.add("games");
+    GAME_IDS.forEach((game, i) => {
+      const logo = el("img", "gameLogo");
+      logo.src = LOGOS[game];
+      logo.alt = GAME_NAMES[game];
+      group.node.children[i]?.replaceChildren(logo);
+    });
+    return group;
+  }
+
   #row(rule: Rule): HTMLElement {
     const group = chipGroup(
       rule.choices.map(([, label]) => label),
       (i) => this.#pick(rule.key, rule.choices[i]?.[0]),
     );
-    this.#groups.set(rule, group);
+    this.#groups.set(rule.key, group);
+    const name = el("div", "ruleName", rule.label);
+    this.#names.set(rule.key, name);
     const row = el("div", "rule");
-    row.append(el("div", "ruleName", rule.label), group.node);
+    row.append(name, group.node);
     return row;
+  }
+
+  #pickGame(game: GameId | undefined): void {
+    this.#sounds.play("click");
+    if (game === undefined) return;
+    this.#game = game;
+    writeKey(this.#storage, GAME_KEY, game);
+    this.#paint();
   }
 
   #pick(key: keyof Options, value: unknown): void {
@@ -102,8 +144,11 @@ export class RulesCard {
   }
 
   #paint(): void {
-    this.#groups.forEach((group, rule) =>
-      group.paint(rule.choices.findIndex(([value]) => value === this.#options[rule.key])),
-    );
+    this.#games.paint(GAME_IDS.indexOf(this.#game));
+    for (const rule of rulesFor(this.#game)) {
+      const name = this.#names.get(rule.key);
+      if (name !== undefined) name.textContent = rule.label;
+      this.#groups.get(rule.key)?.paint(rule.choices.findIndex(([value]) => value === this.#options[rule.key]));
+    }
   }
 }

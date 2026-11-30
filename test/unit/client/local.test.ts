@@ -77,7 +77,7 @@ class Page {
 function soloGame(storage = new MapStorage()): Page {
   const page = new Page(storage);
   assert.equal(page.client.state.link, "online");
-  assert.equal(page.client.create("Ann", DEFAULT_OPTIONS), true);
+  assert.equal(page.client.create("Ann", "t42", DEFAULT_OPTIONS), true);
   page.queue.drain();
   assert.equal(page.client.start(), true);
   page.queue.drain();
