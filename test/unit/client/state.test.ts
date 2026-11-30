@@ -66,7 +66,7 @@ test("the first game's update starts with its deal, so it carries on with its ev
   assert.equal(b.state.next, second.n + second.events.length);
 });
 
-test("a Texas Moon room's updates, which this client can't draw until stage 7, are left undrawn", () => {
+test("a Texas Moon room's updates are taken like any game's: its first deal can be animated", () => {
   const t = table();
   const ann = new Client(t.rooms);
   ann.say({ t: "create", game: "moon", name: "Ann", options: {} });
@@ -75,8 +75,8 @@ test("a Texas Moon room's updates, which this client can't draw until stage 7, a
   assert.equal(moon.view.game, "moon");
   const joined = feed(online, [ann.last("joined")]);
   const { state, change } = received(joined.state, moon);
-  assert.equal(change, null);
-  assert.equal(state, joined.state);
+  assert.deepEqual(change, { kind: "events", first: moon.n, events: moon.events });
+  assert.equal(state.view, moon.view);
 });
 
 test("an update with no events for a client holding no game, as after a reload, resets to its view", () => {

@@ -133,7 +133,7 @@ test("the trick history holds the tricks taken, each tile in the box and none on
 
 /** One seat through one move's events: after each, the glowing tiles are exactly the hand laid down, if any. */
 function assertGlow(move: Move, seat: Seat, label: string): void {
-  let table = fromView(view(move.before, seat));
+  let table: Table = fromView(view(move.before, seat));
   let laid: { readonly seat: Seat; readonly hand: readonly string[] } | null = null;
   for (const event of move.events) {
     table = step(table, event);

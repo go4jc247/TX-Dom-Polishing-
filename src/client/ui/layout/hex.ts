@@ -345,5 +345,6 @@ export function fitHex(room: TableRoom): TablePart {
     lead: hex.lead,
     trump: trump(hex.size.leadW),
     trumpScale: trumpScale(hex.size.leadW),
+    widow: null,
   };
 }

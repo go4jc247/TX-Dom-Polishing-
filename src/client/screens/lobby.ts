@@ -1,8 +1,9 @@
-// The room before a game: its join code to share, its game's seats (team-mates in a column), and the leader's Start.
+// The room before a game: its join code to share, its game's seats (team-mates in a column; Texas Moon's three players
+// one under another, each in their own colour), and the leader's Start.
 // Styles are in home.css, which home.ts loads.
 
 import type { Seat } from "../../engine/seats.ts";
-import { atSeat, seatsOf, teamOf } from "../../engine/seats.ts";
+import { atSeat, seatsOf } from "../../engine/seats.ts";
 import type { GameId } from "../../engine/games.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
@@ -80,12 +81,15 @@ export class LobbyScreen {
   /** A card for each seat of the game, in seat order: the grid's two columns put each team in one. */
   #build(game: GameId): void {
     this.#game = game;
-    this.#seats = seatsOf(GAMES[game].seatRing).map((seat) => this.#seatCard(seat));
+    this.#seats = seatsOf(GAMES[game].seatRing).map((seat) => this.#seatCard(seat, GAMES[game].seatRing.sideOf(seat)));
     this.#grid.replaceChildren(...this.#seats);
+    this.#grid.classList.toggle("three", this.#seats.length === 3);
   }
 
-  #seatCard(seat: Seat): HTMLButtonElement {
-    const card = el("button", `seat team${teamOf(seat)}`);
+  /** A seat's card, in its side's colour: its team's, or in Texas Moon its own. */
+  #seatCard(seat: Seat, side: number): HTMLButtonElement {
+    const card = el("button", `seat team${side}`);
+
     card.type = "button";
     card.addEventListener("click", () => {
       this.#sounds.play("click");

@@ -1,6 +1,6 @@
-// Random games through the real engine (Texas 42, or Tennessee 51), move by move, for the client's display tests. Every kind of event comes up
-// over a few dozen games: the bidder lays down whenever it may, and a seat passes half the time, so lay-downs and
-// thrown-in hands both happen.
+// Random games through the real engine (Texas 42, or Tennessee 51; Texas Moon apart), move by move, for the client's
+// display tests. Every kind of event comes up over a few dozen games: the bidder lays down whenever it may, and a seat
+// passes half the time, so lay-downs and thrown-in hands both happen.
 
 import { next, seedRng } from "../../../src/engine/rng.ts";
 import type { RngState } from "../../../src/engine/rng.ts";
@@ -9,8 +9,16 @@ import type { Ruleset } from "../../../src/engine/t42/ruleset.ts";
 import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import { legalActions } from "../../../src/engine/t42/moves.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
-import type { Action, GameEvent, GameState } from "../../../src/engine/t42/state.ts";
+import type { GameEvent, GameState } from "../../../src/engine/t42/state.ts";
 import { accepted } from "../engine/t42/fixtures.ts";
+import { applyMoon, applyMoonHost, newMoonGame } from "../../../src/engine/moon/game.ts";
+import { legalMoonActions } from "../../../src/engine/moon/moves.ts";
+import type { MoonEvent, MoonState } from "../../../src/engine/moon/state.ts";
+import { MOON_SEAT_RING } from "../../../src/engine/moon/state.ts";
+import { moonView } from "../../../src/engine/moon/view.ts";
+import { seatsOf } from "../../../src/engine/seats.ts";
+import type { MoonTable } from "../../../src/client/ui/table.ts";
+import { fromView } from "../../../src/client/ui/table.ts";
 
 /** One move of a game: the state before it, its events and the state after. `host` marks a deal. */
 export interface Move {
@@ -37,7 +45,7 @@ export const ALL_KINDS: readonly GameEvent["type"][] = [
   "gameEnded",
 ];
 
-function pick(legal: readonly Action[], draw: (count: number) => number): Action {
+function pick<A extends { readonly type: string }>(legal: readonly A[], draw: (count: number) => number): A {
   const layDown = legal.find((a) => a.type === "layDown");
   const pass = legal.find((a) => a.type === "pass");
   const action = layDown ?? (pass !== undefined && draw(2) === 0 ? pass : legal[draw(legal.length)]);
@@ -47,12 +55,7 @@ function pick(legal: readonly Action[], draw: (count: number) => number): Action
 
 /** Game `n` (from 1) of a partnership game, from its opening deal to its end; marks to win is 3 to keep it short. */
 export function* randomGame(n: number, ruleset: Ruleset = T42): Generator<Move> {
-  let rng: RngState = seedRng([n, 7, 0, 0]);
-  const draw = (count: number): number => {
-    const [value, rest] = next(rng);
-    rng = rest;
-    return value % count;
-  };
+  const draw = drawer(n);
   let state = opening(n, ruleset).state;
   for (let moves = 0; state.phase !== "gameOver"; moves += 1) {
     if (moves > 2000) throw new Error("game did not end");
@@ -67,7 +70,50 @@ export function* randomGame(n: number, ruleset: Ruleset = T42): Generator<Move> 
   }
 }
 
+/** Game `n`'s draws: a number below `count` each time, the same run every time. */
+function drawer(n: number): (count: number) => number {
+  let rng: RngState = seedRng([n, 7, 0, 0]);
+  return (count) => {
+    const [value, rest] = next(rng);
+    rng = rest;
+    return value % count;
+  };
+}
+
+/** One move of a Texas Moon game: the state before it, its events and the state after. */
+export interface MoonMove {
+  readonly before: MoonState;
+  readonly events: readonly MoonEvent[];
+  readonly after: MoonState;
+}
+
+/** Texas Moon's game `n` (from 1), from its opening deal to its end, its moves picked as randomGame's are. */
+export function* randomMoonGame(n: number): Generator<MoonMove> {
+  const draw = drawer(n);
+  let state = newMoonGame(DEFAULT_OPTIONS, [n, 1, 0, 0]).state;
+  for (let moves = 0; state.phase !== "gameOver"; moves += 1) {
+    if (moves > 3000) throw new Error("game did not end");
+    const result =
+      state.phase === "handOver"
+        ? applyMoonHost(state, { type: "nextHand", seed: [n, moves, 0, 0] })
+        : applyMoon(state, state.turn, pick(legalMoonActions(state, state.turn), draw));
+    if (!result.ok) throw new Error(result.message);
+    yield { before: state, events: result.events, after: result.state };
+    state = result.state;
+  }
+}
+
+/** Every seat's table after every move of Texas Moon's games 1 to `games`. */
+export function* moonTables(games: number): Generator<MoonTable> {
+  for (let n = 1; n <= games; n += 1) {
+    for (const move of randomMoonGame(n)) {
+      for (const seat of seatsOf(MOON_SEAT_RING)) yield fromView(moonView(move.after, seat));
+    }
+  }
+}
+
 /** The opening deal of game `n`: its events and the state they lead to. */
+
 export function opening(
   n: number,
   ruleset: Ruleset = T42,

@@ -15,7 +15,7 @@ import type { Hud } from "../../../src/client/ui/hud.ts";
 import { bidText, hud, tally, trumpMark } from "../../../src/client/ui/hud.ts";
 import { atPlace } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
-import type { Table } from "../../../src/client/ui/table.ts";
+import type { PartnershipTable as Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { opening, randomGame } from "./games.ts";
 
@@ -44,7 +44,7 @@ function checkTags(table: Table, out: Hud): void {
   const live = table.phase !== "handOver" && table.phase !== "gameOver";
   for (const seat of SEATS) {
     const tag = atPlace(out.tags, placeOf(seat, table));
-    assert.equal(tag.team, teamOf(seat));
+    assert.equal(tag.side, teamOf(seat));
     assert.equal(tag.turn, live && table.turn === seat);
     assert.equal(tag.out, table.sittingOut.includes(seat));
   }
@@ -73,8 +73,8 @@ function checkMarkers(table: Table, out: Hud): void {
   assert.deepEqual(out.trump, table.contract === null ? null : trumpMark(table.contract));
   assert.equal(out.lead === null, table.trick.length === 0);
   assert.deepEqual(out.scores, [
-    { points: table.points[0], marks: table.marks[0] },
-    { points: table.points[1], marks: table.marks[1] },
+    { name: "Team 1", side: 0, points: table.points[0], marks: table.marks[0], line: null },
+    { name: "Team 2", side: 1, points: table.points[1], marks: table.marks[1], line: null },
   ]);
   assert.equal(out.note !== null, table.doubleCalled && table.phase === "play");
 }
@@ -169,7 +169,7 @@ test("Tennessee 51: six tags and six bid labels, each place showing the seat tha
       const seat = seatAt(TN51.seatRing, me + place);
       const tag = atPlace(out.tags, place);
       assert.equal(tag.name, place === 0 ? "You" : `P${seat}`, `seat ${me}, place ${place}`);
-      assert.equal(tag.team, teamOf(seat));
+      assert.equal(tag.side, teamOf(seat));
       assert.equal(tag.turn, table.turn === seat);
     }
   }

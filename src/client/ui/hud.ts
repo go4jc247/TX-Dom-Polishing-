@@ -1,26 +1,37 @@
 // What the table shows around the tiles, as plain data: the score boxes, each seat's tag, the bids lying at the
-// played spots while bidding, the trump marker, the LEAD box and a note. The screen draws it (game-view.ts); this
-// module only decides what it says, from the table and the room's seats.
+// played spots while bidding, the trump marker, the LEAD box, a note, and Texas Moon's widow caption. The screen draws
+// it (hud-view.ts); this module only decides what it says, from the table and the room's seats.
 
-import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
-import { seatAt, seatsOf, teamOf } from "../../engine/seats.ts";
+import type { Seat, Team } from "../../engine/seats.ts";
+import { atSeat, seatAt, seatsOf } from "../../engine/seats.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
+import type { MoonBid } from "../../engine/moon/state.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import { ledSuit } from "../../engine/core/contract.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
 import type { PerPlace } from "./layout/frame.ts";
-import type { Table } from "./table.ts";
+import type { MoonTable, PartnershipTable, Table } from "./table.ts";
+import { sittingOutOf } from "./table.ts";
+import { takenBy } from "./history.ts";
 
+/** A score box: a team's (its points this hand and its marks), or in Texas Moon a player's (game points). */
 export interface Score {
+  readonly name: string;
+  /** Whose colour it wears: the team's, or in Texas Moon the player's seat's. */
+  readonly side: number;
   readonly points: number;
-  readonly marks: number;
+  /** The tally marks; null in Texas Moon, which has none. */
+  readonly marks: number | null;
+  /** Texas Moon's line under the points: the winning bid and the tricks taken; empty before a bid wins. */
+  readonly line: string | null;
 }
 
 export interface Tag {
   readonly name: string;
-  readonly team: Team;
+  /** Whose colour it wears: the seat's team, or in Texas Moon the seat itself (its side). */
+  readonly side: number;
   /** It is this seat's move. */
   readonly turn: boolean;
   /** The bidder's partner in a Nello hand. */
@@ -39,7 +50,7 @@ export interface BidLabel {
 export type Mark = { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" };
 
 export interface Hud {
-  readonly scores: PerTeam<Score>;
+  readonly scores: readonly Score[];
   readonly tags: PerPlace<Tag>;
   readonly labels: PerPlace<BidLabel | null>;
   readonly trump: Mark | null;
@@ -47,12 +58,24 @@ export interface Hud {
   readonly lead: Mark | null;
   /** A call the whole table should see. */
   readonly note: string | null;
+  /** Texas Moon's widow caption: WIDOW face down, DISCARD once face up; null in other games. */
+  readonly widow: string | null;
 }
 
 /** A bid as players say it: points, or marks ("2x"), with Nello after it. */
 export function bidText(bid: Bid): string {
   const base = bid.marks > 1 ? `${bid.marks}x` : String(bid.points);
   return bid.nello ? `${base} Nel-O` : base;
+}
+
+/** A Texas Moon bid as players say it: the tricks bid, or Shoot. */
+export function moonBidText(bid: MoonBid): string {
+  return bid.shoot ? "Shoot" : String(bid.tricks);
+}
+
+/** Any game's bid as players say it. */
+function anyBidText(bid: Bid | MoonBid): string {
+  return "shoot" in bid ? moonBidText(bid) : bidText(bid);
 }
 
 export function trumpMark(contract: Contract): Mark {
@@ -74,19 +97,27 @@ function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined): Tag {
   const live = table.phase !== "handOver" && table.phase !== "gameOver";
   return {
     name: nameOf(seat, table.seat, info),
-    team: teamOf(seat),
+    side: GAMES[table.game].seatRing.sideOf(seat),
     turn: live && table.turn === seat,
-    out: table.sittingOut.includes(seat),
+    out: sittingOutOf(table).includes(seat),
     away: info?.kind === "human" && (!info.connected || info.covered),
   };
 }
 
+/**
+ * The bids lie at the played spots until the contract is set; in Texas Moon only while bidding, as from then on the
+ * bid that won is on its player's score box, and the widow's note takes the middle.
+ */
+function bidsShown(table: Table): boolean {
+  return table.phase === "bidding" || (table.phase === "contract" && table.game !== "moon");
+}
+
 function labelOf(table: Table, seat: Seat): BidLabel | null {
-  if (table.phase !== "bidding" && table.phase !== "contract") return null;
+  if (!bidsShown(table)) return null;
   const entry = table.bids.find((b) => b.seat === seat);
   if (entry === undefined) return null;
   if (entry.bid === null) return { text: "Pass", kind: "pass" };
-  return { text: bidText(entry.bid), kind: table.high?.seat === seat ? "high" : "bid" };
+  return { text: anyBidText(entry.bid), kind: table.high?.seat === seat ? "high" : "bid" };
 }
 
 function leadOf(table: Table): Mark | null {
@@ -104,15 +135,64 @@ function perPlace<T>(table: Table, of: (seat: Seat) => T): PerPlace<T> {
   return seatsOf(round).map((place) => of(seatAt(round, table.seat + place)));
 }
 
+function teamScores(table: PartnershipTable): Score[] {
+  const score = (team: Team): Score => ({
+    name: teamName(team),
+    side: team,
+    points: table.points[team],
+    marks: table.marks[team],
+    line: null,
+  });
+  return [score(0), score(1)];
+}
+
+/** A Texas Moon player's line: the bid that won, on the bidder's box, and the tricks taken; empty before a bid wins. */
+function moonLine(table: MoonTable, seat: Seat, tricks: number): string {
+  const high = table.high;
+  if (high === null || high.bid === null || table.phase === "bidding") return "";
+  const taken = `${tricks} ${tricks === 1 ? "trick" : "tricks"}`;
+  if (high.seat !== seat) return taken;
+  return `${high.bid.shoot ? "Shoot" : `Bid ${high.bid.tricks}`} · ${taken}`;
+}
+
+/**
+ * Texas Moon's boxes, a player's each, in seat order: name, game points, and the bid and tricks line. Once the hand
+ * is scored its tricks are the result's, which count those a lay-down claimed without playing them.
+ */
+function moonScores(table: MoonTable, room: RoomInfo | null): Score[] {
+  const taken = takenBy(table);
+  const tricks = (seat: Seat): number =>
+    table.result === null ? (taken[seat] ?? 0) : atSeat(table.result.tricks, seat);
+  return seatsOf(GAMES.moon.seatRing).map((seat) => ({
+    name: nameOf(seat, table.seat, room?.seats[seat]),
+    side: seat,
+    points: atSeat(table.scores, seat),
+    marks: null,
+    line: moonLine(table, seat, tricks(seat)),
+  }));
+}
+
+/** What a seat other than the bidder is told while the bid winner looks at the widow. */
+function widowNote(table: MoonTable, room: RoomInfo | null): string | null {
+  const high = table.high;
+  if (table.phase !== "widow" || high === null || high.seat === table.seat) return null;
+  return `${nameOf(high.seat, table.seat, room?.seats[high.seat])} is looking at the widow`;
+}
+
+function noteOf(table: Table, room: RoomInfo | null): string | null {
+  if (table.doubleCalled && table.phase === "play") return "Called for the double";
+  return table.game === "moon" ? widowNote(table, room) : null;
+}
+
 export function hud(table: Table, room: RoomInfo | null): Hud {
-  const score = (team: Team): Score => ({ points: table.points[team], marks: table.marks[team] });
   return {
-    scores: [score(0), score(1)],
+    scores: table.game === "moon" ? moonScores(table, room) : teamScores(table),
     tags: perPlace(table, (seat) => tagOf(table, seat, room?.seats[seat])),
     labels: perPlace(table, (seat) => labelOf(table, seat)),
     trump: table.contract === null ? null : trumpMark(table.contract),
     lead: leadOf(table),
-    note: table.doubleCalled && table.phase === "play" ? "Called for the double" : null,
+    note: noteOf(table, room),
+    widow: table.game !== "moon" ? null : table.widowShown ? "DISCARD" : "WIDOW",
   };
 }
 

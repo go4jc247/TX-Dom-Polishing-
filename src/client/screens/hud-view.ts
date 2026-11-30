@@ -1,10 +1,11 @@
-// Draws what the table says around the tiles (ui/hud.ts decides what): the two score boxes with their tally marks,
-// each seat's tag, the bids lying at the played spots, the trump marker, the LEAD box and a note. Every element is
-// made once and placed from the layout; a frame only changes their text and classes, so nothing jumps.
+// Draws what the table says around the tiles (ui/hud.ts decides what): the score boxes (the teams' with their tally
+// marks, or Texas Moon's three with their bid and tricks line), each seat's tag, the bids lying at the played spots,
+// the trump marker, the LEAD box, a note, Texas Moon's widow caption and the strips along its history's groups. Every
+// element is made once and placed from the layout; a frame only changes their text and classes, so nothing jumps.
 
-import type { Team } from "../../engine/seats.ts";
 import type { BidLabel, Hud, Mark, Score, Tag } from "../ui/hud.ts";
-import { tally, teamName } from "../ui/hud.ts";
+import { tally } from "../ui/hud.ts";
+import type { Strip } from "../ui/history.ts";
 import type { Geometry, TagSpot } from "../ui/layout/frame.ts";
 import { atPlace, TAG_H } from "../ui/layout/frame.ts";
 import { pipSquare } from "../ui/domino.ts";
@@ -12,7 +13,6 @@ import { el, placeAt, shown } from "./dom.ts";
 
 /** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
 const SHIFT: { readonly [A in TagSpot["align"]]: string } = { start: "0", middle: "-50%", end: "-100%" };
-const TEAMS: readonly Team[] = [0, 1];
 
 const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = { doubles: "D", noTrump: "NT", nello: "N" };
 
@@ -24,17 +24,27 @@ export function markMarkup(mark: Mark): string {
 
 interface ScoreBox {
   readonly root: HTMLElement;
+  readonly name: HTMLElement;
   readonly points: HTMLElement;
-  readonly marks: HTMLElement;
+  /** The tally marks, or Texas Moon's bid and tricks line. */
+  readonly under: HTMLElement;
+  /** The marks drawn, so the tally is only drawn again when they change. */
   count: number;
 }
 
-function scoreBox(team: Team): ScoreBox {
-  const root = el("div", `score team${team}`);
+/** A score box in its side's colour: name, points, and the marks (or Texas Moon's line). */
+function scoreBox(score: Score): ScoreBox {
+  const root = el("div", `score team${score.side}`);
+  const name = el("span", "name", score.name);
   const points = el("span", "points", "0");
-  const marks = el("span", "marks");
-  root.append(el("span", "name", teamName(team)), points, marks);
-  return { root, points, marks, count: -1 };
+  const under = el("span", score.marks === null ? "line" : "marks");
+  root.append(name, points, under);
+  return { root, name, points, under, count: -1 };
+}
+
+/** What kind of boxes a HUD's scores need: as many, each with marks or a line. */
+function boxesKind(scores: readonly Score[]): string {
+  return scores.map((score) => (score.marks === null ? "line" : "marks")).join();
 }
 
 /** A tag as wide as its name, within its limits, its anchor point where the layout says. */
@@ -61,7 +71,7 @@ function fitText(node: HTMLElement): void {
 /** A seat's tag as the HUD says: its name, team colour, and whether it moves, sits out or is away. */
 function drawTag(node: HTMLElement, tag: Tag): void {
   node.textContent = tag.name;
-  node.className = `tag team${tag.team}`;
+  node.className = `tag team${tag.side}`;
   node.classList.toggle("turn", tag.turn);
   node.classList.toggle("out", tag.out);
   node.classList.toggle("away", tag.away);
@@ -78,7 +88,11 @@ function drawLabel(node: HTMLElement, label: BidLabel | null): void {
 export class HudView {
   readonly #history = el("div", "history");
   readonly #scores = el("div", "scores");
-  readonly #boxes: readonly [ScoreBox, ScoreBox] = [scoreBox(0), scoreBox(1)];
+  /** A box per side, made when the HUD first says how many and of which kind. */
+  #boxes: ScoreBox[] = [];
+  #boxesKind = "";
+  readonly #strips = el("div", "strips");
+  readonly #widow = el("div", "widowCaption off");
   /** A tag and a bid label per place round the game's table, made when the layout first says how many places. */
   #tags: HTMLElement[] = [];
   #labels: HTMLElement[] = [];
@@ -91,10 +105,9 @@ export class HudView {
   #shown = { trump: "", lead: "" };
 
   constructor(root: HTMLElement) {
-    this.#scores.append(this.#boxes[0].root, this.#boxes[1].root);
     this.#trump.append(this.#trumpMark, el("span", "caption", "TRUMP"));
     this.#lead.append(el("span", "caption", "LEAD"), this.#leadMark);
-    root.append(this.#history, this.#scores, this.#lead, this.#trump, this.#note);
+    root.append(this.#history, this.#scores, this.#lead, this.#trump, this.#note, this.#widow, this.#strips);
   }
 
   /** Puts everything where the layout says. */
@@ -102,6 +115,7 @@ export class HudView {
     placeAt(this.#history, geo.history.box);
     placeAt(this.#scores, geo.scores);
     this.#scores.classList.toggle("stacked", geo.sideways);
+    if (geo.widow !== null) placeAt(this.#widow, geo.widow.caption);
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));
     placeAt(this.#lead, geo.lead);
@@ -116,8 +130,19 @@ export class HudView {
     });
   }
 
-  draw(hud: Hud): void {
-    for (const team of TEAMS) this.#score(this.#boxes[team], hud.scores[team]);
+  /** Draws the HUD, with the strips along the history's groups where the game has them. */
+  draw(hud: Hud, strips: readonly Strip[]): void {
+    this.#makeBoxes(hud.scores);
+    hud.scores.forEach((score, side) => this.#score(atPlace(this.#boxes, side), score));
+    shown(this.#widow, hud.widow !== null);
+    if (hud.widow !== null) this.#widow.textContent = hud.widow;
+    this.#strips.replaceChildren(
+      ...strips.map((strip) => {
+        const node = el("div", `strip team${strip.side}`);
+        placeAt(node, strip.box);
+        return node;
+      }),
+    );
     hud.tags.forEach((tag, place) => drawTag(atPlace(this.#tags, place), tag));
     hud.labels.forEach((label, place) => drawLabel(atPlace(this.#labels, place), label));
     this.#marker("trump", this.#trump, this.#trumpMark, hud.trump);
@@ -138,11 +163,23 @@ export class HudView {
     this.#lead.before(...this.#tags, ...this.#labels);
   }
 
+  /** The score boxes the HUD needs, made again only when their number or kind changes (another game). */
+  #makeBoxes(scores: readonly Score[]): void {
+    const kind = boxesKind(scores);
+    if (kind === this.#boxesKind) return;
+    this.#boxesKind = kind;
+    this.#boxes = scores.map(scoreBox);
+    this.#scores.replaceChildren(...this.#boxes.map((box) => box.root));
+    this.#scores.classList.toggle("three", scores.length === 3);
+  }
+
   #score(box: ScoreBox, score: Score): void {
     box.points.textContent = String(score.points);
-    if (box.count === score.marks) return;
+    if (box.name.textContent !== score.name) box.name.textContent = score.name;
+    if (score.line !== null) box.under.textContent = score.line;
+    if (score.marks === null || box.count === score.marks) return;
     box.count = score.marks;
-    box.marks.innerHTML = tally(score.marks);
+    box.under.innerHTML = tally(score.marks);
   }
 
   /** The LEAD box stays in view, empty, between tricks; the trump marker shows only once there is trump. */

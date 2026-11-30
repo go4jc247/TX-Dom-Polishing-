@@ -13,25 +13,24 @@ import { rulesetOf } from "../../../src/engine/t42/rulesets.ts";
 import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import type { Contract } from "../../../src/engine/core/contract.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
-import type { Action } from "../../../src/engine/t42/state.ts";
+import type { Action } from "../../../src/engine/games.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
-import type { BidMenu, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
+import type { BidMenu, BidStep, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
 import {
   bidMenu,
   contractMove,
   canBid,
   canLayDown,
   currentMarks,
+  extraAt,
   highLine,
   NO_MARKS,
-  nelloFor,
   panelOf,
   pinnedFrom,
   stepOf,
 } from "../../../src/client/ui/panels.ts";
-import { bidText } from "../../../src/client/ui/hud.ts";
-import type { Table } from "../../../src/client/ui/table.ts";
+import type { PartnershipTable as Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
 
@@ -47,13 +46,16 @@ function* tables(): Generator<Table> {
 }
 
 const key = (a: Action): string => JSON.stringify(a);
+
+/** The partnership bid a step of the card makes. */
+function bidOf(step: BidStep | undefined): Bid | undefined {
+  return step?.bid.type === "bid" && "points" in step.bid.bid ? step.bid.bid : undefined;
+}
 const sorted = (actions: readonly Action[]): string[] => actions.map(key).sort();
 
-/** Every move a bid panel can send: a step it lets you bid, its Nello bid, or pass. */
+/** Every move a bid panel can send: a step it lets you bid, the Nello bid that goes with a step, or pass. */
 function bidMoves(menu: BidMenu): Action[] {
-  const biddable = menu.steps.filter((_, i) => canBid(menu, i));
-  const bids: Bid[] = biddable.flatMap((step) => [step, ...[nelloFor(menu, step)].filter((b) => b !== null)]);
-  const moves: Action[] = bids.map((bid) => ({ type: "bid", bid }));
+  const moves = [...menu.steps.flatMap((step, i) => (canBid(menu, i) ? [step.bid] : [])), ...menu.extras.values()];
   return menu.pass ? [...moves, { type: "pass" }] : moves;
 }
 
@@ -83,18 +85,20 @@ function movesOf(panel: Panel | null): Action[] {
 }
 
 function checkSteps(menu: BidMenu, table: Table): void {
-  const order = menu.steps.map((b) => (b.marks > 1 ? 100 + b.marks : b.points));
+  const bids = menu.steps.map(bidOf).filter((b) => b !== undefined);
+  assert.equal(bids.length, menu.steps.length, "every step is a bid");
+  const order = bids.map((b) => (b.marks > 1 ? 100 + b.marks : b.points));
   assert.deepEqual(
     order,
     [...order].sort((a, b) => a - b),
     "steps go lowest first",
   );
   assert.ok(
-    menu.steps.every((b) => !b.nello),
+    bids.every((b) => !b.nello),
     "Nello is a button, not a step",
   );
   const opening = { points: rulesetOf(table.game).minBid, marks: 1, nello: false };
-  assert.deepEqual(menu.steps[0], opening, "the card opens on the game's opening bid");
+  assert.deepEqual(bids[0], opening, "the card opens on the game's opening bid");
 }
 
 test("every view of real games: a panel offers exactly the seat's moves, apart from tile plays and lay-down", () => {
@@ -131,26 +135,27 @@ test("a hand's and a game's end read the right way round for each team", () => {
     if (panel?.kind !== "handEnd") continue;
     // John's round-end layout (R-011): Team 1 then Team 2, each with its points this hand and its marks.
     assert.deepEqual(
-      panel.end.teams.map((t) => t.name),
+      panel.end.sides.map((t) => t.name),
       ["Team 1", "Team 2"],
     );
+    assert.equal(panel.end.totals, "Marks");
     assert.deepEqual(
-      panel.end.teams.map((t) => t.marks),
+      panel.end.sides.map((t) => t.total),
       [...table.marks],
     );
     if (table.result === null) {
       thrown += 1;
       assert.equal(panel.end.title, "Everyone passed");
       assert.deepEqual(
-        panel.end.teams.map((t) => t.points),
-        [0, 0],
+        panel.end.sides.map((t) => t.points),
+        ["0", "0"],
       );
       continue;
     }
     assert.equal(panel.end.good, table.result.team === teamOf(table.seat));
     assert.deepEqual(
-      panel.end.teams.map((t) => t.points),
-      [...table.result.points],
+      panel.end.sides.map((t) => t.points),
+      table.result.points.map(String),
     );
   }
   assert.ok(thrown > 0, "no hand was thrown in");
@@ -162,15 +167,15 @@ test("every bid on the card has its step, a Nello bid the step it goes with", ()
     if (panel?.kind !== "bid") continue;
     for (const action of table.legal) {
       if (action.type !== "bid") continue;
-      const index = stepOf(panel.menu, action.bid);
-      const found: Bid | undefined = panel.menu.steps[index];
+      const index = stepOf(panel.menu, action);
+      const found = bidOf(panel.menu.steps[index]);
       if (found === undefined || !canBid(panel.menu, index)) throw new Error(JSON.stringify(action));
       assert.equal(found.points, action.bid.points);
       assert.equal(found.marks, action.bid.marks);
-      if (action.bid.nello) assert.deepEqual(nelloFor(panel.menu, found), action.bid);
+      if (action.bid.nello) assert.deepEqual(extraAt(panel.menu, index), action);
     }
   }
-  assert.equal(stepOf(menuOver(null), { points: 2, marks: 1, nello: false }), -1);
+  assert.equal(stepOf(menuOver(null), { type: "bid", bid: { points: 2, marks: 1, nello: false } }), -1);
 });
 
 test("Next Hand and a refused lay-down hold only in the hand and phase they were made in", () => {
@@ -194,27 +199,15 @@ const markBid = (n: number): Bid => ({ points: 42, marks: n, nello: false });
 
 test("the bid card opens on the opening bid, not raised to the lowest legal one (D2)", () => {
   const first = menuOver(null);
-  assert.deepEqual(first.steps[0], one(30));
+  assert.deepEqual(bidOf(first.steps[0]), one(30));
   assert.equal(first.firstLegal, 0, "first to bid: the opening bid may be bid");
   assert.ok(canBid(first, 0));
 
   const over34 = menuOver(one(34));
-  assert.deepEqual(over34.steps.map(bidText), [
-    "30",
-    "31",
-    "32",
-    "33",
-    "34",
-    "35",
-    "36",
-    "37",
-    "38",
-    "39",
-    "40",
-    "41",
-    "42",
-    "2x",
-  ]);
+  assert.deepEqual(
+    over34.steps.map((step) => step.text),
+    ["30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "2x"],
+  );
   assert.equal(over34.firstLegal, 5);
   assert.ok(!canBid(over34, 0), "the card opens on 30, which can't be bid over 34");
   assert.ok(!canBid(over34, 4), "nor can 34 itself");
@@ -222,10 +215,10 @@ test("the bid card opens on the opening bid, not raised to the lowest legal one 
   assert.ok(!canBid(over34, 14), "nothing past the last step");
 
   const over2x = menuOver(markBid(2));
-  assert.deepEqual(over2x.steps.at(-2), markBid(2), "2x shows, under the high bid");
-  assert.deepEqual(over2x.steps.at(-1), markBid(3));
+  assert.deepEqual(bidOf(over2x.steps.at(-2)), markBid(2), "2x shows, under the high bid");
+  assert.deepEqual(bidOf(over2x.steps.at(-1)), markBid(3));
   assert.equal(over2x.firstLegal, over2x.steps.length - 1, "only 3x may be bid over 2x");
-  assert.equal(nelloFor(over2x, markBid(2)), null, "no Nel-O under the high bid");
+  assert.equal(extraAt(over2x, over2x.steps.length - 2), null, "no Nel-O under the high bid");
 });
 
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
@@ -251,8 +244,11 @@ test("Tennessee 51's bid card opens on 34 and runs to 51, then the mark bids", (
   const legal: Action[] = bidChoices(TN51, one(40), DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
   const menu = bidMenu("tn51", [...legal, { type: "pass" }]);
   const points = Array.from({ length: 51 - 34 + 1 }, (_, i) => String(34 + i));
-  assert.deepEqual(menu.steps.map(bidText), [...points, "2x"]);
-  assert.equal(bidText(menu.steps[menu.firstLegal] ?? one(0)), "41", "the first step that beats 40");
+  assert.deepEqual(
+    menu.steps.map((step) => step.text),
+    [...points, "2x"],
+  );
+  assert.equal(menu.steps[menu.firstLegal]?.text, "41", "the first step that beats 40");
 });
 
 test("a Tennessee 51 Nello offers the three opponents by name, from your left round to your right", () => {

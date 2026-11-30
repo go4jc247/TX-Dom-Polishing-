@@ -2,8 +2,7 @@
 // local-transport.ts) and keeps it in storage; online talks to the server at /ws. Each has its own GameClient; the
 // game screen draws whichever is in front, through that client's playback queue.
 
-import type { GameId, Options } from "../engine/games.ts";
-import type { SeatView } from "../engine/t42/view.ts";
+import type { GameId, Options, SeatView } from "../engine/games.ts";
 import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";

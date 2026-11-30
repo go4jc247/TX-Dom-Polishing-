@@ -61,6 +61,11 @@ export interface History {
   readonly slots: number;
   /** Cells in a slot: one per seat. */
   readonly cells: number;
+  /**
+   * Where each side's tricks gather, by side: the slot each group of a winner's tricks centres on (Texas Moon's, under
+   * that player's score box); null where tricks go by team, team 1's from the start and team 2's from the end.
+   */
+  readonly groups: readonly number[] | null;
 }
 
 /** A seat's name tag: sized to its name, between `minW` and `maxW`, growing from its anchor point toward `align`. */
@@ -89,6 +94,13 @@ export interface TablePart {
   readonly trump: Box;
   /** The trump marker's size against a phone's, for its writing. */
   readonly trumpScale: number;
+  /** Texas Moon's widow spot: its tile's centre (lying flat at `played` scale) and its caption; null in other games. */
+  readonly widow: Widow | null;
+}
+
+export interface Widow {
+  readonly tile: Point;
+  readonly caption: Box;
 }
 
 export interface Geometry extends TablePart {
@@ -144,6 +156,18 @@ export interface TableRoom {
 /** A game's table: the other seats, the played tiles, the LEAD box and the trump marker, fitted into the frame. */
 export type TableShape = (room: TableRoom) => TablePart;
 
+/** What sits above the table upright, or in the side panel sideways. */
+export interface Top {
+  readonly history: History;
+  readonly scores: Box;
+}
+
+/**
+ * How a game arranges the history and the score boxes in `panel`: across the top upright (its height is open), the
+ * side panel sideways. `tallest` is the most of the height an upright history may take.
+ */
+export type Arrange = (panel: Box, sideways: boolean, board: Board, tallest: number) => Top;
+
 /** What the layout needs from the game being drawn (boards.ts gives each game's). */
 export interface Board {
   /** Seats round the table: a history cell each. */
@@ -158,6 +182,8 @@ export interface Board {
    * too much at the screen's width), or null where it spans the width whatever its height.
    */
   readonly historyShare: number | null;
+  /** How the history and scores are arranged: the teams' (teamsTop), or the game's own. */
+  readonly arrange: Arrange;
 }
 
 /** A tile at scale 1, upright. */
@@ -191,6 +217,8 @@ const TRUMP_H = 48;
 const LEAD_MIN = 40;
 /** Team 2's slots sit this many slots further along, apart from team 1's. */
 const TEAM_GAP = 0.25;
+/** The gap between the history and the score boxes. */
+export const SCORES_GAP = 4;
 
 /** How long a full row of `n` tiles is, end to end, at a scale. */
 export function rowLength(scale: number, n: number): number {
@@ -209,9 +237,21 @@ export function tileInRow(row: Row, i: number, n: number): Point {
  * in place order.
  */
 export function historyCell(history: History, team: Team, k: number, place: Place): Point {
+  return cellAt(history, teamSlot(history, team, k), place);
+}
+
+/** The slot of the `k`th trick (from 0) a team took: team 1's from the start, team 2's from the end. */
+export function teamSlot(history: History, team: number, k: number): number {
+  return team === 0 ? k : history.slots - 1 - k + TEAM_GAP;
+}
+
+/**
+ * The centre of the cell at `slot` (from 0; a slot part way along sits that share of a cell further, with no gap) for
+ * the seat at `place`. Slots are a cell apart, with a pixel between them.
+ */
+export function cellAt(history: History, slot: number, place: Place): Point {
   const { box, across } = history;
   const cell = cellSize(history);
-  const slot = team === 0 ? k : history.slots - 1 - k + TEAM_GAP;
   const size = across ? cell.w : cell.h;
   const along = HISTORY_PAD + Math.floor(slot) * (size + 1) + (slot % 1) * size;
   return across
@@ -219,8 +259,19 @@ export function historyCell(history: History, team: Team, k: number, place: Plac
     : { x: box.x + HISTORY_PAD + place * (cell.w + 1) + cell.w / 2, y: box.y + along + cell.h / 2 };
 }
 
+/**
+ * The slot whose cell centre lies `at` pixels across (or down) the screen, part way along where it falls between two:
+ * the inverse of cellAt, near enough to centre a group of slots on a point.
+ */
+export function slotAt(history: History, at: number): number {
+  const cell = cellSize(history);
+  const size = history.across ? cell.w : cell.h;
+  const first = (history.across ? history.box.x : history.box.y) + HISTORY_PAD + size / 2;
+  return (at - first) / (size + 1);
+}
+
 /** The box one tile of the history covers, lying flat or standing. */
-function cellSize(history: Pick<History, "scale" | "rot">): { readonly w: number; readonly h: number } {
+export function cellSize(history: Pick<History, "scale" | "rot">): { readonly w: number; readonly h: number } {
   const unit = TILE_W * history.scale;
   return history.rot === 0 ? { w: unit, h: 2 * unit } : { w: 2 * unit, h: unit };
 }
@@ -297,15 +348,13 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
   const top = buttonsY + BUTTON_H + 2;
   const panelW = sideways ? Math.min(340, Math.max(200, Math.round(0.32 * safe.w))) : 0;
   const area: Box = { ...safe, w: safe.w - panelW };
-  const scoresH = sideways ? SCORES_TALL : SCORES_H;
   // What sits above the table: across the top upright; sideways, the panel on the right, from its left edge to the
-  // margin. Its height is all that is left for the history once the scores are under it.
-  const column: Box = sideways
-    ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top - scoresH - 4 }
+  // margin, down to the bottom margin.
+  const panel: Box = sideways
+    ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top }
     : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
   const tallest = board.historyShare === null ? Infinity : board.historyShare * safe.h;
-  const history = sideways ? sideHistory(column, board) : topHistory(column, board, tallest);
-  const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: scoresH };
+  const { history, scores } = board.arrange(panel, sideways, board, tallest);
   const menu: Box = { x: safe.x + margin, y: buttonsY, w: 96, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
   const bones: Box = { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H };
@@ -317,7 +366,7 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     sideways,
     menu,
     bones,
-    drawer: sideways ? drawerIn(room, board.bonesRows) : { ...column, h: drawerHeight(column.w, board.bonesRows) },
+    drawer: sideways ? drawerIn(room, board.bonesRows) : { ...panel, h: drawerHeight(panel.w, board.bonesRows) },
     history,
     scores,
     ...fitTable(area, tableTop, margin, sideways ? menu : null, board),
@@ -325,14 +374,27 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
 }
 
 /**
- * Upright: a box across the top, a slot (column) of flat tiles per trick, team 2's filled from the right. As wide as the
+ * The teams' arrangement (Texas 42, Tennessee 51): the history, then the two score boxes under it, side by side.
+ * Sideways the history has all of the panel's height that the scores under it leave.
+ */
+export const teamsTop: Arrange = (panel, sideways, board, tallest) => {
+  const scoresH = sideways ? SCORES_TALL : SCORES_H;
+  const column: Box = sideways ? { ...panel, h: panel.h - scoresH - SCORES_GAP } : panel;
+  const history = sideways ? sideHistory(column, board, TEAM_GAP) : topHistory(column, board, tallest, TEAM_GAP);
+  const scores: Box = { x: column.x, y: history.box.y + history.box.h + SCORES_GAP, w: column.w, h: scoresH };
+  return { history, scores };
+};
+
+/**
+ * Upright: a box across the top, a slot (column) of flat tiles per trick, `gap` slots between the teams' (team 2's
+ * filled from the right). As wide as the
  * column, unless that makes it taller than `tallest` (six cells to a slot can): then that tall, and centred.
  */
-function topHistory(column: Box, board: Board, tallest: number): History {
+export function topHistory(column: Box, board: Board, tallest: number, gap: number): History {
   const { tricks: slots, places: cells } = board;
-  const wide = (column.w - 2 * HISTORY_PAD - (slots - 1)) / (2 * (slots + TEAM_GAP));
+  const wide = (column.w - 2 * HISTORY_PAD - (slots - 1)) / (2 * (slots + gap));
   const unit = Math.min(wide, (tallest - 2 * HISTORY_PAD - (cells - 1)) / cells);
-  const w = unit === wide ? column.w : 2 * (slots + TEAM_GAP) * unit + (slots - 1) + 2 * HISTORY_PAD;
+  const w = unit === wide ? column.w : 2 * (slots + gap) * unit + (slots - 1) + 2 * HISTORY_PAD;
   return {
     box: { x: column.x + (column.w - w) / 2, y: column.y, w, h: cells * unit + (cells - 1) + 2 * HISTORY_PAD },
     scale: unit / TILE_W,
@@ -340,26 +402,27 @@ function topHistory(column: Box, board: Board, tallest: number): History {
     rot: 90,
     slots,
     cells,
+    groups: null,
   };
 }
 
 /**
- * Sideways: the box turned a quarter, in the panel on the right: a slot (row) per trick, team 2's filled from the
- * bottom. On a roomy panel (a desktop's) the tiles stand, turned with the box as your hand is, where that keeps them
+ * Sideways: the box turned a quarter, in the panel on the right: a slot (row) per trick, `gap` slots between the teams'
+ * (team 2's filled from the bottom). On a roomy panel (a desktop's) the tiles stand, turned with the box as your hand is, where that keeps them
  * bigger and at least half size; on a phone on its side they lie flat (R-015). Never bigger than the other seats' tiles.
  */
-function sideHistory(column: Box, board: Board): History {
+export function sideHistory(column: Box, board: Board, gap: number): History {
   const { tricks: slots, places: cells } = board;
   const fit = (rot: number): History => {
     const per = cellSize({ scale: 1 / TILE_W, rot });
     const wide = (column.w - 2 * HISTORY_PAD - (cells - 1)) / (cells * per.w);
-    const tall = (column.h - 2 * HISTORY_PAD - (slots - 1)) / ((slots + TEAM_GAP) * per.h);
+    const tall = (column.h - 2 * HISTORY_PAD - (slots - 1)) / ((slots + gap) * per.h);
     const unit = Math.min(wide, tall, MAX_OPPONENT * TILE_W);
     const cell = cellSize({ scale: unit / TILE_W, rot });
     const w = cells * cell.w + (cells - 1) + 2 * HISTORY_PAD;
-    const h = (slots + TEAM_GAP) * cell.h + slots - 1 + 2 * HISTORY_PAD;
+    const h = (slots + gap) * cell.h + slots - 1 + 2 * HISTORY_PAD;
     const box = { x: column.x + (column.w - w) / 2, y: column.y, w, h };
-    return { box, scale: unit / TILE_W, across: false, rot, slots, cells };
+    return { box, scale: unit / TILE_W, across: false, rot, slots, cells, groups: null };
   };
   const standing = fit(0);
   const flat = fit(90);

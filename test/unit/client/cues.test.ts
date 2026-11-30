@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { teamOf } from "../../../src/engine/seats.ts";
-import type { GameEvent } from "../../../src/engine/t42/state.ts";
+import type { GameEvent } from "../../../src/engine/games.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Cue } from "../../../src/client/ui/cues.ts";
 import { cuesFor, cueTimes, DUE_MS, takeBack } from "../../../src/client/ui/cues.ts";

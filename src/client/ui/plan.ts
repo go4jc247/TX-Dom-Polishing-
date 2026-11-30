@@ -6,9 +6,8 @@
 // after the deal in the same update. A resume can bring more than one deal; it is caught up to the last one at once,
 // since the hands dealt before it are no longer known.
 
-import type { GameEvent } from "../../engine/t42/state.ts";
-import type { SeatView } from "../../engine/t42/view.ts";
-import type { PerTeam } from "../../engine/seats.ts";
+import type { GameEvent, SeatView } from "../../engine/games.ts";
+import type { PerSeat, PerTeam } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { byHighFirst } from "../../engine/tiles.ts";
 import type { Change } from "../state/state.ts";
@@ -29,6 +28,7 @@ export const SHOW_MS: { readonly [K in GameEvent["type"]]: number } = {
   bid: 500,
   passed: 500,
   thrownIn: 1200,
+  widowShown: 900,
   contractSet: 600,
   doubleCall: 700,
   played: 350,
@@ -66,14 +66,33 @@ function showFor(event: GameEvent, after: GameEvent | undefined): number {
 
 /**
  * The table the events start from: the last view, or with none (the first deal of a game in this room), the new view
- * as it was before the events, which a deal clears but for the marks.
+ * as it was before the events, which a deal clears but for the marks (Texas Moon's scores).
  */
 function start(before: SeatView | null, events: readonly GameEvent[], view: SeatView): Table {
   if (before !== null) return fromView(before);
   if (events[0]?.type !== "dealt") throw new Error("an update with no view before it must start with a deal");
-  const marks: PerTeam<number> = [...view.marks];
-  for (const event of events) if (event.type === "handEnded") marks[event.result.team] -= event.result.marks;
-  return { ...fromView(view), marks, winner: null };
+  const table = fromView(view);
+  if (table.game === "moon") return { ...table, scores: scoresBefore(table.scores, events), winner: null };
+  return { ...table, marks: marksBefore(table.marks, events), winner: null };
+}
+
+/** The teams' marks before the events: less what each hand they end gave. */
+function marksBefore(now: PerTeam<number>, events: readonly GameEvent[]): PerTeam<number> {
+  const marks: PerTeam<number> = [...now];
+  for (const event of events) {
+    if (event.type === "handEnded" && "team" in event.result) marks[event.result.team] -= event.result.marks;
+  }
+  return marks;
+}
+
+/** Texas Moon's scores before the events: less what each hand they end scored. */
+function scoresBefore(now: PerSeat<number>, events: readonly GameEvent[]): PerSeat<number> {
+  return now.map((score, seat) =>
+    events.reduce(
+      (left, e) => (e.type === "handEnded" && "scored" in e.result ? left - (e.result.scored[seat] ?? 0) : left),
+      score,
+    ),
+  );
 }
 
 /** The seat's hand as dealt: its hand now, plus what it has played since the deal. */

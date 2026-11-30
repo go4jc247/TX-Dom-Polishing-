@@ -2,7 +2,7 @@
 // your own seat's view (the server never sends another seat's hand), so a hint can't see what you couldn't.
 
 import { chooseAction } from "../../engine/ai/bot.ts";
-import type { Action } from "../../engine/t42/state.ts";
+import type { Action } from "../../engine/games.ts";
 import type { Table } from "./table.ts";
 
 /** How long the suggestion stays marked, in milliseconds. */

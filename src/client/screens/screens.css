@@ -4,6 +4,8 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --team0: #2b749d;
   --team1: #9e5e42;
+  /* Texas Moon's third player: John's green (MOON_SEAT_COLORS), muted as the team colours are. */
+  --team2: #4a7a35;
   --pop-top: #3b82f6;
   --pop-bottom: #1d4ed8;
   /* John's gloss buttons (A3, his styles.css .glossBtn): a light top edge, a soft drop shadow and a faint text shadow.
@@ -309,6 +311,83 @@
   border-radius: 999px;
   font-size: 12px;
   background: rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Texas Moon (docs/PLAN-TN51-MOON.md): the third player's colour, the widow's caption, the strip along each winner's
+   tricks in the history, and three score boxes: side by side upright, each its name and points over its bid and
+   tricks line; stacked down the side panel sideways, each its name, points and line one under another. */
+.tag.team2,
+.seat.team2,
+.strip.team2 {
+  background: var(--team2);
+}
+.score.team2 {
+  border-left-color: var(--team2);
+}
+.strip {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--team0);
+}
+.strip.team1 {
+  background: var(--team1);
+}
+.widowCaption {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 14px;
+  text-align: center;
+  /* Solid white: it sits nearer the felt's bright middle than the TRUMP caption, where 85% white is under 4.5:1. */
+  color: #fff;
+}
+.scores.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.scores.three .score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 6px;
+  padding: 3px 8px;
+}
+.scores.three .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scores.three .line {
+  grid-column: 1 / -1;
+  min-height: 14px;
+  font-size: 11px;
+  line-height: 14px;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scores.three.stacked {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, 1fr);
+}
+.scores.three.stacked .score {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 1px;
+  padding: 3px 6px;
+}
+.scores.three.stacked .line {
+  grid-column: auto;
+}
+.game.trading .tile {
+  touch-action: none;
+}
+/* A mouse swipe drags over the table's names and captions: it selects none of them. */
+.game.trading {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* The choice card (panel-view.ts). Sizes scale with --k. */
@@ -466,6 +545,19 @@
 }
 .panel .endTeam {
   min-width: calc(64px * var(--k, 1));
+}
+/* Texas Moon's three players share the width; a long name is cut short. */
+.panel .endSplit.three {
+  gap: calc(8px * var(--k, 1));
+}
+.panel .endSplit.three .endTeam {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.panel .endSplit.three .endLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .panel .endPoints {
   font-size: calc(22px * var(--k, 1));

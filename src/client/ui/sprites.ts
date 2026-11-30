@@ -5,12 +5,13 @@
 // seat's hidden tiles it loses into the seen one instead of making a new one appear.
 
 import type { Seat } from "../../engine/seats.ts";
-import { atSeat, seatAt, seatsOf, teamOf } from "../../engine/seats.ts";
+import { atSeat, seatAt, seatsOf } from "../../engine/seats.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { byHighFirst } from "../../engine/tiles.ts";
+import { historySlots } from "./history.ts";
 import type { Geometry, Place, Point, Row } from "./layout/frame.ts";
-import { atPlace, historyCell, tileInRow } from "./layout/frame.ts";
+import { atPlace, cellAt, tileInRow } from "./layout/frame.ts";
 import type { Table } from "./table.ts";
 
 export interface Sprite extends Point {
@@ -31,10 +32,13 @@ export interface Sprite extends Point {
 }
 
 /**
- * Where a tile lies: in a hand (face down or up), in the trick being played, in the trick history, or on the pile a
- * deal gathers to and deals from (the pile is the stage's: no sprite lies there).
+ * Where a tile lies: in a hand (face down or up), in the trick being played, in the trick history, in Texas Moon's
+ * widow spot, or on the pile a deal gathers to and deals from (the pile is the stage's: no sprite lies there).
  */
-export type Area = "hand" | "trick" | "history" | "pile";
+export type Area = "hand" | "trick" | "history" | "widow" | "pile";
+
+/** Texas Moon's widow while face down to this seat: one tile, the same one all hand, whatever it is. */
+export const WIDOW_KEY = "widow";
 
 /** How a tile lies: its turn and its size. */
 type Lie = Pick<Sprite, "rot" | "scale">;
@@ -50,6 +54,7 @@ export function placeOf(seat: Seat, table: Pick<Table, "seat" | "game">): Place 
 export function sprites(table: Table, geo: Geometry): Sprite[] {
   return [
     ...history(table, geo),
+    ...widow(table, geo),
     ...seatsOf(GAMES[table.game].seatRing).flatMap((seat) =>
       seat === table.seat ? yourHand(table, geo) : theirHand(table, geo, seat),
     ),
@@ -117,16 +122,35 @@ function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
   return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row, seat, "hand"), glow }));
 }
 
-/** The tricks taken, each in the next slot of the team that took it, one cell per seat, turned as the history says. */
+/** The tricks taken, each in its slot of the history (history.ts), one cell per seat, turned as the history says. */
 function history(table: Table, geo: Geometry): Sprite[] {
-  const taken = [0, 0];
-  return table.tricks.flatMap((trick) => {
-    const team = teamOf(trick.winner);
-    const k = taken[team] ?? 0;
-    taken[team] = k + 1;
-    return trick.plays.map(({ seat, tile }) => {
-      const cell = historyCell(geo.history, team, k, placeOf(seat, table));
+  const slots = historySlots(table, geo.history);
+  return table.tricks.flatMap((trick, i) =>
+    trick.plays.map(({ seat, tile }) => {
+      const cell = cellAt(geo.history, slots[i] ?? 0, placeOf(seat, table));
       return faceUp(tile, cell, geo.history, seat, "history");
-    });
-  });
+    }),
+  );
+}
+
+/**
+ * Texas Moon's widow, lying flat in its spot: face up once this seat may see it (the bid winner while choosing, then
+ * everyone), else face down. It came out of no seat's hand.
+ */
+function widow(table: Table, geo: Geometry): Sprite[] {
+  if (table.game !== "moon" || geo.widow === null) return [];
+  const lie = { rot: FLAT, scale: geo.played };
+  const at = geo.widow.tile;
+  const tile = table.widow;
+  const sprite: Sprite = {
+    key: tile ?? WIDOW_KEY,
+    ...at,
+    ...lie,
+    face: tile,
+    dim: false,
+    glow: false,
+    from: null,
+    area: "widow",
+  };
+  return [sprite];
 }

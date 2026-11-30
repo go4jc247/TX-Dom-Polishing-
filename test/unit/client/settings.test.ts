@@ -5,8 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_OPTIONS, parseOptions } from "../../../src/engine/t42/options.ts";
 import { GAME_IDS } from "../../../src/engine/games.ts";
-import { drawable } from "../../../src/client/ui/boards.ts";
-import { GAMES_OFFERED, keptGame, ruleLines, rulesFor } from "../../../src/client/ui/rules.ts";
+import { everyRule, GAMES_OFFERED, keptGame, ruleLines, rulesFor } from "../../../src/client/ui/rules.ts";
 import { FAST_PACE, paceOf, SPEEDS, speedFrom, trumpsFrom } from "../../../src/client/ui/settings.ts";
 
 test("the game speed kept comes back; nothing kept, or anything else, is Normal", () => {
@@ -61,14 +60,19 @@ test("Tennessee 51's rules are named with its own numbers: Nello is 1 mark until
   assert.ok(!labels.some((l) => l.includes("42")));
 });
 
-test("only games the screen can lay out are offered, Texas 42 always", () => {
+test("every game is offered, Texas 42 first", () => {
+  assert.deepEqual(GAMES_OFFERED, GAME_IDS);
+  assert.equal(GAMES_OFFERED[0], "t42");
+  assert.ok(GAMES_OFFERED.includes("moon"), "Texas Moon has its screen (stage 7)");
+});
+
+test("the rules card has a row for every rule some game has, once each, in Texas 42's order", () => {
+  const keys = everyRule().map((rule) => rule.key);
   assert.deepEqual(
-    GAMES_OFFERED,
-    GAME_IDS.filter((game) => drawable(game)),
+    keys,
+    rulesFor("t42").map((rule) => rule.key),
   );
-  assert.ok(GAMES_OFFERED.includes("t42"));
-  assert.ok(GAME_IDS.includes("moon"), "the engine plays Texas Moon");
-  assert.ok(!drawable("moon") && !GAMES_OFFERED.includes("moon"), "but its screen is stage 7, so it is not offered");
+  for (const game of GAME_IDS) for (const rule of rulesFor(game)) assert.ok(keys.includes(rule.key), rule.key);
 });
 
 test("Texas Moon's rules are Call for the Double and Doubles Follow Me, named as in Texas 42", () => {
@@ -85,9 +89,10 @@ test("Texas Moon's rules are Call for the Double and Doubles Follow Me, named as
 });
 
 test("the game kept on the device is a game on offer, or Texas 42 when nothing kept is", () => {
-  assert.equal(keptGame("tn51"), GAMES_OFFERED.includes("tn51") ? "tn51" : "t42");
+  assert.equal(keptGame("tn51"), "tn51");
   assert.equal(keptGame("t42"), "t42");
   assert.equal(keptGame(null), "t42");
-  assert.equal(keptGame("moon"), "t42");
+  assert.equal(keptGame("moon"), "moon");
+
   assert.equal(keptGame("{}"), "t42");
 });

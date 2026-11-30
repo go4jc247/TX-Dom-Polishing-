@@ -2,6 +2,7 @@
 // as chips (ui/rules.ts names them). Each change is kept at once, so the next game starts as this one did. A layer
 // (layers.ts) with a scrim.
 
+import logoMoon from "../../../assets/images/logo-moon.png";
 import logoT42 from "../../../assets/images/logo-t42.png";
 import logoTn51 from "../../../assets/images/logo-tn51.png";
 import type { GameId, Options } from "../../engine/games.ts";
@@ -9,7 +10,7 @@ import { DEFAULT_OPTIONS, parseOptions } from "../../engine/t42/options.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
 import type { Rule } from "../ui/rules.ts";
-import { GAME_NAMES, GAMES_OFFERED, keptGame, rulesFor } from "../ui/rules.ts";
+import { everyRule, GAME_NAMES, GAMES_OFFERED, keptGame, rulesFor } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el, shown } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
@@ -18,8 +19,8 @@ import type { Sounds } from "./sound.ts";
 const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
 
-/** Each game's logo; Texas Moon's (assets/images/logo-moon.png) joins with its screen, so the page doesn't carry it unseen. */
-const LOGOS: { readonly [Id in GameId]: string | null } = { t42: logoT42, tn51: logoTn51, moon: null };
+/** Each game's logo. */
+const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
 
 function loadOptions(storage: KeyValue): Options {
   const text = readKey(storage, OPTIONS_KEY);
@@ -44,6 +45,8 @@ export class RulesCard {
   readonly #groups = new Map<keyof Options, ChipGroup>();
   /** Each rule's name, which carries the game's numbers. */
   readonly #names = new Map<keyof Options, HTMLElement>();
+  /** Each rule's row: a game shows only its own rules. */
+  readonly #rows = new Map<keyof Options, HTMLElement>();
   readonly #storage: KeyValue;
   readonly #sounds: Sounds;
   readonly #layer: Layer;
@@ -65,7 +68,7 @@ export class RulesCard {
     });
     this.#games = this.#gameRow();
     const list = el("div", "rules");
-    for (const rule of rulesFor(this.#game)) list.append(this.#row(rule));
+    for (const rule of everyRule()) list.append(this.#row(rule));
     const buttons = el("div", "pair");
     buttons.append(back, this.#go);
     this.sheet.append(this.#games.node, el("div", "sheetHead", "Rules"), list, buttons);
@@ -103,7 +106,7 @@ export class RulesCard {
     group.node.classList.add("games");
     GAMES_OFFERED.forEach((game, i) => {
       const logo = el("img", "gameLogo");
-      logo.src = LOGOS[game] ?? "";
+      logo.src = LOGOS[game];
       logo.alt = GAME_NAMES[game];
       group.node.children[i]?.replaceChildren(logo);
     });
@@ -120,6 +123,7 @@ export class RulesCard {
     this.#names.set(rule.key, name);
     const row = el("div", "rule");
     row.append(name, group.node);
+    this.#rows.set(rule.key, row);
     return row;
   }
 
@@ -142,6 +146,12 @@ export class RulesCard {
 
   #paint(): void {
     this.#games.paint(GAMES_OFFERED.indexOf(this.#game));
+    // A rule the game doesn't have keeps its room at the end of the list, hidden, so the card keeps its size.
+    const keys = new Set(rulesFor(this.#game).map((rule) => rule.key));
+    for (const [key, row] of this.#rows) {
+      shown(row, keys.has(key));
+      row.style.order = keys.has(key) ? "" : "1";
+    }
     for (const rule of rulesFor(this.#game)) {
       const name = this.#names.get(rule.key);
       if (name !== undefined) name.textContent = rule.label;

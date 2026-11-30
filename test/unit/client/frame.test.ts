@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOf, drawable } from "../../../src/client/ui/boards.ts";
+import { boardOf } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
-import { atPlace, historyCell, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, historyCell, layout, teamsTop, TILE_W } from "../../../src/client/ui/layout/frame.ts";
 import { NOTCH, NOTCH_SIDEWAYS, ring, TN51_BOARD } from "./phone.ts";
 
 const SIZES = [
@@ -40,8 +40,6 @@ test("Tennessee 51's board: six places, six tricks, eight BONES rows, laid out a
       `${w}x${h}: you, lower left, upper left, top, upper right, lower right, each facing the middle`,
     );
   }
-  assert.equal(drawable("tn51"), true);
-  assert.equal(drawable("t42"), true);
 });
 
 test("atPlace gives a place's entry and refuses a place beyond the table", () => {
@@ -76,7 +74,14 @@ test("the frame carries a shape's places: six seats, six tricks and eight BONES 
 });
 
 test("the hand holds a full hand of the game's tricks: six tiles fit wider than seven", () => {
-  const six = layout(390, 844, NOTCH, { places: 4, tricks: 6, bonesRows: 7, fit: ring(4), historyShare: null });
+  const six = layout(390, 844, NOTCH, {
+    places: 4,
+    tricks: 6,
+    bonesRows: 7,
+    fit: ring(4),
+    historyShare: null,
+    arrange: teamsTop,
+  });
   const seven = layout(390, 844, NOTCH, boardOf("t42"));
   assert.ok(atPlace(six.rows, 0).scale * TILE_W > atPlace(seven.rows, 0).scale * TILE_W);
 });

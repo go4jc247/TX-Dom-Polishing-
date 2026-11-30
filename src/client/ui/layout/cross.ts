@@ -1,6 +1,8 @@
 // Texas 42's table: the v13 cross (docs/OLD-LOOK.md), fitted into the frame (frame.ts). Your partner's row along the
 // top, the two opponents' columns at the left and right edges, centred on the play line, and the four played tiles
 // round the LEAD box in the middle; your hand is the frame's. Places: 0 you (bottom), 1 left, 2 partner (top), 3 right.
+// Texas Moon's table is the same cross with its widow along the top instead of a partner (moon.ts): what lies along
+// the top is the cross's head.
 
 import type { Box, Corner, LeadSize, Point, TablePart, TableRoom, TagSpot } from "./frame.ts";
 import {
@@ -35,19 +37,33 @@ function sizes(scale: number, tricks: number): Sizes {
   return { scale, ...leadAt(scale), row: rowLength(scale, tricks) };
 }
 
+/**
+ * What lies along the top of the cross: its box's size at the cross's sizes, and whether it is a seat (a played tile
+ * above LEAD, and a tag between the two).
+ */
+export interface Head {
+  readonly size: (sizes: Sizes) => { readonly w: number; readonly h: number };
+  readonly seated: boolean;
+}
+
+/** Texas 42's head: your partner's row of tiles, lying across the top. */
+const PARTNER: Head = { size: (size) => ({ w: size.row, h: TILE_H * size.scale }), seated: true };
+
 /** The frame, with the trump marker in one of its corners and the boxes no part of the cross may come near. */
 interface Room extends TableRoom {
   readonly trump: Corner;
   /** Sideways the menu. */
   readonly blockers: readonly Box[];
+  readonly head: Head;
 }
 
 /** The cross at one opponent scale. */
-interface Cross {
+export interface Cross {
   readonly size: Sizes;
   readonly playY: number;
   readonly rowBottom: number;
   readonly columns: readonly [Box, Box];
+  /** The head's box, centred along the top. */
   readonly partner: Box;
   readonly lead: Box;
   readonly spots: readonly [Point, Point, Point, Point];
@@ -61,8 +77,9 @@ function tagSpot(x: number, y: number, maxW: number, align: TagSpot["align"]): T
 
 function build(size: Sizes, room: Room): Cross {
   const { area, top, margin } = room;
+  const head = room.head.size(size);
   const cx = area.x + area.w / 2;
-  const rowBottom = top + TILE_H * size.scale;
+  const rowBottom = top + head.h;
   const playY = (rowBottom + room.handTop) / 2;
   const columnW = TILE_H * size.scale;
   const columnY = playY - size.row / 2;
@@ -86,7 +103,7 @@ function build(size: Sizes, room: Room): Cross {
     playY,
     rowBottom,
     columns,
-    partner: { x: cx - size.row / 2, y: top, w: size.row, h: columnW },
+    partner: { x: cx - head.w / 2, y: top, w: head.w, h: head.h },
     lead: { x: cx - size.leadW / 2, y: playY - size.leadH / 2, w: size.leadW, h: size.leadH },
     spots,
     tags: [
@@ -110,17 +127,24 @@ function playedBoxes(cross: Cross): Box[] {
   return cross.spots.map((p) => ({ x: p.x - w / 2, y: p.y - h / 2, w, h }));
 }
 
+/** The places at the cross: all four with a seated head, else all but the top's. */
+function seatedAt<T>(values: readonly T[], head: Head): T[] {
+  return head.seated ? [...values] : values.filter((_, place) => place !== 2);
+}
+
 /**
  * Whether the cross fits: room for every tag at its widest, the columns between the top and your hand and clear of
- * the partner's row and the wide tags, the trump marker clear of your hand, and no part of the cross near the trump
- * marker or a blocker.
+ * the head and the wide tags, the trump marker clear of your hand, and no part of the cross near the trump marker or
+ * a blocker. A head that is no seat needs no tag or played tile under it, but the same room: below LEAD it is your
+ * tag's.
  */
 function fits(cross: Cross, room: Room): boolean {
   const { size, columns } = cross;
   const acrossRoom = cross.playY - size.across - (TILE_W / 2) * size.scale - cross.rowBottom;
-  const tags = cross.tags.map((t) => tagBox(t));
-  const wideTags = [tags[0], tags[2]].filter((t) => t !== undefined);
-  const parts = [...columns, cross.partner, cross.lead, ...playedBoxes(cross), ...tags];
+  const boxes = cross.tags.map((t) => tagBox(t));
+  const tags = seatedAt(boxes, room.head);
+  const wideTags = (room.head.seated ? [boxes[0], boxes[2]] : [boxes[0]]).filter((t) => t !== undefined);
+  const parts = [...columns, cross.partner, cross.lead, ...seatedAt(playedBoxes(cross), room.head), ...tags];
   const trump = room.trump(size.leadW);
   const blockers = [...room.blockers, trump];
   return (
@@ -142,13 +166,13 @@ function biggest(room: Room): { readonly cross: Cross; readonly ok: boolean } {
 }
 
 /**
- * The cross, for the trump corner that lets it be biggest (the first on a tie, and one where it fits before one where
- * it doesn't). Sideways the menu is on the table, the partner's row rises to the top beside it, and nothing comes near
- * it.
+ * The cross with `head` along its top, for the trump corner that lets it be biggest (the first on a tie, and one where
+ * it fits before one where it doesn't), as a table of four places: place 2 is the head's. Sideways the menu is on the
+ * table, the head rises to the top beside it, and nothing comes near it.
  */
-export function fitCross(room: TableRoom): TablePart {
+export function fitCrossWith(room: TableRoom, head: Head): { readonly part: TablePart; readonly cross: Cross } {
   const blockers = room.menu === null ? [] : [room.menu];
-  const options = room.corners.map((trump) => ({ trump, ...biggest({ ...room, trump, blockers }) }));
+  const options = room.corners.map((trump) => ({ trump, ...biggest({ ...room, trump, blockers, head }) }));
   const better = (a: (typeof options)[number], b: (typeof options)[number]): boolean =>
     b.ok && (!a.ok || b.cross.size.scale > a.cross.size.scale);
   const best = options.reduce((a, b) => (better(a, b) ? b : a));
@@ -158,7 +182,7 @@ export function fitCross(room: TableRoom): TablePart {
   const step = PITCH * TILE_W * size.scale;
   // A side seat's tag ends a gap short of the tile lying at its spot; its label keeps within that tile.
   const sideLabelW = Math.min(LABEL_W, TILE_H * size.scale);
-  return {
+  const part: TablePart = {
     labels: [
       labelBox(cross.spots[0]),
       labelBox(cross.spots[1], sideLabelW),
@@ -177,5 +201,12 @@ export function fitCross(room: TableRoom): TablePart {
     lead: cross.lead,
     trump: trump(size.leadW),
     trumpScale: trumpScale(size.leadW),
+    widow: null,
   };
+  return { part, cross };
+}
+
+/** Texas 42's cross: your partner's row along the top. */
+export function fitCross(room: TableRoom): TablePart {
+  return fitCrossWith(room, PARTNER).part;
 }

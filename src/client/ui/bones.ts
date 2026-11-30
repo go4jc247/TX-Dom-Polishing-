@@ -47,9 +47,11 @@ export function drawerIn(room: Rect, rows: number): Rect {
   return { x: room.x + room.w - w, y: room.y, w, h: drawerHeight(w, rows) };
 }
 
-/** The tiles played this hand: every won trick's and the trick on the table. */
+/** The tiles out of play this hand: every won trick's, the trick on the table, and Texas Moon's discard once face up. */
 export function playedTiles(table: Table): ReadonlySet<Tile> {
-  return new Set([...table.tricks.flatMap((t) => t.plays), ...table.trick].map((p) => p.tile));
+  const plays = [...table.tricks.flatMap((t) => t.plays), ...table.trick].map((p) => p.tile);
+  const discard = table.game === "moon" && table.widowShown && table.widow !== null ? [table.widow] : [];
+  return new Set([...plays, ...discard]);
 }
 
 /**

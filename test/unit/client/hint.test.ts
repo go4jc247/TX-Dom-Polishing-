@@ -47,8 +47,9 @@ test("in Tennessee 51 a hint for a Nello names its sit-out the way the card's bu
       const hint = hintOf(table, true);
       if (hint?.type !== "contract" || hint.contract.kind !== "nello") continue;
       nellos += 1;
-      assert.notEqual(hint.opponentOut, undefined);
-      assert.equal(moveKey(hint), moveKey(contractMove(hint.contract, hint.opponentOut ?? null)));
+      const out = "opponentOut" in hint ? hint.opponentOut : undefined;
+      assert.notEqual(out, undefined);
+      assert.equal(moveKey(hint), moveKey(contractMove(hint.contract, out ?? null)));
     }
   }
   assert.ok(nellos > 0, "no bot chose a Nello");

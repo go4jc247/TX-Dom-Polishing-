@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chooseAction } from "../../../src/engine/ai/bot.ts";
-import type { GameId } from "../../../src/engine/games.ts";
+import type { GameEvent, GameId } from "../../../src/engine/games.ts";
+
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
 import { LocalStore } from "../../../src/client/net/local-store.ts";
@@ -104,32 +105,71 @@ test("a single player plays a whole game against three bots through the in-page 
 
 /** The parts of a table the screen draws from, to compare a stepped table with the view it ends on. */
 function drawn(table: Table): unknown {
-  const { phase, handNo, trick, tricks, points, marks, handCounts, sittingOut, contract, shown } = table;
-  return { phase, handNo, trick, tricks, points, marks, handCounts, sittingOut, contract, shown };
+  const { phase, handNo, trick, tricks, handCounts, contract, shown } = table;
+  const scores =
+    table.game === "moon"
+      ? // The bid winner's view shows the widow while they choose, though no event has: the view brings it.
+        { scores: table.scores, widow: table.widowShown ? table.widow : null, widowShown: table.widowShown }
+      : { points: table.points, marks: table.marks, sittingOut: table.sittingOut };
+  return { phase, handNo, trick, tricks, handCounts, contract, shown, ...scores };
 }
 
-test("a single player plays a whole Tennessee 51 game against five bots, the table and cards following it", () => {
-  const page = soloGame(new MapStorage(), "tn51");
+/**
+ * Follows the page's game as the screen does: each batch of events steps the table, which must land on the view the
+ * batch ends on. Collects the kinds of card the player was shown, and the events.
+ */
+function follow(page: Page): { readonly kinds: Set<string>; readonly events: GameEvent[] } {
   let table: Table | null = null;
   const kinds = new Set<string>();
+  const events: GameEvent[] = [];
   page.client.subscribe((state, change) => {
     const view = state.view;
     if (view === null) return;
-    // The screen animates a batch by stepping the table through its events; it must land on the view it ends on.
     if (change?.kind === "events" && table !== null) {
       const stepped = change.events.reduce(step, table);
       assert.deepEqual(drawn(stepped), drawn(fromView(view)), `after ${change.events.map((e) => e.type).join(",")}`);
+      events.push(...change.events);
     }
     table = fromView(view);
     const panel = panelOf(table, state.room, true);
     if (panel !== null) kinds.add(panel.kind);
   });
+  return { kinds, events };
+}
+
+test("a single player plays a whole Tennessee 51 game against five bots, the table and cards following it", () => {
+  const page = soloGame(new MapStorage(), "tn51");
+  const { kinds } = follow(page);
   page.playUntil(() => page.client.state.room?.phase === "over");
   const view = page.client.state.view;
   assert.equal(view?.game, "tn51");
   assert.equal(view?.handCounts.length, 6, "six seats");
   assert.equal(page.client.state.room?.seats.length, 6);
   assert.ok(kinds.has("bid") && kinds.has("handEnd") && kinds.has("gameEnd"), [...kinds].join(","));
+  assert.equal(page.client.state.problem, null);
+});
+
+test("a single player plays a whole Texas Moon game against two bots, the table and cards following it", () => {
+  const page = soloGame(new MapStorage(), "moon");
+  const { kinds, events } = follow(page);
+  // Bots shoot the moon often, and a made shoot ends the game, so one game may never pass the player a choice of the
+  // widow or a hand's end: games are played in the room until every card has been seen.
+  const wanted = ["bid", "widow", "contract", "handEnd", "gameEnd"];
+  let games = 0;
+  while (games < 30 && !wanted.every((kind) => kinds.has(kind))) {
+    if (games > 0) assert.equal(page.client.start(), true);
+    page.playUntil(() => page.client.state.room?.phase === "over");
+    games += 1;
+    const view = page.client.state.view;
+    assert.ok(view?.game === "moon" && view.scores.some((score) => score >= 21), "someone reached 21");
+    assert.equal(view?.handCounts.length, 3, "three seats");
+  }
+  assert.equal(page.client.state.room?.seats.length, 3);
+  assert.ok(
+    events.some((e) => e.type === "widowShown"),
+    "the widow turned face up",
+  );
+  for (const kind of wanted) assert.ok(kinds.has(kind), `${[...kinds].join(",")} after ${games} games`);
   assert.equal(page.client.state.problem, null);
 });
 

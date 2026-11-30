@@ -5,9 +5,8 @@
 // is that number carries on from what it has, and its events can be animated. Any other `n` means the client's game is
 // not the host's: it drops what it had and takes the update's view as it is.
 
+import type { GameEvent, SeatView } from "../../engine/games.ts";
 import type { Seat } from "../../engine/seats.ts";
-import type { GameEvent } from "../../engine/t42/state.ts";
-import type { SeatView } from "../../engine/t42/view.ts";
 import type { Reason, RoomInfo, ServerMessage } from "../../protocol/messages.ts";
 
 /** online: a connection is up. connecting: none is, and the transport is trying. */
@@ -95,28 +94,16 @@ export function withoutRoom(state: ClientState): ClientState {
 
 type Update = Extract<ServerMessage, { t: "update" }>;
 
-/** An update of a partnership game (Texas 42, Tennessee 51): its view says so, and its events are that game's too. */
-type PartnershipUpdate = Update & { readonly view: SeatView; readonly events: readonly GameEvent[] };
-
-/**
- * Whether this client can draw the update's game. Texas Moon's screen comes in stage 7 of docs/PLAN-TN51-MOON.md;
- * until then no Moon game is offered here, and the update of a Moon room joined by its code is left undrawn.
- */
-function drawable(message: Update): message is PartnershipUpdate {
-  return message.view.game !== "moon";
-}
-
 /**
  * Whether an update carries on the client's game: it starts at the next event the client expects, or the client holds
  * no game yet and the update starts one with a deal, as the first game in a room does (so its deal can be animated).
  */
-function carriesOn(state: ClientState, message: PartnershipUpdate): boolean {
+function carriesOn(state: ClientState, message: Update): boolean {
   if (state.next === message.n) return true;
   return state.next === null && state.view === null && message.events[0]?.type === "dealt";
 }
 
 function updated(state: ClientState, message: Update): Received {
-  if (!drawable(message)) return { state, change: null };
   const next = message.n + message.events.length;
   const change: Change = carriesOn(state, message)
     ? { kind: "events", first: message.n, events: message.events }

@@ -2,28 +2,45 @@
 // once a hand or the game is over. The screen draws it (panel-view.ts); only the moves listed here are ever offered,
 // so a panel can't send a move the host would refuse.
 
-import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
-import { teamOf } from "../../engine/seats.ts";
+import type { Action } from "../../engine/games.ts";
+import { GAMES } from "../../engine/games.ts";
+import type { Seat, Team } from "../../engine/seats.ts";
+import { atSeat, seatsOf, teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
 import type { PartnershipGameId, Ruleset } from "../../engine/t42/ruleset.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
-import type { Action } from "../../engine/t42/state.ts";
-import { GAMES } from "../../engine/games.ts";
+import type { MoonBid } from "../../engine/moon/state.ts";
+import { MIN_TRICKS, MOON_HAND_SIZE } from "../../engine/moon/state.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
-import { bidText, nameOf, teamName } from "./hud.ts";
-import type { Table } from "./table.ts";
+import { moveKey } from "./hint.ts";
+import { bidText, moonBidText, nameOf, teamName } from "./hud.ts";
+import type { MoonTable, PartnershipTable, Table } from "./table.ts";
+
+/** A step of the bid card's slider: the bid as players say it, and the move that bids it. */
+export interface BidStep {
+  readonly text: string;
+  readonly bid: Action;
+}
+
+/** The button offered beside the Bid button: Nel-O, or Texas Moon's Shoot the Moon. */
+export interface ExtraBid {
+  readonly label: string;
+  readonly kind: string;
+}
 
 /**
- * The bid card's steps, lowest first and without Nello: from the opening bid up, so the card opens there and nobody
- * bids high without noticing (John's safety filter, D2). Steps below `firstLegal` are under the high bid and can't be
- * bid. A step's Nello bid, where it may be declared with it.
+ * The bid card's steps, lowest first: from the opening bid up, so the card opens there and nobody bids high without
+ * noticing (John's safety filter, D2). Steps below `firstLegal` are under the high bid and can't be bid. The other
+ * bid that goes with a step, by step: its Nello bid where it may be declared with it, or Texas Moon's shoot, which
+ * goes with every step while it may be bid.
  */
 export interface BidMenu {
-  readonly steps: readonly Bid[];
+  readonly steps: readonly BidStep[];
   readonly firstLegal: number;
-  readonly nello: ReadonlyMap<number, Bid>;
+  readonly extras: ReadonlyMap<number, Action>;
+  readonly extra: ExtraBid | null;
   readonly pass: boolean;
 }
 
@@ -44,23 +61,25 @@ export interface ContractMenu {
   readonly sitOut: readonly SitOutChoice[];
 }
 
-/** One team on the hand's end: its name, its points this hand and its marks in the game. */
-export interface TeamLine {
+/** One score box on the hand's end: a team's or a player's name, its points this hand and its total in the game. */
+export interface SideLine {
   readonly name: string;
-  readonly points: number;
-  readonly marks: number;
+  readonly points: string;
+  readonly total: number;
 }
 
 /**
- * The hand's end in John's round-end layout (R-011): the outcome, then each team's points this hand side by side, then
- * the marks, Team 1 against Team 2.
+ * The hand's end in John's round-end layout (R-011): the outcome, then each side's points this hand side by side, then
+ * the totals (the teams' marks, or Texas Moon's scores), in the same order.
  */
 export interface HandEnd {
   /** The headline: what became of the bid. */
   readonly title: string;
-  /** Whether it went your team's way. */
+  /** Whether it went your way. */
   readonly good: boolean;
-  readonly teams: readonly [TeamLine, TeamLine];
+  readonly sides: readonly SideLine[];
+  /** What the totals are: Marks, or Score. */
+  readonly totals: string;
 }
 
 export type Panel =
@@ -68,16 +87,13 @@ export type Panel =
   | { readonly kind: "contract"; readonly menu: ContractMenu }
   /** A Nello declared with the bid, where the bidder picks an opponent to sit out: the card asks only that. */
   | { readonly kind: "sitOut"; readonly menu: ContractMenu }
+  /** Texas Moon's bid winner, looking at the widow: trade a tile for it, or keep the hand. */
+  | { readonly kind: "widow" }
   | { readonly kind: "call" }
   | { readonly kind: "handEnd"; readonly end: HandEnd }
-  | {
-      readonly kind: "gameEnd";
-      readonly won: boolean;
-      readonly winner: Team;
-      readonly marks: readonly [number, number];
-    };
+  | { readonly kind: "gameEnd"; readonly won: boolean; readonly line: string };
 
-/** A step's index in a bid menu: 42-level bids by their marks, the rest by points. */
+/** A step's index in a partnership bid menu: 42-level bids by their marks, the rest by points. */
 function stepKey(bid: Bid): number {
   return bid.marks > 1 ? 100 + bid.marks : bid.points;
 }
@@ -90,16 +106,51 @@ function under(rules: Ruleset, lowest: Bid): Bid[] {
   return bids.filter((b) => stepKey(b) < stepKey(lowest));
 }
 
-/** The bid card of `game` (its opening bid and all its points) from the seat's legal moves. */
+function bidMove(bid: Bid | MoonBid): Action {
+  return { type: "bid", bid } as Action;
+}
+
+const isMoonBid = (bid: Bid | MoonBid): bid is MoonBid => "shoot" in bid;
+
+/** The bid card of a partnership game (its opening bid and all its points) from the seat's legal moves. */
 export function bidMenu(game: PartnershipGameId, legal: readonly Action[]): BidMenu {
-  const bids = legal.flatMap((a) => (a.type === "bid" ? [a.bid] : []));
+  const bids = legal.flatMap((a) => (a.type === "bid" && !isMoonBid(a.bid) ? [a.bid] : []));
   const offered = bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b));
   const lowest = offered[0];
-  const below = lowest === undefined ? [] : under(rulesetOf(game), lowest);
+  const steps = [...(lowest === undefined ? [] : under(rulesetOf(game), lowest)), ...offered];
+  const nello = new Map(bids.filter((b) => b.nello).map((b) => [stepKey(b), b]));
+  const extras = new Map(
+    steps.flatMap((step, i) => {
+      const declared = nello.get(stepKey(step));
+      return declared === undefined ? [] : [[i, bidMove(declared)] as const];
+    }),
+  );
   return {
-    steps: [...below, ...offered],
-    firstLegal: below.length,
-    nello: new Map(bids.filter((b) => b.nello).map((b) => [stepKey(b), b])),
+    steps: steps.map((bid) => ({ text: bidText(bid), bid: bidMove(bid) })),
+    firstLegal: steps.length - offered.length,
+    extras,
+    extra: nello.size > 0 ? { label: "Nel-O", kind: "nello" } : null,
+    pass: legal.some((a) => a.type === "pass"),
+  };
+}
+
+/**
+ * Texas Moon's bid card: every bid from 4 to 7 tricks on the slider, those over the high bid legal, and Shoot the Moon
+ * beside them while a shoot may be bid (over a plain 7 or an earlier shoot, when no plain bid is left).
+ */
+export function moonBidMenu(legal: readonly Action[]): BidMenu {
+  const bids = legal.flatMap((a) => (a.type === "bid" && isMoonBid(a.bid) ? [a.bid] : []));
+
+  const plain = new Set(bids.filter((b) => !b.shoot).map((b) => b.tricks));
+  const shoot = bids.find((b) => b.shoot);
+  const steps: MoonBid[] = [];
+  for (let tricks = MIN_TRICKS; tricks <= MOON_HAND_SIZE; tricks++) steps.push({ tricks, shoot: false });
+  const first = steps.findIndex((b) => plain.has(b.tricks));
+  return {
+    steps: steps.map((bid) => ({ text: moonBidText(bid), bid: bidMove(bid) })),
+    firstLegal: first === -1 ? steps.length : first,
+    extras: new Map(shoot === undefined ? [] : steps.map((_, i) => [i, bidMove(shoot)] as const)),
+    extra: shoot === undefined ? null : { label: "Shoot the Moon", kind: "nello" },
     pass: legal.some((a) => a.type === "pass"),
   };
 }
@@ -109,22 +160,25 @@ export function canBid(menu: BidMenu, index: number): boolean {
   return index >= menu.firstLegal && index < menu.steps.length;
 }
 
+/** The other bid that goes with the step at `index` (a Nello bid, or Texas Moon's shoot), if one may be made there. */
+export function extraAt(menu: BidMenu, index: number): Action | null {
+  return menu.extras.get(index) ?? null;
+}
+
+/** The legal step a bid move is made at (its own, or one its extra goes with), or -1 if the card has none for it. */
+export function stepOf(menu: BidMenu, bid: Action): number {
+  const key = moveKey(bid);
+  return menu.steps.findIndex(
+    (step, i) => (canBid(menu, i) && moveKey(step.bid) === key) || moveKey(extraAt(menu, i) ?? step.bid) === key,
+  );
+}
+
 /** Who holds the high bid, for the bid card (D3): "High bid: 34 by Bot", or "No bids yet". */
 export function highLine(table: Pick<Table, "high" | "seat">, room: RoomInfo | null): string {
   const high = table.high;
   if (high === null || high.bid === null) return "No bids yet";
-  return `High bid: ${bidText(high.bid)} by ${nameOf(high.seat, table.seat, room?.seats[high.seat])}`;
-}
-
-/** The step a bid sits on (a Nello bid on the step it goes with), or -1 if the menu has none. */
-export function stepOf(menu: BidMenu, bid: Bid): number {
-  const key = stepKey(bid);
-  return menu.steps.findIndex((step) => stepKey(step) === key);
-}
-
-/** The Nello bid that goes with a step, if one may be declared there. */
-export function nelloFor(menu: BidMenu, step: Bid): Bid | null {
-  return menu.nello.get(stepKey(step)) ?? null;
+  const said = isMoonBid(high.bid) ? moonBidText(high.bid) : bidText(high.bid);
+  return `High bid: ${said} by ${nameOf(high.seat, table.seat, room?.seats[high.seat])}`;
 }
 
 /** Where a seat `round` places to your left sits at a table of `seats`: on your left, on your right, or across. */
@@ -133,11 +187,19 @@ function placeOf(round: number, seats: number): SitOutChoice["place"] {
   return round === seats - 1 ? "Right" : "Across";
 }
 
+/** The opponent a contract move sits out, where the bidder picks one (Tennessee 51's Nello). */
+function opponentOut(action: Action): Seat | undefined {
+  return action.type === "contract" && "opponentOut" in action ? action.opponentOut : undefined;
+}
+
 /** The opponents the legal Nello moves may sit out, from your left round to your right. */
 function sitOutChoices(table: Pick<Table, "legal" | "seat" | "game">, room: RoomInfo | null): SitOutChoice[] {
   const seats = GAMES[table.game].seatRing.seats;
   const round = (seat: Seat): number => (seat - table.seat + seats) % seats;
-  const out = table.legal.flatMap((a) => (a.type === "contract" && a.opponentOut !== undefined ? [a.opponentOut] : []));
+  const out = table.legal.flatMap((a) => {
+    const seat = opponentOut(a);
+    return seat === undefined ? [] : [seat];
+  });
   return [...new Set(out)]
     .sort((a, b) => round(a) - round(b))
     .map((seat) => ({
@@ -150,7 +212,7 @@ function sitOutChoices(table: Pick<Table, "legal" | "seat" | "game">, room: Room
 /** The trump card's choices, each once: a Nello offered once for each opponent it may sit out is one Nello here. */
 export function contractMenu(table: Pick<Table, "legal" | "seat" | "game">, room: RoomInfo | null): ContractMenu {
   const choices = table.legal.flatMap((a) =>
-    a.type === "contract" && a.opponentOut === undefined ? [a.contract] : [],
+    a.type === "contract" && opponentOut(a) === undefined ? [a.contract] : [],
   );
   const nello = new Map(
     table.legal.flatMap((a) =>
@@ -178,33 +240,91 @@ function contractPanel(table: Table, room: RoomInfo | null): Panel {
   return { kind: onlyNello && menu.sitOut.length > 0 ? "sitOut" : "contract", menu };
 }
 
-function teamLines(points: PerTeam<number>, marks: PerTeam<number>): readonly [TeamLine, TeamLine] {
-  const line = (team: Team): TeamLine => ({ name: teamName(team), points: points[team], marks: marks[team] });
-  return [line(0), line(1)];
+function teamLines(points: readonly number[], marks: readonly number[]): SideLine[] {
+  return ([0, 1] as const).map((team: Team) => ({
+    name: teamName(team),
+    points: String(points[team] ?? 0),
+    total: marks[team] ?? 0,
+  }));
 }
 
-function handEnd(table: Table): HandEnd {
+function handEnd(table: PartnershipTable): HandEnd {
   const result = table.result;
-  if (result === null) return { title: "Everyone passed", good: true, teams: teamLines([0, 0], table.marks) };
+  if (result === null)
+    return { title: "Everyone passed", good: true, sides: teamLines([0, 0], table.marks), totals: "Marks" };
   const nello = result.contract.kind === "nello";
   const made = result.outcome === "made" || result.outcome === "nelloMade";
   return {
     title: nello ? (made ? "Nel-O made!" : "Nel-O caught!") : made ? "Bid made!" : "Set!",
     good: result.team === teamOf(table.seat),
-    teams: teamLines(result.points, table.marks),
+    sides: teamLines(result.points, table.marks),
+    totals: "Marks",
   };
+}
+
+/** A hand's points as the hand's end shows them: signed, since a failed shoot loses 21. */
+function signed(points: number): string {
+  return points > 0 ? `+${points}` : String(points);
+}
+
+/** Texas Moon's hand end: what each player scored this hand and their score in the game, in seat order. */
+function moonHandEnd(table: MoonTable, room: RoomInfo | null): HandEnd {
+  const result = table.result;
+  const sides = (scored: (seat: Seat) => number): SideLine[] =>
+    seatsOf(GAMES.moon.seatRing).map((seat) => ({
+      name: nameOf(seat, table.seat, room?.seats[seat]),
+      points: signed(scored(seat)),
+      total: atSeat(table.scores, seat),
+    }));
+  if (result === null) return { title: "Everyone passed", good: true, sides: sides(() => 0), totals: "Score" };
+  const outcome = result.bid.shoot
+    ? result.made
+      ? "Shot the moon!"
+      : "Moon shot failed!"
+    : result.made
+      ? "Bid made!"
+      : "Set!";
+  return {
+    title: outcome,
+    good: (result.bidder === table.seat) === result.made,
+    sides: sides((seat) => atSeat(result.scored, seat)),
+    totals: "Score",
+  };
+}
+
+/** The game's end: whether you won, and the final marks (Texas Moon's scores). */
+function gameEnd(table: Table, room: RoomInfo | null, winner: Seat): Panel {
+  if (table.game !== "moon") {
+    const marks = `Marks: Team 1 ${table.marks[0]} · Team 2 ${table.marks[1]}`;
+    return { kind: "gameEnd", won: winner === teamOf(table.seat), line: marks };
+  }
+  const scores = seatsOf(GAMES.moon.seatRing).map(
+    (seat) => `${nameOf(seat, table.seat, room?.seats[seat])} ${atSeat(table.scores, seat)}`,
+  );
+  return { kind: "gameEnd", won: winner === table.seat, line: `Score: ${scores.join(" · ")}` };
+}
+
+/** How the hand, or the game, ended: shown on every frame of it, the latest or not. */
+function endPanel(table: Table, room: RoomInfo | null): Panel | null {
+  if (table.phase === "handOver") {
+    return { kind: "handEnd", end: table.game === "moon" ? moonHandEnd(table, room) : handEnd(table) };
+  }
+  return table.winner === null ? null : gameEnd(table, room, table.winner);
+}
+
+/** The bid card for the frame's game. */
+function bidPanel(table: Table, room: RoomInfo | null): Panel {
+  const menu = table.game === "moon" ? moonBidMenu(table.legal) : bidMenu(table.game, table.legal);
+  return { kind: "bid", menu, high: highLine(table, room) };
 }
 
 /** The panel a frame offers: a move to make when it is the latest, or how the hand or game ended. */
 export function panelOf(table: Table, room: RoomInfo | null, latest: boolean): Panel | null {
-  if (table.phase === "gameOver" && table.winner !== null) {
-    return { kind: "gameEnd", won: table.winner === teamOf(table.seat), winner: table.winner, marks: table.marks };
-  }
-  if (table.phase === "handOver") return { kind: "handEnd", end: handEnd(table) };
-  if (!latest) return null;
-  if (table.phase === "bidding" && table.legal.length > 0)
-    return { kind: "bid", menu: bidMenu(table.game, table.legal), high: highLine(table, room) };
-  if (table.phase === "contract" && table.legal.length > 0) return contractPanel(table, room);
+  if (table.phase === "gameOver" || table.phase === "handOver") return endPanel(table, room);
+  if (!latest || table.legal.length === 0) return null;
+  if (table.phase === "bidding") return bidPanel(table, room);
+  if (table.phase === "widow") return { kind: "widow" };
+  if (table.phase === "contract") return contractPanel(table, room);
   if (table.legal.some((a) => a.type === "callDouble")) return { kind: "call" };
   return null;
 }

@@ -1,12 +1,11 @@
-// The games and house rules as the screens name them: the games a new game may be (those the screen can lay out), the
-// game last chosen on this device, and each option's label and its choices' names. The rules card on the home screen offers them as logo
+// The games and house rules as the screens name them: the games a new game may be, the game last chosen on this
+// device, and each option's label and its choices' names. The rules card on the home screen offers them as logo
 // buttons and chips; the in-game settings sheet lists the game's own rules, read-only.
 
 import type { GameId, Options } from "../../engine/games.ts";
 import { GAME_IDS } from "../../engine/games.ts";
 import { MARKS_TO_WIN_CHOICES } from "../../engine/t42/options.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
-import { drawable } from "./boards.ts";
 
 export const GAME_NAMES: { readonly [Id in GameId]: string } = {
   t42: "Texas 42",
@@ -14,8 +13,8 @@ export const GAME_NAMES: { readonly [Id in GameId]: string } = {
   moon: "Texas Moon",
 };
 
-/** The games a new game may be: those the screen can lay out, so a game without its table is never offered. */
-export const GAMES_OFFERED: readonly GameId[] = GAME_IDS.filter(drawable);
+/** The games a new game may be: every game, in the registry's order. */
+export const GAMES_OFFERED: readonly GameId[] = GAME_IDS;
 
 /** The game last chosen, from what this device kept: Texas 42 when nothing kept is a game on offer. */
 export function keptGame(text: string | null): GameId {
@@ -77,7 +76,14 @@ export interface RuleLine {
   readonly value: string;
 }
 
+/** Every rule some game is played with, once each, as the first game to have it names it: Texas 42's, in its order. */
+export function everyRule(): Rule[] {
+  const rules = GAME_IDS.flatMap(rulesFor);
+  return rules.filter((rule, i) => rules.findIndex((r) => r.key === rule.key) === i);
+}
+
 /** Each rule a game is played with, by name, in the rules card's order. */
+
 export function ruleLines(game: GameId, options: Options): RuleLine[] {
   return rulesFor(game).map((rule) => ({
     label: rule.label,

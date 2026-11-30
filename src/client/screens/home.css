@@ -264,6 +264,15 @@
 .seat.team1 {
   background: var(--team1);
 }
+/* Texas Moon's three players, each for themselves: one under another, or side by side on a screen too short for that. */
+.seats.three {
+  grid-template-columns: 1fr;
+}
+@media (orientation: landscape) {
+  .seats.three {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
 .seat.open {
   border-style: dashed;
   cursor: pointer;

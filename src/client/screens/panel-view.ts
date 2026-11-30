@@ -1,31 +1,29 @@
-// The card in the open middle of the table where the player makes a choice (a bid, trump, the call for the double,
-// laying down) or sees how a hand or the game ended. ui/panels.ts says what it offers; only the frame's legal moves
-// are ever on it. The card is sized to the screen and shrinks until it fits the open space, and a choice can't be sent
-// twice: once one is sent, the card waits for the frame it brings.
+// The card in the open middle of the table where the player makes a choice (a bid, trump, Texas Moon's widow, the call
+// for the double, laying down) or sees how a hand or the game ended. ui/panels.ts says what it offers; only the
+// frame's legal moves are ever on it. The card's box (card.ts) is sized to the screen and shrinks until it fits the
+// open space, and a choice can't be sent twice: once one is sent, the card waits for the frame it brings.
 
-import type { Bid } from "../../engine/t42/bidding.ts";
+import type { Action } from "../../engine/games.ts";
 import type { Contract } from "../../engine/core/contract.ts";
-import type { Action } from "../../engine/t42/state.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
-import type { Pip } from "../../engine/tiles.ts";
+import type { Pip, Tile } from "../../engine/tiles.ts";
 import { pipSquare } from "../ui/domino.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
-import { bidText } from "../ui/hud.ts";
-import type { Box, Geometry } from "../ui/layout/frame.ts";
-import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, SitOutChoice, TeamLine } from "../ui/panels.ts";
+import type { Geometry } from "../ui/layout/frame.ts";
+import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, SideLine, SitOutChoice } from "../ui/panels.ts";
 import {
   canBid,
   canLayDown,
   contractMove,
   currentMarks,
+  extraAt,
   leaderName,
   NO_MARKS,
-  nelloFor,
   panelOf,
-  pinnedFrom,
   stepOf,
 } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
+import { Card } from "./card.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
 
@@ -44,35 +42,16 @@ export interface PanelActions {
 
 type Content = Panel | { readonly kind: "layDown" };
 
-/** The card is CARD_W wide at scale 1; the scale follows the screen's short side, within [MIN_K, MAX_K]. */
-const CARD_W = 300;
-const BASE_SIDE = 390;
-const MIN_K = 0.9;
-const MAX_K = 1.45;
-/** How far the card may shrink to fit, and by how much at a time. */
-const FLOOR_K = 0.6;
-const K_STEP = 0.05;
-/** A card narrowed to fit beside the bid labels keeps at least this share of its width: room for a usable slider. */
-const NARROWEST = 0.55;
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, n));
-}
-
 function pipButtonMarkup(pip: Pip): string {
   return `${pipSquare(pip)}<span class="sr">${pip}</span>`;
 }
 
 export class PanelView {
-  readonly #card = el("div", "panel off");
+  readonly #card: Card;
   readonly #actions: PanelActions;
   readonly #sounds: Sounds;
-  #open: Box | null = null;
-  /** Where the bid card may go, clear of the bid labels. */
-  #bidRooms: readonly Box[] = [];
   /** The card shows a bid, so it keeps to the bid rooms. */
   #bidding = false;
-  #k = 1;
   /** What the card was last built from: rebuilt only when this changes, so a slider keeps its place. */
   #key = "";
   #latest = false;
@@ -85,20 +64,20 @@ export class PanelView {
   /** For each move on the card, by its key: readies the card for it and returns the control that makes it (Hint). */
   readonly #hints = new Map<string, () => HTMLElement>();
   /** The bid card's own: moves the slider to a bid and returns the button that makes it, or null if none does. */
-  #bidHint: ((bid: Bid) => HTMLElement | null) | null = null;
+  #bidHint: ((bid: Action) => HTMLElement | null) | null = null;
   #hintTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The tile swiped up to trade for Texas Moon's widow, and the widow card's Confirm, which sends that trade. */
+  #trade: Tile | null = null;
+  #confirm: HTMLButtonElement | null = null;
 
   constructor(root: HTMLElement, actions: PanelActions, sounds: Sounds) {
     this.#actions = actions;
     this.#sounds = sounds;
-    root.append(this.#card);
+    this.#card = new Card(root);
   }
 
   place(geo: Geometry): void {
-    this.#open = geo.open;
-    this.#bidRooms = geo.bidRooms;
-    this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
-    this.#fit();
+    this.#card.place(geo);
   }
 
   /** fresh: a new frame is being shown, not a redraw of the one showing. */
@@ -125,7 +104,7 @@ export class PanelView {
     this.#key = key;
     this.#busy = false;
     this.#fill(content === null ? [] : this.#build(content, table, room, latest));
-    shown(this.#card, content !== null);
+    this.#card.show(content !== null);
   }
 
   /** Newer frames wait behind the one shown: nothing on it may be chosen. */
@@ -139,6 +118,7 @@ export class PanelView {
     this.#key = "";
     this.#busy = false;
     this.#marks = NO_MARKS;
+    this.#trade = null;
   }
 
   /** A sent choice was refused: the card may be used again. */
@@ -147,13 +127,19 @@ export class PanelView {
     this.#enable();
   }
 
+  /** The tile chosen to trade for the widow (null: none): Confirm sends that trade. */
+  trade(tile: Tile | null): void {
+    this.#trade = tile;
+    if (this.#confirm !== null) this.#confirm.disabled = tile === null;
+  }
+
   /** Marks the control that makes a move, for a moment (the menu's Hint); false when the card has none for it. */
   hint(action: Action): boolean {
     const node =
-      action.type === "bid" ? (this.#bidHint?.(action.bid) ?? null) : (this.#hints.get(moveKey(action))?.() ?? null);
+      action.type === "bid" ? (this.#bidHint?.(action) ?? null) : (this.#hints.get(moveKey(action))?.() ?? null);
     if (node === null) return false;
     clearTimeout(this.#hintTimer);
-    for (const marked of this.#card.querySelectorAll(".hinted")) marked.classList.remove("hinted");
+    for (const marked of this.#card.node.querySelectorAll(".hinted")) marked.classList.remove("hinted");
     node.classList.add("hinted");
     this.#hintTimer = setTimeout(() => node.classList.remove("hinted"), HINT_MS);
     return true;
@@ -169,6 +155,7 @@ export class PanelView {
     this.#bidding = content.kind === "bid";
     this.#hints.clear();
     this.#bidHint = null;
+    this.#confirm = null;
     switch (content.kind) {
       case "bid":
         return this.#bid(content.menu, content.high);
@@ -176,6 +163,8 @@ export class PanelView {
         return this.#contract(content.menu);
       case "sitOut":
         return this.#nelloOnly(content.menu);
+      case "widow":
+        return this.#widow();
       case "call":
         return this.#call();
       case "layDown":
@@ -187,14 +176,15 @@ export class PanelView {
     }
   }
 
-  /** Opens on the opening bid; a step under the high bid shows on a grey Bid button that can't be pressed (D2). */
+  /**
+   * Opens on the opening bid; a step under the high bid shows on a grey Bid button that can't be pressed (D2). The
+   * other bid that goes with a step (Nel-O, or Shoot the Moon) shows beside it where it may be made.
+   */
   #bid(menu: BidMenu, high: string): HTMLElement[] {
     const pass = menu.pass ? [this.#move("Pass", "no", { type: "pass" })] : [];
     const heading = [el("div", "head", "Your bid"), el("div", "line", high)];
-    const first = menu.steps[0];
-    if (first === undefined) return [...heading, row(pass)];
-    let step: Bid = first;
-    let legal = false;
+    if (menu.steps[0] === undefined) return [...heading, row(pass)];
+    let index = 0;
     const value = el("div", "bidValue");
     const slider = el("input", "slider");
     slider.type = "range";
@@ -203,35 +193,37 @@ export class PanelView {
     slider.step = "1";
     slider.value = "0";
     const bid = this.#tap("", "go bid", () => {
-      if (legal) this.#send({ type: "bid", bid: step });
+      const step = menu.steps[index];
+      if (step !== undefined && canBid(menu, index)) this.#send(step.bid);
     });
-    const hasNello = menu.nello.size > 0;
-    const nello = this.#tap("Nel-O", "nello", () => {
-      const declared = nelloFor(menu, step);
-      if (declared !== null) this.#send({ type: "bid", bid: declared });
-    });
+    const extra =
+      menu.extra === null
+        ? null
+        : this.#tap(menu.extra.label, menu.extra.kind, () => {
+            const declared = extraAt(menu, index);
+            if (declared !== null) this.#send(declared);
+          });
     const update = (): void => {
-      const index = Number(slider.value);
-      step = menu.steps[index] ?? first;
-      legal = canBid(menu, index);
-      value.textContent = bidText(step);
-      bid.textContent = `Bid ${bidText(step)}`;
-      bid.disabled = !legal;
-      shown(nello, nelloFor(menu, step) !== null);
+      index = Number(slider.value);
+      const text = menu.steps[index]?.text ?? "";
+      value.textContent = text;
+      bid.textContent = `Bid ${text}`;
+      bid.disabled = !canBid(menu, index);
+      if (extra !== null) shown(extra, extraAt(menu, index) !== null);
       const span = Math.max(1, menu.steps.length - 1);
       slider.style.setProperty("--pct", `${(index / span) * 100}%`);
     };
     slider.addEventListener("input", update);
     update();
     this.#bidHint = (wanted) => {
-      const index = stepOf(menu, wanted);
-      if (!canBid(menu, index)) return null;
-      slider.value = String(index);
+      const at = stepOf(menu, wanted);
+      if (at === -1) return null;
+      slider.value = String(at);
       update();
-      return wanted.nello ? nello : bid;
+      return extraAt(menu, at) !== null && moveKey(extraAt(menu, at) ?? wanted) === moveKey(wanted) ? extra : bid;
     };
     const choose = withChildren(el("div", "bidRow"), [value, slider]);
-    return [...heading, choose, row([bid, ...(hasNello ? [nello] : []), ...pass])];
+    return [...heading, choose, row([bid, ...(extra === null ? [] : [extra]), ...pass])];
   }
 
   #contract(menu: ContractMenu): HTMLElement[] {
@@ -319,6 +311,23 @@ export class PanelView {
     });
   }
 
+  /**
+   * Texas Moon's widow, for the bid winner: a tile swiped up from the hand trades places with the widow on the table
+   * (game-screen.ts), and Confirm sends that trade; Keep Hand leaves the widow where it is.
+   */
+  #widow(): HTMLElement[] {
+    const confirm = this.#tap("Confirm", "go", () => {
+      if (this.#trade !== null) this.#send({ type: "swap", tile: this.#trade });
+    });
+    confirm.disabled = this.#trade === null;
+    this.#confirm = confirm;
+    return [
+      el("div", "head", "Trade for the widow?"),
+      el("div", "line", "Swipe a tile up to trade it, then tap Confirm."),
+      row([confirm, this.#move("Keep Hand", "plain", { type: "keep" })]),
+    ];
+  }
+
   #call(): HTMLElement[] {
     return [
       el("div", "head", "Call for the double?"),
@@ -333,13 +342,13 @@ export class PanelView {
     const no = this.#tap("No Thanks", "no", () => {
       this.#sounds.play("click");
       this.#marks = { ...this.#marks, declined: handNo };
-      shown(this.#card, false);
+      this.#card.show(false);
     });
     return [el("div", "head", "Lay down your hand?"), row([this.#move("Lay Down", "go", { type: "layDown" }), no])];
   }
 
   #handEnd(end: HandEnd, handNo: number, latest: boolean): HTMLElement[] {
-    const nodes = [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), handEndScores(end.teams)];
+    const nodes = [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), handEndScores(end)];
     if (!latest) return nodes;
     const waiting = this.#marks.ready === handNo;
     const next = this.#tap(waiting ? "Waiting for the others…" : "Next Hand", "go", () => {
@@ -358,7 +367,7 @@ export class PanelView {
   #gameEnd(end: Extract<Panel, { kind: "gameEnd" }>, table: Table, room: RoomInfo | null, latest: boolean) {
     const nodes = [
       el("div", `head big ${end.won ? "good" : "bad"}`, end.won ? "You won!" : "You lost"),
-      el("div", "line", `Marks: Team 1 ${end.marks[0]} · Team 2 ${end.marks[1]}`),
+      el("div", "line", end.line),
     ];
     if (!latest) return nodes;
     const leader = leaderName(room, table.seat);
@@ -402,83 +411,44 @@ export class PanelView {
     this.draw(last.table, last.room, last.latest);
   }
 
-  /** The card's parts: its rows of buttons at the foot stay pinned, the parts above them go in a body that scrolls. */
   #fill(nodes: readonly HTMLElement[]): void {
-    const start = pinnedFrom(nodes.map((node) => node.classList.contains("row")));
-    const body = withChildren(el("div", "body"), nodes.slice(0, start));
-    this.#card.replaceChildren(body, ...nodes.slice(start));
+    this.#card.fill(nodes, this.#bidding);
     this.#enable();
-    this.#fit();
   }
 
   /** Buttons work only on the latest frame and before a choice is sent; a button's own disabling stays. */
   #enable(): void {
-    this.#card.classList.toggle("locked", !this.#latest || this.#busy);
-  }
-
-  /**
-   * Sizes the card to the screen and centres it in the open space, shrunk until it fits. A bid card goes beside the
-   * bid labels: in the first room where it fits at full size, or else the one where it shrinks least; only where none
-   * holds it (the smallest phones on their side) does it cover them. A card that still doesn't fit at its smallest is
-   * held to the room's height: its body scrolls and its buttons stay in view (D5).
-   */
-  #fit(): void {
-    const open = this.#open;
-    if (open === null) return;
-    const rooms = this.#bidding ? this.#bidRooms : [];
-    const fitted = rooms.flatMap((room) => {
-      const k = this.#shrink(room);
-      return k === null ? [] : [{ room, k }];
-    });
-    const biggest = fitted.reduce<(typeof fitted)[number] | undefined>(
-      (a, b) => (a !== undefined && a.k >= b.k ? a : b),
-      undefined,
-    );
-    const best = fitted.find((f) => f.k >= this.#k) ?? biggest ?? { room: open, k: this.#shrink(open) ?? FLOOR_K };
-    const { room } = best;
-    this.#size(best.k, room);
-    const card = this.#card;
-    card.style.maxHeight = `${Math.floor(room.h)}px`;
-    card.style.left = `${Math.round(room.x + (room.w - card.offsetWidth) / 2)}px`;
-    card.style.top = `${Math.round(room.y + Math.max(0, room.h - card.offsetHeight) / 2)}px`;
-  }
-
-  /** The biggest scale, down to FLOOR_K, at which the card fits the room both ways; null if it never does. */
-  #shrink(room: Box): number | null {
-    const card = this.#card;
-    for (let k = this.#k; ; k = Math.max(FLOOR_K, k - K_STEP)) {
-      this.#size(k, room);
-      const wideEnough = room.w >= NARROWEST * CARD_W * k;
-      if (wideEnough && card.offsetHeight <= room.h && card.scrollWidth <= card.clientWidth) return k;
-      if (k <= FLOOR_K) return null;
-    }
-  }
-
-  /** The card at scale k: CARD_W wide at scale 1, never wider than the room, as tall as its parts. */
-  #size(k: number, room: Box): void {
-    this.#card.style.maxHeight = "";
-    this.#card.style.setProperty("--k", String(k));
-    this.#card.style.width = `${Math.min(Math.round(CARD_W * k), Math.floor(room.w))}px`;
+    this.#card.lock(!this.#latest || this.#busy);
   }
 }
 
+/** Items with a divider between each two. */
+function between(items: readonly HTMLElement[], divider: () => HTMLElement): HTMLElement[] {
+  return items.flatMap((item, i) => (i === 0 ? [item] : [divider(), item]));
+}
+
 /**
- * John's round-end scores (R-011): the hand's points, Team 1 and Team 2 side by side with a line between them, then
- * under a rule the marks, Team 1 - Team 2.
+ * John's round-end scores (R-011): the hand's points, each side's side by side with a line between them, then under a
+ * rule the totals (the marks, or Texas Moon's scores), in the same order with a dash between them.
  */
-function handEndScores([one, two]: readonly [TeamLine, TeamLine]): HTMLElement {
-  const column = (team: TeamLine): HTMLElement =>
-    withChildren(el("div", "endTeam"), [el("div", "endLabel", team.name), el("div", "endPoints", String(team.points))]);
-  const points = withChildren(el("div", "endSplit"), [column(one), el("div", "endDivider"), column(two)]);
-  const marks = withChildren(el("div", "endMarksRow"), [
-    el("span", "endMarks", String(one.marks)),
-    el("span", "endDash", "-"),
-    el("span", "endMarks", String(two.marks)),
-  ]);
+function handEndScores(end: HandEnd): HTMLElement {
+  const column = (side: SideLine): HTMLElement =>
+    withChildren(el("div", "endTeam"), [el("div", "endLabel", side.name), el("div", "endPoints", side.points)]);
+  const points = withChildren(
+    el("div", end.sides.length > 2 ? "endSplit three" : "endSplit"),
+    between(end.sides.map(column), () => el("div", "endDivider")),
+  );
+  const totals = withChildren(
+    el("div", "endMarksRow"),
+    between(
+      end.sides.map((side) => el("span", "endMarks", String(side.total))),
+      () => el("span", "endDash", "-"),
+    ),
+  );
   return withChildren(el("div", "endScores"), [
     el("div", "endLabel", "Points"),
     points,
-    withChildren(el("div", "endMarksBox"), [el("div", "endLabel", "Marks"), marks]),
+    withChildren(el("div", "endMarksBox"), [el("div", "endLabel", end.totals), totals]),
   ]);
 }
 

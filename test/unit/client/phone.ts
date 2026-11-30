@@ -66,6 +66,7 @@ export function ring(places: number): (room: TableRoom) => TablePart {
       lead: { x: cx - 20, y: cy - 28, w: 40, h: 56 },
       trump: atPlace(room.corners, 0)(40),
       trumpScale: 1,
+      widow: null,
     };
   };
 }

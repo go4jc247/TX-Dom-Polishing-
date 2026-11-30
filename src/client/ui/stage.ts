@@ -188,13 +188,14 @@ function piled(poses: readonly Pose[], geo: Geometry): Pose[] {
 
 /**
  * How long each element waits before it leaves the pile: round the table, one tile to each seat in turn. A fresh deal
- * is all hands, each tile either face down under its seat's key or face up (your hand) from its seat.
+ * is all hands, each tile either face down under its seat's key or face up (your hand) from its seat, and Texas Moon's
+ * widow, which goes in the first round, after the last seat's tile.
  */
 function dealOrder(list: readonly Sprite[], ids: ReadonlyMap<string, number>, seats: number): Map<number, number> {
   const delays = new Map<number, number>();
   const dealt = Array.from({ length: seats }, () => 0);
   for (const s of list) {
-    const seat = s.from ?? Number(s.key.slice(1, 2));
+    const seat = s.from ?? (s.key.startsWith("h") ? Number(s.key.slice(1, 2)) : seats);
     const n = dealt[seat] ?? 0;
     dealt[seat] = n + 1;
     const id = ids.get(s.key);

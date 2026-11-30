@@ -1,13 +1,16 @@
 // The table: felt, a tile for each of the game's set, the HUD, the choice card, the BONES drawer and the menu. Playback
 // hands it one frame at a time (ui/playback.ts); it moves the tiles to the frame, with the frame's sound cues, and
-// redraws what is around them. Tapping one of your tiles plays it when that is a legal move.
+// redraws what is around them. Tapping one of your tiles plays it when that is a legal move; while Texas Moon's bid
+// winner chooses, swiping one of their tiles up trades it for the widow on the table, until the card sends the trade.
 
 import type { GameEvent, GameId } from "../../engine/games.ts";
+import type { Tile } from "../../engine/tiles.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
-import { boardOf, drawable } from "../ui/boards.ts";
+import { boardOf } from "../ui/boards.ts";
 import { cuesFor } from "../ui/cues.ts";
 import { dominoDefs } from "../ui/domino.ts";
 import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
+import { historyStrips } from "../ui/history.ts";
 import { hud } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout/frame.ts";
 import { layout } from "../ui/layout/frame.ts";
@@ -16,6 +19,7 @@ import type { Screen } from "../ui/playback.ts";
 import type { Cast } from "../ui/stage.ts";
 import { cast, pile, transition } from "../ui/stage.ts";
 import type { Table } from "../ui/table.ts";
+import { swipeTrade, withTrade } from "../ui/table.ts";
 import { TileLayer } from "../ui/tile-layer.ts";
 import type { Reading } from "../ui/viewport.ts";
 import { ScreenWatch } from "../ui/viewport.ts";
@@ -34,6 +38,9 @@ import { TEXTURES } from "./texture-files.ts";
 import "./screens.css";
 
 export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
+
+/** A press that ends this far above where it started, and more up than across, is a swipe up. */
+const SWIPE_PX = 24;
 
 export class GameScreen implements Screen {
   readonly #root = el("div", "game off");
@@ -60,6 +67,12 @@ export class GameScreen implements Screen {
   #frameLatest = false;
   /** Its moves may be made: the latest, and no move sent from it yet. */
   #latest = false;
+  /** The game speed the last frame was shown at. */
+  #speed = 1;
+  /** Texas Moon: the tile swiped up to trade for the widow, shown traded until the trade is sent or the frame moves on. */
+  #trade: Tile | null = null;
+  /** Where a press on a tile started: the tile's element and the point. */
+  #press: { readonly id: number; readonly x: number; readonly y: number } | null = null;
 
   constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
@@ -79,6 +92,9 @@ export class GameScreen implements Screen {
     this.#settings = new SettingsSheet(this.#root, actions, sounds, layers);
     this.#geo = this.#layOut(this.#read());
     tileLayer.addEventListener("click", (e) => this.#tapped(e.target));
+    tileLayer.addEventListener("pointerdown", (e) => this.#pressed(e));
+    // A swipe ends wherever the finger leaves the screen: a mouse is over the felt by then, a finger still on the tile.
+    this.#root.addEventListener("pointerup", (e) => this.#released(e));
     this.#place();
     this.#watchScreen();
   }
@@ -100,6 +116,7 @@ export class GameScreen implements Screen {
   reset(): void {
     this.#cast = null;
     this.#table = null;
+    this.#trade = null;
     this.#panel.reset();
     this.#bones.close();
     this.#unmark();
@@ -120,9 +137,6 @@ export class GameScreen implements Screen {
   show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number {
     const table = frame.table;
     if (table.game !== this.#game) {
-      // A game with no table layout yet is not drawn: the table keeps the layout and the frame it has, and playback
-      // goes on. Laying out for it would throw, and on every resize after.
-      if (!drawable(table.game)) return 0;
       this.#game = table.game;
       this.#cast = null;
       this.#relayout(this.#read());
@@ -130,8 +144,10 @@ export class GameScreen implements Screen {
     this.#table = table;
     this.#frameLatest = latest;
     this.#latest = latest;
+    this.#speed = speed;
+    this.#keepTrade(table);
     this.#unmark();
-    const ms = this.#move(table, frame.event, speed, quiet);
+    const ms = this.#move(withTrade(table, this.#trade), frame.event, speed, quiet);
     this.#redraw(true);
     return ms;
   }
@@ -147,7 +163,7 @@ export class GameScreen implements Screen {
   #hint(): void {
     const action = hintOf(this.#table, this.#latest);
     if (action === null) return;
-    if (action.type !== "play") {
+    if (action.type !== "play" && action.type !== "swap") {
       this.#panel.hint(action);
       return;
     }
@@ -192,7 +208,7 @@ export class GameScreen implements Screen {
   #redraw(fresh = false): void {
     const table = this.#table;
     if (table === null) return;
-    this.#hud.draw(hud(table, this.#room));
+    this.#hud.draw(hud(table, this.#room), historyStrips(table, this.#geo.history));
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
     this.#hintable();
@@ -213,6 +229,53 @@ export class GameScreen implements Screen {
       return;
     }
     if (table.phase === "play") this.#sounds.play("invalid");
+  }
+
+  /** A new frame keeps the trade being chosen only while it still offers that trade. */
+  #keepTrade(table: Table): void {
+    if (this.#trade !== null && withTrade(table, this.#trade) === table) this.#chooseTrade(null);
+    // While you may trade, a press on a tile is the start of a swipe, not of a scroll or zoom.
+    this.#root.classList.toggle(
+      "trading",
+      table.legal.some((a) => a.type === "swap"),
+    );
+  }
+
+  #chooseTrade(tile: Tile | null): void {
+    this.#trade = tile;
+    this.#panel.trade(tile);
+  }
+
+  #pressed(e: PointerEvent): void {
+    const id = this.#tiles.idOf(e.target);
+    this.#press = id === null ? null : { id, x: e.clientX, y: e.clientY };
+  }
+
+  /** The key of the tile a press ending here swiped up, or null when it was no swipe up on a tile. */
+  #swipedUp(e: PointerEvent): string | null {
+    const press = this.#press;
+    this.#press = null;
+    if (press === null || this.#cast === null) return null;
+    const up = press.y - e.clientY;
+    if (up < SWIPE_PX || up < Math.abs(e.clientX - press.x)) return null;
+    return [...this.#cast.ids].find(([, i]) => i === press.id)?.[0] ?? null;
+  }
+
+  /**
+   * A swipe up on one of your tiles while you may trade for the widow: that tile trades places with the widow, or
+   * swiping the widow's tile back takes the trade back.
+   */
+  #released(e: PointerEvent): void {
+    const key = this.#swipedUp(e);
+    const table = this.#table;
+    if (key === null || table === null || this.#cast === null || !this.#latest) return;
+    const tile = swipeTrade(table, key);
+    if (tile === undefined) return;
+    this.#sounds.play("click");
+    this.#chooseTrade(tile);
+    const next = transition(this.#cast, withTrade(table, tile), this.#geo);
+    this.#cast = next.cast;
+    this.#tiles.run(next.steps, this.#speed, reducedMotion(), []);
   }
 
   /**
@@ -277,9 +340,10 @@ export class GameScreen implements Screen {
     this.#geo = layout(reading.w, reading.h, reading.insets, boardOf(this.#game));
     this.#place();
     if (this.#table !== null && this.#cast !== null) {
-      this.#cast = cast(this.#table, this.#geo);
+      this.#cast = cast(withTrade(this.#table, this.#trade), this.#geo);
       this.#tiles.place(this.#cast);
     }
+    this.#redraw();
   }
 
   #place(): void {
