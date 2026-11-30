@@ -41,10 +41,7 @@ export class Layers {
 
   constructor(page: Document) {
     page.addEventListener("pointerdown", (e) => this.#press(e), true);
-    page.addEventListener("touchstart", (e) => this.#swallow(e), {
-      capture: true,
-      passive: false,
-    });
+    page.addEventListener("touchstart", (e) => this.#swallow(e), { capture: true, passive: false });
     page.addEventListener("click", (e) => this.#click(e), true);
     page.addEventListener("pointerup", () => this.#ended(), true);
     page.addEventListener("pointercancel", () => this.#ended(), true);
@@ -151,11 +148,6 @@ export function scrimLayer(layers: Layers, scrim: HTMLElement, card: HTMLElement
     shown(scrim, open);
     shown(card, open);
   };
-  const spec: LayerSpec = {
-    parts: [card],
-    dismissable: true,
-    modal: true,
-    show,
-  };
+  const spec: LayerSpec = { parts: [card], dismissable: true, modal: true, show };
   return layers.add(over === undefined ? spec : { ...spec, over: over.id });
 }

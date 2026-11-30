@@ -58,10 +58,7 @@ test("a press outside, or Escape, closes only the top layer", () => {
   const settings = state.add({ ...SHEET, over: card });
   state.show(card);
   state.show(settings);
-  assert.deepEqual(state.press({ inside: card, toggle: null }), {
-    closed: settings,
-    swallow: true,
-  });
+  assert.deepEqual(state.press({ inside: card, toggle: null }), { closed: settings, swallow: true });
   assert.equal(state.open, card);
   state.show(settings);
   assert.equal(state.escape(), settings);
@@ -82,14 +79,8 @@ test("a press inside, or on its own button, leaves the layer to them", () => {
   const state = new LayerState();
   const menu = state.add(POP);
   state.show(menu);
-  assert.deepEqual(state.press({ inside: menu, toggle: null }), {
-    closed: null,
-    swallow: false,
-  });
-  assert.deepEqual(state.press({ inside: null, toggle: menu }), {
-    closed: null,
-    swallow: false,
-  });
+  assert.deepEqual(state.press({ inside: menu, toggle: null }), { closed: null, swallow: false });
+  assert.deepEqual(state.press({ inside: null, toggle: menu }), { closed: null, swallow: false });
   assert.equal(state.open, menu);
 });
 
@@ -98,10 +89,7 @@ test("a press on another layer's button closes this one and goes on to that butt
   const menu = state.add(POP);
   const bones = state.add(POP);
   state.show(menu);
-  assert.deepEqual(state.press({ inside: null, toggle: bones }), {
-    closed: menu,
-    swallow: false,
-  });
+  assert.deepEqual(state.press({ inside: null, toggle: bones }), { closed: menu, swallow: false });
 });
 
 test("over a scrim, nothing under it is reached, other layers' buttons included", () => {
@@ -109,10 +97,7 @@ test("over a scrim, nothing under it is reached, other layers' buttons included"
   const rules = state.add(SHEET);
   const menu = state.add(POP);
   state.show(rules);
-  assert.deepEqual(state.press({ inside: null, toggle: menu }), {
-    closed: rules,
-    swallow: true,
-  });
+  assert.deepEqual(state.press({ inside: null, toggle: menu }), { closed: rules, swallow: true });
 });
 
 test("a card that must be answered ignores presses outside and Escape", () => {
@@ -196,11 +181,7 @@ interface Rig {
 
 function rig(): Rig {
   const page = new FakePage();
-  return {
-    page,
-    layers: new Layers(page as unknown as Document),
-    felt: new FakeElement(),
-  };
+  return { page, layers: new Layers(page as unknown as Document), felt: new FakeElement() };
 }
 
 interface Popup {

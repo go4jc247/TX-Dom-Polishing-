@@ -22,11 +22,7 @@ const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
 
 /** Each game's logo. */
-const LOGOS: { readonly [Id in GameId]: string } = {
-  t42: logoT42,
-  tn51: logoTn51,
-  moon: logoMoon,
-};
+const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
 
 function loadOptions(storage: KeyValue): Options {
   const text = readKey(storage, OPTIONS_KEY);
