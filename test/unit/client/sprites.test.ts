@@ -7,7 +7,6 @@ import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
 import { SEATS, partnerOf, seatAfter } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
-import { layout } from "../../../src/client/ui/layout.ts";
 import type { Sprite } from "../../../src/client/ui/sprites.ts";
 import { sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
@@ -15,8 +14,7 @@ import { fromView, step } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, footprint, inside } from "./boxes.ts";
 import type { Move } from "./games.ts";
 import { GAMES, randomGame } from "./games.ts";
-
-const G = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
+import { PHONE as G } from "./phone.ts";
 
 function each(check: (before: Table, after: Table, label: string) => void): void {
   for (let n = 1; n <= GAMES; n += 1) {

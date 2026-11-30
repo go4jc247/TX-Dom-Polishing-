@@ -4,8 +4,8 @@
 // so a sound plays when its tile gets there and not on a timer of its own; a run cut short takes back the cues not yet
 // heard. This file only decides the cues and their times; the clock is behind `Scheduler`.
 
-import { teamOf } from "../../engine/seats.ts";
-import type { GameEvent } from "../../engine/t42/state.ts";
+import type { GameEvent } from "../../engine/games.ts";
+import { GAMES } from "../../engine/games.ts";
 import type { Cast, Step } from "./stage.ts";
 import { stepMs } from "./stage.ts";
 import type { Table } from "./table.ts";
@@ -64,10 +64,15 @@ function cueOf(event: GameEvent, table: Table, cast: Cast, last: Step): Omit<Cue
     case "trickWon":
       return { sound: "collect", ids: idsOf(cast, lastTrick(table)), at: "gathered" };
     case "gameEnded":
-      return { sound: event.winner === teamOf(table.seat) ? "win" : "lose", ids: [], at: "start" };
+      return { sound: event.winner === sideOf(table) ? "win" : "lose", ids: [], at: "start" };
     default:
       return null;
   }
+}
+
+/** Who you score with: your team, or yourself in a game without partners. */
+function sideOf(table: Table): number {
+  return GAMES[table.game].table.sideOf(table.seat);
 }
 
 function idsOf(cast: Cast, keys: readonly string[]): number[] {

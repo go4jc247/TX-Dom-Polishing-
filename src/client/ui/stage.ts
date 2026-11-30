@@ -1,15 +1,17 @@
-// How the tiles get from one frame to the next. The page keeps one element per tile, 28 in all, and never makes or
-// drops one, so nothing can appear out of nowhere: every change is an element moving, turning or flipping.
+// How the tiles get from one frame to the next. The page keeps one element per tile of the game's set (28 for Texas
+// 42, 36 for Tennessee 51, 22 for Texas Moon), all of them always on the table, and never makes or drops one during a
+// game, so nothing can appear out of nowhere: every change is an element moving, turning or flipping.
 //
 // Each sprite is shown by an element. A sprite keeps the element it had under the same key. A tile that turns face up
 // (played, or shown) takes an element its seat's hidden tiles no longer need, so it flips out of that seat's hand. Any
 // other sprite takes one of the elements left over. A new deal gathers every tile into a pile at the LEAD box, face
 // down, and deals them out from there; at the pile every tile looks the same, so which element goes where is free.
 
+import { GAMES } from "../../engine/games.ts";
 import type { Seat } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { isTrump } from "../../engine/core/contract.ts";
-import type { Geometry, Point } from "./layout.ts";
+import type { Geometry, Point } from "./layout/frame.ts";
 import type { Route } from "./routes.ts";
 import { routed } from "./routes.ts";
 import type { Area, Sprite } from "./sprites.ts";
@@ -53,8 +55,6 @@ export interface Cast {
   readonly handNo: number;
 }
 
-/** The elements: one per tile. */
-export const TILES = 28;
 /** A move takes BASE_MS plus PER_PX_MS for each pixel it travels, up to MAX_MS; a flip takes at least FLIP_MS. */
 export const BASE_MS = 180;
 export const PER_PX_MS = 0.5;
@@ -62,8 +62,10 @@ export const MAX_MS = 450;
 export const FLIP_MS = 320;
 /** Dealt tiles leave the pile this far apart. */
 export const DEAL_GAP_MS = 12;
-/** Every element's tile on the pile. */
-const PILED: readonly Area[] = Array.from({ length: TILES }, () => "pile");
+/** Every one of `n` elements' tiles on the pile. */
+function piledAreas(n: number): Area[] {
+  return Array.from({ length: n }, () => "pile");
+}
 
 /** The table drawn as it is, with elements in sprite order. */
 export function cast(table: Table, geo: Geometry): Cast {
@@ -78,7 +80,7 @@ export function cast(table: Table, geo: Geometry): Cast {
  */
 export function pile(table: Table, geo: Geometry): Cast {
   const { ids, poses } = cast(table, geo);
-  return { ids, poses: piled(poses, geo), areas: PILED, handNo: -1 };
+  return { ids, poses: piled(poses, geo), areas: piledAreas(poses.length), handNo: -1 };
 }
 
 /** The moves from what is drawn to `table`, and what is drawn after them (turned as the moves left them). */
@@ -87,7 +89,7 @@ export function transition(was: Cast, table: Table, geo: Geometry): { readonly c
   const ids = assign(was.ids, list);
   const poses = posesOf(list, ids, table);
   const shows = new Map(list.map((s) => [ids.get(s.key) ?? -1, s]));
-  const areas = Array.from({ length: TILES }, (_, id) => shows.get(id)?.area ?? "pile");
+  const areas = Array.from({ length: list.length }, (_, id) => shows.get(id)?.area ?? "pile");
   const scene = { table, geo, shows };
   const steps: Step[] = [];
   if (table.handNo === was.handNo)
@@ -101,19 +103,20 @@ export function transition(was: Cast, table: Table, geo: Geometry): { readonly c
     );
   else {
     const gather = moves(was.poses, piled(was.poses, geo), () => 0);
-    const order = dealOrder(list, ids);
+    const order = dealOrder(list, ids, GAMES[table.game].table.seats);
     const deal = moves(
       gather.map((m) => m.to),
       poses,
       (id) => order.get(id) ?? 0,
     );
-    steps.push(routed(gather, was.areas, PILED, scene), routed(deal, PILED, areas, scene));
+    const piledAll = piledAreas(list.length);
+    steps.push(routed(gather, was.areas, piledAll, scene), routed(deal, piledAll, areas, scene));
   }
   const last = steps.at(-1) ?? [];
   return { cast: { ids, poses: last.map((m) => m.to), areas, handNo: table.handNo }, steps };
 }
 
-/** Every element's pose, by element. */
+/** Every element's pose, by element: one element per sprite, as every tile of the set is on the table. */
 function posesOf(list: readonly Sprite[], ids: ReadonlyMap<string, number>, table: Table): Pose[] {
   const poses = new Map<number, Pose>();
   list.forEach((s, z) => {
@@ -122,7 +125,7 @@ function posesOf(list: readonly Sprite[], ids: ReadonlyMap<string, number>, tabl
     const trump = s.face !== null && table.contract !== null && isTrump(s.face, table.contract);
     poses.set(id, { x: s.x, y: s.y, rot: s.rot, scale: s.scale, face: s.face, trump, dim: s.dim, glow: s.glow, z });
   });
-  return Array.from({ length: TILES }, (_, id) => {
+  return Array.from({ length: list.length }, (_, id) => {
     const pose = poses.get(id);
     if (pose === undefined) throw new Error(`element ${id} shows no tile`);
     return pose;
@@ -187,15 +190,15 @@ function piled(poses: readonly Pose[], geo: Geometry): Pose[] {
  * How long each element waits before it leaves the pile: round the table, one tile to each seat in turn. A fresh deal
  * is all hands, each tile either face down under its seat's key or face up (your hand) from its seat.
  */
-function dealOrder(list: readonly Sprite[], ids: ReadonlyMap<string, number>): Map<number, number> {
+function dealOrder(list: readonly Sprite[], ids: ReadonlyMap<string, number>, seats: number): Map<number, number> {
   const delays = new Map<number, number>();
-  const dealt = [0, 0, 0, 0];
+  const dealt = Array.from({ length: seats }, () => 0);
   for (const s of list) {
     const seat = s.from ?? Number(s.key.slice(1, 2));
     const n = dealt[seat] ?? 0;
     dealt[seat] = n + 1;
     const id = ids.get(s.key);
-    if (id !== undefined) delays.set(id, (n * 4 + seat) * DEAL_GAP_MS);
+    if (id !== undefined) delays.set(id, (n * seats + seat) * DEAL_GAP_MS);
   }
   return delays;
 }

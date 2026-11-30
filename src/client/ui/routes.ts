@@ -9,8 +9,8 @@
 // the tile lies before and after the move.
 
 import type { Seat } from "../../engine/seats.ts";
-import type { Geometry, Point } from "./layout.ts";
-import { TILE_W, tagBox } from "./layout.ts";
+import type { Geometry, Point } from "./layout/frame.ts";
+import { atPlace, TILE_W, tagBox } from "./layout/frame.ts";
 import type { Area, Sprite } from "./sprites.ts";
 import { placeOf } from "./sprites.ts";
 import type { Move, Pose, Step } from "./stage.ts";
@@ -185,7 +185,7 @@ function collect(moves: readonly Move[], scene: Scene): Move[] {
 /** One trick's tiles, toward the tag of `winner`, then down into their cells. */
 function toWinner(moves: readonly Move[], winner: Seat, scene: Scene): Move[] {
   const { table, geo } = scene;
-  const spot = geo.tags[placeOf(winner, table.seat)];
+  const spot = atPlace(geo.tags, placeOf(winner, table));
   const tag = tagBox(spot, spot.minW);
   const point = { x: tag.x + tag.w / 2, y: tag.y + tag.h / 2 };
   const longest = Math.max(...moves.map((m) => m.ms));
@@ -202,7 +202,7 @@ function toWinner(moves: readonly Move[], winner: Seat, scene: Scene): Move[] {
 /** Where the seat that played the element's tile sits, counting round from yours. */
 function seatOrder(m: Move, scene: Scene): number {
   const from = scene.shows.get(m.id)?.from;
-  return from == null ? 0 : placeOf(from, scene.table.seat);
+  return from == null ? 0 : placeOf(from, scene.table);
 }
 
 /**

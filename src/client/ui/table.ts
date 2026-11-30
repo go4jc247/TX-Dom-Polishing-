@@ -6,10 +6,10 @@
 // trick moves to its winner, a lay-down or a hand's end turns hands face up. A deal clears the table for the new hand,
 // but its tiles are in no event: the stepped hand stays empty until the view the batch ends on brings it.
 
+import type { GameId } from "../../engine/games.ts";
+import { GAMES } from "../../engine/games.ts";
 import type { PerSeat, PerTeam, Seat, Team } from "../../engine/seats.ts";
-import { atSeat, teamOf } from "../../engine/seats.ts";
-import { seatAfter } from "../../engine/t42/table.ts";
-import { T42 } from "../../engine/t42/ruleset.ts";
+import { atSeat, nextSeat, teamOf } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { offersCall } from "../../engine/t42/play.ts";
 import type { Action, BidEntry, GameEvent } from "../../engine/t42/state.ts";
@@ -27,14 +27,22 @@ export type Table = SeatView & {
   readonly thrownIn: boolean;
 };
 
-const NONE_SHOWN: PerSeat<null> = [null, null, null, null];
 const NO_MOVES: readonly Action[] = [];
-const FULL_HANDS: PerSeat<number> = [T42.handSize, T42.handSize, T42.handSize, T42.handSize];
+
+/** Nothing shown at any seat of the game's table. */
+function noneShown(game: GameId): PerSeat<null> {
+  return Array.from({ length: GAMES[game].table.seats }, () => null);
+}
+
+/** The next seat to the left round the game's table, passing over `sittingOut`. */
+function after(table: Table, seat: Seat, sittingOut: readonly Seat[] = []): Seat {
+  return nextSeat(GAMES[table.game].table, seat, sittingOut);
+}
 
 export function fromView(view: SeatView): Table {
   return {
     ...view,
-    shown: view.result === null ? NONE_SHOWN : view.result.unplayed,
+    shown: view.result === null ? noneShown(view.game) : view.result.unplayed,
     thrownIn: view.phase === "handOver" && view.result === null,
   };
 }
@@ -76,18 +84,18 @@ function played(table: Table, seat: Seat, tile: Tile): Table {
           ),
     trick: [...table.trick, { seat, tile }],
     callPending,
-    turn: callPending ? seat : seatAfter(seat, table.sittingOut),
+    turn: callPending ? seat : after(table, seat, table.sittingOut),
   };
 }
 
 /**
- * A bid or a pass. After the fourth the bidder chooses the contract; a contractSet event follows when there was only
+ * A bid or a pass. After every seat's the bidder chooses the contract; a contractSet event follows when there was only
  * one to choose, and a thrownIn when nobody bid.
  */
 function bidOrPass(table: Table, entry: BidEntry): Table {
   const bids = [...table.bids, entry];
   const high = entry.bid === null ? table.high : entry;
-  if (bids.length < 4) return { ...table, bids, high, turn: seatAfter(entry.seat) };
+  if (bids.length < GAMES[table.game].table.seats) return { ...table, bids, high, turn: after(table, entry.seat) };
   if (high === null) return { ...table, bids, high };
   return { ...table, bids, high, phase: "contract", turn: high.seat };
 }
@@ -112,10 +120,10 @@ const STEPS: { readonly [K in GameEvent["type"]]: (table: Table, event: EventOf<
     phase: "bidding",
     handNo,
     dealer,
-    turn: seatAfter(dealer),
+    turn: after(table, dealer),
     hand: [],
-    handCounts: FULL_HANDS,
-    shown: NONE_SHOWN,
+    handCounts: Array.from({ length: GAMES[table.game].table.seats }, () => GAMES[table.game].handSize),
+    shown: noneShown(table.game),
     thrownIn: false,
     ...NEW_HAND,
   }),
@@ -133,7 +141,7 @@ const STEPS: { readonly [K in GameEvent["type"]]: (table: Table, event: EventOf<
     ...table,
     callPending: false,
     doubleCalled: call,
-    turn: seatAfter(seat, table.sittingOut),
+    turn: after(table, seat, table.sittingOut),
   }),
   played: (table, { seat, tile }) => played(table, seat, tile),
   trickWon: (table, { seat, points }) => trickWon(table, seat, points),

@@ -5,12 +5,12 @@
 // seat's hidden tiles it loses into the seen one instead of making a new one appear.
 
 import type { Seat } from "../../engine/seats.ts";
-import { atSeat, seatAt, teamOf } from "../../engine/seats.ts";
-import { SEATS, TABLE } from "../../engine/t42/table.ts";
+import { atSeat, seatAt, seatsOf, teamOf } from "../../engine/seats.ts";
+import { GAMES } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { byHighFirst } from "../../engine/tiles.ts";
-import type { Geometry, Place, Point, Row } from "./layout.ts";
-import { historyCell, tileInRow } from "./layout.ts";
+import type { Geometry, Place, Point, Row } from "./layout/frame.ts";
+import { atPlace, historyCell, tileInRow } from "./layout/frame.ts";
 import type { Table } from "./table.ts";
 
 export interface Sprite extends Point {
@@ -41,19 +41,20 @@ type Lie = Pick<Sprite, "rot" | "scale">;
 
 const FLAT = 90;
 
-/** Where a seat sits on your screen. */
-export function placeOf(seat: Seat, me: Seat): Place {
-  // Texas 42 has four seats, so this is a place 0 to 3.
-  return seatAt(TABLE, seat - me) as Place;
+/** Where a seat sits on your screen: how many seats to your left, round the game's table. */
+export function placeOf(seat: Seat, table: Pick<Table, "seat" | "game">): Place {
+  return seatAt(GAMES[table.game].table, seat - table.seat);
 }
 
 /** All the tiles on the table, the trick history first and the trick being played last, so it lies on top. */
 export function sprites(table: Table, geo: Geometry): Sprite[] {
   return [
     ...history(table, geo),
-    ...SEATS.flatMap((seat) => (seat === table.seat ? yourHand(table, geo) : theirHand(table, geo, seat))),
+    ...seatsOf(GAMES[table.game].table).flatMap((seat) =>
+      seat === table.seat ? yourHand(table, geo) : theirHand(table, geo, seat),
+    ),
     ...table.trick.map(({ seat, tile }) =>
-      faceUp(tile, geo.spots[placeOf(seat, table.seat)], { rot: FLAT, scale: geo.played }, seat, "trick"),
+      faceUp(tile, atPlace(geo.spots, placeOf(seat, table)), { rot: FLAT, scale: geo.played }, seat, "trick"),
     ),
   ];
 }
@@ -87,7 +88,7 @@ function laidDown(table: Table, seat: Seat): boolean {
  * this hand is the deal), so a tile never moves when another is played.
  */
 function yourHand(table: Table, geo: Geometry): Sprite[] {
-  const row = geo.rows[0];
+  const row = atPlace(geo.rows, 0);
   const me = table.seat;
   if (table.hand.length === 0) return faceDown(me, row, atSeat(table.handCounts, me));
   const played = [...table.tricks.flatMap((t) => t.plays), ...table.trick].filter((p) => p.seat === me);
@@ -109,7 +110,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
 
 /** Another seat's tiles: face down, or face up once shown. */
 function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
-  const row = geo.rows[placeOf(seat, table.seat)];
+  const row = atPlace(geo.rows, placeOf(seat, table));
   const shown = atSeat(table.shown, seat);
   if (shown === null) return faceDown(seat, row, atSeat(table.handCounts, seat));
   const glow = laidDown(table, seat);
@@ -124,7 +125,7 @@ function history(table: Table, geo: Geometry): Sprite[] {
     const k = taken[team] ?? 0;
     taken[team] = k + 1;
     return trick.plays.map(({ seat, tile }) => {
-      const cell = historyCell(geo.history, team, k, placeOf(seat, table.seat));
+      const cell = historyCell(geo.history, team, k, placeOf(seat, table));
       return faceUp(tile, cell, geo.history, seat, "history");
     });
   });

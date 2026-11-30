@@ -2,8 +2,8 @@
 // sprite covers.
 
 import assert from "node:assert/strict";
-import type { Box } from "../../../src/client/ui/layout.ts";
-import { TILE_H, TILE_W } from "../../../src/client/ui/layout.ts";
+import type { Box } from "../../../src/client/ui/layout/frame.ts";
+import { TILE_H, TILE_W } from "../../../src/client/ui/layout/frame.ts";
 import type { Sprite } from "../../../src/client/ui/sprites.ts";
 
 /** Boxes may touch: a hundredth of a pixel is allowed for rounding. */

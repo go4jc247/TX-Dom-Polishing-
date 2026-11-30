@@ -9,15 +9,13 @@ import { test } from "node:test";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Cue, CueSound, Scheduler } from "../../../src/client/ui/cues.ts";
 import { cuesFor, cueTimes } from "../../../src/client/ui/cues.ts";
-import { layout } from "../../../src/client/ui/layout.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
-import { cast, TILES, transition } from "../../../src/client/ui/stage.ts";
+import { cast, transition } from "../../../src/client/ui/stage.ts";
 import { placeAt, placeOf, TileLayer, track, transform } from "../../../src/client/ui/tile-layer.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
-import { randomGame } from "./games.ts";
-
-const G = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
+import { opening, randomGame } from "./games.ts";
+import { PHONE as G, TILES } from "./phone.ts";
 
 class FakeAnimation {
   currentTime: number | null = 0;
@@ -100,9 +98,17 @@ class FakeElement {
     },
   };
   readonly ownerDocument = { createElement: (): FakeElement => new FakeElement() };
+  parent: FakeElement | null = null;
 
   append(...els: FakeElement[]): void {
+    for (const child of els) child.parent = this;
     this.children.push(...els);
+  }
+
+  remove(): void {
+    const at = this.parent?.children.indexOf(this) ?? -1;
+    if (at >= 0) this.parent?.children.splice(at, 1);
+    this.parent = null;
   }
 
   animate(frames: Keyframe[], ms: number): FakeAnimation {
@@ -122,7 +128,7 @@ function page(): Page {
   const root = new FakeElement();
   const clock = new FakeClock();
   const layer = new TileLayer(root as unknown as HTMLElement, clock);
-  assert.equal(root.children.length, TILES);
+  assert.equal(root.children.length, 0, "no elements before the first cast");
   return { layer, tiles: root.children, clock };
 }
 
@@ -392,4 +398,27 @@ test("the next frame cutting into a trick on its route settles each tile from wh
     if (end === undefined) throw new Error(`no pose for element ${id}`);
     assert.equal(frames?.at(-1)?.transform, transform(placeOf(end)), `element ${id} ends in its cell`);
   });
+});
+
+test("the layer holds an element per tile of the set it is given: 28, then 36 or 22 for another game", () => {
+  const { layer, tiles } = page();
+  const first = cast(fromView(view(opening(1).state, 0)), G);
+  layer.place(first);
+  assert.equal(tiles.length, TILES);
+  const pose = first.poses[0] ?? assert.fail("no pose");
+  const castOf = (n: number): Cast => ({
+    ids: new Map(),
+    poses: Array.from({ length: n }, () => pose),
+    areas: [],
+    handNo: 0,
+  });
+  const kept = [...tiles];
+  layer.place(castOf(36));
+  assert.equal(tiles.length, 36, "Tennessee 51's double-seven set");
+  assert.deepEqual(tiles.slice(0, TILES), kept, "the elements already made are kept");
+  layer.place(castOf(22));
+  assert.equal(tiles.length, 22, "Texas Moon's set");
+  assert.ok(tiles.every((tile) => tile.parent !== null));
+  layer.place(first);
+  assert.equal(tiles.length, TILES);
 });

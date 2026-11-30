@@ -1,15 +1,16 @@
-// The table: felt, the 28 tiles, the HUD, the choice card, the BONES drawer and the menu. Playback hands it one frame
+// The table: felt, a tile for each of the game's set, the HUD, the choice card, the BONES drawer and the menu. Playback hands it one frame
 // at a time (ui/playback.ts); it moves the tiles to the frame, with the frame's sound cues, and redraws what is around
 // them. Tapping one of your tiles plays it when that is a legal move.
 
-import type { GameEvent } from "../../engine/t42/state.ts";
+import type { GameEvent, GameId } from "../../engine/games.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
+import { boardOf } from "../ui/boards.ts";
 import { cuesFor } from "../ui/cues.ts";
 import { dominoDefs } from "../ui/domino.ts";
 import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
 import { hud } from "../ui/hud.ts";
-import type { Geometry, Insets } from "../ui/layout.ts";
-import { layout } from "../ui/layout.ts";
+import type { Geometry, Insets } from "../ui/layout/frame.ts";
+import { layout } from "../ui/layout/frame.ts";
 import type { Frame } from "../ui/plan.ts";
 import type { Screen } from "../ui/playback.ts";
 import type { Cast } from "../ui/stage.ts";
@@ -49,6 +50,8 @@ export class GameScreen implements Screen {
   readonly #watch = new ScreenWatch();
   /** A frame is booked to read the screen. */
   #watching = false;
+  /** The game the table is laid out for: Texas 42 until a frame of another game comes. */
+  #game: GameId = "t42";
   #geo: Geometry;
   #cast: Cast | null = null;
   #table: Table | null = null;
@@ -116,6 +119,11 @@ export class GameScreen implements Screen {
 
   show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number {
     const table = frame.table;
+    if (table.game !== this.#game) {
+      this.#game = table.game;
+      this.#cast = null;
+      this.#relayout(this.#read());
+    }
     this.#table = table;
     this.#frameLatest = latest;
     this.#latest = latest;
@@ -253,7 +261,7 @@ export class GameScreen implements Screen {
 
   #layOut(reading: Reading): Geometry {
     this.#watch.frame(reading);
-    return layout(reading.w, reading.h, reading.insets);
+    return layout(reading.w, reading.h, reading.insets, boardOf(this.#game));
   }
 
   /**
@@ -263,7 +271,7 @@ export class GameScreen implements Screen {
    * Playback keeps its own clock, so the next frame comes when it would have.
    */
   #relayout(reading: Reading): void {
-    this.#geo = layout(reading.w, reading.h, reading.insets);
+    this.#geo = layout(reading.w, reading.h, reading.insets, boardOf(this.#game));
     this.#place();
     if (this.#table !== null && this.#cast !== null) {
       this.#cast = cast(this.#table, this.#geo);

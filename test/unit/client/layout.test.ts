@@ -9,14 +9,17 @@ import { test } from "node:test";
 import type { Team } from "../../../src/engine/seats.ts";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
-import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout.ts";
-import { historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout.ts";
+import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
+import { boardOf } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
 import { sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, footprint, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
+
+const T42_BOARD = boardOf("t42");
 
 const NOTCH: Insets = { top: 47, right: 0, bottom: 34, left: 0 };
 const NOTCH_SIDEWAYS: Insets = { top: 0, right: 47, bottom: 21, left: 47 };
@@ -55,7 +58,10 @@ function fixed(g: Geometry): Box[] {
   return [g.menu, g.bones, g.scores, g.history.box, g.lead, g.trump, ...tags];
 }
 
-const GEOMETRIES = SCREENS.map(([w, h, insets]) => ({ g: layout(w, h, insets), safe: safeArea(w, h, insets) }));
+const GEOMETRIES = SCREENS.map(([w, h, insets]) => ({
+  g: layout(w, h, insets, T42_BOARD),
+  safe: safeArea(w, h, insets),
+}));
 
 test("the fixed parts fit the safe area without covering each other, on every screen", () => {
   for (const { g, safe } of GEOMETRIES) {
@@ -71,7 +77,7 @@ test("the fixed parts fit the safe area without covering each other, on every sc
 test("the open middle is on the safe area and clear of your full hand, the buttons, the scores and the history", () => {
   for (const { g, safe } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    const hand = g.rows[0];
+    const hand = atPlace(g.rows, 0);
     const tiles = Array.from({ length: 7 }, (_, i) => tileInRow(hand, i, 7));
     const handBoxes = tiles.map((p) => tileBox(p.x, p.y, hand.rot, hand.scale));
     assert.ok(inside(g.open, safe), `${label}: open is off the safe area`);
@@ -84,8 +90,8 @@ test("the bid rooms are parts of the open middle clear of every bid label, which
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
     for (const place of PLACES) {
-      const box = g.labels[place];
-      const spot = g.spots[place];
+      const box = atPlace(g.labels, place);
+      const spot = atPlace(g.spots, place);
       const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
       assert.ok(Math.hypot(centre.x - spot.x, centre.y - spot.y) < 0.01, `${label}: label ${place} off its spot`);
     }
@@ -169,11 +175,11 @@ test("each tag may shrink to its name, never below its minimum, and grows from i
       ["middle", "start", "middle", "end"],
       label,
     );
-    const [left, right] = [g.rows[1], g.rows[3]];
+    const [left, right] = [atPlace(g.rows, 1), atPlace(g.rows, 3)];
     const columnW = 112 * left.scale;
-    assert.ok(g.tags[1].x > left.x + columnW / 2, `${label}: the left tag is on its column`);
-    assert.ok(g.tags[1].x - (left.x + columnW / 2) <= 6.01, `${label}: the left tag is away from its column`);
-    assert.ok(right.x - columnW / 2 - g.tags[3].x <= 6.01, `${label}: the right tag is away from its column`);
+    assert.ok(atPlace(g.tags, 1).x > left.x + columnW / 2, `${label}: the left tag is on its column`);
+    assert.ok(atPlace(g.tags, 1).x - (left.x + columnW / 2) <= 6.01, `${label}: the left tag is away from its column`);
+    assert.ok(right.x - columnW / 2 - atPlace(g.tags, 3).x <= 6.01, `${label}: the right tag is away from its column`);
   }
 });
 
@@ -185,33 +191,33 @@ test("the trump marker grows with the LEAD box, and desktop's is half as big aga
     assert.ok(Math.abs(g.trump.h - 48 * g.trumpScale) < 0.01, label);
     assert.ok(g.trumpScale >= 1, label);
   }
-  const desk = layout(1440, 900, NONE);
-  const phone = layout(390, 844, NOTCH);
+  const desk = layout(1440, 900, NONE, T42_BOARD);
+  const phone = layout(390, 844, NOTCH, T42_BOARD);
   assert.ok(desk.trump.w >= 1.5 * phone.trump.w, `desktop trump ${desk.trump.w} vs phone ${phone.trump.w}`);
 });
 
 test("the history's tiles lie sideways on a phone turned sideways or held upright, and stand on a desktop (R-015)", () => {
-  assert.equal(layout(1440, 900, NONE).history.rot, 0);
-  assert.equal(layout(1920, 1080, NONE).history.rot, 0);
+  assert.equal(layout(1440, 900, NONE, T42_BOARD).history.rot, 0);
+  assert.equal(layout(1920, 1080, NONE, T42_BOARD).history.rot, 0);
   for (const insets of [NOTCH_SIDEWAYS, NOTCH_LEFT, NOTCH_RIGHT]) {
     for (const [w, h] of [
       [844, 390],
       [932, 430],
     ] as const) {
-      const { history } = layout(w, h, insets);
+      const { history } = layout(w, h, insets, T42_BOARD);
       assert.equal(history.rot, 90, `${w}x${h}`);
       // The slots run down the panel, one trick to a row, as before R-015's change.
       assert.equal(history.across, false, `${w}x${h}`);
     }
   }
-  assert.equal(layout(390, 844, NOTCH).history.rot, 90);
+  assert.equal(layout(390, 844, NOTCH, T42_BOARD).history.rot, 90);
   for (const { g } of GEOMETRIES.filter(({ g }) => !g.history.across))
     assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
 });
 
 test("upright the buttons sit 16px under the top safe area, clear of iOS's blur under the clock (I6)", () => {
   for (const [w, h, insets] of SCREENS) {
-    const g = layout(w, h, insets);
+    const g = layout(w, h, insets, T42_BOARD);
     const below = g.sideways ? 0 : 16;
     assert.equal(g.menu.y, insets.top + below, `${w}x${h} menu`);
     assert.equal(g.bones.y, insets.top + below, `${w}x${h} BONES`);
@@ -234,8 +240,11 @@ test("no bid label covers a seat's tag at its widest: a side seat's label keeps 
     const tags = g.tags.map((t) => tagBox(t));
     for (const box of g.labels) for (const tag of tags) assert.ok(!overlap(box, tag), `${label}: a label covers a tag`);
     for (const place of [1, 3] as const)
-      assert.ok(g.labels[place].w <= Math.min(80, 112 * g.played) + 1e-9, `${label}: side label ${place} too wide`);
-    assert.ok(g.labels[1].w >= 36, `${label}: a side label only ${g.labels[1].w}px wide`);
+      assert.ok(
+        atPlace(g.labels, place).w <= Math.min(80, 112 * g.played) + 1e-9,
+        `${label}: side label ${place} too wide`,
+      );
+    assert.ok(atPlace(g.labels, 1).w >= 36, `${label}: a side label only ${atPlace(g.labels, 1).w}px wide`);
   }
 });
 
@@ -281,12 +290,12 @@ test("held sideways, a phone's BONES drawer is much larger than the panel-wide b
     [932, 430, NOTCH_LEFT],
     [932, 430, NOTCH_RIGHT],
   ] as const) {
-    const g = layout(w, h, insets);
+    const g = layout(w, h, insets, T42_BOARD);
     // It was as wide as the side panel (the scores' width), with the height that gives.
     const was = g.scores.w;
     assert.ok(g.drawer.w >= 2.2 * was, `${w}x${h}: drawer ${g.drawer.w}px wide, was ${was}px`);
     const area = g.drawer.w * g.drawer.h;
-    assert.ok(area >= 5 * was * drawerHeight(was), `${w}x${h}: drawer ${g.drawer.w}x${g.drawer.h}px`);
+    assert.ok(area >= 5 * was * drawerHeight(was, 7), `${w}x${h}: drawer ${g.drawer.w}x${g.drawer.h}px`);
     // Its tiles at least as big as the played tiles lying flat on the table: 2:1 cells, seven to a row.
     const tileW = (g.drawer.w - 44) / 7;
     assert.ok(tileW >= 2 * g.played * TILE_W, `${w}x${h}: drawer tiles ${tileW}px wide`);

@@ -10,16 +10,15 @@ import type { GameEvent } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Cue } from "../../../src/client/ui/cues.ts";
 import { cuesFor, cueTimes, DUE_MS, takeBack } from "../../../src/client/ui/cues.ts";
-import { layout } from "../../../src/client/ui/layout.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import type { Cast, Step } from "../../../src/client/ui/stage.ts";
 import { cast, stepMs, transition } from "../../../src/client/ui/stage.ts";
 import { randomGame } from "./games.ts";
+import { PHONE as G } from "./phone.ts";
 
 const CUE_GAMES = 6;
-const G = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
 
 interface Frame {
   readonly event: GameEvent | null;

@@ -11,7 +11,7 @@ import type { Pip } from "../../engine/tiles.ts";
 import { pipSquare } from "../ui/domino.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
 import { bidText } from "../ui/hud.ts";
-import type { Box, Geometry } from "../ui/layout.ts";
+import type { Box, Geometry } from "../ui/layout/frame.ts";
 import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, TeamLine } from "../ui/panels.ts";
 import {
   canBid,

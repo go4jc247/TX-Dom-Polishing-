@@ -12,6 +12,7 @@ import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo } from "../../../src/protocol/messages.ts";
 import type { Hud } from "../../../src/client/ui/hud.ts";
 import { bidText, hud, tally, trumpMark } from "../../../src/client/ui/hud.ts";
+import { atPlace } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
@@ -41,12 +42,12 @@ function* tables(): Generator<Table> {
 function checkTags(table: Table, out: Hud): void {
   const live = table.phase !== "handOver" && table.phase !== "gameOver";
   for (const seat of SEATS) {
-    const tag = out.tags[placeOf(seat, table.seat)];
+    const tag = atPlace(out.tags, placeOf(seat, table));
     assert.equal(tag.team, teamOf(seat));
     assert.equal(tag.turn, live && table.turn === seat);
     assert.equal(tag.out, table.sittingOut.includes(seat));
   }
-  assert.equal(out.tags[0].name, "You");
+  assert.equal(atPlace(out.tags, 0).name, "You");
   assert.equal(out.tags.filter((t) => t.turn).length, live ? 1 : 0);
 }
 
@@ -60,7 +61,10 @@ function checkLabels(table: Table, out: Hud): void {
   assert.equal(labels.filter((l) => l.kind === "pass").length, table.bids.filter((b) => b.bid === null).length);
   assert.equal(labels.filter((l) => l.kind === "high").length, table.high === null ? 0 : 1);
   if (table.high?.bid != null) {
-    assert.deepEqual(out.labels[placeOf(table.high.seat, table.seat)], { text: bidText(table.high.bid), kind: "high" });
+    assert.deepEqual(atPlace(out.labels, placeOf(table.high.seat, table)), {
+      text: bidText(table.high.bid),
+      kind: "high",
+    });
   }
 }
 

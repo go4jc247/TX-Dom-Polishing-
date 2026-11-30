@@ -2,7 +2,7 @@
 // (single player only: online rooms can't restart mid-game), Hint, Game Settings and Check for Updates. Leaving an
 // online game asks first, on a card of its own in the sheet's place. Both are layers (layers.ts).
 
-import type { Geometry } from "../ui/layout.ts";
+import type { Geometry } from "../ui/layout/frame.ts";
 import { button, el, placeAt, shown } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import type { Sounds } from "./sound.ts";

@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Insets } from "../../../src/client/ui/layout.ts";
+import type { Insets } from "../../../src/client/ui/layout/frame.ts";
 import type { Reading } from "../../../src/client/ui/viewport.ts";
 import { sameReading, ScreenWatch, STILL_FRAMES } from "../../../src/client/ui/viewport.ts";
 

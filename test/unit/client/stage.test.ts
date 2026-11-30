@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
-import type { Geometry } from "../../../src/client/ui/layout.ts";
-import { layout, TILE_W, tagBox } from "../../../src/client/ui/layout.ts";
+import type { Geometry } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, TILE_W, tagBox } from "../../../src/client/ui/layout/frame.ts";
 import {
   DROP_TILES,
   EXTRA_MS,
@@ -29,15 +29,13 @@ import {
   FLIP_MS,
   MAX_MS,
   PER_PX_MS,
-  TILES,
   transition,
 } from "../../../src/client/ui/stage.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
+import { PHONE as G, TILES, PHONE_SIDEWAYS as WIDE } from "./phone.ts";
 
-const G = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
-const WIDE = layout(844, 390, { top: 0, right: 47, bottom: 21, left: 47 });
 /** Fewer games than the other client tests: every frame of every seat is drawn. */
 const STAGE_GAMES = 12;
 
@@ -189,12 +187,12 @@ function near(a: number, b: number, label: string): void {
 function checkCollect({ table, cast: drawn, steps, label }: Change, geo: Geometry): void {
   const trick = table.tricks.at(-1);
   if (trick === undefined) throw new Error(`${label}: no trick`);
-  const spot = geo.tags[placeOf(trick.winner, table.seat)];
+  const spot = atPlace(geo.tags, placeOf(trick.winner, table));
   const tag = tagBox(spot, spot.minW);
   const point = { x: tag.x + tag.w / 2, y: tag.y + tag.h / 2 };
   const depth = DROP_TILES * TILE_W * geo.history.scale;
   const moves = trick.plays.map((p) => ({
-    place: placeOf(p.seat, table.seat),
+    place: placeOf(p.seat, table),
     m: steps[0]?.[drawn.ids.get(p.tile) ?? -1],
   }));
   const leaves = new Set<number>();

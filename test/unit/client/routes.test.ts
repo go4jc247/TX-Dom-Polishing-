@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
 import type { Tile } from "../../../src/engine/tiles.ts";
 import { view } from "../../../src/engine/t42/view.ts";
-import { layout, tagBox } from "../../../src/client/ui/layout.ts";
+import { atPlace, tagBox } from "../../../src/client/ui/layout/frame.ts";
 import type { Curve, Leg } from "../../../src/client/ui/routes.ts";
 import {
   above,
@@ -26,6 +26,7 @@ import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { Move, Pose } from "../../../src/client/ui/stage.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { opening } from "./games.ts";
+import { PHONE as GEO } from "./phone.ts";
 
 const PLAYED: Pose = { x: 200, y: 400, rot: 90, scale: 0.9, face: "63", trump: false, dim: false, glow: false, z: 30 };
 const CELL: Pose = { ...PLAYED, x: 40, y: 60, rot: 0, scale: 0.3, z: 2 };
@@ -139,7 +140,6 @@ test("a leg that takes no time is left out of the route", () => {
   for (const n of [...(m.route?.via[0]?.curve ?? []), ...(m.route?.last ?? [])]) assert.ok(Number.isFinite(n));
 });
 
-const GEO = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
 const BASE = fromView(view(opening(1).state, 0));
 
 /** The moves of tricks just taken, one element per tile, and the scene they go to: from the table to a cell. */
@@ -174,7 +174,7 @@ test("two tricks taken in one frame each head toward their own winner's tag", ()
   ];
   const { step, scene, was, now } = taken(tricks, 400);
   routed(step, was, now, scene).forEach((m, id) => {
-    const spot = GEO.tags[placeOf(id < 4 ? 1 : 3, 0)];
+    const spot = atPlace(GEO.tags, placeOf(id < 4 ? 1 : 3, scene.table));
     const tag = tagBox(spot, spot.minW);
     const out = m.route?.via[0]?.pose;
     if (out === undefined) throw new Error(`element ${id} goes straight`);

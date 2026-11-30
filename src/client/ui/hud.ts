@@ -3,15 +3,14 @@
 // module only decides what it says, from the table and the room's seats.
 
 import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
-import { teamOf } from "../../engine/seats.ts";
-import { SEATS } from "../../engine/t42/table.ts";
+import { seatAt, seatsOf, teamOf } from "../../engine/seats.ts";
+import { GAMES } from "../../engine/games.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import { ledSuit } from "../../engine/core/contract.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
-import type { PerPlace } from "./layout.ts";
-import { placeOf } from "./sprites.ts";
+import type { PerPlace } from "./layout/frame.ts";
 import type { Table } from "./table.ts";
 
 export interface Score {
@@ -99,12 +98,10 @@ function leadOf(table: Table): Mark | null {
   return { kind: "pip", pip: suit };
 }
 
+/** One value per place round the game's table, from each seat's. */
 function perPlace<T>(table: Table, of: (seat: Seat) => T): PerPlace<T> {
-  const out: T[] = [];
-  for (const seat of SEATS) out[placeOf(seat, table.seat)] = of(seat);
-  const [a, b, c, d] = out;
-  if (a === undefined || b === undefined || c === undefined || d === undefined) throw new Error("a place has no seat");
-  return [a, b, c, d];
+  const round = GAMES[table.game].table;
+  return seatsOf(round).map((place) => of(seatAt(round, table.seat + place)));
 }
 
 export function hud(table: Table, room: RoomInfo | null): Hud {

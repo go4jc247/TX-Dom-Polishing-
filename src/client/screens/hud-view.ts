@@ -3,14 +3,13 @@
 // made once and placed from the layout; a frame only changes their text and classes, so nothing jumps.
 
 import type { Team } from "../../engine/seats.ts";
-import type { Hud, Mark, Score } from "../ui/hud.ts";
+import type { BidLabel, Hud, Mark, Score, Tag } from "../ui/hud.ts";
 import { tally, teamName } from "../ui/hud.ts";
-import type { Geometry, PerPlace, Place, TagSpot } from "../ui/layout.ts";
-import { TAG_H } from "../ui/layout.ts";
+import type { Geometry, TagSpot } from "../ui/layout/frame.ts";
+import { atPlace, TAG_H } from "../ui/layout/frame.ts";
 import { pipSquare } from "../ui/domino.ts";
 import { el, placeAt, shown } from "./dom.ts";
 
-const PLACES: readonly Place[] = [0, 1, 2, 3];
 /** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
 const SHIFT: { readonly [A in TagSpot["align"]]: string } = { start: "0", middle: "-50%", end: "-100%" };
 const TEAMS: readonly Team[] = [0, 1];
@@ -59,16 +58,30 @@ function fitText(node: HTMLElement): void {
   }
 }
 
-function four<T>(make: (place: number) => T): PerPlace<T> {
-  return [make(0), make(1), make(2), make(3)];
+/** A seat's tag as the HUD says: its name, team colour, and whether it moves, sits out or is away. */
+function drawTag(node: HTMLElement, tag: Tag): void {
+  node.textContent = tag.name;
+  node.className = `tag team${tag.team}`;
+  node.classList.toggle("turn", tag.turn);
+  node.classList.toggle("out", tag.out);
+  node.classList.toggle("away", tag.away);
+}
+
+function drawLabel(node: HTMLElement, label: BidLabel | null): void {
+  node.className = `bidLabel ${label?.kind ?? "off"}`;
+  if (label !== null && node.textContent !== label.text) {
+    node.textContent = label.text;
+    fitText(node);
+  }
 }
 
 export class HudView {
   readonly #history = el("div", "history");
   readonly #scores = el("div", "scores");
   readonly #boxes: readonly [ScoreBox, ScoreBox] = [scoreBox(0), scoreBox(1)];
-  readonly #tags = four(() => el("div", "tag"));
-  readonly #labels = four(() => el("div", "bidLabel off"));
+  /** A tag and a bid label per place round the game's table, made when the layout first says how many places. */
+  #tags: HTMLElement[] = [];
+  #labels: HTMLElement[] = [];
   readonly #trump = el("div", "trump off");
   readonly #trumpMark = el("div", "mark");
   readonly #lead = el("div", "lead");
@@ -81,7 +94,7 @@ export class HudView {
     this.#scores.append(this.#boxes[0].root, this.#boxes[1].root);
     this.#trump.append(this.#trumpMark, el("span", "caption", "TRUMP"));
     this.#lead.append(el("span", "caption", "LEAD"), this.#leadMark);
-    root.append(this.#history, this.#scores, ...this.#tags, ...this.#labels, this.#lead, this.#trump, this.#note);
+    root.append(this.#history, this.#scores, this.#lead, this.#trump, this.#note);
   }
 
   /** Puts everything where the layout says. */
@@ -94,37 +107,35 @@ export class HudView {
     placeAt(this.#lead, geo.lead);
     const below = geo.lead.y + geo.lead.h + 6;
     placeAt(this.#note, { x: geo.lead.x + geo.lead.w / 2 - 90, y: below, w: 180, h: TAG_H });
-    for (const place of PLACES) placeTag(this.#tags[place], geo.tags[place]);
-    for (const place of PLACES) {
-      placeAt(this.#labels[place], geo.labels[place]);
-      fitText(this.#labels[place]);
-    }
+    this.#seat(geo.tags.length);
+    geo.tags.forEach((tag, place) => placeTag(atPlace(this.#tags, place), tag));
+    geo.labels.forEach((box, place) => {
+      const node = atPlace(this.#labels, place);
+      placeAt(node, box);
+      fitText(node);
+    });
   }
 
   draw(hud: Hud): void {
     for (const team of TEAMS) this.#score(this.#boxes[team], hud.scores[team]);
-    for (const place of PLACES) {
-      const tag = hud.tags[place];
-      const node = this.#tags[place];
-      node.textContent = tag.name;
-      node.className = `tag team${tag.team}`;
-      node.classList.toggle("turn", tag.turn);
-      node.classList.toggle("out", tag.out);
-      node.classList.toggle("away", tag.away);
-    }
-    for (const place of PLACES) {
-      const label = hud.labels[place];
-      const node = this.#labels[place];
-      node.className = `bidLabel ${label?.kind ?? "off"}`;
-      if (label !== null && node.textContent !== label.text) {
-        node.textContent = label.text;
-        fitText(node);
-      }
-    }
+    hud.tags.forEach((tag, place) => drawTag(atPlace(this.#tags, place), tag));
+    hud.labels.forEach((label, place) => drawLabel(atPlace(this.#labels, place), label));
     this.#marker("trump", this.#trump, this.#trumpMark, hud.trump);
     this.#marker("lead", this.#lead, this.#leadMark, hud.lead, true);
     shown(this.#note, hud.note !== null);
     if (hud.note !== null) this.#note.textContent = hud.note;
+  }
+
+  /**
+   * A tag and a label for each of `places` places, in the page order the HUD has always had (before the LEAD box), so
+   * they stack as before. Made again only when the number of places changes (another game).
+   */
+  #seat(places: number): void {
+    if (this.#tags.length === places) return;
+    for (const node of [...this.#tags, ...this.#labels]) node.remove();
+    this.#tags = Array.from({ length: places }, () => el("div", "tag"));
+    this.#labels = Array.from({ length: places }, () => el("div", "bidLabel off"));
+    this.#lead.before(...this.#tags, ...this.#labels);
   }
 
   #score(box: ScoreBox, score: Score): void {

@@ -1,0 +1,203 @@
+// Texas 42's table: the v13 cross (docs/OLD-LOOK.md), fitted into the frame (frame.ts). Your partner's row along the
+// top, the two opponents' columns at the left and right edges, centred on the play line, and the four played tiles
+// round the LEAD box in the middle; your hand is the frame's. Places: 0 you (bottom), 1 left, 2 partner (top), 3 right.
+
+import type { Box, Corner, Frame, Point, TablePart, TagSpot } from "./frame.ts";
+import {
+  GAP,
+  LABEL_W,
+  labelBox,
+  MAX_OPPONENT,
+  PITCH,
+  rowLength,
+  TAG_H,
+  tagBox,
+  TILE_H,
+  TILE_W,
+  trumpScale,
+} from "./frame.ts";
+
+const SIDE_TAG = 44;
+const WIDE_TAG = 140;
+const TAG_MIN = 56;
+const MIN_OPPONENT = 0.15;
+
+/** The sizes the cross is built from, for an opponent scale. */
+interface Sizes {
+  readonly scale: number;
+  readonly leadW: number;
+  readonly leadH: number;
+  /** The played tile's centre, from the LEAD box's centre: up/down, and left/right. */
+  readonly across: number;
+  readonly beside: number;
+  /** An opponent's full row of tiles, end to end. */
+  readonly row: number;
+}
+
+function sizes(scale: number, tricks: number): Sizes {
+  const leadW = Math.max(40, 71 * scale + 4);
+  const leadH = 1.4 * leadW;
+  return {
+    scale,
+    leadW,
+    leadH,
+    across: leadH / 2 + 8 + (TILE_W / 2) * scale,
+    beside: leadW / 2 + 4 + (TILE_H / 2) * scale,
+    row: rowLength(scale, tricks),
+  };
+}
+
+/** The frame, with the trump marker in one of its corners and the boxes no part of the cross may come near. */
+interface Room extends Frame {
+  readonly trump: Corner;
+  /** Sideways the menu. */
+  readonly blockers: readonly Box[];
+}
+
+/** The cross at one opponent scale. */
+interface Cross {
+  readonly size: Sizes;
+  readonly playY: number;
+  readonly rowBottom: number;
+  readonly columns: readonly [Box, Box];
+  readonly partner: Box;
+  readonly lead: Box;
+  readonly spots: readonly [Point, Point, Point, Point];
+  readonly tags: readonly [TagSpot, TagSpot, TagSpot, TagSpot];
+}
+
+/** A tag that may be `maxW` wide, at least TAG_MIN (or all of `maxW` when that is less). */
+function tagSpot(x: number, y: number, maxW: number, align: TagSpot["align"]): TagSpot {
+  return { x, y, minW: Math.min(TAG_MIN, maxW), maxW, align };
+}
+
+function build(size: Sizes, room: Room): Cross {
+  const { area, top, margin } = room;
+  const cx = area.x + area.w / 2;
+  const rowBottom = top + TILE_H * size.scale;
+  const playY = (rowBottom + room.handTop) / 2;
+  const columnW = TILE_H * size.scale;
+  const columnY = playY - size.row / 2;
+  const columns: [Box, Box] = [
+    { x: area.x + margin, y: columnY, w: columnW, h: size.row },
+    { x: area.x + area.w - margin - columnW, y: columnY, w: columnW, h: size.row },
+  ];
+  const spots: readonly [Point, Point, Point, Point] = [
+    { x: cx, y: playY + size.across },
+    { x: cx - size.beside, y: playY },
+    { x: cx, y: playY - size.across },
+    { x: cx + size.beside, y: playY },
+  ];
+  // A side seat's tag sits beside its column, between it and the seat's played tile.
+  const leftInner = columns[0].x + columnW;
+  const spotLeft = spots[1].x - columnW / 2;
+  const sideTagW = spotLeft - leftInner - 2 * GAP;
+  const flat = (TILE_W / 2) * size.scale;
+  return {
+    size,
+    playY,
+    rowBottom,
+    columns,
+    partner: { x: cx - size.row / 2, y: top, w: size.row, h: columnW },
+    lead: { x: cx - size.leadW / 2, y: playY - size.leadH / 2, w: size.leadW, h: size.leadH },
+    spots,
+    tags: [
+      tagSpot(cx, (spots[0].y + flat + room.handTop) / 2, WIDE_TAG, "middle"),
+      tagSpot(leftInner + GAP, playY, sideTagW, "start"),
+      tagSpot(cx, (spots[2].y - flat + rowBottom) / 2, WIDE_TAG, "middle"),
+      tagSpot(2 * cx - leftInner - GAP, playY, sideTagW, "end"),
+    ],
+  };
+}
+
+/** Whether two boxes come closer than the gap. */
+function near(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
+}
+
+/** A played tile, lying flat. */
+function playedBoxes(cross: Cross): Box[] {
+  const w = TILE_H * cross.size.scale;
+  const h = TILE_W * cross.size.scale;
+  return cross.spots.map((p) => ({ x: p.x - w / 2, y: p.y - h / 2, w, h }));
+}
+
+/**
+ * Whether the cross fits: room for every tag at its widest, the columns between the top and your hand and clear of
+ * the partner's row and the wide tags, the trump marker clear of your hand, and no part of the cross near the trump
+ * marker or a blocker.
+ */
+function fits(cross: Cross, room: Room): boolean {
+  const { size, columns } = cross;
+  const acrossRoom = cross.playY - size.across - (TILE_W / 2) * size.scale - cross.rowBottom;
+  const tags = cross.tags.map((t) => tagBox(t));
+  const wideTags = [tags[0], tags[2]].filter((t) => t !== undefined);
+  const parts = [...columns, cross.partner, cross.lead, ...playedBoxes(cross), ...tags];
+  const trump = room.trump(size.leadW);
+  const blockers = [...room.blockers, trump];
+  return (
+    cross.tags[1].maxW >= SIDE_TAG &&
+    acrossRoom >= TAG_H + 2 * GAP &&
+    columns[0].y >= room.top &&
+    columns[0].y + columns[0].h <= room.handTop - GAP &&
+    !near(trump, room.handBox) &&
+    !columns.some((column) => near(column, cross.partner) || wideTags.some((t) => near(column, t))) &&
+    !parts.some((part) => blockers.some((b) => near(part, b)))
+  );
+}
+
+/**
+ * The biggest cross that fits, its opponent scale to a hundredth, and whether it fits at all. When even the smallest
+ * scale does not fit, it is used anyway: the screen is too small for the table, and a cramped cross beats none.
+ */
+function biggest(room: Room): { readonly cross: Cross; readonly ok: boolean } {
+  const at = (s: number): Cross => build(sizes(s, room.tricks), room);
+  let low = MIN_OPPONENT;
+  let high = MAX_OPPONENT;
+  if (fits(at(high), room)) return { cross: at(high), ok: true };
+  while (high - low > 0.005) {
+    const mid = (low + high) / 2;
+    if (fits(at(mid), room)) low = mid;
+    else high = mid;
+  }
+  return { cross: at(low), ok: fits(at(low), room) };
+}
+
+/**
+ * The cross, for the trump corner that lets it be biggest (the first on a tie, and one where it fits before one where
+ * it doesn't). Sideways the menu is on the table, the partner's row rises to the top beside it, and nothing comes near
+ * it.
+ */
+export function fitCross(frame: Frame): TablePart {
+  const blockers = frame.menu === null ? [] : [frame.menu];
+  const options = frame.corners.map((trump) => ({ trump, ...biggest({ ...frame, trump, blockers }) }));
+  const better = (a: (typeof options)[number], b: (typeof options)[number]): boolean =>
+    b.ok && (!a.ok || b.cross.size.scale > a.cross.size.scale);
+  const best = options.reduce((a, b) => (better(a, b) ? b : a));
+  const { cross, trump } = best;
+  const { size, columns } = cross;
+  const { area, top } = frame;
+  const step = PITCH * TILE_W * size.scale;
+  // A side seat's tag ends a gap short of the tile lying at its spot; its label keeps within that tile.
+  const sideLabelW = Math.min(LABEL_W, TILE_H * size.scale);
+  return {
+    labels: [
+      labelBox(cross.spots[0]),
+      labelBox(cross.spots[1], sideLabelW),
+      labelBox(cross.spots[2]),
+      labelBox(cross.spots[3], sideLabelW),
+    ],
+    rows: [
+      frame.hand,
+      { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },
+      { x: area.x + area.w / 2, y: top + (TILE_H / 2) * size.scale, dx: -step, dy: 0, rot: 180, scale: size.scale },
+      { x: columns[1].x + columns[1].w / 2, y: cross.playY, dx: 0, dy: -step, rot: 90, scale: size.scale },
+    ],
+    spots: cross.spots,
+    played: size.scale,
+    tags: cross.tags,
+    lead: cross.lead,
+    trump: trump(size.leadW),
+    trumpScale: trumpScale(size.leadW),
+  };
+}

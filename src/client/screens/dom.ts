@@ -1,7 +1,7 @@
 // Small helpers for building the screens' elements. Text always goes in as text, never as markup, so a player's name
 // can't put anything on another player's page; markup comes only from this code (the SVG in domino.ts).
 
-import type { Box } from "../ui/layout.ts";
+import type { Box } from "../ui/layout/frame.ts";
 
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,

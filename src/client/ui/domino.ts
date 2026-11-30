@@ -10,7 +10,7 @@
 
 import type { Pip, Tile } from "../../engine/tiles.ts";
 import { high, low } from "../../engine/tiles.ts";
-import { TILE_H, TILE_W } from "./layout.ts";
+import { TILE_H, TILE_W } from "./layout/frame.ts";
 
 const W = TILE_W;
 const H = TILE_H;

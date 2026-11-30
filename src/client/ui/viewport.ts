@@ -5,7 +5,7 @@
 // has held still for STILL_FRAMES frames, and every reading that differs from the one the table was laid out for lays
 // it out again. Pure: game-screen.ts reads the screen and wires the signals.
 
-import type { Insets } from "./layout.ts";
+import type { Insets } from "./layout/frame.ts";
 
 /** What the table is laid out for: the screen's size and its safe-area insets. */
 export interface Reading {

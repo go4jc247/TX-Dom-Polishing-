@@ -1,4 +1,4 @@
-// The 28 tile elements on the page, moved by the browser. Each element holds a front and a back, back to back, so a
+// The tile elements on the page, one per tile of the game's set, moved by the browser. Each element holds a front and a back, back to back, so a
 // tile flips over for real. The stage decides every pose; this file only draws them: at once (`place`), or as moves
 // (`run`).
 //
@@ -22,7 +22,7 @@ import { back, face } from "./domino.ts";
 import type { Curve } from "./routes.ts";
 import { EMPHASIZED, easedAt } from "./routes.ts";
 import type { Cast, Move, Pose, Step } from "./stage.ts";
-import { stepMs, TILES } from "./stage.ts";
+import { stepMs } from "./stage.ts";
 
 /** How long an element cut short on its way takes to reach a place the next run leaves it at. */
 export const SETTLE_MS = 180;
@@ -204,7 +204,9 @@ function ranFor(a: Animation): number {
 }
 
 export class TileLayer {
-  readonly #tiles: Tile[];
+  /** An element per tile of the set being drawn: made as the first cast of a game needs them, then kept. */
+  readonly #tiles: Tile[] = [];
+  readonly #root: HTMLElement;
   readonly #clock: Scheduler;
   /** The cues the last run booked. */
   #booked: Booked[] = [];
@@ -212,14 +214,19 @@ export class TileLayer {
   #runNo = 0;
 
   constructor(root: HTMLElement, clock: Scheduler) {
+    this.#root = root;
     this.#clock = clock;
-    const doc = root.ownerDocument;
+  }
+
+  /** Makes or drops elements at the end until there are `count`: only when the game, and so its set, changes. */
+  #count(count: number): void {
+    const doc = this.#root.ownerDocument;
     const div = (className: string): HTMLElement => {
       const el = doc.createElement("div");
       el.className = className;
       return el;
     };
-    this.#tiles = Array.from({ length: TILES }, () => {
+    while (this.#tiles.length < count) {
       const el = div("tile");
       const front = div("front");
       const layers = [div("layer"), div("layer")] as const;
@@ -228,14 +235,19 @@ export class TileLayer {
       const rear = div("back");
       rear.innerHTML = back();
       el.append(front, rear);
-      root.append(el);
-      return { el, layers, shown: 0, markup: ["", ""], run: null };
-    });
+      this.#root.append(el);
+      this.#tiles.push({ el, layers, shown: 0, markup: ["", ""], run: null });
+    }
+    for (const tile of this.#tiles.splice(count)) {
+      this.#stop(tile);
+      tile.el.remove();
+    }
   }
 
   /** Draws the cast at once, stopping anything moving. */
   place(cast: Cast): void {
     this.#hush();
+    this.#count(cast.poses.length);
     cast.poses.forEach((pose, id) => {
       const tile = this.#tile(id);
       this.#stop(tile);
@@ -259,6 +271,7 @@ export class TileLayer {
       return 0;
     }
     this.#hush();
+    this.#count(last.length);
     let total = 0;
     let clock: Animation | null = null;
     for (const m of last) {
@@ -346,7 +359,7 @@ export class TileLayer {
    * place in the stack when it arrives. A run that cuts in sets the stack again.
    */
   #lift(tile: Tile, motion: Animation, z: number): void {
-    tile.el.style.zIndex = String(TILES + z);
+    tile.el.style.zIndex = String(this.#tiles.length + z);
     motion.finished.then(
       () => {
         if (tile.run?.motion === motion) tile.el.style.zIndex = String(z);

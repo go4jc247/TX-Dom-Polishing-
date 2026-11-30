@@ -107,7 +107,7 @@
   z-index: 3;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--rows, 7), minmax(0, 1fr));
   gap: 4px;
   padding: 8px;
   /* R-016: a solid slate panel, not green, so it reads apart from the felt; the light edge is its outline (3:1). */
