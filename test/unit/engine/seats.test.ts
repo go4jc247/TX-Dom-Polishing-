@@ -39,5 +39,5 @@ test("Texas 42 sits four, partners opposite, exactly as before", () => {
   assert.deepEqual(SEATS.map(TABLE.sideOf), [0, 1, 0, 1]);
   assert.deepEqual(SEATS.map(partnerOf), [2, 3, 0, 1]);
   assert.equal(seatAfter(3), 0);
-  assert.equal(seatAfter(1, 2), 3, "the Nello partner is passed over");
+  assert.equal(seatAfter(1, [2]), 3, "the Nello partner is passed over");
 });

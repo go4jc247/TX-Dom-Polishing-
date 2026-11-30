@@ -1,12 +1,14 @@
-// The auction and what its winner may choose (docs/RULES-T42.md sections 2 and 3). One bid or pass per seat.
+// The auction and what its winner may choose (docs/RULES-T42.md sections 2 and 3, RULES-TN51.md 2 and 3). One bid
+// or pass per seat.
 //
-// A bid is points 30 to 42 for 1 mark, or a mark bid ("2x", "3x" ...): 42 points for N marks. The opening bid is at
-// most 2x; once someone has bid marks, the only higher bid is one more mark. Nello is declared as part of a 42-level
-// bid, so "Nello declared" belongs to the bid that wins, never to whoever declared it last.
+// A bid is points from the game's minimum to all the points in a hand (42 in Texas 42, 51 in Tennessee 51) for 1
+// mark, or a mark bid ("2x", "3x" ...): all the points for N marks. The opening bid is at most 2x; once someone has
+// bid marks, the only higher bid is one more mark. Nello is declared as part of a bid of all the points, so "Nello
+// declared" belongs to the bid that wins, never to whoever declared it last.
 
-import { DOUBLE_SIX_PIPS } from "../tiles.ts";
 import type { Contract } from "../core/contract.ts";
 import type { Options } from "./options.ts";
+import type { Ruleset } from "./ruleset.ts";
 
 export interface Bid {
   readonly points: number;
@@ -15,16 +17,14 @@ export interface Bid {
   readonly nello: boolean;
 }
 
-export const MIN_BID = 30;
-export const ALL_POINTS = 42;
 /** The highest mark bid allowed as the first mark bid of a hand. */
 const OPENING_MARKS = 2;
 
-function wellFormed(bid: Bid): boolean {
+function wellFormed(rules: Ruleset, bid: Bid): boolean {
   if (!Number.isInteger(bid.points) || !Number.isInteger(bid.marks)) return false;
-  if (bid.points < MIN_BID || bid.points > ALL_POINTS || bid.marks < 1) return false;
-  const fortyTwo = bid.points === ALL_POINTS;
-  return (bid.marks === 1 || fortyTwo) && (!bid.nello || fortyTwo);
+  if (bid.points < rules.minBid || bid.points > rules.allPoints || bid.marks < 1) return false;
+  const allIn = bid.points === rules.allPoints;
+  return (bid.marks === 1 || allIn) && (!bid.nello || allIn);
 }
 
 /** Whether `bid` beats the standing high bid under the jump rules. */
@@ -35,25 +35,26 @@ function beats(bid: Bid, high: Bid | null): boolean {
   return bid.marks === OPENING_MARKS;
 }
 
-/** With "Nello restricted to 1x first", Nello is worth 1 mark until someone has bid 42 or more. */
-function nelloAllowed(bid: Bid, high: Bid | null, options: Options): boolean {
+/** With "Nello restricted to 1x first", Nello is worth 1 mark until someone has bid all the points or more. */
+function nelloAllowed(rules: Ruleset, bid: Bid, high: Bid | null, options: Options): boolean {
   if (!bid.nello || !options.nelloRestrictFirst) return true;
-  const below42 = high === null || (high.marks === 1 && high.points < ALL_POINTS);
-  return !below42 || bid.marks === 1;
+  const belowAll = high === null || (high.marks === 1 && high.points < rules.allPoints);
+  return !belowAll || bid.marks === 1;
 }
 
-export function isLegalBid(bid: Bid, high: Bid | null, options: Options): boolean {
-  return wellFormed(bid) && beats(bid, high) && nelloAllowed(bid, high, options);
+export function isLegalBid(rules: Ruleset, bid: Bid, high: Bid | null, options: Options): boolean {
+  return wellFormed(rules, bid) && beats(bid, high) && nelloAllowed(rules, bid, high, options);
 }
 
-/** Every bid legal over `high`, lowest first, each 42-level bid with and without Nello. */
-export function bidChoices(high: Bid | null, options: Options): Bid[] {
+/** Every bid legal over `high`, lowest first, each bid of all the points with and without Nello. */
+export function bidChoices(rules: Ruleset, high: Bid | null, options: Options): Bid[] {
   const candidates: Bid[] = [];
-  for (let points = MIN_BID; points <= ALL_POINTS; points++) candidates.push({ points, marks: 1, nello: false });
+  for (let points = rules.minBid; points <= rules.allPoints; points++)
+    candidates.push({ points, marks: 1, nello: false });
   const topMarks = high === null || high.marks === 1 ? OPENING_MARKS : high.marks + 1;
-  for (let marks = 2; marks <= topMarks; marks++) candidates.push({ points: ALL_POINTS, marks, nello: false });
-  const withNello = candidates.filter((b) => b.points === ALL_POINTS).map((b) => ({ ...b, nello: true }));
-  return [...candidates, ...withNello].filter((b) => isLegalBid(b, high, options));
+  for (let marks = 2; marks <= topMarks; marks++) candidates.push({ points: rules.allPoints, marks, nello: false });
+  const withNello = candidates.filter((b) => b.points === rules.allPoints).map((b) => ({ ...b, nello: true }));
+  return [...candidates, ...withNello].filter((b) => isLegalBid(rules, b, high, options));
 }
 
 function nelloChoices(options: Options): Contract[] {
@@ -71,12 +72,12 @@ function nelloChoices(options: Options): Contract[] {
  * An undeclared Nello is open only where declaring it with this bid would have been legal, so "Nello restricted to
  * 1x first" can't be dodged by not declaring.
  */
-export function contractChoices(bid: Bid, before: Bid | null, options: Options): Contract[] {
+export function contractChoices(rules: Ruleset, bid: Bid, before: Bid | null, options: Options): Contract[] {
   if (bid.nello) return nelloChoices(options);
-  const pips: Contract[] = DOUBLE_SIX_PIPS.map((pip) => ({ kind: "pip", pip }));
+  const pips: Contract[] = rules.pips.map((pip) => ({ kind: "pip", pip }));
   const follow = options.doublesFollowMe === "bidderPicks" ? [true, false] : [options.doublesFollowMe === "on"];
   const doubles: Contract[] = follow.map((followMe) => ({ kind: "doubles", followMe }));
-  const undeclared = !options.mustDeclareNello && isLegalBid({ ...bid, nello: true }, before, options);
+  const undeclared = !options.mustDeclareNello && isLegalBid(rules, { ...bid, nello: true }, before, options);
   const nello = undeclared ? nelloChoices(options) : [];
   return [...pips, ...doubles, { kind: "noTrump" }, ...nello];
 }

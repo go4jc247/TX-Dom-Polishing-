@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { ApplyResult, GameState } from "../../../../src/engine/t42/state.ts";
@@ -40,7 +41,7 @@ function nextStep(
 
 function recordGame(seed: number, options: Options, players: readonly Chooser[]): RecordedGame {
   const first: Seed = [seed, 11, 22, 33];
-  const started = newGame(options, first);
+  const started = newGame(T42, options, first);
   let state = started.state;
   const moves: RecordedMove[] = [];
   const digests = [stepDigest(state, started.events, view(state, 0))];

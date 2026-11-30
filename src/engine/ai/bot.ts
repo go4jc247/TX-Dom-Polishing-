@@ -14,6 +14,9 @@ import { know } from "./knowledge.ts";
 import { nelloPlay } from "./nello.ts";
 import type { PlayStrategy } from "./play.ts";
 import { trumpPlay } from "./play.ts";
+import type { Player } from "./player.ts";
+import { movesBy } from "./player.ts";
+import { STAND_IN } from "./stand-in.ts";
 
 function strategyFor(c: Contract): PlayStrategy {
   return c.kind === "nello" ? nelloPlay : trumpPlay;
@@ -50,21 +53,12 @@ function playAction(view: SeatView): Action | null {
   return { type: "play", tile: strategyFor(k.contract).choose(k, tiles) };
 }
 
-function decide(view: SeatView): Action | null {
-  switch (view.phase) {
-    case "bidding":
-      return bidAction(view);
-    case "contract":
-      return contractAction(view);
-    case "play":
-      return playAction(view);
-    case "handOver":
-    case "gameOver":
-      return null;
-  }
-}
+const T42_PLAYER: Player = { bid: bidAction, contract: contractAction, play: playAction };
+
+/** Each game's bot: Texas 42's own, and a stand-in for Tennessee 51 until its bots are fitted. */
+const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = { t42: T42_PLAYER, tn51: STAND_IN };
 
 /** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */
 export function chooseAction(view: SeatView): Action | null {
-  return decide(view) ?? view.legal[0] ?? null;
+  return movesBy(PLAYERS[view.game], view) ?? view.legal[0] ?? null;
 }

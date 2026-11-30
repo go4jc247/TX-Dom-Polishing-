@@ -77,7 +77,7 @@ function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined): Tag {
     name: nameOf(seat, table.seat, info),
     team: teamOf(seat),
     turn: live && table.turn === seat,
-    out: table.sittingOut === seat,
+    out: table.sittingOut.includes(seat),
     away: info?.kind === "human" && (!info.connected || info.covered),
   };
 }

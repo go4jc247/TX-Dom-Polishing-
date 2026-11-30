@@ -245,3 +245,38 @@ test("after a restart a reloaded page, holding no events, is sent the view alone
   playToEnd(t2, [back]);
   assert.equal(back.view.phase, "gameOver");
 });
+
+/** A Tennessee 51 room Ann created and started, the bots in the five other seats. */
+function tn51Room(): { t: Table; ann: Client } {
+  const t = table();
+  const ann = new Client(t.rooms);
+  ann.say({ t: "create", game: "tn51", name: "Ann", options: { marksToWin: 3 } });
+  ann.say({ t: "start" });
+  return { t, ann };
+}
+
+test("a Tennessee 51 room seats six, bots play the five empty seats, and the game plays to its end", () => {
+  const { t, ann } = tn51Room();
+  assert.equal(ann.room.game, "tn51");
+  assert.equal(ann.room.seats.length, 6);
+  assert.equal(ann.view.hand.length, 6);
+  playToEnd(t, [ann]);
+  assert.equal(ann.view.game, "tn51");
+  assert.ok(Math.max(...ann.view.marks) >= 3, "a team reached the marks to win");
+});
+
+test("a Tennessee 51 room saves in format 2 with its game, and resumes after a restart to the end", () => {
+  const { t, ann } = tn51Room();
+  playSome(t, [ann], 60);
+  const code = ann.room.code;
+  const json = onDisk(t, code);
+  assert.equal(json.format, 2);
+  assert.equal(json.game, "tn51");
+  assert.equal((json.players as unknown[]).length, 6);
+  const loaded = fromSaved(json);
+  assert.deepEqual(loaded, t.store.records.get(code), "replaying the moves rebuilds the same room");
+  const t2 = restarted(t);
+  const back = resumer(t2, code, ann);
+  playToEnd(t2, [back]);
+  assert.equal(back.room.phase, "over");
+});

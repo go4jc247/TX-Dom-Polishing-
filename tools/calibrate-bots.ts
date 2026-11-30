@@ -17,6 +17,7 @@ import { nelloExposure, shapeOf } from "../src/engine/ai/shape.ts";
 import type { Contract } from "../src/engine/core/contract.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../src/engine/core/trick.ts";
 import { newGame } from "../src/engine/t42/game.ts";
+import { T42 } from "../src/engine/t42/ruleset.ts";
 import { trickPoints } from "../src/engine/t42/play.ts";
 import { DEFAULT_OPTIONS } from "../src/engine/t42/options.ts";
 import type { GameState } from "../src/engine/t42/state.ts";
@@ -43,7 +44,7 @@ function startHand(dealt: GameState, bidder: Seat, contract: Contract): GameStat
     bids: [entry],
     high: entry,
     contract,
-    sittingOut: contract.kind === "nello" ? partnerOf(bidder) : null,
+    sittingOut: contract.kind === "nello" ? [partnerOf(bidder)] : [],
     turn: bidder,
   };
 }
@@ -55,7 +56,7 @@ function startHand(dealt: GameState, bidder: Seat, contract: Contract): GameStat
 function playOut(start: GameState): [number, number] {
   let state = start;
   const points: [number, number] = [0, 0];
-  while (state.hands.some((h, seat) => seat !== state.sittingOut && h.length > 0)) {
+  while (state.hands.some((h, seat) => !state.sittingOut.some((out) => out === seat) && h.length > 0)) {
     const action = chooseAction(view(state, state.turn));
     if (action?.type === "layDown") {
       const rest = state.hands.flat();
@@ -72,7 +73,7 @@ function playOut(start: GameState): [number, number] {
 function afterPlay(state: GameState, tile: Tile, points: [number, number]): GameState {
   const seat = state.turn;
   const { hands, trick } = withPlay(state.hands, state.trick, { seat, tile });
-  if (!trickIsComplete(trick, state.sittingOut === null ? TABLE.seats : TABLE.seats - 1)) {
+  if (!trickIsComplete(trick, TABLE.seats - state.sittingOut.length)) {
     return { ...state, hands, trick, turn: seatAfter(seat, state.sittingOut) };
   }
   if (state.contract === null) throw new Error("no contract");
@@ -181,7 +182,7 @@ function main(): void {
   const nello: Contract = { kind: "nello", doublesOwnSuit: false };
   for (let d = 0; d < deals; d++) {
     const seed: Seed = [d + 1, 0x42, 0x7e, 0x51];
-    const dealt = newGame(DEFAULT_OPTIONS, seed).state;
+    const dealt = newGame(T42, DEFAULT_OPTIONS, seed).state;
     for (const bidder of SEATS) {
       const hand = atSeat(dealt.hands, bidder);
       for (const c of PLAIN_CONTRACTS) {

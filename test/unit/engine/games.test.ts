@@ -8,11 +8,18 @@ import { seatsOf } from "../../../src/engine/seats.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { testSeed } from "./t42/fixtures.ts";
 
-test("the registry holds Texas 42 by id, and nothing else yet", () => {
-  assert.deepEqual(GAME_IDS, ["t42"]);
-  assert.deepEqual(Object.keys(GAMES), ["t42"]);
+test("the registry holds Texas 42 and Tennessee 51 by id, and nothing else yet", () => {
+  assert.deepEqual(GAME_IDS, ["t42", "tn51"]);
+  assert.deepEqual(Object.keys(GAMES), ["t42", "tn51"]);
   assert.ok(isGameId("t42"));
-  for (const id of ["tn51", "moon", "T42", "", 42, null]) assert.ok(!isGameId(id), String(id));
+  assert.ok(isGameId("tn51"));
+  for (const id of ["moon", "T42", "TN51", "", 42, null]) assert.ok(!isGameId(id), String(id));
+});
+
+test("Tennessee 51's table: six seats, team-mates alternate", () => {
+  const { table } = GAMES.tn51;
+  assert.equal(table.seats, 6);
+  assert.deepEqual(seatsOf(table).map(table.sideOf), [0, 1, 0, 1, 0, 1]);
 });
 
 test("Texas 42's table: four seats, partners opposite", () => {
@@ -28,10 +35,12 @@ test("a game's options are parsed by its own rules", () => {
 });
 
 test("a new game names its game, so its state and every view find their rules", () => {
-  const { state } = GAMES.t42.newGame(DEFAULT_OPTIONS, testSeed(3));
-  assert.equal(state.game, "t42");
-  assert.equal(rulesOf(state), GAMES.t42);
-  for (const seat of seatsOf(GAMES.t42.table)) assert.equal(GAMES.t42.view(state, seat).game, "t42");
+  for (const id of GAME_IDS) {
+    const { state } = GAMES[id].newGame(DEFAULT_OPTIONS, testSeed(3));
+    assert.equal(state.game, id);
+    assert.equal(rulesOf(state), GAMES[id]);
+    for (const seat of seatsOf(GAMES[id].table)) assert.equal(GAMES[id].view(state, seat).game, id);
+  }
 });
 
 /** The next state, playing each seat's first legal move and dealing from a counted seed, all through the registry. */
@@ -50,12 +59,14 @@ function step(state: GameState): GameState {
   return result.state;
 }
 
-test("a whole game plays through the registry: legal moves from the view, applied, dealt, to the end", () => {
-  let state = GAMES.t42.newGame({ ...DEFAULT_OPTIONS, marksToWin: 3 }, testSeed(5)).state;
-  for (let moves = 0; state.phase !== "gameOver"; moves++) {
-    assert.ok(moves < 5000, "the game should end");
-    state = step(state);
+test("a whole game of each plays through the registry: legal moves from the view, applied, dealt, to the end", () => {
+  for (const id of GAME_IDS) {
+    let state = GAMES[id].newGame({ ...DEFAULT_OPTIONS, marksToWin: 3 }, testSeed(5)).state;
+    for (let moves = 0; state.phase !== "gameOver"; moves++) {
+      assert.ok(moves < 5000, `the ${id} game should end`);
+      state = step(state);
+    }
+    assert.notEqual(state.winner, null);
+    assert.equal(GAMES[id].apply(state, state.turn, { type: "pass" }).ok, false, "no moves once it is over");
   }
-  assert.notEqual(state.winner, null);
-  assert.equal(GAMES.t42.apply(state, state.turn, { type: "pass" }).ok, false, "no moves once it is over");
 });

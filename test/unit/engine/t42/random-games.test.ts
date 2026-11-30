@@ -1,18 +1,22 @@
-// Random games: every seat picks a random legal move until someone wins. After every move the engine's invariants
-// must hold, a random move that isn't listed as legal must be refused, and no seat's view may show another seat's
-// tiles. The same seed and moves must always give the same game, and the state must survive a JSON round trip.
+// Random games of each partnership game (Texas 42, Tennessee 51): every seat picks a random legal move until someone
+// wins. After every move the engine's invariants must hold, a random move that isn't listed as legal must be refused,
+// no seat's view may show another seat's tiles, and the seats sitting out a Nello never move. The same seed and moves
+// must always give the same game, and the state must survive a JSON round trip.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { RngState, Seed } from "../../../../src/engine/rng.ts";
 import { next, seedRng } from "../../../../src/engine/rng.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
-import { atSeat, teamOf } from "../../../../src/engine/seats.ts";
-import { SEATS } from "../../../../src/engine/t42/table.ts";
+import { atSeat, seatsOf, teamOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
-import { DOUBLE_SIX, isTile } from "../../../../src/engine/tiles.ts";
+import { countPoints, DOUBLE_SEVEN, DOUBLE_SEVEN_PIPS, isTile } from "../../../../src/engine/tiles.ts";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import type { Ruleset } from "../../../../src/engine/t42/ruleset.ts";
+import { opponentsOf, T42, teamMatesOf } from "../../../../src/engine/t42/ruleset.ts";
+import { TN51 } from "../../../../src/engine/tn51/ruleset.ts";
 import { legalActions } from "../../../../src/engine/t42/moves.ts";
 import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES } from "../../../../src/engine/t42/options.ts";
@@ -21,8 +25,6 @@ import { view } from "../../../../src/engine/t42/view.ts";
 import { accepted } from "./fixtures.ts";
 
 const GAMES = 400;
-/** Event types and hand outcomes the games reached, so the test proves it exercised every path. */
-const SEEN = new Set<string>();
 
 /** The same text for equal values whatever order their fields were written in. */
 function actionKey(value: unknown): string {
@@ -55,29 +57,46 @@ const MALFORMED: readonly unknown[] = [
   { type: "callDouble" },
   { type: "callDouble", call: "yes" },
   { type: "play" },
-  { type: "play", tile: "77" },
+  { type: "play", tile: "88" },
   { type: "play", tile: 66 },
 ];
 
-/** Every action anyone could ever send, legal or not. */
-const UNIVERSE: readonly unknown[] = [
-  ...MALFORMED,
-  { type: "pass" },
-  { type: "layDown" },
-  { type: "callDouble", call: true },
-  { type: "callDouble", call: false },
-  { type: "contract", contract: { kind: "noTrump" } },
-  { type: "contract", contract: { kind: "doubles", followMe: true } },
-  { type: "contract", contract: { kind: "doubles", followMe: false } },
-  { type: "contract", contract: { kind: "nello", doublesOwnSuit: true } },
-  { type: "contract", contract: { kind: "nello", doublesOwnSuit: false } },
-  ...([0, 1, 2, 3, 4, 5, 6] as const).map((pip): Action => ({ type: "contract", contract: { kind: "pip", pip } })),
-  ...DOUBLE_SIX.map((tile): Action => ({ type: "play", tile })),
-  ...Array.from({ length: 13 }, (_, i): Action => ({ type: "bid", bid: { points: 30 + i, marks: 1, nello: false } })),
-  ...[1, 2, 3, 4, 5].flatMap((marks) =>
-    [false, true].map((nello): Action => ({ type: "bid", bid: { points: 42, marks, nello } })),
-  ),
+const NELLOS: readonly Contract[] = [
+  { kind: "nello", doublesOwnSuit: true },
+  { kind: "nello", doublesOwnSuit: false },
 ];
+
+/** A Nello naming each seat as the opponent to sit out: offered only where the game has the bidder pick one. */
+function nellosWithOpponents(rules: Ruleset): Action[] {
+  if (!rules.nelloOpponentSitsOut) return [];
+  return NELLOS.flatMap((contract) =>
+    seatsOf(rules.table).map((opponentOut): Action => ({ type: "contract", contract, opponentOut })),
+  );
+}
+
+/** Every action anyone could ever send in `rules`' game, legal or not, with the tiles and bids of both games. */
+function universe(rules: Ruleset): unknown[] {
+  return [
+    ...MALFORMED,
+    { type: "pass" },
+    { type: "layDown" },
+    { type: "callDouble", call: true },
+    { type: "callDouble", call: false },
+    { type: "contract", contract: { kind: "noTrump" } },
+    { type: "contract", contract: { kind: "doubles", followMe: true } },
+    { type: "contract", contract: { kind: "doubles", followMe: false } },
+    ...NELLOS.map((contract): Action => ({ type: "contract", contract })),
+    ...nellosWithOpponents(rules),
+    ...DOUBLE_SEVEN_PIPS.map((pip): Action => ({ type: "contract", contract: { kind: "pip", pip } })),
+    ...DOUBLE_SEVEN.map((tile): Action => ({ type: "play", tile })),
+    ...Array.from({ length: 22 }, (_, i): Action => ({ type: "bid", bid: { points: 30 + i, marks: 1, nello: false } })),
+    ...[42, 51].flatMap((points) =>
+      [1, 2, 3, 4, 5].flatMap((marks) =>
+        [false, true].map((nello): Action => ({ type: "bid", bid: { points, marks, nello } })),
+      ),
+    ),
+  ];
+}
 
 class Dice {
   private state: RngState;
@@ -114,15 +133,27 @@ function randomOptions(dice: Dice): Options {
   };
 }
 
-function checkTiles(state: GameState): void {
+/** One game's rules and what its games have reached, so each test proves it exercised every path. */
+interface Run {
+  readonly rules: Ruleset;
+  readonly universe: readonly unknown[];
+  /** Event types and hand outcomes the games reached. */
+  readonly seen: Set<string>;
+}
+
+function checkTiles({ rules }: Run, state: GameState): void {
   const played = [...state.tricks.flatMap((t) => t.plays), ...state.trick].map((p) => p.tile);
   const all = [...state.hands.flat(), ...played];
-  assert.deepEqual([...all].sort(), [...DOUBLE_SIX].sort(), "tiles are conserved");
+  assert.deepEqual([...all].sort(), [...rules.tiles].sort(), "every tile of the set, each once");
   const trickPoints = state.tricks.reduce((sum, t) => sum + t.points, 0);
   const total = state.points[0] + state.points[1];
-  assert.ok(total <= 42, "never more than 42 points");
-  if (state.result?.laidDown === true) assert.equal(total, 42, "a lay-down takes every point");
+  assert.ok(total <= rules.allPoints, `never more than ${rules.allPoints} points`);
+  if (state.result?.laidDown === true) assert.equal(total, rules.allPoints, "a lay-down takes every point");
   else assert.equal(total, trickPoints, "points come from tricks");
+  if (state.result?.laidDown === true) return;
+  const left = [...state.hands.flat(), ...state.trick.map((p) => p.tile)].reduce((sum, t) => sum + countPoints(t), 0);
+  const tricksLeft = rules.handSize - state.tricks.length;
+  assert.equal(total + left + tricksLeft, rules.allPoints, `${rules.allPoints} points in a hand, won or still to win`);
 }
 
 function tilesIn(value: unknown, out: Set<Tile>): Set<Tile> {
@@ -141,14 +172,15 @@ function checkEventTiles(events: readonly GameEvent[], after: GameState): void {
   }
 }
 
-function checkViews(state: GameState): void {
+function checkViews({ rules }: Run, state: GameState): void {
   // Once a hand's result is out, every seat may see the tiles it shows; until then (thrown-in hands too) nobody may.
   if (state.result !== null || state.phase === "gameOver") return;
-  for (const seat of SEATS) {
+  const seats = seatsOf(rules.table);
+  for (const seat of seats) {
     const seatView = view(state, seat);
     assert.ok(!("hands" in seatView), "a view never carries the hands");
     const seen = tilesIn(seatView, new Set());
-    const others = SEATS.filter((s) => s !== seat).flatMap((s) => atSeat(state.hands, s));
+    const others = seats.filter((s) => s !== seat).flatMap((s) => atSeat(state.hands, s));
     assert.ok(!others.some((t) => seen.has(t)), `seat ${seat}'s view shows another seat's tile`);
   }
 }
@@ -167,30 +199,56 @@ function checkHandEnd(before: GameState, events: readonly GameEvent[], after: Ga
 }
 
 /** How the hand stands now from the public record alone: decided one way, or still open. */
-function decidedNow(state: GameState): string | null {
+function decidedNow({ rules }: Run, state: GameState): string | null {
   const { high, contract } = state;
   if (high === null || high.bid === null || contract === null) return null;
   const team = teamOf(high.seat);
   if (contract.kind === "nello") {
-    if (state.tricks.some((t) => teamOf(t.winner) === team)) return "nelloCaught";
-    return state.tricks.length === 7 ? "nelloMade" : null;
+    if (state.tricks.some((t) => t.winner === high.seat)) return "nelloCaught";
+    return state.tricks.length === rules.handSize ? "nelloMade" : null;
   }
   const ours = state.points[team];
-  const unclaimed = 42 - state.points[0] - state.points[1];
+  const unclaimed = rules.allPoints - state.points[0] - state.points[1];
   if (ours >= high.bid.points) return "made";
   return ours + unclaimed < high.bid.points ? "set" : null;
 }
-function checkDecided(events: readonly GameEvent[], after: GameState): void {
+function checkDecided(run: Run, events: readonly GameEvent[], after: GameState): void {
   if (!events.some((e) => e.type === "trickWon")) return;
   const ended = events.find((e) => e.type === "handEnded");
   const outcome = ended?.type === "handEnded" ? ended.result.outcome : null;
-  assert.equal(outcome, decidedNow(after), "a hand ends the moment its result is decided, with that result");
+  assert.equal(outcome, decidedNow(run, after), "a hand ends the moment its result is decided, with that result");
 }
 
-function checkRefusals(state: GameState, dice: Dice): void {
-  const seat = dice.pick(SEATS);
+/** In Nello the bidder's team-mates sit out, and one opponent where the game has the bidder pick one; else nobody. */
+function checkSittingOut({ rules }: Run, state: GameState): void {
+  if (state.phase !== "play" || state.contract === null || state.high === null) return;
+  if (state.contract.kind !== "nello") return assert.deepEqual(state.sittingOut, [], "nobody sits out");
+  const bidder = state.high.seat;
+  const mates = teamMatesOf(rules, bidder);
+  const opponents = state.sittingOut.filter((s) => opponentsOf(rules, bidder).includes(s));
+  assert.deepEqual(
+    state.sittingOut.filter((s) => mates.includes(s)),
+    mates,
+    "the bidder's team-mates sit out",
+  );
+  assert.equal(opponents.length, rules.nelloOpponentSitsOut ? 1 : 0, "the opponents sitting out");
+  assert.equal(state.sittingOut.length, mates.length + opponents.length, "nobody else sits out");
+  assert.ok(!state.sittingOut.includes(state.turn), "a seat sitting out never has the turn");
+}
+
+/** A seat sitting out never plays a tile or calls. */
+function checkSatOutStill(before: GameState, events: readonly GameEvent[]): void {
+  for (const e of events) {
+    if (e.type === "played" || e.type === "doubleCall") {
+      assert.ok(!before.sittingOut.includes(e.seat), `seat ${e.seat} sits out but moved`);
+    }
+  }
+}
+
+function checkRefusals(run: Run, state: GameState, dice: Dice): void {
+  const seat = dice.pick(seatsOf(run.rules.table));
   const legal = legalActions(state, seat);
-  const action = dice.pick(UNIVERSE);
+  const action = dice.pick(run.universe);
   const asked = actionKey(action);
   if (legal.some((a) => actionKey(a) === asked)) return;
   assert.equal(apply(state, seat, action).ok, false, `${asked} by seat ${seat} should be refused`);
@@ -241,13 +299,15 @@ function checkLayDownSound(start: GameState, dice: Dice): void {
 type Move = { readonly seat: Seat; readonly action: Action } | { readonly seat: "host"; readonly action: HostAction };
 
 /** One step of the game; returns the move made. */
-function step(state: GameState, dice: Dice): [GameState, Move] {
+function step(run: Run, state: GameState, dice: Dice): [GameState, Move] {
   if (state.phase === "handOver") {
     const action: HostAction = { type: "nextHand", seed: dice.seed() };
     const dealt = accepted(applyHost(state, action), "dealing the next hand");
     return [dealt.state, { seat: "host", action }];
   }
-  for (const seat of SEATS) if (seat !== state.turn) assert.deepEqual(legalActions(state, seat), []);
+  for (const seat of seatsOf(run.rules.table)) {
+    if (seat !== state.turn) assert.deepEqual(legalActions(state, seat), []);
+  }
   const legal = legalActions(state, state.turn);
   assert.ok(legal.length > 0, `seat ${state.turn} has no move in ${state.phase}`);
   checkLayDownSound(state, dice);
@@ -256,14 +316,15 @@ function step(state: GameState, dice: Dice): [GameState, Move] {
   const action: Action = passing ? { type: "pass" } : dice.pick(legal);
   const result = accepted(apply(state, state.turn, action), `legal ${actionKey(action)}`);
   checkHandEnd(state, result.events, result.state);
-  checkDecided(result.events, result.state);
+  checkDecided(run, result.events, result.state);
   checkEventTiles(result.events, result.state);
-  for (const e of result.events) SEEN.add(e.type === "handEnded" ? e.result.outcome : e.type);
+  checkSatOutStill(state, result.events);
+  for (const e of result.events) run.seen.add(e.type === "handEnded" ? e.result.outcome : e.type);
   return [result.state, { seat: state.turn, action }];
 }
 
-function replay(options: Options, first: Seed, moves: readonly Move[]): GameState {
-  let state = newGame(options, first).state;
+function replay(rules: Ruleset, options: Options, first: Seed, moves: readonly Move[]): GameState {
+  let state = newGame(rules, options, first).state;
   for (const move of moves) {
     const result = move.seat === "host" ? applyHost(state, move.action) : apply(state, move.seat, move.action);
     state = accepted(result, "a replayed move").state;
@@ -271,32 +332,36 @@ function replay(options: Options, first: Seed, moves: readonly Move[]): GameStat
   return state;
 }
 
-function playGame(seed: number): void {
+function playGame(run: Run, seed: number): void {
   const dice = new Dice(seed);
   const options = seed === 0 ? DEFAULT_OPTIONS : randomOptions(dice);
   const first = dice.seed();
-  let state = newGame(options, first).state;
+  let state = newGame(run.rules, options, first).state;
   const moves: Move[] = [];
   while (state.phase !== "gameOver") {
     assert.ok(moves.length < 20000, "the game ends");
-    checkRefusals(state, dice);
+    checkRefusals(run, state, dice);
     checkPadding(state, dice);
     let move: Move;
-    [state, move] = step(state, dice);
+    [state, move] = step(run, state, dice);
     moves.push(move);
-    checkTiles(state);
-    checkViews(state);
+    checkTiles(run, state);
+    checkViews(run, state);
+    checkSittingOut(run, state);
     assert.deepEqual(JSON.parse(JSON.stringify(state)), state, "state survives JSON");
   }
-  assert.deepEqual(replay(options, first, moves), state, "the same seeds and moves give the same game");
+  assert.deepEqual(replay(run.rules, options, first, moves), state, "the same seeds and moves give the same game");
 }
 
-test(`${GAMES} random games keep every rule of the engine`, () => {
-  for (let seed = 0; seed < GAMES; seed++) playGame(seed);
-  const expected = ["thrownIn", "doubleCall", "laidDown", "made", "set", "nelloMade", "nelloCaught", "gameEnded"];
-  assert.deepEqual(
-    expected.filter((what) => !SEEN.has(what)),
-    [],
-    "the random games reached every kind of hand",
-  );
-});
+for (const rules of [T42, TN51]) {
+  test(`${GAMES} random ${rules.game} games keep every rule of the engine`, () => {
+    const run: Run = { rules, universe: universe(rules), seen: new Set() };
+    for (let seed = 0; seed < GAMES; seed++) playGame(run, seed);
+    const expected = ["thrownIn", "doubleCall", "laidDown", "made", "set", "nelloMade", "nelloCaught", "gameEnded"];
+    assert.deepEqual(
+      expected.filter((what) => !run.seen.has(what)),
+      [],
+      "the random games reached every kind of hand",
+    );
+  });
+}

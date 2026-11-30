@@ -6,13 +6,30 @@ import type { Seat } from "../seats.ts";
 import { bidChoices, contractChoices } from "./bidding.ts";
 import type { Contract } from "../core/contract.ts";
 import { canLayDown, playableTiles } from "./play.ts";
+import { opponentsOf } from "./ruleset.ts";
+import { rulesetOf } from "./rulesets.ts";
 import type { Action, GameState } from "./state.ts";
 
+export type ContractMove = Extract<Action, { readonly type: "contract" }>;
+
 /** The contracts the auction's winner may name: what their winning bid allows, given the bid it beat. */
-export function openContracts(state: GameState): Contract[] {
+function openContracts(state: GameState): Contract[] {
   const made = state.bids.flatMap((entry) => (entry.bid === null ? [] : [entry.bid]));
   const won = made.at(-1);
-  return won === undefined ? [] : contractChoices(won, made.at(-2) ?? null, state.options);
+  if (won === undefined) return [];
+  return contractChoices(rulesetOf(state.game), won, made.at(-2) ?? null, state.options);
+}
+
+/** Each contract the bid winner may name, a Nello once for each opponent they may choose to sit out. */
+export function contractMoves(state: GameState): ContractMove[] {
+  const rules = rulesetOf(state.game);
+  const bidder = state.high?.seat ?? null;
+  return openContracts(state).flatMap((contract): ContractMove[] => {
+    if (contract.kind !== "nello" || !rules.nelloOpponentSitsOut || bidder === null) {
+      return [{ type: "contract", contract }];
+    }
+    return opponentsOf(rules, bidder).map((opponentOut) => ({ type: "contract", contract, opponentOut }));
+  });
 }
 
 function playActions(state: GameState, seat: Seat): Action[] {
@@ -31,11 +48,15 @@ export function legalActions(state: GameState, seat: Seat): Action[] {
   if (seat !== state.turn) return [];
   switch (state.phase) {
     case "bidding": {
-      const bids: Action[] = bidChoices(state.high?.bid ?? null, state.options).map((bid) => ({ type: "bid", bid }));
+      const high = state.high?.bid ?? null;
+      const bids: Action[] = bidChoices(rulesetOf(state.game), high, state.options).map((bid) => ({
+        type: "bid",
+        bid,
+      }));
       return [...bids, { type: "pass" }];
     }
     case "contract":
-      return openContracts(state).map((contract) => ({ type: "contract", contract }));
+      return contractMoves(state);
     case "play":
       return playActions(state, seat);
     case "handOver":

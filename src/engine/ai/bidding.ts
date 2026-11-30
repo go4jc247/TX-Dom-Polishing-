@@ -4,7 +4,7 @@
 
 import type { Tile } from "../tiles.ts";
 import type { Bid } from "../t42/bidding.ts";
-import { ALL_POINTS } from "../t42/bidding.ts";
+import { T42 } from "../t42/ruleset.ts";
 import type { Contract } from "../core/contract.ts";
 import { layDownIsCertain } from "../core/laydown.ts";
 import { DOUBLE_SIX, DOUBLE_SIX_PIPS } from "../tiles.ts";
@@ -126,7 +126,7 @@ export function chanceOfBid(hand: readonly Tile[], bid: Bid): number {
 }
 
 function confidenceFor(bid: Bid): number {
-  return bid.points === ALL_POINTS ? ALL_POINTS_CONFIDENCE : CONFIDENCE;
+  return bid.points === T42.allPoints ? ALL_POINTS_CONFIDENCE : CONFIDENCE;
 }
 
 /** A bid's size on one scale: points, then one more per mark above the first. */

@@ -12,6 +12,7 @@ import { DOUBLE_SIX_PIPS } from "../../../../src/engine/tiles.ts";
 import { chooseBid, chooseContract } from "../../../../src/engine/ai/bidding.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { Action, GameEvent, GameState } from "../../../../src/engine/t42/state.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
@@ -25,7 +26,7 @@ interface Finished {
 
 /** Plays a game to the end with `players[seat]` choosing each move; every move must be accepted. */
 function playGame(seed: number, players: PerSeat<Chooser>): Finished {
-  let state = newGame(DEFAULT_OPTIONS, testSeed(seed)).state;
+  let state = newGame(T42, DEFAULT_OPTIONS, testSeed(seed)).state;
   const events: GameEvent[] = [];
   for (let moves = 0; state.phase !== "gameOver"; moves++) {
     assert.ok(moves < 20_000, "the game should end");

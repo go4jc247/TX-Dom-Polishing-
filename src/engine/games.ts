@@ -9,15 +9,17 @@ import { findMove } from "./t42/moves.ts";
 import type { Options } from "./t42/options.ts";
 import { parseOptions } from "./t42/options.ts";
 import type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction } from "./t42/state.ts";
-import { TABLE } from "./t42/table.ts";
+import type { Ruleset } from "./t42/ruleset.ts";
+import { T42 } from "./t42/ruleset.ts";
+import { TN51 } from "./tn51/ruleset.ts";
 import type { SeatView } from "./t42/view.ts";
 import { view } from "./t42/view.ts";
 
-export const GAME_IDS = ["t42"] as const;
+export const GAME_IDS = ["t42", "tn51"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
-// What every game's rules are made of. Texas 42's types stand for all games while it is the only one; each will be the
-// union of the games' own types as the others are added.
+// What every game's rules are made of. The partnership game's types (Texas 42, Tennessee 51) stand for all games while
+// they are the only ones; each will be the union of the games' own types as Texas Moon is added.
 export type { Action, Applied, ApplyResult, GameEvent, GameState, HostAction, Options, SeatView };
 export type { ErrorCode } from "./t42/state.ts";
 
@@ -39,8 +41,15 @@ export interface Game {
   readonly findMove: (state: GameState, seat: Seat, action: unknown) => Action | null;
 }
 
+/** A partnership game: the shared state machine, dealt by the game's ruleset; after the deal a state names its own. */
+function partnershipGame(rules: Ruleset): Game {
+  const deal = (options: Options, seed: Seed): Applied => newGame(rules, options, seed);
+  return { table: rules.table, parseOptions, newGame: deal, apply, applyHost, view, findMove };
+}
+
 export const GAMES: { readonly [Id in GameId]: Game } = {
-  t42: { table: TABLE, parseOptions, newGame, apply, applyHost, view, findMove },
+  t42: partnershipGame(T42),
+  tn51: partnershipGame(TN51),
 };
 
 export function isGameId(value: unknown): value is GameId {

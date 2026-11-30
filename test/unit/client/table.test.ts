@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { newGame } from "../../../src/engine/t42/game.ts";
+import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { GameEvent, GameState } from "../../../src/engine/t42/state.ts";
 import { view } from "../../../src/engine/t42/view.ts";
@@ -53,7 +54,7 @@ test("stepping through every move's events lands on the next view, for every sea
 });
 
 test("a deal clears the table but can't show the new hand", () => {
-  const start = newGame(DEFAULT_OPTIONS, [3, 1, 0, 0]);
+  const start = newGame(T42, DEFAULT_OPTIONS, [3, 1, 0, 0]);
   const table = fromView(view(start.state, 0));
   const dealt = step(table, { type: "dealt", handNo: 2, dealer: 1 });
   assert.deepEqual(dealt.hand, []);
