@@ -157,7 +157,8 @@ test("Custom: a colour each moves on to the next number; All different swaps a c
   const picked = withSwatch(each, 1, "#d62828");
   assert.equal(picked.selected, 2);
   assert.equal(picked.look.custom.each[1], "#d62828");
-  assert.equal(withSwatch(each, 6, "#d62828").selected, 6);
+  assert.equal(withSwatch(each, 6, "#d62828").selected, 7);
+  assert.equal(withSwatch(each, 7, "#d62828").selected, 7, "the last number stays selected");
   const unique = withMode(DEFAULT_LOOK, "unique", 1);
   const before = unique.custom.each;
   const swapped = withSwatch(unique, 1, before[2] ?? "").look.custom.each;
@@ -169,7 +170,7 @@ test("Custom: a colour each moves on to the next number; All different swaps a c
 
 test("All different leaves no two numbers the same colour", () => {
   const out = makeUnique(["#141416", "#d62828", "#d62828", "#d62828", "#1d4ed8", "#1d4ed8", "#d62828", "#141416"]);
-  assert.equal(new Set(out.slice(1, 7)).size, 6);
+  assert.equal(new Set(out.slice(1, 8)).size, 7);
   assert.equal(out[1], "#d62828");
 });
 
@@ -183,8 +184,8 @@ test("Surprise me picks a face and colours that show on it, all different unless
     const look = surprise(withMode(DEFAULT_LOOK, "one", 1), random);
     assert.equal(look.preset, "custom");
     assert.equal(look.custom.mode, "unique");
-    const colours = look.custom.each.slice(1, 7);
-    assert.equal(new Set(colours).size, 6);
+    const colours = look.custom.each.slice(1, 8);
+    assert.equal(new Set(colours).size, 7);
     for (const c of colours) assert.ok(SWATCHES.includes(c), c);
     if (FACES[look.custom.face].light) assert.ok(!colours.includes("#141416"));
     else assert.ok(!colours.includes("#f4f1ea"));
@@ -198,12 +199,12 @@ test("a number on a swatch is black on light colours and white on dark ones", ()
   assert.equal(inkOn("#1d4ed8"), "#fff");
 });
 
-test("every style colours the sevens too, from John's eighth dot colour; the picker still offers 1 to 6", () => {
+test("every style colours the sevens too, from John's eighth dot colour; the picker offers 1 to 7", () => {
   assert.equal(lookVars(withPreset(DEFAULT_LOOK, "classic"))["--dm-p7"], "#3b82f6");
   assert.equal(lookVars(withPreset(DEFAULT_LOOK, "neon"))["--dm-p7"], "#4d7cff");
   assert.equal(lookVars(withPreset(DEFAULT_LOOK, "tournament"))["--dm-p7"], "#141416");
   assert.equal(lookVars(DEFAULT_LOOK)["--dm-p7"], "rgba(59,130,246,.98)");
   const one = withMode(withPreset(DEFAULT_LOOK, "custom"), "one", 1);
   assert.equal(lookVars(withSwatch(one, 1, "#d62828").look)["--dm-p7"], "#d62828");
-  assert.deepEqual([...PICKED_PIPS], [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...PICKED_PIPS], [1, 2, 3, 4, 5, 6, 7]);
 });

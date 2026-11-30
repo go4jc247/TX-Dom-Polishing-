@@ -7,11 +7,8 @@ import { DOT_PIPS, LOOK_VARS, pipVar, textureId } from "./domino.ts";
 
 export const LOOK_KEY = "tx42.dominoes";
 
-/**
- * The numbers Custom gives a colour in the picker: those of the double-six set. A seven (Tennessee 51) takes its colour
- * from the style, or Custom's kept one, as every look holds a colour for each number 0 to 7.
- */
-export const PICKED_PIPS = [1, 2, 3, 4, 5, 6] as const;
+/** The numbers Custom gives a colour in the picker: 1 to 7, as Tennessee 51's double-seven set has sevens. */
+export const PICKED_PIPS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type PickedPip = (typeof PICKED_PIPS)[number];
 
 export const FACE_IDS = ["ivory", "white", "cream", "wood", "navy", "black", "marble", "flowers"] as const;
@@ -237,7 +234,7 @@ export function makeUnique(each: Dots): Dots {
   const used: string[] = [];
   for (const n of PICKED_PIPS) {
     if (used.some((u) => same(u, out[n]))) {
-      const later = out.slice(n + 1, 7);
+      const later = out.slice(n + 1, 8);
       const free = SWATCHES.find((c) => !used.some((u) => same(u, c)) && !later.some((u) => same(u, c)));
       if (free !== undefined) out[n] = free;
     }
