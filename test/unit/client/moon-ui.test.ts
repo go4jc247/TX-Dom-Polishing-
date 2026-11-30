@@ -16,6 +16,7 @@ import type { BidMenu } from "../../../src/client/ui/panels.ts";
 import { canBid, panelOf } from "../../../src/client/ui/panels.ts";
 import type { MoonTable } from "../../../src/client/ui/table.ts";
 import { swipeTrade, withTrade } from "../../../src/client/ui/table.ts";
+import { WIDOW_KEY } from "../../../src/client/ui/sprites.ts";
 import { moonTables as tables } from "./games.ts";
 
 const SEATS = seatsOf(MOON_SEAT_RING);
@@ -66,19 +67,33 @@ function checkTrade(table: MoonTable, tile: Tile, widow: Tile): void {
   assert.equal(swipeTrade(table, widow), null, "a swipe on the widow takes the trade back");
 }
 
+/**
+ * A player other than the bid winner, while the widow lies face down: they hold no widow tile, so nothing of it can be
+ * drawn, and a swipe on any of their tiles, or on the face-down widow, trades nothing.
+ */
+function checkNoTrade(table: MoonTable): void {
+  assert.equal(table.widow, null);
+  for (const tile of [...table.hand, WIDOW_KEY]) assert.equal(swipeTrade(table, tile), undefined);
+}
+
 test("the bid winner's swipe trades a tile for the widow and back; nobody else's swipe trades anything", () => {
   let trades = 0;
+  let watched = 0;
   for (const table of tables(6)) {
-    if (table.phase !== "widow" || table.widow === null) continue;
+    if (table.phase !== "widow") continue;
     const bidder = table.high?.seat === table.seat;
     assert.equal(panelOf(table, null, true)?.kind, bidder ? "widow" : undefined);
-    for (const tile of table.hand) {
-      if (bidder) checkTrade(table, tile, table.widow);
-      else assert.equal(swipeTrade(table, tile), undefined);
-      if (bidder) trades += 1;
+    if (!bidder) {
+      checkNoTrade(table);
+      watched += 1;
+      continue;
     }
+    const widow = table.widow;
+    if (widow === null) throw new Error("the bid winner sees the widow while choosing");
+    for (const tile of table.hand) checkTrade(table, tile, widow);
+    trades += table.hand.length;
   }
-  assert.ok(trades > 0, "no widow trade came up");
+  assert.ok(trades > 0 && watched > 0, `trades ${trades}, others watching ${watched}`);
 });
 
 test("the hand's end names the outcome and shows each player's points and score, good for the side that came out ahead", () => {
