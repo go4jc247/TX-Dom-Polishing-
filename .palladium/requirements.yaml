@@ -149,6 +149,10 @@ feedback:
     doubles catch doubles feature, document it, then continue with that feature. I don't know how to play
     Texas moon or tn51, so if doubles catch doubles naturally fits there feel free to implement it.  After
     winning the bid is when you declare doubles catch doubles, and the table gets to know at that point
+- id: F-041
+  date: 2026-11-30 14:07
+  said: Don't add a nello on/off setting. There is a setting that says nello only when bidding, which
+    is what i was referring to by settings
 requirements:
 - id: R-001
   status: active
@@ -515,14 +519,19 @@ requirements:
 - id: R-031
   status: active
   area: rules
-  text: Nello is offered at every bid when it is enabled in game settings, not only when the bid slider
-    is on 42
+  text: The Nel-O button is offered at every bid on the slider, not only at 42, whenever the existing
+    'Nello only when bidding' setting is on; no new Nello on/off setting
   history:
   - date: 2026-11-30 13:59
     change: added
     feedback: F-038
     text: Nello is offered at every bid when it is enabled in game settings, not only when the bid slider
       is on 42
+  - date: 2026-11-30 14:07
+    change: clarified
+    feedback: F-041
+    text: The Nel-O button is offered at every bid on the slider, not only at 42, whenever the existing
+      'Nello only when bidding' setting is on; no new Nello on/off setting
 - id: R-032
   status: active
   area: ui

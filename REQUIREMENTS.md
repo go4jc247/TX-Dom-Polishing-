@@ -45,8 +45,8 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 
 ### Rules
 
-- **R-031** Nello is offered at every bid when it is enabled in game settings, not only when the bid slider is on 42
-  > "Nello only shows up when bid slider is on 42 (should always be available if enabled in game settings"
+- **R-031** The Nel-O button is offered at every bid on the slider, not only at 42, whenever the existing 'Nello only when bidding' setting is on; no new Nello on/off setting _(clarified 2026-11-30)_
+  > "Don't add a nello on/off setting. There is a setting that says nello only when bidding, which is what i was referring to by settings"
 - **R-033** Nello can be played doubles-catch-doubles (doubles are their own suit) or regular; the bidder declares it after winning the bid and the table is told then; bots play both ways; also in Moon/TN51 where it fits naturally; built last, after telemetry is run and documented
   > "When going nil (nelo) you can go doubles catch doubles (doubles are their own suit) or regular (the way nelo works in 42 now). Implement this (along with bots understanding how to play the new way). T..."
 
