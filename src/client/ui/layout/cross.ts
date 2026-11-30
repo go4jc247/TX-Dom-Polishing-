@@ -2,7 +2,7 @@
 // top, the two opponents' columns at the left and right edges, centred on the play line, and the four played tiles
 // round the LEAD box in the middle; your hand is the frame's. Places: 0 you (bottom), 1 left, 2 partner (top), 3 right.
 
-import type { Box, Corner, Frame, Point, TablePart, TagSpot } from "./frame.ts";
+import type { Box, Corner, Point, TablePart, TableRoom, TagSpot } from "./frame.ts";
 import {
   GAP,
   LABEL_W,
@@ -48,7 +48,7 @@ function sizes(scale: number, tricks: number): Sizes {
 }
 
 /** The frame, with the trump marker in one of its corners and the boxes no part of the cross may come near. */
-interface Room extends Frame {
+interface Room extends TableRoom {
   readonly trump: Corner;
   /** Sideways the menu. */
   readonly blockers: readonly Box[];
@@ -168,15 +168,15 @@ function biggest(room: Room): { readonly cross: Cross; readonly ok: boolean } {
  * it doesn't). Sideways the menu is on the table, the partner's row rises to the top beside it, and nothing comes near
  * it.
  */
-export function fitCross(frame: Frame): TablePart {
-  const blockers = frame.menu === null ? [] : [frame.menu];
-  const options = frame.corners.map((trump) => ({ trump, ...biggest({ ...frame, trump, blockers }) }));
+export function fitCross(room: TableRoom): TablePart {
+  const blockers = room.menu === null ? [] : [room.menu];
+  const options = room.corners.map((trump) => ({ trump, ...biggest({ ...room, trump, blockers }) }));
   const better = (a: (typeof options)[number], b: (typeof options)[number]): boolean =>
     b.ok && (!a.ok || b.cross.size.scale > a.cross.size.scale);
   const best = options.reduce((a, b) => (better(a, b) ? b : a));
   const { cross, trump } = best;
   const { size, columns } = cross;
-  const { area, top } = frame;
+  const { area, top } = room;
   const step = PITCH * TILE_W * size.scale;
   // A side seat's tag ends a gap short of the tile lying at its spot; its label keeps within that tile.
   const sideLabelW = Math.min(LABEL_W, TILE_H * size.scale);
@@ -188,7 +188,7 @@ export function fitCross(frame: Frame): TablePart {
       labelBox(cross.spots[3], sideLabelW),
     ],
     rows: [
-      frame.hand,
+      room.hand,
       { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },
       { x: area.x + area.w / 2, y: top + (TILE_H / 2) * size.scale, dx: -step, dy: 0, rot: 180, scale: size.scale },
       { x: columns[1].x + columns[1].w / 2, y: cross.playY, dx: 0, dy: -step, rot: 90, scale: size.scale },

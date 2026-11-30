@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOf, drawable } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
-import type { Board, Frame, Insets, TablePart } from "../../../src/client/ui/layout/frame.ts";
+import type { Board, Insets, TablePart, TableRoom } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, historyCell, labelBox, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
 
 const NOTCH: Insets = { top: 47, right: 0, bottom: 34, left: 0 };
@@ -43,22 +43,22 @@ test("atPlace gives a place's entry and refuses a place beyond the table", () =>
 });
 
 /** A stand-in shape with `places` seats round a circle in the table, to see the frame carry any number of places. */
-function ring(places: number): (frame: Frame) => TablePart {
-  return (frame) => {
-    const cx = frame.area.x + frame.area.w / 2;
-    const cy = (frame.top + frame.handTop) / 2;
+function ring(places: number): (room: TableRoom) => TablePart {
+  return (room) => {
+    const cx = room.area.x + room.area.w / 2;
+    const cy = (room.top + room.handTop) / 2;
     const spots = Array.from({ length: places }, (_, p) => ({
       x: cx + 60 * Math.sin((2 * Math.PI * p) / places),
       y: cy + 60 * Math.cos((2 * Math.PI * p) / places),
     }));
     return {
       labels: spots.map((spot) => labelBox(spot)),
-      rows: spots.map((spot, p) => (p === 0 ? frame.hand : { ...spot, dx: 0, dy: 0, rot: 0, scale: 0.3 })),
+      rows: spots.map((spot, p) => (p === 0 ? room.hand : { ...spot, dx: 0, dy: 0, rot: 0, scale: 0.3 })),
       spots,
       played: 0.3,
       tags: spots.map((spot) => ({ ...spot, minW: 40, maxW: 60, align: "middle" as const })),
       lead: { x: cx - 20, y: cy - 28, w: 40, h: 56 },
-      trump: atPlace(frame.corners, 0)(40),
+      trump: atPlace(room.corners, 0)(40),
       trumpScale: 1,
     };
   };

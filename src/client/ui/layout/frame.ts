@@ -124,7 +124,7 @@ export interface Geometry extends TablePart {
 export type Corner = (leadW: number) => Box;
 
 /** What a table shape is fitted into: the table from `top` down to your hand, round the boxes already placed. */
-export interface Frame {
+export interface TableRoom {
   /** The safe area left of the side panel (all of it upright). */
   readonly area: Box;
   readonly top: number;
@@ -142,7 +142,7 @@ export interface Frame {
 }
 
 /** A game's table: the other seats, the played tiles, the LEAD box and the trump marker, fitted into the frame. */
-export type TableShape = (frame: Frame) => TablePart;
+export type TableShape = (room: TableRoom) => TablePart;
 
 /** What the layout needs from the game being drawn (boards.ts gives each game's). */
 export interface Board {
