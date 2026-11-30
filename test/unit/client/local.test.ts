@@ -5,12 +5,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chooseAction } from "../../../src/engine/ai/bot.ts";
+import type { GameId } from "../../../src/engine/games.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
 import { LocalStore } from "../../../src/client/net/local-store.ts";
 import { LocalTransport } from "../../../src/client/net/local-transport.ts";
 import { GameClient } from "../../../src/client/state/client.ts";
 import { storedSeat } from "../../../src/client/state/memory.ts";
+import { panelOf } from "../../../src/client/ui/panels.ts";
+import type { Table } from "../../../src/client/ui/table.ts";
+import { fromView, step } from "../../../src/client/ui/table.ts";
 import { Client, CountingRandomness, FakeClock, PACING } from "../host/harness.ts";
 import { MapStorage } from "./fakes.ts";
 
@@ -74,10 +78,10 @@ class Page {
   }
 }
 
-function soloGame(storage = new MapStorage()): Page {
+function soloGame(storage = new MapStorage(), game: GameId = "t42"): Page {
   const page = new Page(storage);
   assert.equal(page.client.state.link, "online");
-  assert.equal(page.client.create("Ann", "t42", DEFAULT_OPTIONS), true);
+  assert.equal(page.client.create("Ann", game, DEFAULT_OPTIONS), true);
   page.queue.drain();
   assert.equal(page.client.start(), true);
   page.queue.drain();
@@ -95,6 +99,37 @@ test("a single player plays a whole game against three bots through the in-page 
   page.playUntil(() => page.client.state.room?.phase === "over");
   assert.ok(events > 100, "the game came as events the UI can animate");
   assert.equal(resets, 0, "no update ever skipped or repeated events");
+  assert.equal(page.client.state.problem, null);
+});
+
+/** The parts of a table the screen draws from, to compare a stepped table with the view it ends on. */
+function drawn(table: Table): unknown {
+  const { phase, handNo, trick, tricks, points, marks, handCounts, sittingOut, contract, shown } = table;
+  return { phase, handNo, trick, tricks, points, marks, handCounts, sittingOut, contract, shown };
+}
+
+test("a single player plays a whole Tennessee 51 game against five bots, the table and cards following it", () => {
+  const page = soloGame(new MapStorage(), "tn51");
+  let table: Table | null = null;
+  const kinds = new Set<string>();
+  page.client.subscribe((state, change) => {
+    const view = state.view;
+    if (view === null) return;
+    // The screen animates a batch by stepping the table through its events; it must land on the view it ends on.
+    if (change?.kind === "events" && table !== null) {
+      const stepped = change.events.reduce(step, table);
+      assert.deepEqual(drawn(stepped), drawn(fromView(view)), `after ${change.events.map((e) => e.type).join(",")}`);
+    }
+    table = fromView(view);
+    const panel = panelOf(table, state.room, true);
+    if (panel !== null) kinds.add(panel.kind);
+  });
+  page.playUntil(() => page.client.state.room?.phase === "over");
+  const view = page.client.state.view;
+  assert.equal(view?.game, "tn51");
+  assert.equal(view?.handCounts.length, 6, "six seats");
+  assert.equal(page.client.state.room?.seats.length, 6);
+  assert.ok(kinds.has("bid") && kinds.has("handEnd") && kinds.has("gameEnd"), [...kinds].join(","));
   assert.equal(page.client.state.problem, null);
 });
 
