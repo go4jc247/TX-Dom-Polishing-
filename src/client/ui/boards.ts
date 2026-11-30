@@ -10,6 +10,11 @@ import type { Board, TableShape } from "./layout/frame.ts";
 /** Each game's table shape. Tennessee 51's hexagon comes with its screen (stage 4); until then it has none. */
 const SHAPES: { readonly [Id in GameId]: TableShape | null } = { t42: fitCross, tn51: null };
 
+/** The screen can lay this game out: it has a table shape. */
+export function drawable(game: GameId): boolean {
+  return SHAPES[game] !== null;
+}
+
 export function boardOf(game: GameId): Board {
   const fit = SHAPES[game];
   if (fit === null) throw new Error(`no table layout for ${game} yet`);

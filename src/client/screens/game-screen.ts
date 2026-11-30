@@ -4,7 +4,7 @@
 
 import type { GameEvent, GameId } from "../../engine/games.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
-import { boardOf } from "../ui/boards.ts";
+import { boardOf, drawable } from "../ui/boards.ts";
 import { cuesFor } from "../ui/cues.ts";
 import { dominoDefs } from "../ui/domino.ts";
 import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
@@ -50,7 +50,7 @@ export class GameScreen implements Screen {
   readonly #watch = new ScreenWatch();
   /** A frame is booked to read the screen. */
   #watching = false;
-  /** The game the table is laid out for: Texas 42 until a frame of another game comes. */
+  /** The game the table is laid out for: Texas 42 until a frame of another game it can draw comes. */
   #game: GameId = "t42";
   #geo: Geometry;
   #cast: Cast | null = null;
@@ -120,6 +120,9 @@ export class GameScreen implements Screen {
   show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number {
     const table = frame.table;
     if (table.game !== this.#game) {
+      // A game with no table layout yet is not drawn: the table keeps the layout and the frame it has, and playback
+      // goes on. Laying out for it would throw, and on every resize after.
+      if (!drawable(table.game)) return 0;
       this.#game = table.game;
       this.#cast = null;
       this.#relayout(this.#read());

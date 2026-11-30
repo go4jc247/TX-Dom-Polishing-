@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOf } from "../../../src/client/ui/boards.ts";
+import { boardOf, drawable } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
 import type { Board, Frame, Insets, TablePart } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, historyCell, labelBox, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
@@ -33,6 +33,8 @@ test("Texas 42's board: four places, seven tricks, seven BONES rows, laid out as
 
 test("a game with no table shape yet (Tennessee 51 before its screen) is refused, not drawn as a cross", () => {
   assert.throws(() => boardOf("tn51"), /no table layout for tn51/);
+  assert.equal(drawable("tn51"), false, "the screen skips its frames instead of laying it out");
+  assert.equal(drawable("t42"), true);
 });
 
 test("atPlace gives a place's entry and refuses a place beyond the table", () => {
