@@ -1,6 +1,6 @@
-// The table: felt, a tile for each of the game's set, the HUD, the choice card, the BONES drawer and the menu. Playback hands it one frame
-// at a time (ui/playback.ts); it moves the tiles to the frame, with the frame's sound cues, and redraws what is around
-// them. Tapping one of your tiles plays it when that is a legal move.
+// The table: felt, a tile for each of the game's set, the HUD, the choice card, the BONES drawer and the menu. Playback
+// hands it one frame at a time (ui/playback.ts); it moves the tiles to the frame, with the frame's sound cues, and
+// redraws what is around them. Tapping one of your tiles plays it when that is a legal move.
 
 import type { GameEvent, GameId } from "../../engine/games.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";

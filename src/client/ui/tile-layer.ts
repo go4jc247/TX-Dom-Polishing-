@@ -1,6 +1,6 @@
-// The tile elements on the page, one per tile of the game's set, moved by the browser. Each element holds a front and a back, back to back, so a
-// tile flips over for real. The stage decides every pose; this file only draws them: at once (`place`), or as moves
-// (`run`).
+// The tile elements on the page, one per tile of the game's set, moved by the browser. Each element holds a front and
+// a back, back to back, so a tile flips over for real. The stage decides every pose; this file only draws them: at
+// once (`place`), or as moves (`run`).
 //
 // A run gives each element one animation that holds all its steps, so the steps of a deal can never come apart: the
 // browser plays them as one, and pauses them as one when the page is hidden. Each element's end pose is set on it

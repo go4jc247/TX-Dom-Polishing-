@@ -109,7 +109,8 @@ export interface Geometry extends TablePart {
   readonly table: Box;
   /**
    * The open middle, where a panel (bid, trump, hand end) sits: between the top of the table and your hand. It may
-   * cover the other seats' tiles and tags and the trump marker, never your hand, the buttons, the scores or the history.
+   * cover the other seats' tiles and tags and the trump marker, never your hand, the buttons, the scores or the
+   * history.
    */
   readonly open: Box;
   /**
