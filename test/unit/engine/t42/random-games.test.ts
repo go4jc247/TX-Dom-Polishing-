@@ -70,7 +70,7 @@ const NELLOS: readonly Contract[] = [
 function nellosWithOpponents(rules: Ruleset): Action[] {
   if (!rules.nelloOpponentSitsOut) return [];
   return NELLOS.flatMap((contract) =>
-    seatsOf(rules.table).map((opponentOut): Action => ({ type: "contract", contract, opponentOut })),
+    seatsOf(rules.seatRing).map((opponentOut): Action => ({ type: "contract", contract, opponentOut })),
   );
 }
 
@@ -175,7 +175,7 @@ function checkEventTiles(events: readonly GameEvent[], after: GameState): void {
 function checkViews({ rules }: Run, state: GameState): void {
   // Once a hand's result is out, every seat may see the tiles it shows; until then (thrown-in hands too) nobody may.
   if (state.result !== null || state.phase === "gameOver") return;
-  const seats = seatsOf(rules.table);
+  const seats = seatsOf(rules.seatRing);
   for (const seat of seats) {
     const seatView = view(state, seat);
     assert.ok(!("hands" in seatView), "a view never carries the hands");
@@ -246,7 +246,7 @@ function checkSatOutStill(before: GameState, events: readonly GameEvent[]): void
 }
 
 function checkRefusals(run: Run, state: GameState, dice: Dice): void {
-  const seat = dice.pick(seatsOf(run.rules.table));
+  const seat = dice.pick(seatsOf(run.rules.seatRing));
   const legal = legalActions(state, seat);
   const action = dice.pick(run.universe);
   const asked = actionKey(action);
@@ -305,7 +305,7 @@ function step(run: Run, state: GameState, dice: Dice): [GameState, Move] {
     const dealt = accepted(applyHost(state, action), "dealing the next hand");
     return [dealt.state, { seat: "host", action }];
   }
-  for (const seat of seatsOf(run.rules.table)) {
+  for (const seat of seatsOf(run.rules.seatRing)) {
     if (seat !== state.turn) assert.deepEqual(legalActions(state, seat), []);
   }
   const legal = legalActions(state, state.turn);

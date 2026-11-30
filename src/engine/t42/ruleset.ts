@@ -2,11 +2,11 @@
 // (docs/PLAN-TN51-MOON.md): the auction, contracts, play and scoring in this folder play either, reading its numbers
 // from the game's ruleset. A state names its game, and `rulesets.ts` finds the ruleset for it.
 
-import type { Seat, Table } from "../seats.ts";
+import type { Seat, SeatRing } from "../seats.ts";
 import { seatsOf } from "../seats.ts";
 import type { Pip, Tile } from "../tiles.ts";
 import { DOUBLE_SIX, DOUBLE_SIX_PIPS } from "../tiles.ts";
-import { TABLE } from "./table.ts";
+import { T42_SEAT_RING } from "./table.ts";
 
 /** The games played by these rules. */
 export type PartnershipGameId = "t42" | "tn51";
@@ -14,7 +14,7 @@ export type PartnershipGameId = "t42" | "tn51";
 export interface Ruleset {
   readonly game: PartnershipGameId;
   /** The seats, and the teams of alternate seats. */
-  readonly table: Table;
+  readonly seatRing: SeatRing;
   /** The set, all of it dealt, the same number of tiles to every seat. */
   readonly tiles: readonly Tile[];
   /** The pips a bid winner may name as trump. */
@@ -30,7 +30,7 @@ export interface Ruleset {
 
 export const T42: Ruleset = {
   game: "t42",
-  table: TABLE,
+  seatRing: T42_SEAT_RING,
   tiles: DOUBLE_SIX,
   pips: DOUBLE_SIX_PIPS,
   handSize: 7,
@@ -41,12 +41,12 @@ export const T42: Ruleset = {
 
 /** The other seats on `seat`'s team. */
 export function teamMatesOf(rules: Ruleset, seat: Seat): Seat[] {
-  const { table } = rules;
-  return seatsOf(table).filter((s) => s !== seat && table.sideOf(s) === table.sideOf(seat));
+  const { seatRing } = rules;
+  return seatsOf(seatRing).filter((s) => s !== seat && seatRing.sideOf(s) === seatRing.sideOf(seat));
 }
 
 /** The seats on the other team from `seat`. */
 export function opponentsOf(rules: Ruleset, seat: Seat): Seat[] {
-  const { table } = rules;
-  return seatsOf(table).filter((s) => table.sideOf(s) !== table.sideOf(seat));
+  const { seatRing } = rules;
+  return seatsOf(seatRing).filter((s) => seatRing.sideOf(s) !== seatRing.sideOf(seat));
 }

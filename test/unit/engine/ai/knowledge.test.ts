@@ -81,7 +81,7 @@ test("six seats: everyone after this seat is still to play, and team-mates are a
   const k = know(view(state, 2));
   assert.deepEqual(seatsAfterMe(k), [3, 4, 5]);
   assert.deepEqual(
-    seatsOf(TN51.table).map((s) => onMyTeam(k, s)),
+    seatsOf(TN51.seatRing).map((s) => onMyTeam(k, s)),
     [true, false, true, false, true, false],
   );
   assert.equal(weBid(k), true);

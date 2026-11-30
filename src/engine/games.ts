@@ -3,7 +3,7 @@
 // is (`state.game`), so a saved or sent state always finds its own rules.
 
 import type { Seed } from "./rng.ts";
-import type { Seat, Table } from "./seats.ts";
+import type { Seat, SeatRing } from "./seats.ts";
 import { apply, applyHost, newGame } from "./t42/game.ts";
 import { findMove } from "./t42/moves.ts";
 import type { Options } from "./t42/options.ts";
@@ -26,8 +26,8 @@ export type { ErrorCode } from "./t42/state.ts";
 
 /** One game's rules, as the host, protocol and saves use them. */
 export interface Game {
-  /** How many sit at the table, and who scores together. */
-  readonly table: Table;
+  /** Its seat ring: how many sit at the table, and who scores together. */
+  readonly seatRing: SeatRing;
   /** The set it is played with, every tile of it on the table all game. */
   readonly tiles: readonly Tile[];
   /** Tiles in each hand, and so tricks in a hand. */
@@ -50,7 +50,7 @@ export interface Game {
 function partnershipGame(rules: Ruleset): Game {
   const deal = (options: Options, seed: Seed): Applied => newGame(rules, options, seed);
   return {
-    table: rules.table,
+    seatRing: rules.seatRing,
     tiles: rules.tiles,
     handSize: rules.handSize,
     parseOptions,

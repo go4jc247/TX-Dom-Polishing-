@@ -103,7 +103,7 @@ export function transition(was: Cast, table: Table, geo: Geometry): { readonly c
     );
   else {
     const gather = moves(was.poses, piled(was.poses, geo), () => 0);
-    const order = dealOrder(list, ids, GAMES[table.game].table.seats);
+    const order = dealOrder(list, ids, GAMES[table.game].seatRing.seats);
     const deal = moves(
       gather.map((m) => m.to),
       poses,

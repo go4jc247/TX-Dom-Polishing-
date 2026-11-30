@@ -72,7 +72,7 @@ function cueOf(event: GameEvent, table: Table, cast: Cast, last: Step): Omit<Cue
 
 /** Who you score with: your team, or yourself in a game without partners. */
 function sideOf(table: Table): number {
-  return GAMES[table.game].table.sideOf(table.seat);
+  return GAMES[table.game].seatRing.sideOf(table.seat);
 }
 
 function idsOf(cast: Cast, keys: readonly string[]): number[] {

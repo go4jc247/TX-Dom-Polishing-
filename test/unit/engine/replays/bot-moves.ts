@@ -133,7 +133,7 @@ export function playBotGame(g: number): BotGame {
   const seed = 1000 + g;
   const botSeats = BOT_SEATS[g % BOT_SEATS.length] ?? [];
   const random = g % 2 === 0 ? lowBidder(seed) : randomPlayer(seed);
-  const players: PerSeat<Chooser> = seatsOf(T42.table).map((seat) => (botSeats.includes(seat) ? bot : random));
+  const players: PerSeat<Chooser> = seatsOf(T42.seatRing).map((seat) => (botSeats.includes(seat) ? bot : random));
   playGame(T42, seed, players, OPTION_SETS[Math.floor(g / BOT_SEATS.length) % OPTION_SETS.length]);
   const digest = createHash("sha256").update(JSON.stringify(moves)).digest("hex").slice(0, 16);
   return { recorded: { digest, decisions: moves.length }, kinds };

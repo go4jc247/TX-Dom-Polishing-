@@ -20,7 +20,7 @@ function height(k: Knowledge, t: Tile): number {
 function ducksUnder(k: Knowledge, t: Tile): number {
   const suit = ledSuit(t, k.contract);
   const rank = rankIn(t, suit, k.contract);
-  const defenders = seatsOf(k.rules.table).filter((s) => s !== k.me && !k.sittingOut.includes(s));
+  const defenders = seatsOf(k.rules.seatRing).filter((s) => s !== k.me && !k.sittingOut.includes(s));
   return k.unseen.filter(
     (u) =>
       follows(u, suit, k.contract) && rankIn(u, suit, k.contract) < rank && defenders.some((s) => couldHold(k, s, u)),

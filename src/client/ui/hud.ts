@@ -100,7 +100,7 @@ function leadOf(table: Table): Mark | null {
 
 /** One value per place round the game's table, from each seat's. */
 function perPlace<T>(table: Table, of: (seat: Seat) => T): PerPlace<T> {
-  const round = GAMES[table.game].table;
+  const round = GAMES[table.game].seatRing;
   return seatsOf(round).map((place) => of(seatAt(round, table.seat + place)));
 }
 

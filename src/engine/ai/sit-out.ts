@@ -36,10 +36,10 @@ function strengthShown(bids: readonly BidEntry[], seat: Seat, minBid: number): n
 
 /** The opponent to sit out of this seat's Nello, from `opponents` (never empty): the one whose bidding showed least. */
 export function chooseOpponentOut(view: SeatView, opponents: readonly Seat[]): Seat {
-  const { table, minBid } = rulesetOf(view.game);
+  const { seatRing, minBid } = rulesetOf(view.game);
   // On a tie the first to the bidder's left: seats are dealt alike, so any fixed order serves.
   const fromLeft = [...opponents].sort(
-    (a, b) => ((a - view.seat + table.seats) % table.seats) - ((b - view.seat + table.seats) % table.seats),
+    (a, b) => ((a - view.seat + seatRing.seats) % seatRing.seats) - ((b - view.seat + seatRing.seats) % seatRing.seats),
   );
   const [first, ...rest] = fromLeft;
   if (first === undefined) throw new Error("chooseOpponentOut needs at least one opponent");

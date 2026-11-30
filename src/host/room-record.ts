@@ -18,7 +18,7 @@ export interface Player {
 
 export interface RoomRecord {
   readonly code: string;
-  /** The game the room plays; its table says how many seats the room has. */
+  /** The game the room plays; its seat ring says how many seats the room has. */
   readonly game: GameId;
   readonly options: Options;
   /** Who may start a game: passes to the lowest seat with a player when the leader goes, or to a connected one. */
@@ -32,7 +32,7 @@ export interface RoomRecord {
 
 /** The seats at the room's table. */
 export function seatsOfRoom(rec: Pick<RoomRecord, "game">): readonly Seat[] {
-  return seatsOf(GAMES[rec.game].table);
+  return seatsOf(GAMES[rec.game].seatRing);
 }
 
 export function newRoom(code: string, game: GameId, options: Options): RoomRecord {

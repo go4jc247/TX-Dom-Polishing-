@@ -65,7 +65,7 @@ function nelloSitOuts(rules: Ruleset, bidder: Seat): Seat[][] {
   return opponentsOf(rules, bidder).map((opponent) => [...mates, opponent].sort((a, b) => a - b));
 }
 
-/** Points taken by each side of a game's table, indexed by side (`Table.sideOf`); a side yet to take any is missing. */
+/** Points taken by each side of a game's table, indexed by side (`SeatRing.sideOf`); a side yet to take any is missing. */
 type SidePoints = number[];
 
 function credit(points: SidePoints, side: number, amount: number): void {
@@ -74,7 +74,7 @@ function credit(points: SidePoints, side: number, amount: number): void {
 
 /** The points `seat`'s side took. */
 function pointsOf(points: SidePoints, rules: Ruleset, seat: Seat): number {
-  return points[rules.table.sideOf(seat)] ?? 0;
+  return points[rules.seatRing.sideOf(seat)] ?? 0;
 }
 
 /**
@@ -84,13 +84,13 @@ function pointsOf(points: SidePoints, rules: Ruleset, seat: Seat): number {
 function playOut(start: GameState): SidePoints {
   let state = start;
   const points: SidePoints = [];
-  const { table } = rulesetOf(state.game);
+  const { seatRing } = rulesetOf(state.game);
   while (state.hands.some((h, seat) => !state.sittingOut.some((out) => out === seat) && h.length > 0)) {
     const action = chooseAction(view(state, state.turn));
     if (action?.type === "layDown") {
       const rest = state.hands.flat();
       const taken = rest.reduce((sum, t) => sum + countPoints(t), 0) + atSeat(state.hands, state.turn).length;
-      credit(points, table.sideOf(state.turn), taken);
+      credit(points, seatRing.sideOf(state.turn), taken);
       return points;
     }
     if (action?.type !== "play") throw new Error(`bot made no play: ${JSON.stringify(action)}`);
@@ -101,14 +101,14 @@ function playOut(start: GameState): SidePoints {
 
 function afterPlay(state: GameState, tile: Tile, points: SidePoints): GameState {
   const seat = state.turn;
-  const { table } = rulesetOf(state.game);
+  const { seatRing } = rulesetOf(state.game);
   const { hands, trick } = withPlay(state.hands, state.trick, { seat, tile });
-  if (!trickIsComplete(trick, table.seats - state.sittingOut.length)) {
-    return { ...state, hands, trick, turn: nextSeat(table, seat, state.sittingOut) };
+  if (!trickIsComplete(trick, seatRing.seats - state.sittingOut.length)) {
+    return { ...state, hands, trick, turn: nextSeat(seatRing, seat, state.sittingOut) };
   }
   if (state.contract === null) throw new Error("no contract");
   const taken = takenTrick(trick, state.contract, trickPoints);
-  credit(points, table.sideOf(taken.winner), taken.points);
+  credit(points, seatRing.sideOf(taken.winner), taken.points);
   return { ...state, hands, trick: [], tricks: [...state.tricks, taken], turn: taken.winner };
 }
 
@@ -246,7 +246,7 @@ function simulate(rules: Ruleset, deals: number): Samples {
   for (let d = 0; d < deals; d++) {
     const seed: Seed = [d + 1, 0x42, 0x7e, 0x51];
     const dealt = newGame(rules, DEFAULT_OPTIONS, seed).state;
-    for (const bidder of seatsOf(rules.table)) sampleSeat(samples, dealt, bidder);
+    for (const bidder of seatsOf(rules.seatRing)) sampleSeat(samples, dealt, bidder);
   }
   return samples;
 }

@@ -41,13 +41,13 @@ but its auction, widow, scoring and three-sided table are its own.
 ```
 src/engine/
   tiles.ts        sets: DOUBLE_SIX, DOUBLE_SEVEN, MOON_SET; Pip 0..7
-  seats.ts        Seat 0..5, Table { seats, sideOf }, nextSeat skipping sat-out seats
+  seats.ts        Seat 0..5, SeatRing { seats, sideOf }, nextSeat skipping sat-out seats
   rng.ts          unchanged
   core/           contract.ts, laydown.ts, trick.ts (playing a tile, taking a trick), deal.ts
   t42/            the partnership game, now given a Ruleset: T42 is one, TN51 the other
   tn51/           ruleset.ts (6 seats, double-seven, 6 tricks, 34-51, Nello sit-outs), options.ts
   moon/           state.ts, bidding.ts (4-7, shoot), widow.ts, play.ts (scoring), game.ts, view.ts, options.ts
-  games.ts        GAMES = { t42, tn51, moon }: newGame, apply, applyHost, view, findMove, parseOptions, table
+  games.ts        GAMES = { t42, tn51, moon }: newGame, apply, applyHost, view, findMove, parseOptions, seatRing
   ai/             shared reading/knowledge; bidding per game (ai/t42, ai/tn51, ai/moon weights)
 ```
 

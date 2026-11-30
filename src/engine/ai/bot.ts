@@ -29,9 +29,9 @@ function strategyFor(c: Contract): PlayStrategy {
 
 function bidAction(judge: HandJudge, view: SeatView): Action | null {
   const bids = view.legal.flatMap((a): Bid[] => (a.type === "bid" ? [a.bid] : []));
-  const { table } = judge.rules;
+  const { seatRing } = judge.rules;
   const high = view.high;
-  const teamHigh = high !== null && table.sideOf(high.seat) === table.sideOf(view.seat) ? high.bid : null;
+  const teamHigh = high !== null && seatRing.sideOf(high.seat) === seatRing.sideOf(view.seat) ? high.bid : null;
   const bid = chooseBid(judge, view.hand, bids, teamHigh);
   if (bid !== null) return { type: "bid", bid };
   return view.legal.find((a) => a.type === "pass") ?? null;

@@ -31,7 +31,7 @@ const SEVENS: Contract = { kind: "pip", pip: 7 };
 function handsWith(fixed: Partial<Record<Seat, readonly Tile[]>>): PerSeat<readonly Tile[]> {
   const given = new Set(Object.values(fixed).flat());
   const rest = DOUBLE_SEVEN.filter((t) => !given.has(t));
-  return seatsOf(TN51.table).map((seat) => fixed[seat] ?? rest.splice(0, 6));
+  return seatsOf(TN51.seatRing).map((seat) => fixed[seat] ?? rest.splice(0, 6));
 }
 
 function tn51Hand(setup: Omit<PlaySetup, "rules">): GameState {
@@ -74,8 +74,8 @@ function auction(start: GameState, bid: Bid): GameState {
 }
 
 test("1.1 six seats, two teams of three: alternate seats are team-mates", () => {
-  assert.equal(TN51.table.seats, 6);
-  assert.deepEqual(seatsOf(TN51.table).map(TN51.table.sideOf), [0, 1, 0, 1, 0, 1]);
+  assert.equal(TN51.seatRing.seats, 6);
+  assert.deepEqual(seatsOf(TN51.seatRing).map(TN51.seatRing.sideOf), [0, 1, 0, 1, 0, 1]);
   assert.deepEqual(teamMatesOf(TN51, 0), [2, 4]);
   assert.deepEqual(opponentsOf(TN51, 0), [1, 3, 5]);
   assert.deepEqual(teamMatesOf(TN51, 3), [1, 5]);
@@ -92,7 +92,7 @@ test("1.3-1.4 the double-seven set, 36 tiles, all dealt, six to each seat", () =
 
 test("1.5-1.6 turn order runs round the six seats; the dealer moves one seat each hand", () => {
   const start = newTn51(8);
-  assert.equal(start.turn, nextSeat(TN51.table, start.dealer));
+  assert.equal(start.turn, nextSeat(TN51.seatRing, start.dealer));
   let state = start;
   const order: Seat[] = [];
   for (let i = 0; i < 6; i++) {
@@ -102,7 +102,7 @@ test("1.5-1.6 turn order runs round the six seats; the dealer moves one seat eac
   const expected = [1, 2, 3, 4, 5, 6].map((n) => ((start.dealer + n) % 6) as Seat);
   assert.deepEqual(order, expected, "the dealer's left bids first and the dealer last");
   const next = accepted(applyHost(state, { type: "nextHand", seed: testSeed(9) }));
-  assert.equal(next.state.dealer, nextSeat(TN51.table, start.dealer));
+  assert.equal(next.state.dealer, nextSeat(TN51.seatRing, start.dealer));
   const dealers = new Set(Array.from({ length: 40 }, (_, n) => newTn51(n).dealer));
   assert.equal(dealers.size, 6, "the first dealer is drawn from the seed, any of the six seats");
 });

@@ -19,5 +19,5 @@ export function boardOf(game: GameId): Board {
   const fit = SHAPES[game];
   if (fit === null) throw new Error(`no table layout for ${game} yet`);
   const rules = GAMES[game];
-  return { places: rules.table.seats, tricks: rules.handSize, bonesRows: bonesRows(rules.tiles).length, fit };
+  return { places: rules.seatRing.seats, tricks: rules.handSize, bonesRows: bonesRows(rules.tiles).length, fit };
 }

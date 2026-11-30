@@ -24,7 +24,7 @@ import { fail, NEW_HAND, ok } from "./state.ts";
 function dealHands(rules: Ruleset, rng: RngState): PerSeat<readonly Tile[]> {
   const [deck] = shuffle(rules.tiles, rng);
   const { handSize } = rules;
-  return seatsOf(rules.table).map((seat) => deck.slice(seat * handSize, (seat + 1) * handSize).sort(byHighFirst));
+  return seatsOf(rules.seatRing).map((seat) => deck.slice(seat * handSize, (seat + 1) * handSize).sort(byHighFirst));
 }
 
 /** A fresh hand dealt by `dealer`; the seat to the dealer's left bids first and the dealer bids last. */
@@ -37,7 +37,7 @@ function deal(state: GameState, dealer: Seat, rng: RngState): Applied {
     phase: "bidding",
     handNo,
     dealer,
-    turn: nextSeat(rules.table, dealer),
+    turn: nextSeat(rules.seatRing, dealer),
     hands,
     ...NEW_HAND,
   };
@@ -57,11 +57,11 @@ export function newGame(rules: Ruleset, options: Options, seed: Seed): Applied {
     handNo: 0,
     dealer: 0,
     turn: 0,
-    hands: seatsOf(rules.table).map(() => []),
+    hands: seatsOf(rules.seatRing).map(() => []),
     ...NEW_HAND,
     winner: null,
   };
-  return deal(blank, seatAt(rules.table, draw), rng);
+  return deal(blank, seatAt(rules.seatRing, draw), rng);
 }
 
 /** Who sits out the hand `bidder` plays as `contract`: in Nello their team-mates, and the opponent they chose. */
@@ -92,12 +92,12 @@ function endAuction(state: GameState, events: GameEvent[]): Applied {
 // The moves below come from `findMove`, so they are already known to be legal.
 
 function bidOrPass(state: GameState, seat: Seat, bid: Bid | null): ApplyResult {
-  const { table } = rulesetOf(state.game);
+  const { seatRing } = rulesetOf(state.game);
   const entry = { seat, bid };
   const bids = [...state.bids, entry];
   const high = bid === null ? state.high : entry;
   const event: GameEvent = bid === null ? { type: "passed", seat } : { type: "bid", seat, bid };
-  if (bids.length < table.seats) return ok({ ...state, bids, high, turn: nextSeat(table, seat) }, [event]);
+  if (bids.length < seatRing.seats) return ok({ ...state, bids, high, turn: nextSeat(seatRing, seat) }, [event]);
   return endAuction({ ...state, bids, high }, [event]);
 }
 
@@ -155,5 +155,5 @@ export function apply(state: GameState, seat: Seat, action: unknown): ApplyResul
 export function applyHost(state: GameState, action: HostAction): ApplyResult {
   if (action.type !== "nextHand" || state.phase !== "handOver") return fail("wrongPhase", "No hand to deal now");
   if (!isSeed(action.seed)) return fail("illegal", "A deal needs four 32-bit seed words");
-  return deal(state, nextSeat(rulesetOf(state.game).table, state.dealer), seedRng(action.seed));
+  return deal(state, nextSeat(rulesetOf(state.game).seatRing, state.dealer), seedRng(action.seed));
 }

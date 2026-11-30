@@ -36,7 +36,7 @@ const checkedBot: Chooser = (seatView) => {
   return action;
 };
 
-const sixBots: PerSeat<Chooser> = seatsOf(TN51.table).map(() => checkedBot);
+const sixBots: PerSeat<Chooser> = seatsOf(TN51.seatRing).map(() => checkedBot);
 
 test("six bots play whole Tennessee 51 games, every move legal and repeatable, and the same seed plays the same game", () => {
   for (let seed = 1; seed <= 10; seed++) {
@@ -48,7 +48,7 @@ test("six bots play whole Tennessee 51 games, every move legal and repeatable, a
 
 test("Tennessee 51 bots bid, name pip and no-trump contracts, make most and are set in some", () => {
   const outcomes = new Map<string, number>();
-  const bots = seatsOf(TN51.table).map(() => chooseAction);
+  const bots = seatsOf(TN51.seatRing).map(() => chooseAction);
   for (let seed = 1; seed <= 12; seed++) {
     for (const e of playGame(TN51, seed, bots, SHORT_GAME).events) {
       if (e.type !== "handEnded") continue;
@@ -67,7 +67,7 @@ function botWins(games: number, rival: (seed: number) => Chooser): number {
   for (let seed = 1; seed <= games; seed++) {
     const botTeam: Team = seed % 2 === 0 ? 0 : 1;
     const other = rival(seed);
-    const players = seatsOf(TN51.table).map((s) => (s % 2 === botTeam ? chooseAction : other));
+    const players = seatsOf(TN51.seatRing).map((s) => (s % 2 === botTeam ? chooseAction : other));
     if (playGame(TN51, seed, players, SHORT_GAME).state.winner === botTeam) wins++;
   }
   return wins;

@@ -13,7 +13,7 @@ import { rulesetOf } from "../t42/rulesets.ts";
 import type { SeatView } from "../t42/view.ts";
 
 export interface Knowledge {
-  /** The game being played: its table, its set and its numbers. */
+  /** The game being played: its seat ring, its set and its numbers. */
   readonly rules: Ruleset;
   readonly me: Seat;
   readonly hand: readonly Tile[];
@@ -80,20 +80,20 @@ export function possibleTiles(k: Knowledge, seat: Seat): Tile[] {
 
 /** The seats still to play on the current trick after this seat, in order (seats sitting out never play). */
 export function seatsAfterMe(k: Knowledge): Seat[] {
-  const { table } = k.rules;
-  const inPlay = table.seats - k.sittingOut.length;
+  const { seatRing } = k.rules;
+  const inPlay = seatRing.seats - k.sittingOut.length;
   const later: Seat[] = [];
   let seat = k.me;
   for (let left = inPlay - k.trick.length - 1; left > 0; left--) {
-    seat = nextSeat(table, seat, k.sittingOut);
+    seat = nextSeat(seatRing, seat, k.sittingOut);
     later.push(seat);
   }
   return later;
 }
 
 export function onMyTeam(k: Knowledge, seat: Seat): boolean {
-  const { table } = k.rules;
-  return table.sideOf(seat) === table.sideOf(k.me);
+  const { seatRing } = k.rules;
+  return seatRing.sideOf(seat) === seatRing.sideOf(k.me);
 }
 
 /** Whether the bidder is this seat or one of its team-mates. */

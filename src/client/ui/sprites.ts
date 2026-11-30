@@ -43,14 +43,14 @@ const FLAT = 90;
 
 /** Where a seat sits on your screen: how many seats to your left, round the game's table. */
 export function placeOf(seat: Seat, table: Pick<Table, "seat" | "game">): Place {
-  return seatAt(GAMES[table.game].table, seat - table.seat);
+  return seatAt(GAMES[table.game].seatRing, seat - table.seat);
 }
 
 /** All the tiles on the table, the trick history first and the trick being played last, so it lies on top. */
 export function sprites(table: Table, geo: Geometry): Sprite[] {
   return [
     ...history(table, geo),
-    ...seatsOf(GAMES[table.game].table).flatMap((seat) =>
+    ...seatsOf(GAMES[table.game].seatRing).flatMap((seat) =>
       seat === table.seat ? yourHand(table, geo) : theirHand(table, geo, seat),
     ),
     ...table.trick.map(({ seat, tile }) =>

@@ -6,7 +6,7 @@ import type { GameId, Options } from "../engine/games.ts";
 import { GAMES, isGameId } from "../engine/games.ts";
 import type { Seed } from "../engine/rng.ts";
 import { isSeed } from "../engine/rng.ts";
-import type { PerSeat, Seat, Table } from "../engine/seats.ts";
+import type { PerSeat, Seat, SeatRing } from "../engine/seats.ts";
 import { isSeatAt } from "../engine/seats.ts";
 import { JOIN_CODE_PATTERN, NAME_MAX, TOKEN_PATTERN } from "../protocol/parse.ts";
 import type { Match, SavedMove } from "./match.ts";
@@ -64,32 +64,32 @@ function loadPlayer(value: unknown): Player | null | string {
   return { name, token, covered };
 }
 
-function loadPlayers(value: unknown, table: Table): PerSeat<Player | null> | string {
-  if (!Array.isArray(value) || value.length !== table.seats) return `players must be ${table.seats} seats`;
+function loadPlayers(value: unknown, ring: SeatRing): PerSeat<Player | null> | string {
+  if (!Array.isArray(value) || value.length !== ring.seats) return `players must be ${ring.seats} seats`;
   const loaded = value.map(loadPlayer);
   const problem = loaded.find((p) => typeof p === "string");
   if (problem !== undefined) return problem;
   return loaded.filter((p) => typeof p !== "string");
 }
 
-function loadSeats(value: unknown, table: Table): readonly Seat[] | null {
-  return Array.isArray(value) && value.every((seat) => isSeatAt(table, seat)) ? value : null;
+function loadSeats(value: unknown, ring: SeatRing): readonly Seat[] | null {
+  return Array.isArray(value) && value.every((seat) => isSeatAt(ring, seat)) ? value : null;
 }
 
-function loadSeating(raw: Fields, table: Table): Seating | string {
-  const players = loadPlayers(raw.players, table);
+function loadSeating(raw: Fields, ring: SeatRing): Seating | string {
+  const players = loadPlayers(raw.players, ring);
   if (typeof players === "string") return players;
-  const leader = raw.leader === null ? null : isSeatAt(table, raw.leader) ? raw.leader : undefined;
+  const leader = raw.leader === null ? null : isSeatAt(ring, raw.leader) ? raw.leader : undefined;
   if (leader === undefined || (leader !== null && players[leader] === null)) return "the leader is not a player";
-  const ready = loadSeats(raw.ready, table);
+  const ready = loadSeats(raw.ready, ring);
   if (ready === null) return "the ready seats are wrong";
   return { leader, players, ready };
 }
 
-function loadMove(value: unknown, table: Table): SavedMove | null {
+function loadMove(value: unknown, ring: SeatRing): SavedMove | null {
   if (!isFields(value)) return null;
   if (isSeed(value.deal)) return { deal: value.deal };
-  return isSeatAt(table, value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
+  return isSeatAt(ring, value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
 }
 
 function loadMatch(value: unknown, game: GameId, options: Options): Match | null | string {
@@ -101,7 +101,7 @@ function loadMatch(value: unknown, game: GameId, options: Options): Match | null
     return "the match's first event number is wrong";
   }
   if (!Array.isArray(moves)) return "the match's moves are not a list";
-  const loaded = moves.map((move) => loadMove(move, GAMES[game].table));
+  const loaded = moves.map((move) => loadMove(move, GAMES[game].seatRing));
   if (loaded.includes(null)) return "a move is not a seat's action or a deal";
   return replayMatch(
     { game, options, seed, firstEvent },
@@ -126,7 +126,7 @@ export function fromSaved(raw: unknown): RoomRecord | string {
   if (typeof code !== "string" || !JOIN_CODE_PATTERN.test(code)) return "the join code is wrong";
   const options = GAMES[game].parseOptions(raw.options);
   if (typeof options === "string") return options;
-  const seating = loadSeating(raw, GAMES[game].table);
+  const seating = loadSeating(raw, GAMES[game].seatRing);
   if (typeof seating === "string") return seating;
   const match = loadMatch(raw.match, game, options);
   if (typeof match === "string") return match;

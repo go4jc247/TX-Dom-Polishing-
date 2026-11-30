@@ -63,7 +63,7 @@ export function offersCall(options: Options, contract: Contract, tricksTaken: nu
 
 /** The next seat to play after `seat`, passing over the seats sitting out. */
 function nextToPlay(state: GameState, seat: Seat): Seat {
-  return nextSeat(rulesetOf(state.game).table, seat, state.sittingOut);
+  return nextSeat(rulesetOf(state.game).seatRing, seat, state.sittingOut);
 }
 
 export function playTile(state: GameState, seat: Seat, tile: Tile): ApplyResult {
@@ -75,7 +75,7 @@ export function playTile(state: GameState, seat: Seat, tile: Tile): ApplyResult 
   const { contract } = bidding(state);
   if (trick.length === 1 && offersCall(state.options, contract, state.tricks.length, tile))
     return ok({ ...after, callPending: true }, events);
-  const inPlay = rulesetOf(state.game).table.seats - state.sittingOut.length;
+  const inPlay = rulesetOf(state.game).seatRing.seats - state.sittingOut.length;
   if (!trickIsComplete(trick, inPlay)) return ok({ ...after, turn: nextToPlay(state, seat) }, events);
   return takeTrick(after, events);
 }
@@ -147,7 +147,7 @@ export function layDown(state: GameState, seat: Seat): ApplyResult {
 function endHand(state: GameState, outcome: HandOutcome, laidDown: boolean, events: GameEvent[]): ApplyResult {
   const { bidder, bid, contract } = bidding(state);
   const bidderWon = outcome === "made" || outcome === "nelloMade";
-  const team = bidderWon ? teamOf(bidder) : teamOf(nextSeat(rulesetOf(state.game).table, bidder));
+  const team = bidderWon ? teamOf(bidder) : teamOf(nextSeat(rulesetOf(state.game).seatRing, bidder));
   const marks: PerTeam<number> = [...state.marks];
   marks[team] += bid.marks;
   const result = {

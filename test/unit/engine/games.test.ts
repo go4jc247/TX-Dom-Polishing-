@@ -17,21 +17,21 @@ test("the registry holds Texas 42 and Tennessee 51 by id, and nothing else yet",
 });
 
 test("Tennessee 51's table: six seats, team-mates alternate", () => {
-  const { table } = GAMES.tn51;
-  assert.equal(table.seats, 6);
-  assert.deepEqual(seatsOf(table).map(table.sideOf), [0, 1, 0, 1, 0, 1]);
+  const { seatRing } = GAMES.tn51;
+  assert.equal(seatRing.seats, 6);
+  assert.deepEqual(seatsOf(seatRing).map(seatRing.sideOf), [0, 1, 0, 1, 0, 1]);
 });
 
 test("Texas 42's table: four seats, partners opposite", () => {
-  const { table } = GAMES.t42;
-  assert.equal(table.seats, 4);
-  assert.deepEqual(seatsOf(table).map(table.sideOf), [0, 1, 0, 1]);
+  const { seatRing } = GAMES.t42;
+  assert.equal(seatRing.seats, 4);
+  assert.deepEqual(seatsOf(seatRing).map(seatRing.sideOf), [0, 1, 0, 1]);
 });
 
 test("each game names its set and hand size, which the client draws: 28 tiles in hands of 7, 36 in hands of 6", () => {
   assert.deepEqual([GAMES.t42.tiles.length, GAMES.t42.handSize], [28, 7]);
   assert.deepEqual([GAMES.tn51.tiles.length, GAMES.tn51.handSize], [36, 6]);
-  for (const id of GAME_IDS) assert.equal(GAMES[id].tiles.length, GAMES[id].table.seats * GAMES[id].handSize, id);
+  for (const id of GAME_IDS) assert.equal(GAMES[id].tiles.length, GAMES[id].seatRing.seats * GAMES[id].handSize, id);
 });
 
 test("a game's options are parsed by its own rules", () => {
@@ -45,7 +45,7 @@ test("a new game names its game, so its state and every view find their rules", 
     const { state } = GAMES[id].newGame(DEFAULT_OPTIONS, testSeed(3));
     assert.equal(state.game, id);
     assert.equal(rulesOf(state), GAMES[id]);
-    for (const seat of seatsOf(GAMES[id].table)) assert.equal(GAMES[id].view(state, seat).game, id);
+    for (const seat of seatsOf(GAMES[id].seatRing)) assert.equal(GAMES[id].view(state, seat).game, id);
   }
 });
 

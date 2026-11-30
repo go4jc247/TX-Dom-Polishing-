@@ -31,12 +31,12 @@ const NO_MOVES: readonly Action[] = [];
 
 /** Nothing shown at any seat of the game's table. */
 function noneShown(game: GameId): PerSeat<null> {
-  return Array.from({ length: GAMES[game].table.seats }, () => null);
+  return Array.from({ length: GAMES[game].seatRing.seats }, () => null);
 }
 
 /** The next seat to the left round the game's table, passing over `sittingOut`. */
 function after(table: Table, seat: Seat, sittingOut: readonly Seat[] = []): Seat {
-  return nextSeat(GAMES[table.game].table, seat, sittingOut);
+  return nextSeat(GAMES[table.game].seatRing, seat, sittingOut);
 }
 
 export function fromView(view: SeatView): Table {
@@ -95,7 +95,7 @@ function played(table: Table, seat: Seat, tile: Tile): Table {
 function bidOrPass(table: Table, entry: BidEntry): Table {
   const bids = [...table.bids, entry];
   const high = entry.bid === null ? table.high : entry;
-  if (bids.length < GAMES[table.game].table.seats) return { ...table, bids, high, turn: after(table, entry.seat) };
+  if (bids.length < GAMES[table.game].seatRing.seats) return { ...table, bids, high, turn: after(table, entry.seat) };
   if (high === null) return { ...table, bids, high };
   return { ...table, bids, high, phase: "contract", turn: high.seat };
 }
@@ -122,7 +122,7 @@ const STEPS: { readonly [K in GameEvent["type"]]: (table: Table, event: EventOf<
     dealer,
     turn: after(table, dealer),
     hand: [],
-    handCounts: Array.from({ length: GAMES[table.game].table.seats }, () => GAMES[table.game].handSize),
+    handCounts: Array.from({ length: GAMES[table.game].seatRing.seats }, () => GAMES[table.game].handSize),
     shown: noneShown(table.game),
     thrownIn: false,
     ...NEW_HAND,

@@ -180,7 +180,8 @@ export class Room {
 
   #sit(conn: Connection, from: Seat, to: Seat): void {
     if (from === to) return;
-    if (!isSeatAt(GAMES[this.#rec.game].table, to)) return refuse(conn, "badMessage", `this table has no seat ${to}`);
+    if (!isSeatAt(GAMES[this.#rec.game].seatRing, to))
+      return refuse(conn, "badMessage", `this table has no seat ${to}`);
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "seats can't change during a game");
     if (playerAt(this.#rec, to) !== null) return refuse(conn, "seatTaken", "someone sits there");
     const token = playerAt(this.#rec, from)?.token ?? "";

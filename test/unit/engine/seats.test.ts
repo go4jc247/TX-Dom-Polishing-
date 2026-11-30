@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Table } from "../../../src/engine/seats.ts";
+import type { SeatRing } from "../../../src/engine/seats.ts";
 import { atSeat, isSeat, isSeatAt, nextSeat, seatAt, seatsOf, teamOf } from "../../../src/engine/seats.ts";
-import { partnerOf, SEATS, seatAfter, TABLE } from "../../../src/engine/t42/table.ts";
+import { partnerOf, SEATS, seatAfter, T42_SEAT_RING } from "../../../src/engine/t42/table.ts";
 
-const SIX: Table = { seats: 6, sideOf: teamOf };
-const THREE: Table = { seats: 3, sideOf: (seat) => seat };
+const SIX: SeatRing = { seats: 6, sideOf: teamOf };
+const THREE: SeatRing = { seats: 3, sideOf: (seat) => seat };
 
 test("a table has its own seats, numbered round from 0", () => {
   assert.deepEqual(seatsOf(SIX), [0, 1, 2, 3, 4, 5]);
@@ -34,9 +34,9 @@ test("a seat's value is there for every seat at the table; a seat beyond it is a
 });
 
 test("Texas 42 sits four, partners opposite, exactly as before", () => {
-  assert.equal(TABLE.seats, 4);
+  assert.equal(T42_SEAT_RING.seats, 4);
   assert.deepEqual(SEATS, [0, 1, 2, 3]);
-  assert.deepEqual(SEATS.map(TABLE.sideOf), [0, 1, 0, 1]);
+  assert.deepEqual(SEATS.map(T42_SEAT_RING.sideOf), [0, 1, 0, 1]);
   assert.deepEqual(SEATS.map(partnerOf), [2, 3, 0, 1]);
   assert.equal(seatAfter(3), 0);
   assert.equal(seatAfter(1, [2]), 3, "the Nello partner is passed over");
