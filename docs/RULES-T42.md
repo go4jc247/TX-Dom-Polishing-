@@ -143,7 +143,17 @@ The bid winner leads the first trick in every contract (game.js:678-680).
      - A double never follows a pip suit.
      - (game.js:323, 341-345, 375, 451-458, 481)
    - **Player Picks**: the bidder chooses each hand. The AI chooses with `aiChooseNelloDoublesMode` (game.js:9460, 9584-9588).
-7. The AI never chooses Nello in T42 (ai-engine.js:159).
+   - **The rebuild differs (R-033):** the choices are named **Regular**, **Doubles catch doubles** (Doubles Only) and
+     **Bidder picks** (Player Picks), and **Bidder picks is the default**. Whoever wins the bid with a Nello, declared
+     with the bid or named at trump selection, then declares "Regular" or "Doubles catch doubles" on the trump card
+     ("Doubles in Nel-O?"). A table set to Regular or Doubles catch doubles plays that one, and a declared Nello goes
+     straight to play as before.
+   - **The table is told (R-033):** from the moment it is declared to the hand's end, every seat's trump marker shows
+     the Nello: a purple **N** for Regular, and for Doubles catch doubles an **N** on purple cut across by the doubles'
+     amber. A double led in Doubles catch doubles shows the doubles' amber **D** in the LEAD box.
+   - The bots judge a Nello bid by the better of the Nellos the table allows and, winning it, declare the one likelier
+     to make (R-033).
+7. The AI never chooses Nello in T42 (ai-engine.js:159). The rebuild's bots do (R-033 and before).
    - `setupAINello` (game.js:4988) would seat Nello the TN51 way (`seatNelloWithRandomSitOut`, game.js:535). That is wrong for T42.
    - That path cannot be reached in single player.
 
@@ -243,7 +253,7 @@ All settings are in Game Settings (index.html:844-920) and are saved in localSto
 | Call for the Double | `callForDoubleEnabled`, key `tn51_callForDouble` ('1'/'0') (game.js:12383, 12813-12824) | **On** / Off | 3.5, 4.3 |
 | Must declare Nello | `nelloDeclareMode`, key `tn51_nello_declare` (game.js:3236-3239, 11177-11185) | On / **Off** | 2.7: removes Nello from trump selection. A Nello declared in bidding is always allowed. |
 | Nello restricted to 1x first | `nelloRestrictFirst`, key `tn51_nello_restrict_first` (game.js:3237-3240, 11189-11198) | **On** / Off | 2.4, 2.7 |
-| Nello Doubles | `nelloDoublesMode`, key `tn51_nelloDoublesMode` (game.js:12384, 12831-12842) | **Regular** (`regular`) / Doubles Only (`doubles_only`) / Player Picks (`player_chooses`) | 3.4, 4.2-4.4 |
+| Nello Doubles | `nelloDoublesMode`, key `tn51_nelloDoublesMode` (game.js:12384, 12831-12842) | **Regular** (`regular`) / Doubles Only (`doubles_only`) / Player Picks (`player_chooses`). The rebuild (R-033): "Doubles in Nello", Regular / Doubles catch doubles / **Bidder picks** | 3.4, 4.2-4.4 |
 | Doubles Follow Me | `doublesFollowMe`, key `tn51_doublesFollowMe` (game.js:12385, 12867-12877) | **Always On** (`on`) / Always Off (`off`) / Player Picks (`player_chooses`) | 3.2, 4.3 |
 
 How each setting applies:

@@ -47,8 +47,12 @@ export interface BidLabel {
   readonly kind: "bid" | "pass" | "high";
 }
 
-/** A suit as a marker shows it: a pip, or a letter on a colour (doubles, no trump, Nello). */
-export type Mark = { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" };
+/**
+ * A suit as a marker shows it: a pip, or a letter on a colour (doubles, no trump, Nello). A Nello where doubles catch
+ * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
+ */
+export type Mark =
+  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -80,7 +84,9 @@ function anyBidText(bid: Bid | MoonBid): string {
 }
 
 export function trumpMark(contract: Contract): Mark {
-  return contract.kind === "pip" ? { kind: "pip", pip: contract.pip } : { kind: contract.kind };
+  if (contract.kind === "pip") return { kind: "pip", pip: contract.pip };
+  if (contract.kind === "nello" && contract.doublesOwnSuit) return { kind: "nelloDoubles" };
+  return { kind: contract.kind };
 }
 
 /** What a seat's tag says: you, a player's name, or the bot playing it. */

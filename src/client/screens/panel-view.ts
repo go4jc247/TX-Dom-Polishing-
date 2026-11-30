@@ -161,7 +161,7 @@ export class PanelView {
         return this.#bid(content.menu, content.high);
       case "contract":
         return this.#contract(content.menu);
-      case "sitOut":
+      case "nelloOnly":
         return this.#nelloOnly(content.menu);
       case "widow":
         return this.#widow();
@@ -262,7 +262,7 @@ export class PanelView {
     const nello = choices.some((c) => c.kind === "nello");
     const label = (c: Contract): string => {
       if (c.kind === "doubles") return c.followMe ? "Yes" : "No";
-      return c.kind === "nello" && c.doublesOwnSuit ? "Own suit" : "High in suit";
+      return c.kind === "nello" && c.doublesOwnSuit ? "Doubles catch doubles" : "Regular";
     };
     const moves = choices.map((c) =>
       sitOut.length === 0

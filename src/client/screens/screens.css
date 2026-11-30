@@ -332,6 +332,11 @@
 .letter.nello {
   background: #9333ea;
 }
+/* Doubles catch doubles (R-033): Nello's purple cut across by the doubles' amber, so it reads as Nello with doubles
+   and differs from a plain Nello by its shape, not its colour alone. */
+.letter.nelloDoubles {
+  background: linear-gradient(135deg, #9333ea 50%, #d97706 50%);
+}
 .note {
   display: flex;
   align-items: center;

@@ -7,11 +7,11 @@ import logoMoon from "../../../assets/images/logo-moon.png";
 import logoT42 from "../../../assets/images/logo-t42.png";
 import logoTn51 from "../../../assets/images/logo-tn51.png";
 import type { GameId, Options } from "../../engine/games.ts";
-import { DEFAULT_OPTIONS, parseOptions } from "../../engine/t42/options.ts";
+import { parseOptions } from "../../engine/t42/options.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
 import type { Rule } from "../ui/rules.ts";
-import { everyRule, GAME_NAMES, GAMES_OFFERED, keptGame, rulesFor } from "../ui/rules.ts";
+import { everyRule, GAME_NAMES, GAMES_OFFERED, keptGame, keptOptions, optionsToKeep, rulesFor } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
@@ -23,17 +23,6 @@ const GAME_KEY = "tx42.game";
 
 /** Each game's logo. */
 const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
-
-function loadOptions(storage: KeyValue): Options {
-  const text = readKey(storage, OPTIONS_KEY);
-  if (text === null) return DEFAULT_OPTIONS;
-  try {
-    const parsed = parseOptions(JSON.parse(text));
-    return typeof parsed === "string" ? DEFAULT_OPTIONS : parsed;
-  } catch {
-    return DEFAULT_OPTIONS;
-  }
-}
 
 export interface RulesCardActions {
   go(game: GameId, options: Options): void;
@@ -62,7 +51,7 @@ export class RulesCard {
     this.#storage = storage;
     this.#sounds = sounds;
     this.#game = keptGame(readKey(storage, GAME_KEY));
-    this.#options = loadOptions(storage);
+    this.#options = keptOptions(readKey(storage, OPTIONS_KEY));
     this.#go = button("Start", "go", () => {
       sounds.play("click");
       actions.go(this.#game, this.#options);
@@ -143,7 +132,7 @@ export class RulesCard {
     const next = parseOptions({ ...this.#options, [key]: value });
     if (typeof next === "string") return;
     this.#options = next;
-    writeKey(this.#storage, OPTIONS_KEY, JSON.stringify(next));
+    writeKey(this.#storage, OPTIONS_KEY, optionsToKeep(next));
     this.#paintRules();
   }
 

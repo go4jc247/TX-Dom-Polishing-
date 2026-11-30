@@ -173,3 +173,9 @@ test("Tennessee 51: six tags and six bid labels, each place showing the seat tha
     }
   }
 });
+
+test("the trump marker tells the two Nellos apart: Doubles catch doubles has its own (R-033)", () => {
+  assert.deepEqual(trumpMark({ kind: "nello", doublesOwnSuit: false }), { kind: "nello" });
+  assert.deepEqual(trumpMark({ kind: "nello", doublesOwnSuit: true }), { kind: "nelloDoubles" });
+  assert.deepEqual(trumpMark({ kind: "doubles", followMe: true }), { kind: "doubles" });
+});

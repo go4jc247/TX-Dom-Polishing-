@@ -5,7 +5,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_OPTIONS, parseOptions } from "../../../src/engine/t42/options.ts";
 import { GAME_IDS } from "../../../src/engine/games.ts";
-import { everyRule, GAMES_OFFERED, keptGame, ruleLines, rulesFor } from "../../../src/client/ui/rules.ts";
+import {
+  everyRule,
+  GAMES_OFFERED,
+  keptGame,
+  keptOptions,
+  optionsToKeep,
+  ruleLines,
+  rulesFor,
+} from "../../../src/client/ui/rules.ts";
 import { FAST_PACE, paceOf, SPEEDS, speedFrom, trumpsFrom } from "../../../src/client/ui/settings.ts";
 
 test("the game speed kept comes back; nothing kept, or anything else, is Normal", () => {
@@ -30,16 +38,16 @@ test("a game's rules are listed by name, in the rules card's order, each with it
     { label: "Call for the double", value: "On" },
     { label: "Nello only when bidding", value: "Off" },
     { label: "Nello is 1 mark until a 42 bid", value: "On" },
-    { label: "Doubles in Nello", value: "Regular" },
+    { label: "Doubles in Nello", value: "Bidder picks" },
     { label: "Doubles follow me", value: "On" },
   ]);
-  const other = parseOptions({ marksToWin: 15, callForDouble: false, nelloDoubles: "bidderPicks" });
+  const other = parseOptions({ marksToWin: 15, callForDouble: false, nelloDoubles: "ownSuit" });
   if (typeof other === "string") throw new Error(other);
   const lines = ruleLines("t42", other);
   assert.equal(lines.length, rulesFor("t42").length);
   assert.deepEqual(
     lines.map((l) => l.value),
-    ["15", "Off", "Off", "On", "Bidder picks", "On"],
+    ["15", "Off", "Off", "On", "Doubles catch doubles", "On"],
   );
 });
 
@@ -95,4 +103,15 @@ test("the game kept on the device is a game on offer, or Texas 42 when nothing k
   assert.equal(keptGame("moon"), "moon");
 
   assert.equal(keptGame("{}"), "t42");
+});
+
+test("the house rules kept on the device come back; Regular kept before R-033, the old default, becomes Bidder picks", () => {
+  assert.deepEqual(keptOptions(null), DEFAULT_OPTIONS);
+  assert.deepEqual(keptOptions("not json"), DEFAULT_OPTIONS);
+  assert.deepEqual(keptOptions(JSON.stringify({ marksToWin: 99 })), DEFAULT_OPTIONS);
+  const chosen = { ...DEFAULT_OPTIONS, marksToWin: 15, nelloDoubles: "regular" } as const;
+  assert.deepEqual(keptOptions(JSON.stringify(chosen)), { ...chosen, nelloDoubles: "bidderPicks" });
+  const ownSuit = { ...chosen, nelloDoubles: "ownSuit" } as const;
+  assert.deepEqual(keptOptions(JSON.stringify(ownSuit)), ownSuit);
+  assert.deepEqual(keptOptions(optionsToKeep(chosen)), chosen);
 });
