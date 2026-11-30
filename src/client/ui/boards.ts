@@ -5,10 +5,11 @@ import type { GameId } from "../../engine/games.ts";
 import { GAMES } from "../../engine/games.ts";
 import { bonesRows } from "./bones.ts";
 import { fitCross } from "./layout/cross.ts";
+import { fitHex } from "./layout/hex.ts";
 import type { Board, TableShape } from "./layout/frame.ts";
 
-/** Each game's table shape. Tennessee 51's hexagon comes with its screen (stage 4); until then it has none. */
-const SHAPES: { readonly [Id in GameId]: TableShape | null } = { t42: fitCross, tn51: null };
+/** Each game's table shape: Texas 42's cross, Tennessee 51's hexagon. A game whose screen is not built yet has none. */
+const SHAPES: { readonly [Id in GameId]: TableShape | null } = { t42: fitCross, tn51: fitHex };
 
 /** The screen can lay this game out: it has a table shape. */
 export function drawable(game: GameId): boolean {

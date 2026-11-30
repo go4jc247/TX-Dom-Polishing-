@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { boardOf, drawable } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
 import { atPlace, historyCell, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
-import { NOTCH, NOTCH_SIDEWAYS, ring, SIX_SEAT_BOARD } from "./phone.ts";
+import { NOTCH, NOTCH_SIDEWAYS, ring, TN51_BOARD } from "./phone.ts";
 
 const SIZES = [
   [390, 844, NOTCH],
@@ -29,9 +29,18 @@ test("Texas 42's board: four places, seven tricks, seven BONES rows, laid out as
   }
 });
 
-test("a game with no table shape yet (Tennessee 51 before its screen) is refused, not drawn as a cross", () => {
-  assert.throws(() => boardOf("tn51"), /no table layout for tn51/);
-  assert.equal(drawable("tn51"), false, "the screen skips its frames instead of laying it out");
+test("Tennessee 51's board: six places, six tricks, eight BONES rows, laid out as the hexagon; both games draw", () => {
+  const board = boardOf("tn51");
+  assert.deepEqual([board.places, board.tricks, board.bonesRows], [6, 6, 8]);
+  for (const [w, h, insets] of SIZES) {
+    const g = layout(w, h, insets, board);
+    assert.deepEqual(
+      g.rows.map((row) => row.rot),
+      [0, 60, 120, 180, 240, 300],
+      `${w}x${h}: you, lower left, upper left, top, upper right, lower right, each facing the middle`,
+    );
+  }
+  assert.equal(drawable("tn51"), true);
   assert.equal(drawable("t42"), true);
 });
 
@@ -42,7 +51,7 @@ test("atPlace gives a place's entry and refuses a place beyond the table", () =>
 
 test("the frame carries a shape's places: six seats, six tricks and eight BONES rows (a double-seven game)", () => {
   for (const [w, h, insets] of SIZES) {
-    const g = layout(w, h, insets, SIX_SEAT_BOARD);
+    const g = layout(w, h, insets, TN51_BOARD);
     const label = `${w}x${h}`;
     for (const perPlace of [g.rows, g.spots, g.tags, g.labels]) assert.equal(perPlace.length, 6, label);
     assert.deepEqual([g.history.slots, g.history.cells], [6, 6], label);

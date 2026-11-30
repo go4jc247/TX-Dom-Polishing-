@@ -2,11 +2,13 @@
 // top, the two opponents' columns at the left and right edges, centred on the play line, and the four played tiles
 // round the LEAD box in the middle; your hand is the frame's. Places: 0 you (bottom), 1 left, 2 partner (top), 3 right.
 
-import type { Box, Corner, Point, TablePart, TableRoom, TagSpot } from "./frame.ts";
+import type { Box, Corner, LeadSize, Point, TablePart, TableRoom, TagSpot } from "./frame.ts";
 import {
+  biggestFitting,
   GAP,
   LABEL_W,
   labelBox,
+  leadAt,
   MAX_OPPONENT,
   PITCH,
   rowLength,
@@ -23,28 +25,14 @@ const TAG_MIN = 56;
 const MIN_OPPONENT = 0.15;
 
 /** The sizes the cross is built from, for an opponent scale. */
-interface Sizes {
+interface Sizes extends LeadSize {
   readonly scale: number;
-  readonly leadW: number;
-  readonly leadH: number;
-  /** The played tile's centre, from the LEAD box's centre: up/down, and left/right. */
-  readonly across: number;
-  readonly beside: number;
   /** An opponent's full row of tiles, end to end. */
   readonly row: number;
 }
 
 function sizes(scale: number, tricks: number): Sizes {
-  const leadW = Math.max(40, 71 * scale + 4);
-  const leadH = 1.4 * leadW;
-  return {
-    scale,
-    leadW,
-    leadH,
-    across: leadH / 2 + 8 + (TILE_W / 2) * scale,
-    beside: leadW / 2 + 4 + (TILE_H / 2) * scale,
-    row: rowLength(scale, tricks),
-  };
+  return { scale, ...leadAt(scale), row: rowLength(scale, tricks) };
 }
 
 /** The frame, with the trump marker in one of its corners and the boxes no part of the cross may come near. */
@@ -146,21 +134,11 @@ function fits(cross: Cross, room: Room): boolean {
   );
 }
 
-/**
- * The biggest cross that fits, its opponent scale to a hundredth, and whether it fits at all. When even the smallest
- * scale does not fit, it is used anyway: the screen is too small for the table, and a cramped cross beats none.
- */
+/** The biggest cross that fits, by its opponent scale, and whether it fits at all. */
 function biggest(room: Room): { readonly cross: Cross; readonly ok: boolean } {
   const at = (s: number): Cross => build(sizes(s, room.tricks), room);
-  let low = MIN_OPPONENT;
-  let high = MAX_OPPONENT;
-  if (fits(at(high), room)) return { cross: at(high), ok: true };
-  while (high - low > 0.005) {
-    const mid = (low + high) / 2;
-    if (fits(at(mid), room)) low = mid;
-    else high = mid;
-  }
-  return { cross: at(low), ok: fits(at(low), room) };
+  const { table, ok } = biggestFitting(at, (cross) => fits(cross, room), MIN_OPPONENT, MAX_OPPONENT);
+  return { cross: table, ok };
 }
 
 /**

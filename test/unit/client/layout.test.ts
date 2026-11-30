@@ -9,62 +9,23 @@ import { test } from "node:test";
 import type { Team } from "../../../src/engine/seats.ts";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
-import type { Box, Geometry, Insets, Place } from "../../../src/client/ui/layout/frame.ts";
+import type { Box, Geometry, Place } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
-import { sprites } from "../../../src/client/ui/sprites.ts";
-import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
-import { assertNoOverlaps, footprint, inside, overlap, tileBox } from "./boxes.ts";
+import { assertNoOverlaps, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
-import { NOTCH, NOTCH_SIDEWAYS, T42_BOARD } from "./phone.ts";
-
-/** A phone on its side with its notch on one side only, as iOS gives the insets. */
-const NOTCH_LEFT: Insets = { top: 0, right: 0, bottom: 21, left: 47 };
-const NOTCH_RIGHT: Insets = { top: 0, right: 47, bottom: 21, left: 0 };
-const BAR: Insets = { top: 20, right: 0, bottom: 0, left: 0 };
-const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-
-const SCREENS: readonly (readonly [number, number, Insets])[] = [
-  [320, 568, BAR],
-  [375, 667, BAR],
-  [390, 844, NOTCH],
-  [430, 932, NOTCH],
-  [820, 1180, BAR],
-  [568, 320, NONE],
-  [667, 375, NONE],
-  [844, 390, NOTCH_SIDEWAYS],
-  [932, 430, NOTCH_LEFT],
-  [932, 430, NOTCH_RIGHT],
-  [1180, 820, BAR],
-  [1280, 800, NONE],
-  [1440, 900, NONE],
-  [1920, 1080, NONE],
-];
+import { NONE, NOTCH, NOTCH_LEFT, NOTCH_RIGHT, NOTCH_SIDEWAYS, SCREENS, T42_BOARD } from "./phone.ts";
+import { assertFixedPartsFit, assertLabelsClearOfTags, assertTableFits, screensFor } from "./table-checks.ts";
 
 const PLACES: readonly Place[] = [0, 1, 2, 3];
 
-function safeArea(w: number, h: number, insets: Insets): Box {
-  return { x: insets.left, y: insets.top, w: w - insets.left - insets.right, h: h - insets.top - insets.bottom };
-}
-
-/** The fixed parts of the screen, which no tile may cover and which may not cover each other. */
-function fixed(g: Geometry): Box[] {
-  const tags = g.tags.map((t) => tagBox(t));
-  return [g.menu, g.bones, g.scores, g.history.box, g.lead, g.trump, ...tags];
-}
-
-const GEOMETRIES = SCREENS.map(([w, h, insets]) => ({
-  g: layout(w, h, insets, T42_BOARD),
-  safe: safeArea(w, h, insets),
-}));
+const GEOMETRIES = screensFor(T42_BOARD, SCREENS);
 
 test("the fixed parts fit the safe area without covering each other, on every screen", () => {
   for (const { g, safe } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    const parts = fixed(g);
-    for (const part of parts) assert.ok(inside(part, safe), `${label}: ${JSON.stringify(part)} is off the safe area`);
-    assertNoOverlaps(parts, label);
+    assertFixedPartsFit({ g, safe });
     for (const t of g.tags) assert.ok(t.maxW >= 44, `${label}: a tag only ${t.maxW}px wide`);
     assert.ok(g.played * TILE_W >= 16, `${label}: played tiles only ${g.played * TILE_W}px wide`);
   }
@@ -102,22 +63,11 @@ test("the bid rooms are parts of the open middle clear of every bid label, which
   assert.ok(tall?.bidRooms.some((room) => room.w === tall.open.w && room.y === tall.open.y));
 });
 
-/** One seat's table on every screen: its tiles are on the safe area and nothing covers anything else. */
-function assertFits(table: Table, label: string): void {
-  const taken = new Set<string>(table.tricks.flatMap((t) => t.plays.map((p) => p.tile)));
-  for (const { g, safe } of GEOMETRIES) {
-    const where = `${label}, ${g.w}x${g.h}`;
-    const all = sprites(table, g);
-    const boxes = all.filter((s) => !taken.has(s.key)).map(footprint);
-    for (const box of boxes) assert.ok(inside(box, safe), `${where}: a tile is off the safe area`);
-    assertNoOverlaps([...fixed(g), ...boxes], where);
-  }
-}
-
 test("every tile of every move is on screen and covers nothing, on every screen and seat", () => {
   for (let n = 1; n <= 12; n += 1) {
     for (const { after } of randomGame(n)) {
-      for (const seat of SEATS) assertFits(fromView(view(after, seat)), `game ${n}, seat ${seat}, ${after.phase}`);
+      for (const seat of SEATS)
+        assertTableFits(fromView(view(after, seat)), GEOMETRIES, `game ${n}, seat ${seat}, ${after.phase}`);
     }
   }
 });
@@ -233,8 +183,7 @@ test("held sideways the score boxes are taller, with room for 'Team 1' and the p
 test("no bid label covers a seat's tag at its widest: a side seat's label keeps to its tile", () => {
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    const tags = g.tags.map((t) => tagBox(t));
-    for (const box of g.labels) for (const tag of tags) assert.ok(!overlap(box, tag), `${label}: a label covers a tag`);
+    assertLabelsClearOfTags(g, label);
     for (const place of [1, 3] as const)
       assert.ok(
         atPlace(g.labels, place).w <= Math.min(80, 112 * g.played) + 1e-9,

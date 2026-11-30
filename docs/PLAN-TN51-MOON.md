@@ -75,11 +75,16 @@ opponent scale at which no box comes near another (rows, tags, played tiles, LEA
   lower-right), each turned to face the middle, face down. Your hand is under the bottom edge, as in 42.
 - Tags on the inside of each row, centred on it. Played tiles flat round LEAD: yours below, P4 above, P2 and P3 to
   the left (lower, upper), P6 and P5 to the right (lower, upper), at the opponents' scale.
+- As built (stage 4, `layout/hex.ts`): six rows leave a phone's hexagon little room, so the played tiles keep at
+  least 0.4 scale (readable pips) and the rows shrink instead; the slanted seats' tags are 56px wide (a long name is
+  cut short), and slide along their rows, away from the middle line, where the side bids need the room. A 320-wide
+  phone is too small for six seats: its table is cramped (on screen, but parts touch).
 
 ### Tennessee 51, sideways
 - Right panel: history turned (6 slots running down, 6 cells across), scores under it, as T42 sideways.
 - Table: the hexagon keeps 60-degree corners, but its top and bottom edges may grow to use the width (John's rule);
-  your hand under the bottom edge; P4's row at the top beside the Menu, never under it.
+  your hand under the bottom edge; P4's row at the top beside the Menu, never under it. As built, the hexagon may
+  also sit right of the middle when that keeps P3's row clear of the Menu (568x320).
 
 ### Texas Moon, upright (3 seats)
 - Top: history with 7 slots of 3 tiles, tricks grouped by winner, each group centred over that player's score box,

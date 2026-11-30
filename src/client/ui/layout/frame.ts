@@ -180,6 +180,8 @@ const HISTORY_PAD = 4;
 const TRUMP_W = 34;
 const TRUMP_H = 48;
 const LEAD_MIN = 40;
+/** Upright, the history takes at most this share of the safe area's height. */
+const HISTORY_SHARE = 0.2;
 /** Team 2's slots sit this many slots further along, apart from team 1's. */
 const TEAM_GAP = 0.25;
 
@@ -227,6 +229,49 @@ export function labelBox(spot: Point, w = LABEL_W): Box {
   return { x: spot.x - w / 2, y: spot.y - TAG_H / 2, w, h: TAG_H };
 }
 
+/** The LEAD box's size, and how far from its centre the played tiles lie: above or below it, and beside it. */
+export interface LeadSize {
+  readonly leadW: number;
+  readonly leadH: number;
+  readonly across: number;
+  readonly beside: number;
+}
+
+/** The LEAD box at an opponent scale (it grows with the seats' tiles), and the played tiles round it, lying flat. */
+export function leadAt(scale: number): LeadSize {
+  const leadW = Math.max(LEAD_MIN, 71 * scale + 4);
+  const leadH = 1.4 * leadW;
+  return { leadW, leadH, across: leadH / 2 + 8 + (TILE_W / 2) * scale, beside: leadW / 2 + 4 + (TILE_H / 2) * scale };
+}
+
+/** A table shape at the size a search found, and whether it fits. */
+export interface Found<T> {
+  readonly table: T;
+  readonly ok: boolean;
+}
+
+/**
+ * The biggest size from `low` to `high`, to a two-hundredth, at which the table `at` builds fits, and whether any does.
+ * When even the smallest does not, it is used anyway: the screen is too small for the table, and a cramped one beats
+ * none.
+ */
+export function biggestFitting<T>(
+  at: (size: number) => T,
+  fits: (table: T) => boolean,
+  low: number,
+  high: number,
+): Found<T> {
+  if (fits(at(high))) return { table: at(high), ok: true };
+  let least = low;
+  let most = high;
+  while (most - least > 0.005) {
+    const mid = (least + most) / 2;
+    if (fits(at(mid))) least = mid;
+    else most = mid;
+  }
+  return { table: at(least), ok: fits(at(least)) };
+}
+
 /** The trump marker's size against its smallest: the LEAD box's width against its smallest. */
 export function trumpScale(leadW: number): number {
   return leadW / LEAD_MIN;
@@ -251,7 +296,7 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
   const column: Box = sideways
     ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top - scoresH - 4 }
     : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
-  const history = sideways ? sideHistory(column, board) : topHistory(column, board);
+  const history = sideways ? sideHistory(column, board) : topHistory(column, board, HISTORY_SHARE * safe.h);
   const scores: Box = { x: column.x, y: history.box.y + history.box.h + 4, w: column.w, h: scoresH };
   const menu: Box = { x: safe.x + margin, y: buttonsY, w: 96, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
@@ -271,12 +316,17 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
   };
 }
 
-/** Upright: a box across the top, a slot (column) of flat tiles per trick, team 2's filled from the right. */
-function topHistory(column: Box, board: Board): History {
+/**
+ * Upright: a box across the top, a slot (column) of flat tiles per trick, team 2's filled from the right. As wide as the
+ * column, unless that makes it taller than `tallest` (six cells to a slot can): then that tall, and centred.
+ */
+function topHistory(column: Box, board: Board, tallest: number): History {
   const { tricks: slots, places: cells } = board;
-  const unit = (column.w - 2 * HISTORY_PAD - (slots - 1)) / (2 * (slots + TEAM_GAP));
+  const wide = (column.w - 2 * HISTORY_PAD - (slots - 1)) / (2 * (slots + TEAM_GAP));
+  const unit = Math.min(wide, (tallest - 2 * HISTORY_PAD - (cells - 1)) / cells);
+  const w = unit === wide ? column.w : 2 * (slots + TEAM_GAP) * unit + (slots - 1) + 2 * HISTORY_PAD;
   return {
-    box: { x: column.x, y: column.y, w: column.w, h: cells * unit + (cells - 1) + 2 * HISTORY_PAD },
+    box: { x: column.x + (column.w - w) / 2, y: column.y, w, h: cells * unit + (cells - 1) + 2 * HISTORY_PAD },
     scale: unit / TILE_W,
     across: true,
     rot: 90,
