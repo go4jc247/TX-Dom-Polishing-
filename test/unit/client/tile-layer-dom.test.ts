@@ -10,6 +10,7 @@ import { view } from "../../../src/engine/t42/view.ts";
 import type { Cue, CueSound, Scheduler } from "../../../src/client/ui/cues.ts";
 import { cuesFor, cueTimes } from "../../../src/client/ui/cues.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
+import { FAST_PACE } from "../../../src/client/ui/settings.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
 import { cast, transition } from "../../../src/client/ui/stage.ts";
 import { placeAt, placeOf, TileLayer, track, transform } from "../../../src/client/ui/tile-layer.ts";
@@ -298,16 +299,17 @@ function landsAt(tile: FakeElement): number {
   return offset * a.ms;
 }
 
-test("a run's cues are booked once its animations start, each at its tile's landing on the clock", async () => {
+test("a run's cues are booked once its animations start, each at its first tile's landing on the clock", async () => {
   const { layer, tiles, clock } = page();
   const list = changes();
-  for (const sound of ["landed", "collect"] as const) {
+  const runs = [1, FAST_PACE].flatMap((speed) => (["landed", "collect"] as const).map((sound) => ({ sound, speed })));
+  for (const { sound, speed } of runs) {
     const change = withCue(sound);
     layer.place(list[0]?.cast ?? change.cast);
-    layer.run(change.steps, 1, false, change.cues);
+    layer.run(change.steps, speed, false, change.cues);
     assert.equal(clock.booked.length, 0, `${sound}: nothing is booked before the animations start`);
     await startAll(tiles, 5);
-    const times = cueTimes(change.steps, change.cues, 1, false);
+    const times = cueTimes(change.steps, change.cues, speed, false);
     const booked = clock.booked.splice(0);
     assert.ok(booked.some((b) => b.sound === sound));
     assert.deepEqual(
@@ -319,8 +321,9 @@ test("a run's cues are booked once its animations start, each at its tile's land
       const at = booked[i]?.at;
       if (timed === undefined || at === undefined) throw new Error(`${sound}: not booked`);
       assert.ok(Math.abs(at - (clock.time + (timed.ms - 5) / 1000)) < 1e-9, `${cue.sound}: booked at its time`);
-      const lands = Math.max(...cue.ids.map((id) => landsAt(tiles[id] ?? new FakeElement())));
-      assert.ok(Math.abs(lands - timed.ms) < 1e-6, `${cue.sound}: plays at ${timed.ms}, its tile lands at ${lands}`);
+      const lands = Math.min(...cue.ids.map((id) => landsAt(tiles[id] ?? new FakeElement())));
+      const label = `${cue.sound} at speed ${speed}`;
+      assert.ok(Math.abs(lands - timed.ms) < 1e-6, `${label}: plays at ${timed.ms}, its first tile lands at ${lands}`);
     });
   }
 });

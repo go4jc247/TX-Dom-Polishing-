@@ -1,7 +1,9 @@
 // The game's sounds, played through Web Audio so each one starts on the audio clock exactly when it is booked: the
 // table books its cues there (ui/cues.ts), and a button or a refused tile plays at once. HTMLAudio lags 50-200 ms on
 // iPhones, so it is only the fallback where Web Audio is missing, started by a timer at the booked time. Sound is on
-// unless the player turned it off; the choice is kept, and turning it off stops everything booked.
+// unless the player turned it off; the choice is kept, and turning it off stops everything booked. A file's silent
+// lead-in is skipped, so what is booked for a moment is heard at that moment (R-037: the pour's file is 0.56 s of
+// silence before its first clack).
 
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
@@ -14,6 +16,37 @@ const KEY = "tx42.sound";
 export const LATE_S = 0.1;
 /** The most a sound is started early for the output's delay; a bigger reported delay is not trusted. */
 export const MAX_LEAD_S = 0.2;
+/** A sound is heard from its first sample this share of its loudest: anything quieter before it is lead-in. */
+export const AUDIBLE_SHARE = 1 / 16;
+
+/** The samples of a decoded sound, one array per channel, and how many there are a second. */
+export interface Samples {
+  readonly channels: readonly Float32Array[];
+  readonly sampleRate: number;
+}
+
+/** How far into a sound, in seconds, it starts to be heard: its first sample at AUDIBLE_SHARE of its peak. */
+export function onsetOf(samples: Samples): number {
+  let peak = 0;
+  for (const channel of samples.channels) for (const x of channel) peak = Math.max(peak, Math.abs(x));
+  if (peak === 0) return 0;
+  const firsts = samples.channels.map((channel) => {
+    const i = channel.findIndex((x) => Math.abs(x) >= peak * AUDIBLE_SHARE);
+    return i < 0 ? channel.length : i;
+  });
+  return Math.min(...firsts) / samples.sampleRate;
+}
+
+/** A decoded file and where in it its sound starts. */
+interface Loaded {
+  readonly buffer: AudioBuffer;
+  readonly onset: number;
+}
+
+function loaded(buffer: AudioBuffer): Loaded {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+  return { buffer, onset: onsetOf({ channels, sampleRate: buffer.sampleRate }) };
+}
 
 /** Where sounds are played. Times are in seconds on its clock. */
 export interface Output {
@@ -89,7 +122,7 @@ export type Fetch = (url: string) => Promise<ArrayBuffer>;
 export class WebAudioOut implements Output {
   readonly #ctx: AudioContext;
   readonly #fetch: Fetch;
-  readonly #buffers = new Map<string, Promise<AudioBuffer | null>>();
+  readonly #buffers = new Map<string, Promise<Loaded | null>>();
   readonly #wanted = new Set<string>();
   #unlocked = false;
 
@@ -127,19 +160,19 @@ export class WebAudioOut implements Output {
   start(url: string, volume: number, at: number, ended: () => void): () => void {
     let stopped = false;
     let source: AudioBufferSourceNode | null = null;
-    void this.#buffer(url).then((buffer) => {
+    void this.#buffer(url).then((file) => {
       const now = this.#ctx.currentTime;
-      if (stopped || buffer === null || this.#ctx.state !== "running" || now - at > LATE_S) {
+      if (stopped || file === null || this.#ctx.state !== "running" || now - at > LATE_S) {
         ended();
         return;
       }
       const node = this.#ctx.createBufferSource();
-      node.buffer = buffer;
+      node.buffer = file.buffer;
       const gain = this.#ctx.createGain();
       gain.gain.value = volume;
       node.connect(gain).connect(this.#ctx.destination);
       node.onended = () => ended();
-      node.start(Math.max(at - this.#lead(), now));
+      node.start(Math.max(at - this.#lead(), now), file.onset);
       source = node;
     });
     return () => {
@@ -148,11 +181,12 @@ export class WebAudioOut implements Output {
     };
   }
 
-  #buffer(url: string): Promise<AudioBuffer | null> {
+  #buffer(url: string): Promise<Loaded | null> {
     const had = this.#buffers.get(url);
     if (had !== undefined) return had;
     const loading = this.#fetch(url)
       .then((bytes) => this.#ctx.decodeAudioData(bytes))
+      .then(loaded)
       .catch(() => null);
     this.#buffers.set(url, loading);
     return loading;
