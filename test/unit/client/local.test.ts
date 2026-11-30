@@ -149,6 +149,17 @@ test("a single player plays a whole Tennessee 51 game against five bots, the tab
   assert.equal(page.client.state.problem, null);
 });
 
+test("a Texas 42 room's next game deals from no marks: the table followed into it shows none from the last game", () => {
+  const page = soloGame();
+  follow(page);
+  page.playUntil(() => page.client.state.room?.phase === "over");
+  const won = page.client.state.view;
+  assert.ok(won?.game === "t42" && won.marks.some((marks) => marks > 0), "the first game was won on marks");
+  assert.equal(page.client.start(), true);
+  page.playUntil(() => page.client.state.view?.handNo === 2);
+  assert.equal(page.client.state.problem, null);
+});
+
 test("a single player plays a whole Texas Moon game against two bots, the table and cards following it", () => {
   const page = soloGame(new MapStorage(), "moon");
   const { kinds, events } = follow(page);

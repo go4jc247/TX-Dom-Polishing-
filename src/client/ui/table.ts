@@ -154,7 +154,12 @@ type Steps<T extends Table, E extends GameEvent> = { readonly [K in E["type"]]: 
 
 /** How each kind of event moves a partnership game's table, one entry per kind (the type makes sure none is missing). */
 const STEPS: Steps<PartnershipTable, PartnershipEvent> = {
-  dealt: (table, { handNo, dealer }) => ({ ...dealt(table, handNo, dealer), ...NEW_HAND }),
+  dealt: (table, { handNo, dealer }) => ({
+    ...dealt(table, handNo, dealer),
+    ...NEW_HAND,
+    // The first hand of a game (the room's next game, in the same run of events) starts both teams from nothing.
+    ...(handNo === 1 ? { marks: [0, 0] as const, winner: null } : {}),
+  }),
   bid: (table, { seat, bid }) => bidOrPass(table, { seat, bid }, "contract"),
   passed: (table, { seat }) => bidOrPass(table, { seat, bid: null }, "contract"),
   thrownIn: (table) => ({ ...table, phase: "handOver", thrownIn: true }),
