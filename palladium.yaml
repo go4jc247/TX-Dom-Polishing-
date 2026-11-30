@@ -1,4 +1,4 @@
-palladium: '1.14'
+palladium: '1.14.1'
 prefix: TX_DOM
 frameworks:
 - coding
