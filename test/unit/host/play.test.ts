@@ -1,11 +1,15 @@
 // Whole games through the room host: bots filling seats, every player seeing only their own hand, the same numbered
-// events for everyone, bot pacing, drops covered by a bot and taken back with the missed events, and the next game.
+// events for everyone (and in Texas Moon the widow only once the rules show it), bot pacing, drops covered by a bot
+// and taken back with the missed events, and the next game.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { GameEvent } from "../../../src/engine/games.ts";
+import type { MoonState } from "../../../src/engine/moon/state.ts";
 import type { ServerMessage } from "../../../src/protocol/messages.ts";
+import { knownTo } from "../engine/moon/fixtures.ts";
+import { tilesIn } from "../engine/random-play.ts";
 import type { Table } from "./harness.ts";
 import { Client, host, joiner, PACING, playToEnd, table } from "./harness.ts";
 
@@ -51,6 +55,43 @@ test("four players each get only their own hand and the same events", () => {
     assert.deepEqual(eventList(p), eventList(ann));
   }
   assert.equal(t.clock.pending, 0, "no bots played: every seat had a person");
+});
+
+/** The room's game as the host holds it, which only its record has. */
+function moonOf(t: Table, code: string): MoonState {
+  const game = t.store.records.get(code)?.match?.game;
+  if (game?.game !== "moon") throw new Error("the room holds no Texas Moon game");
+  return game;
+}
+
+test("three Texas Moon players are sent no tile they may not know: the widow only once the rules show it", () => {
+  const t = table();
+  const ann = new Client(t.rooms);
+  ann.say({ t: "create", game: "moon", name: "Ann", options: {} });
+  const players = [ann, joiner(t, ann.room.code, "Bo"), joiner(t, ann.room.code, "Cy")];
+  ann.say({ t: "start" });
+  const checked = players.map(() => 0);
+  let widowSeen = 0;
+  // After every step, everything each player was sent since the last one shows only tiles the rules let them know.
+  const checkSent = (): void => {
+    const game = moonOf(t, ann.room.code);
+    players.forEach((p, i) => {
+      const known = knownTo(game, p.seat);
+      for (const message of p.received.slice(checked[i])) {
+        for (const tile of tilesIn(message, new Set())) assert.ok(known.has(tile), `seat ${p.seat} was sent ${tile}`);
+        if (message.t === "update" && message.view.game === "moon" && message.view.phase === "widow")
+          widowSeen += message.view.widow === null ? 0 : 1;
+      }
+      checked[i] = p.received.length;
+    });
+  };
+  checkSent();
+  for (let i = 0; i < 20_000 && ann.room.phase !== "over"; i++) {
+    assert.ok(players.some((p) => p.takeTurn()) || t.clock.step(), "the game stalled");
+    checkSent();
+  }
+  assert.equal(ann.room.phase, "over");
+  assert.ok(widowSeen > 0, "the bid winners were shown the widow while choosing");
 });
 
 test("a bot waits before it moves, and longer after a trick so people can see it", () => {

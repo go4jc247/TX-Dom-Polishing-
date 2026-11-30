@@ -1,7 +1,9 @@
-// Builders for Texas Moon engine tests: a new game, a hand in play with chosen tiles, and moves that must be accepted.
+// Builders for Texas Moon tests: a new game, a hand in play with chosen tiles, moves that must be accepted, and the
+// tiles a seat may know of, which the engine's and the host's hidden-information checks share.
 
 import assert from "node:assert/strict";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
+import { atSeat } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { applyMoon, newMoonGame } from "../../../../src/engine/moon/game.ts";
@@ -82,4 +84,17 @@ export function playOut(start: MoonState, chosen: Partial<Record<Seat, readonly 
     applied = { ...next, events: [...applied.events, ...next.events] };
   }
   return applied;
+}
+
+/** The tiles `seat` may know of: its hand, the tricks, the widow when it may see it, and the hands a result shows. */
+export function knownTo(state: MoonState, seat: Seat): Set<Tile> {
+  const known = new Set<Tile>([
+    ...atSeat(state.hands, seat),
+    ...state.tricks.flatMap((t) => t.plays.map((p) => p.tile)),
+  ]);
+  for (const play of state.trick) known.add(play.tile);
+  const bidderChoosing = state.phase === "widow" && state.high?.seat === seat;
+  if (state.widowShown || bidderChoosing) known.add(state.widow);
+  for (const tile of state.result?.unplayed.flat() ?? []) known.add(tile);
+  return known;
 }

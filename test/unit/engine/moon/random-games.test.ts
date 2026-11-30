@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
 import { atSeat, seatsOf } from "../../../../src/engine/seats.ts";
-import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SEVEN, MOON_SET } from "../../../../src/engine/tiles.ts";
 import { applyMoon, applyMoonHost, newMoonGame } from "../../../../src/engine/moon/game.ts";
 import { legalMoonActions } from "../../../../src/engine/moon/moves.ts";
@@ -21,7 +20,7 @@ import type { Options } from "../../../../src/engine/t42/options.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import { games } from "../../scale.ts";
 import { actionKey, Dice, EVERY_PIP_AND_TILE, SHARED_MOVES, tilesIn } from "../random-play.ts";
-import { acceptedMoon } from "./fixtures.ts";
+import { acceptedMoon, knownTo } from "./fixtures.ts";
 
 const GAMES = games(40, 400);
 const SEATS = seatsOf(MOON_SEAT_RING);
@@ -62,19 +61,6 @@ function checkTiles(state: MoonState): void {
   assert.deepEqual([...state.hands.flat(), ...played, state.widow].sort(), [...MOON_SET].sort(), "22 tiles, each once");
   assert.ok(state.tricks.length <= 7 && state.tricks.every((t) => t.plays.length === 3 && t.points === 1));
   if (state.phase === "play") assert.ok(state.widowShown, "the widow is face up before the first lead");
-}
-
-/** The tiles `seat` may know of: its hand, the tricks, the widow when it may see it, and the hands a result shows. */
-function knownTo(state: MoonState, seat: Seat): Set<Tile> {
-  const known = new Set<Tile>([
-    ...atSeat(state.hands, seat),
-    ...state.tricks.flatMap((t) => t.plays.map((p) => p.tile)),
-  ]);
-  for (const play of state.trick) known.add(play.tile);
-  const bidderChoosing = state.phase === "widow" && state.high?.seat === seat;
-  if (state.widowShown || bidderChoosing) known.add(state.widow);
-  for (const tile of state.result?.unplayed.flat() ?? []) known.add(tile);
-  return known;
 }
 
 function checkViews(state: MoonState): void {
