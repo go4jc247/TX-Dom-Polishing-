@@ -65,15 +65,24 @@ test("bid choices list exactly the legal bids, each with and without Nello", () 
   assert.deepEqual(bidChoices(T42, marks(3), opts), [marks(4), marks(4, true)]);
 });
 
-test("a declared Nello leaves only Nello to choose", () => {
-  assert.deepEqual(kinds(marks(1, true), null), ["nello"]);
-  const picks = { ...opts, nelloDoubles: "bidderPicks" as const };
-  assert.deepEqual(kinds(marks(1, true), null, picks), ["nello", "nello"]);
+test("a declared Nello leaves only Nello to choose: by default Regular or Doubles catch doubles (R-033)", () => {
+  assert.deepEqual(contractChoices(T42, marks(1, true), null, opts), [
+    { kind: "nello", doublesOwnSuit: false },
+    { kind: "nello", doublesOwnSuit: true },
+  ]);
+  for (const nelloDoubles of ["regular", "ownSuit"] as const) {
+    const fixed = contractChoices(T42, marks(1, true), null, {
+      ...opts,
+      nelloDoubles,
+    });
+    assert.deepEqual(fixed, [{ kind: "nello", doublesOwnSuit: nelloDoubles === "ownSuit" }]);
+  }
 });
 
 test("an ordinary bid may name any pip, doubles or no trump, or Nello", () => {
   const trumps = ["pip", "pip", "pip", "pip", "pip", "pip", "pip", "doubles", "noTrump"];
-  assert.deepEqual(kinds(pts(30), null), [...trumps, "nello"]);
+  assert.deepEqual(kinds(pts(30), null), [...trumps, "nello", "nello"]);
+  assert.deepEqual(kinds(pts(30), null, { ...opts, nelloDoubles: "regular" }), [...trumps, "nello"]);
   assert.deepEqual(kinds(pts(30), null, { ...opts, mustDeclareNello: true }), trumps);
   const picks = { ...opts, doublesFollowMe: "bidderPicks" as const };
   assert.equal(kinds(pts(30), null, picks).filter((k) => k === "doubles").length, 2);

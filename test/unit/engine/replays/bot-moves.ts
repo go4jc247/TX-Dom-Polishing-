@@ -26,12 +26,13 @@ export const BOT_MOVES_FILE = new URL("t42-bot-moves.json", import.meta.url);
 export const BOT_GAMES = 100;
 
 /**
- * The replays' two option sets (the default rules, and house rules where Nello is declared with the bid and the bidder
- * picks how doubles play), and a third with the doubles rules neither uses, Nello named after an ordinary bid. All to
- * 7 marks, for more hands per game.
+ * The replays' two option sets (the default rules as they were recorded, with Nello's doubles Regular as before R-033
+ * made Bidder picks the default, so a change of default doesn't rewrite these games; and house rules where Nello is
+ * declared with the bid and the bidder picks how doubles play), and a third with the doubles rules neither uses, Nello
+ * named after an ordinary bid. All to 7 marks, for more hands per game.
  */
 const OPTION_SETS: readonly Options[] = [
-  DEFAULT_OPTIONS,
+  { ...DEFAULT_OPTIONS, nelloDoubles: "regular" },
   {
     marksToWin: 7,
     callForDouble: false,

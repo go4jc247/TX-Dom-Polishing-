@@ -69,6 +69,10 @@ Same structure as Texas 42 (RULES-T42.md section 2), with these numbers:
 2. The sitting-out seats' hands are emptied (game.js:5039-5042); a trick is complete when every active seat has
    played (game.js:419). With 6 tiles each there are still 6 tricks; 18 of the 36 tiles are never played.
 3. No trump; the bidder leads (game.js:5007-5009, 5045-5046). Nello Doubles applies as in Texas 42 (game.js:5013-5037).
+   **The rebuild differs (R-033)** as Texas 42 does (RULES-T42.md 3.4 item 6): by default the bidder declares Regular or
+   Doubles catch doubles after winning the bid, on the same card where it picks the opponent to sit out, and the trump
+   marker tells the table which. With doubles their own suit the double-seven set has eight doubles, 0-0 to 7-7; the
+   sit-out and three-handed play are unchanged.
 4. A human bidder may cancel the opponent choice and go back to trump selection (`cancelNelloOpponent`,
    game.js:5104-5111).
 5. **The AI bidder picks the opponent at random** (`setupAINello`, game.js:5114-5132, `Math.random` at 5132), and
@@ -110,7 +114,7 @@ The same Game Settings as Texas 42, shared keys (index.html:837-839; game.js:127
 | Call for the Double | **On** / Off |
 | Must declare Nello | On / **Off** |
 | Nello restricted to 1x first | **On** / Off |
-| Nello Doubles | **Regular** / Doubles Only / Player Picks |
+| Nello Doubles | **Regular** / Doubles Only / Player Picks. The rebuild (R-033): Regular / Doubles catch doubles / **Bidder picks** |
 | Doubles Follow Me | **Always On** / Always Off / Player Picks |
 
 ## 7. AI behaviour worth knowing (not rules)

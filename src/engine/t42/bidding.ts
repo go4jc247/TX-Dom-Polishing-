@@ -59,7 +59,8 @@ export function bidChoices(rules: Ruleset, high: Bid | null, options: Options): 
   return [...candidates, ...withNello].filter((b) => isLegalBid(rules, b, high, options));
 }
 
-function nelloChoices(options: Options): Contract[] {
+/** The Nellos a bidder may play: the table's, or either way of playing the doubles when the bidder picks. */
+export function nelloChoices(options: Options): Contract[] {
   if (options.nelloDoubles === "bidderPicks") {
     return [
       { kind: "nello", doublesOwnSuit: false },

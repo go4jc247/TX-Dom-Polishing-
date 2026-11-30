@@ -10,33 +10,69 @@ import type { Knowledge } from "./knowledge.ts";
 import { couldHold, seatsAfterMe, winningSoFar } from "./knowledge.ts";
 import type { PlayStrategy } from "./play.ts";
 import { lowest, wouldLead } from "./reading.ts";
+import { suitsFollowed } from "./shape.ts";
 
 /** How high a tile is within its own suit, with the pip total as a tie-break. */
 function height(k: Knowledge, t: Tile): number {
   return rankIn(t, ledSuit(t, k.contract), k.contract) * 20 + high(t) + low(t);
 }
 
+/** Unseen tiles a defender might hold that `matches` picks out. */
+function defendersMayHold(k: Knowledge, matches: (u: Tile) => boolean): number {
+  const defenders = seatsOf(k.rules.seatRing).filter((s) => s !== k.me && !k.sittingOut.includes(s));
+  return k.unseen.filter((u) => matches(u) && defenders.some((s) => couldHold(k, s, u))).length;
+}
+
 /** Unseen tiles a defender might hold that are below `t` in its suit: each one lets a defender duck under it. */
 function ducksUnder(k: Knowledge, t: Tile): number {
   const suit = ledSuit(t, k.contract);
   const rank = rankIn(t, suit, k.contract);
-  const defenders = seatsOf(k.rules.seatRing).filter((s) => s !== k.me && !k.sittingOut.includes(s));
-  return k.unseen.filter(
-    (u) =>
-      follows(u, suit, k.contract) && rankIn(u, suit, k.contract) < rank && defenders.some((s) => couldHold(k, s, u)),
-  ).length;
+  return defendersMayHold(k, (u) => follows(u, suit, k.contract) && rankIn(u, suit, k.contract) < rank);
 }
 
-/** The bidder leads the tile the defenders are least able to duck under, and otherwise plays its highest safe tile. */
-function bidderChoice(k: Knowledge, legal: readonly Tile[]): Tile {
-  if (k.trick.length === 0) return lowest(legal, (t) => ducksUnder(k, t) * 100 + height(k, t));
-  const losing = legal.filter((t) => !wouldLead(k, t));
-  return lowest(losing.length > 0 ? losing : legal, (t) => -height(k, t));
-}
-
-function bidderMightHold(k: Knowledge, t: Tile): boolean {
+/** Whether a defender might hold a tile above `t` in its suit; if none can, leading `t` takes the trick for sure. */
+function canBeOvertaken(k: Knowledge, t: Tile): boolean {
   const suit = ledSuit(t, k.contract);
-  return k.unseen.some((u) => follows(u, suit, k.contract) && couldHold(k, k.bidder, u));
+  const rank = rankIn(t, suit, k.contract);
+  return defendersMayHold(k, (u) => follows(u, suit, k.contract) && rankIn(u, suit, k.contract) > rank) > 0;
+}
+
+/**
+ * How likely `t` is to take a trick later: for every suit it must follow (both its pips, or only the doubles when they
+ * are a suit of their own), the leads a defender might make in that suit below it. It is the live form of shape.ts's
+ * nelloExposure, so a double that is the top of its pip suit, and one that is high among the doubles, both count.
+ */
+function danger(k: Knowledge, t: Tile): number {
+  let leads = 0;
+  for (const suit of suitsFollowed(t, k.contract)) {
+    const rank = rankIn(t, suit, k.contract);
+    leads += defendersMayHold(k, (u) => ledSuit(u, k.contract) === suit && rankIn(u, suit, k.contract) < rank);
+  }
+  return leads;
+}
+
+/** A sure winner is the worst lead of all; a lead the defenders can't duck under is the best. */
+const SURE_WINNER = 10_000;
+
+/**
+ * The bidder leads the tile the defenders are least able to duck under, never one no defender can overtake. Following
+ * or throwing off, it keeps the tiles that are safe and plays its most dangerous tile that loses the trick.
+ */
+function bidderChoice(k: Knowledge, legal: readonly Tile[]): Tile {
+  if (k.trick.length === 0) {
+    return lowest(legal, (t) => (canBeOvertaken(k, t) ? 0 : SURE_WINNER) + ducksUnder(k, t) * 100 + height(k, t));
+  }
+  const losing = legal.filter((t) => !wouldLead(k, t));
+  return lowest(losing.length > 0 ? losing : legal, (t) => -(danger(k, t) * 1000 + height(k, t)));
+}
+
+/** Unseen tiles the bidder might hold that follow `t`'s suit, below it and above it. */
+function bidderMightHold(k: Knowledge, t: Tile): { below: number; above: number } {
+  const suit = ledSuit(t, k.contract);
+  const rank = rankIn(t, suit, k.contract);
+  const following = k.unseen.filter((u) => follows(u, suit, k.contract) && couldHold(k, k.bidder, u));
+  const below = following.filter((u) => rankIn(u, suit, k.contract) < rank).length;
+  return { below, above: following.length - below };
 }
 
 /**
@@ -54,8 +90,16 @@ function defenderChoice(k: Knowledge, legal: readonly Tile[], lead: Tile): Tile 
   return shedHighest(bidderWinning && under.length > 0 ? under : legal);
 }
 
+/**
+ * A defender leads into a suit where the bidder might hold a tile above the lead, and, among those, the lead the
+ * bidder is least able to duck under: with doubles their own suit, the lowest double the defenders hold catches every
+ * higher double the bidder has.
+ */
 function defenderLead(k: Knowledge, legal: readonly Tile[]): Tile {
-  return lowest(legal, (t) => (bidderMightHold(k, t) ? 0 : 1000) + height(k, t));
+  return lowest(legal, (t) => {
+    const { below, above } = bidderMightHold(k, t);
+    return (above > 0 ? 0 : 1000) + below * 20 + height(k, t);
+  });
 }
 
 export const nelloPlay: PlayStrategy = {

@@ -17,7 +17,12 @@ import { el, placeAt, shown } from "./dom.ts";
 /** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
 const SHIFT: { readonly [A in TagSpot["align"]]: string } = { start: "0", middle: "-50%", end: "-100%" };
 
-const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = { doubles: "D", noTrump: "NT", nello: "N" };
+const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = {
+  doubles: "D",
+  noTrump: "NT",
+  nello: "N",
+  nelloDoubles: "N",
+};
 
 /** A suit's marker as markup: a pip square, or a letter on its colour. */
 export function markMarkup(mark: Mark): string {

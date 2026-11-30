@@ -4,7 +4,7 @@
 
 import type { GameId, Options } from "../../engine/games.ts";
 import { GAME_IDS } from "../../engine/games.ts";
-import { MARKS_TO_WIN_CHOICES } from "../../engine/t42/options.ts";
+import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES, parseOptions } from "../../engine/t42/options.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
 
 export const GAME_NAMES: { readonly [Id in GameId]: string } = {
@@ -19,6 +19,33 @@ export const GAMES_OFFERED: readonly GameId[] = GAME_IDS;
 /** The game last chosen, from what this device kept: Texas 42 when nothing kept is a game on offer. */
 export function keptGame(text: string | null): GameId {
   return GAMES_OFFERED.find((game) => game === text) ?? "t42";
+}
+
+/**
+ * Rules kept since R-033 carry this mark. Rules kept before it say Regular for Doubles in Nello only because that was
+ * the default then and the bidder couldn't pick, so they take today's default, Bidder picks; every other rule stays.
+ */
+const KEPT_SINCE_R033 = { kept: "R-033" } as const;
+
+/** The house rules last chosen, from what this device kept: the defaults when nothing usable is kept. */
+export function keptOptions(text: string | null): Options {
+  if (text === null) return DEFAULT_OPTIONS;
+  let kept: unknown;
+  try {
+    kept = JSON.parse(text);
+  } catch {
+    return DEFAULT_OPTIONS;
+  }
+  const parsed = parseOptions(kept);
+  if (typeof parsed === "string") return DEFAULT_OPTIONS;
+  const sinceR033 = typeof kept === "object" && kept !== null && "kept" in kept && kept.kept === KEPT_SINCE_R033.kept;
+  if (sinceR033 || parsed.nelloDoubles !== "regular") return parsed;
+  return { ...parsed, nelloDoubles: DEFAULT_OPTIONS.nelloDoubles };
+}
+
+/** The house rules as this device keeps them, marked as kept since R-033. */
+export function optionsToKeep(options: Options): string {
+  return JSON.stringify({ ...options, ...KEPT_SINCE_R033 });
 }
 
 export type Choice = readonly [unknown, string];
@@ -63,7 +90,7 @@ export function rulesFor(game: GameId): readonly Rule[] {
       label: "Doubles in Nello",
       choices: [
         ["regular", "Regular"],
-        ["ownSuit", "Own suit"],
+        ["ownSuit", "Doubles catch doubles"],
         ["bidderPicks", "Bidder picks"],
       ],
     },

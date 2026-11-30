@@ -12,7 +12,7 @@ export interface Options {
   readonly mustDeclareNello: boolean;
   /** Before anyone bids 42 or more, a declared Nello is worth exactly 1 mark. */
   readonly nelloRestrictFirst: boolean;
-  /** In Nello, doubles are the high tile of their suit (regular) or a suit of their own. */
+  /** In Nello, doubles are the high tile of their suit (regular), a suit of their own, or the bidder picks (R-033). */
   readonly nelloDoubles: NelloDoubles;
   /** With doubles as trump, a follower with no double must play a tile with the led double's pip. */
   readonly doublesFollowMe: DoublesFollowMe;
@@ -25,7 +25,7 @@ export const DEFAULT_OPTIONS: Options = {
   callForDouble: true,
   mustDeclareNello: false,
   nelloRestrictFirst: true,
-  nelloDoubles: "regular",
+  nelloDoubles: "bidderPicks",
   doublesFollowMe: "on",
 };
 

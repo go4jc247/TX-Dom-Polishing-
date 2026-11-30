@@ -85,8 +85,11 @@ export interface HandEnd {
 export type Panel =
   | { readonly kind: "bid"; readonly menu: BidMenu; readonly high: string }
   | { readonly kind: "contract"; readonly menu: ContractMenu }
-  /** A Nello declared with the bid, where the bidder picks an opponent to sit out: the card asks only that. */
-  | { readonly kind: "sitOut"; readonly menu: ContractMenu }
+  /**
+   * A Nello declared with the bid: the card asks only what is left, how the doubles play where the bidder picks it (R-033)
+   * and which opponent sits out where the bidder picks one.
+   */
+  | { readonly kind: "nelloOnly"; readonly menu: ContractMenu }
   /** Texas Moon's bid winner, looking at the widow: trade a tile for it, or keep the hand. */
   | { readonly kind: "widow" }
   | { readonly kind: "call" }
@@ -233,11 +236,11 @@ export function contractMove(contract: Contract, opponent: Seat | null): Action 
   return opponent === null ? { type: "contract", contract } : { type: "contract", contract, opponentOut: opponent };
 }
 
-/** The panel for the contract phase: the trump card, or only the sit-out question when Nello is the one choice. */
+/** The panel for the contract phase: the trump card, or only the Nello's questions when Nello is the one choice. */
 function contractPanel(table: Table, room: RoomInfo | null): Panel {
   const menu = contractMenu(table, room);
   const onlyNello = menu.pips.length === 0 && menu.doubles.length === 0 && menu.noTrump === null;
-  return { kind: onlyNello && menu.sitOut.length > 0 ? "sitOut" : "contract", menu };
+  return { kind: onlyNello ? "nelloOnly" : "contract", menu };
 }
 
 function teamLines(points: readonly number[], marks: readonly number[]): SideLine[] {

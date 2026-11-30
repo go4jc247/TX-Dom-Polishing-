@@ -94,10 +94,10 @@ const OPENING_BIDS = [34, 35, 36, 37, 38, 39, 40].map((points) => ({ points, mar
 
 test("a Tennessee 51 hand of top sevens bids and names sevens; a hand of nothing passes", () => {
   const sevens: readonly Tile[] = ["77", "76", "75", "74", "73", "66"];
-  const bid = chooseBid(JUDGE, sevens, OPENING_BIDS, null);
+  const bid = chooseBid(JUDGE, sevens, OPENING_BIDS, null, []);
   if (bid === null) throw new assert.AssertionError({ message: "the strong hand should bid" });
   assert.deepEqual(chooseContract(JUDGE, sevens, plainContracts(TN51), bid), { kind: "pip", pip: 7 });
-  assert.equal(chooseBid(JUDGE, ["52", "41", "31", "30", "20", "10"], OPENING_BIDS, null), null);
+  assert.equal(chooseBid(JUDGE, ["52", "41", "31", "30", "20", "10"], OPENING_BIDS, null, []), null);
 });
 
 // Seat 0 bids sevens. Teams: 0, 2 and 4 against 1, 3 and 5.

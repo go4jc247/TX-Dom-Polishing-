@@ -1,10 +1,10 @@
 // Recorded Texas 42 games replay step by step to the same states, events and views they had when recorded, and the
-// bots, run again at the seats they played, choose the same moves.
+// bots, run again at the seats they played, choose the same moves, but for those changed on purpose since.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { ApplyResult, GameState } from "../../../../src/engine/games.ts";
+import type { Action, ApplyResult, GameState } from "../../../../src/engine/games.ts";
 import { GAMES } from "../../../../src/engine/games.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
@@ -44,12 +44,23 @@ function botSeats(g: number): readonly Seat[] {
   return g < 4 ? [0, 1, 2, 3] : [0, 3];
 }
 
-test("the bots still choose every move they made in the recorded games", () => {
+/**
+ * Bot moves changed on purpose since the games were recorded, by game and move, each with why. The recorded move is
+ * still the one replayed, so the game goes on as recorded.
+ */
+const CHANGED_ON_PURPOSE: ReadonlyMap<string, Action> = new Map([
+  // R-033: a Nello defender whose every lead is the top of its suit, so none can catch the bidder, now leads the one
+  // with the fewest tiles the bidder might hold below it (the 5-5) rather than the lowest (the 6-6).
+  ["0/34", { type: "play", tile: "55" }],
+]);
+
+test("the bots still choose every move they made in the recorded games, but those changed on purpose", () => {
   for (const [g, game] of RECORDED.entries()) {
     let state = T42.newGame(game.options, game.seed).state;
     for (const [i, move] of game.moves.entries()) {
       if ("seat" in move && botSeats(g).includes(move.seat)) {
-        assert.deepEqual(chooseAction(T42.view(state, move.seat)), move.action, `game ${g} move ${i}`);
+        const expected = CHANGED_ON_PURPOSE.get(`${g}/${i}`) ?? move.action;
+        assert.deepEqual(chooseAction(T42.view(state, move.seat)), expected, `game ${g} move ${i}`);
       }
       const result = replayMove(state, move);
       if (!result.ok) throw new assert.AssertionError({ message: `game ${g} move ${i}: ${result.message}` });

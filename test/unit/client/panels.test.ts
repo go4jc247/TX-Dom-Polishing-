@@ -74,7 +74,7 @@ function nelloMoves(menu: ContractMenu): Action[] {
 function movesOf(panel: Panel | null): Action[] {
   if (panel?.kind === "bid") return bidMoves(panel.menu);
   if (panel?.kind === "contract") return contractMoves(panel.menu);
-  if (panel?.kind === "sitOut") return nelloMoves(panel.menu);
+  if (panel?.kind === "nelloOnly") return nelloMoves(panel.menu);
   if (panel?.kind === "call") {
     return [
       { type: "callDouble", call: true },
@@ -114,7 +114,7 @@ test("every view of real games: a panel offers exactly the seat's moves, apart f
       table.legal.some((a) => a.type === "layDown"),
     );
   }
-  for (const kind of ["bid", "contract", "sitOut", "call", "handEnd", "gameEnd"])
+  for (const kind of ["bid", "contract", "nelloOnly", "call", "handEnd", "gameEnd"])
     assert.ok(seen.has(kind), `never ${kind}`);
 });
 
@@ -265,7 +265,7 @@ test("Tennessee 51's bid card opens on 34 and runs to 51, then the mark bids", (
   assert.equal(menu.steps[menu.firstLegal]?.text, "41", "the first step that beats 40");
 });
 
-test("a Tennessee 51 Nello offers the three opponents by name, from your left round to your right", () => {
+test("a declared Nello asks only what is left of it; a Tennessee 51 Nello offers the three opponents by name", () => {
   const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
   const names = ["Ann", "Ben", "Cy", "Di", "Ed", "Flo"];
   const room: RoomInfo = {
@@ -277,11 +277,15 @@ test("a Tennessee 51 Nello offers the three opponents by name, from your left ro
     seats: names.map(player),
   };
   let asked = 0;
+  let declaredT42 = 0;
   for (const table of tables()) {
     const panel = panelOf(table, room, true);
-    if (panel?.kind !== "contract" && panel?.kind !== "sitOut") continue;
+    if (panel?.kind !== "contract" && panel?.kind !== "nelloOnly") continue;
+    const onlyNello = table.legal.every((a) => a.type === "contract" && a.contract.kind === "nello");
+    assert.equal(panel.kind, onlyNello ? "nelloOnly" : "contract", "a declared Nello asks only what is left of it");
     if (table.game === "t42") {
       assert.deepEqual(panel.menu.sitOut, [], "Texas 42's Nello sits out no opponent");
+      if (panel.kind === "nelloOnly") declaredT42 += 1;
       continue;
     }
     if (panel.menu.nello.length === 0) continue;
@@ -292,10 +296,9 @@ test("a Tennessee 51 Nello offers the three opponents by name, from your left ro
       { seat: at(3), name: names[at(3)], place: "Across" },
       { seat: at(5), name: names[at(5)], place: "Right" },
     ]);
-    const onlyNello = table.legal.every((a) => a.type === "contract" && a.contract.kind === "nello");
-    assert.equal(panel.kind, onlyNello ? "sitOut" : "contract", "a declared Nello asks only who sits out");
   }
   assert.ok(asked > 0, "no Tennessee 51 Nello was offered");
+  assert.ok(declaredT42 > 0, "no Texas 42 declared Nello asked how the doubles play (R-033)");
 });
 
 test("the move for a Nello that sits an opponent out lists its fields as the engine does, so a hint finds it", () => {
