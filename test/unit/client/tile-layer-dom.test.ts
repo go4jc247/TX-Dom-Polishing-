@@ -361,14 +361,17 @@ test("with reduced motion the cues play at once; at a faster speed they are book
   assert.equal(clock.booked.length, 2, "a faster run still makes its sounds");
 });
 
-test("a run cutting into a trick on its route starts each tile where it is drawn on that route", () => {
+test("the next frame cutting into a trick on its route settles each tile from where it is drawn on that route", () => {
   const { layer, tiles } = page();
   const list = changes();
   const i = list.findIndex((c) => c.cues.some((q) => q.sound === "collect"));
   const before = list[i - 1];
   const collect = list[i];
+  const after = list[i + 1];
   const cue = collect?.cues.find((q) => q.sound === "collect");
-  if (before === undefined || collect === undefined || cue === undefined) throw new Error("no trick taken");
+  if (before === undefined || collect === undefined || after === undefined || cue === undefined) {
+    throw new Error("no trick taken");
+  }
   layer.place(before.cast);
   layer.run(collect.steps, 1, false, []);
   const drawn = cue.ids.map((id) => {
@@ -381,6 +384,12 @@ test("a run cutting into a trick on its route starts each tile where it is drawn
     a.currentTime = 250;
     return transform(placeAt(track(collect.steps, id, placeOf(m.from), ""), 250));
   });
-  layer.run(collect.steps, 1, false, []);
-  cue.ids.forEach((id, k) => assert.equal(tiles[id]?.anims.at(-1)?.frames[0]?.transform, drawn[k], `element ${id}`));
+  layer.run(after.steps, 1, false, []);
+  cue.ids.forEach((id, k) => {
+    const frames = tiles[id]?.anims.at(-1)?.frames;
+    assert.equal(frames?.[0]?.transform, drawn[k], `element ${id} starts where it was drawn`);
+    const end = after.cast.poses[id];
+    if (end === undefined) throw new Error(`no pose for element ${id}`);
+    assert.equal(frames?.at(-1)?.transform, transform(placeOf(end)), `element ${id} ends in its cell`);
+  });
 });

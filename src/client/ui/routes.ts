@@ -8,6 +8,7 @@
 // right angle or back the way it came from a standstill. Which moves take a route is one table, RULES, keyed by where
 // the tile lies before and after the move.
 
+import type { Seat } from "../../engine/seats.ts";
 import type { Geometry, Point } from "./layout.ts";
 import { TILE_W, tagBox } from "./layout.ts";
 import type { Area, Sprite } from "./sprites.ts";
@@ -75,8 +76,12 @@ export function dropInto(depth: number, travelMs: number, fallMs: number): Leg[]
   return [above(depth, travelMs), down(fallMs)];
 }
 
-/** The move along the legs: as long as they are together, through where each leaves it, ending at its own end pose. */
-export function route(move: Move, legs: readonly Leg[]): Move {
+/**
+ * The move along the legs: as long as they are together, through where each leaves it, ending at its own end pose. A
+ * leg that takes no time is left out: nothing can be seen of it.
+ */
+export function route(move: Move, timed: readonly Leg[]): Move {
+  const legs = timed.filter((leg) => leg.ms > 0);
   const ms = legs.reduce((sum, leg) => sum + leg.ms, 0);
   if (legs.length < 2 || ms <= 0) return move;
   const poses: Pose[] = [move.from];
@@ -132,7 +137,7 @@ export function easedAt(curve: Curve, x: number): number {
   return at(y1, y2, (lo + hi) / 2);
 }
 
-/** What a rule may look at: the table the moves go to, its layout, and the sprite each element shows on it. */
+/** What a rule may look at: the table the frame ends on, its layout, and the sprite each element shows on it. */
 export interface Scene {
   readonly table: Table;
   readonly geo: Geometry;
@@ -148,7 +153,7 @@ interface Rule {
 
 /** A trick taken heads this much of the way toward the winner's tag before it goes to the history. */
 export const TOWARD_WINNER = 1 / 3;
-/** It goes on that long, of the longest straight move it replaces. */
+/** It goes that way for this share of the longest straight move it replaces. */
 export const LEAVE_SHARE = 0.3;
 /** The last tile lands this much later than the straight moves would have ended (more if a trick has many tiles). */
 export const EXTRA_MS = 150;
@@ -156,21 +161,30 @@ export const EXTRA_MS = 150;
 export const LAND_GAP_MS = 40;
 /** Each falls the last part of its way, from this many tile widths (at the history's size) above its cell. */
 export const DROP_TILES = 1;
+/** How long the fall takes. */
 export const FALL_MS = 130;
 /** However many tiles a trick has, each takes at least this long between leaving and falling. */
-const MIN_TRAVEL_MS = 120;
+export const MIN_TRAVEL_MS = 120;
 
 /** Every kind of move that takes a route; any other goes straight. */
 const RULES: readonly Rule[] = [{ from: "trick", to: "history", route: collect }];
 
 /**
- * A trick taken: its tiles head together toward the winner's name tag, then each comes to just above its own cell in
- * the trick history and drops into it, landing one after another in seat order.
+ * Tricks taken: each trick's tiles head together toward its winner's name tag, then each comes to just above its own
+ * cell in the trick history and drops into it, landing one after another in seat order. (A frame skipped to can take
+ * more than one trick at once.)
  */
 function collect(moves: readonly Move[], scene: Scene): Move[] {
+  return scene.table.tricks.flatMap((trick) => {
+    const tiles = new Set<string>(trick.plays.map((p) => p.tile));
+    const taken = moves.filter((m) => tiles.has(scene.shows.get(m.id)?.key ?? ""));
+    return taken.length === 0 ? [] : toWinner(taken, trick.winner, scene);
+  });
+}
+
+/** One trick's tiles, toward the tag of `winner`, then down into their cells. */
+function toWinner(moves: readonly Move[], winner: Seat, scene: Scene): Move[] {
   const { table, geo } = scene;
-  const winner = table.tricks.at(-1)?.winner;
-  if (winner === undefined) return [...moves];
   const spot = geo.tags[placeOf(winner, table.seat)];
   const tag = tagBox(spot, spot.minW);
   const point = { x: tag.x + tag.w / 2, y: tag.y + tag.h / 2 };
@@ -188,7 +202,7 @@ function collect(moves: readonly Move[], scene: Scene): Move[] {
 /** Where the seat that played the element's tile sits, counting round from yours. */
 function seatOrder(m: Move, scene: Scene): number {
   const from = scene.shows.get(m.id)?.from;
-  return from === undefined || from === null ? 0 : placeOf(from, scene.table.seat);
+  return from == null ? 0 : placeOf(from, scene.table.seat);
 }
 
 /**

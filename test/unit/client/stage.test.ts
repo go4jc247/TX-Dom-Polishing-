@@ -9,7 +9,15 @@ import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Geometry } from "../../../src/client/ui/layout.ts";
 import { layout, TILE_W, tagBox } from "../../../src/client/ui/layout.ts";
-import { DROP_TILES, EXTRA_MS, LAND_GAP_MS, TOWARD_WINNER } from "../../../src/client/ui/routes.ts";
+import {
+  DROP_TILES,
+  EXTRA_MS,
+  FALL_MS,
+  LAND_GAP_MS,
+  LEAVE_SHARE,
+  MIN_TRAVEL_MS,
+  TOWARD_WINNER,
+} from "../../../src/client/ui/routes.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import { placeOf, sprites } from "../../../src/client/ui/sprites.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
@@ -202,7 +210,9 @@ function checkCollect({ table, cast: drawn, steps, label }: Change, geo: Geometr
   assert.equal(leaves.size, 1, `${label}: the tiles head off together`);
   const straight = Math.max(...moves.map(({ m }) => (m === undefined ? 0 : duration(m.from, m.to))));
   const ends = moves.sort((a, b) => a.place - b.place).map(({ m }) => (m?.delay ?? 0) + (m?.ms ?? 0));
-  near(ends.at(-1) ?? 0, straight + EXTRA_MS, `${label}: the last lands a little after a straight move would`);
+  const leave = Math.round(LEAVE_SHARE * straight);
+  const first = Math.max(leave + MIN_TRAVEL_MS + FALL_MS, straight + EXTRA_MS - LAND_GAP_MS * (ends.length - 1));
+  near(ends[0] ?? 0, first, `${label}: the first lands so the last is a little after a straight move`);
   ends.slice(1).forEach((end, i) => near(end - (ends[i] ?? 0), LAND_GAP_MS, `${label}: landing in seat order`));
 }
 

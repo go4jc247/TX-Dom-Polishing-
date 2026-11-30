@@ -3,9 +3,29 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Seat } from "../../../src/engine/seats.ts";
+import type { Tile } from "../../../src/engine/tiles.ts";
+import { view } from "../../../src/engine/t42/view.ts";
+import { layout, tagBox } from "../../../src/client/ui/layout.ts";
 import type { Curve, Leg } from "../../../src/client/ui/routes.ts";
-import { above, down, dropInto, EMPHASIZED, easedAt, route, toward } from "../../../src/client/ui/routes.ts";
+import {
+  above,
+  down,
+  dropInto,
+  EMPHASIZED,
+  easedAt,
+  LAND_GAP_MS,
+  MIN_TRAVEL_MS,
+  route,
+  routed,
+  toward,
+  TOWARD_WINNER,
+} from "../../../src/client/ui/routes.ts";
+import type { Area, Sprite } from "../../../src/client/ui/sprites.ts";
+import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { Move, Pose } from "../../../src/client/ui/stage.ts";
+import { fromView } from "../../../src/client/ui/table.ts";
+import { opening } from "./games.ts";
 
 const PLAYED: Pose = { x: 200, y: 400, rot: 90, scale: 0.9, face: "63", trump: false, dim: false, glow: false, z: 30 };
 const CELL: Pose = { ...PLAYED, x: 40, y: 60, rot: 0, scale: 0.3, z: 2 };
@@ -107,4 +127,69 @@ test("a curve gives the share done: none at the start, all at the end, emphasize
     assert.ok(y >= last, `a fall never goes back (${x})`);
     last = y;
   }
+});
+
+test("a leg that takes no time is left out of the route", () => {
+  const m = route(MOVE, [toward({ x: 200, y: 700 }, 1 / 3, 0), ...dropInto(12, 300, 110)]);
+  assert.equal(m.ms, 410);
+  assert.deepEqual(
+    m.route?.via.map((w) => w.pose),
+    [{ ...CELL, y: 48 }],
+  );
+  for (const n of [...(m.route?.via[0]?.curve ?? []), ...(m.route?.last ?? [])]) assert.ok(Number.isFinite(n));
+});
+
+const GEO = layout(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
+const BASE = fromView(view(opening(1).state, 0));
+
+/** The moves of tricks just taken, one element per tile, and the scene they go to: from the table to a cell. */
+function taken(tricks: readonly { readonly tiles: readonly Tile[]; readonly winner: Seat }[], ms: number) {
+  const plays = tricks.map((t) => t.tiles.map((tile, i) => ({ seat: (i % 6) as Seat, tile })));
+  const table = { ...BASE, tricks: tricks.map((t, k) => ({ plays: plays[k] ?? [], winner: t.winner, points: 0 })) };
+  const all = plays.flat();
+  const step: Move[] = all.map((_, id) => ({ ...MOVE, id, from: { ...PLAYED, x: 100 + 20 * id }, ms }));
+  const shows = new Map<number, Sprite>(
+    all.map((p, id) => [id, { ...CELL, key: p.tile, from: p.seat, area: "history" }] as const),
+  );
+  const was: Area[] = all.map(() => "trick");
+  const now: Area[] = all.map(() => "history");
+  return { step, scene: { table, geo: GEO, shows }, was, now };
+}
+
+test("a trick of many tiles still lands them LAND_GAP_MS apart, each with time to travel", () => {
+  const { step, scene, was, now } = taken([{ tiles: ["66", "65", "64", "63", "62", "61"], winner: 1 }], 200);
+  const out = routed(step, was, now, scene);
+  const ends = out.map((m) => m.delay + m.ms).sort((a, b) => a - b);
+  ends.slice(1).forEach((end, i) => close(end - (ends[i] ?? 0), LAND_GAP_MS, "landings apart"));
+  for (const m of out) {
+    const travel = (m.route?.via[1]?.share ?? 0) * m.ms;
+    assert.ok(travel >= MIN_TRAVEL_MS - 1e-9, `travel ${travel}`);
+  }
+});
+
+test("two tricks taken in one frame each head toward their own winner's tag", () => {
+  const tricks = [
+    { tiles: ["66", "65", "64", "63"] as Tile[], winner: 1 as Seat },
+    { tiles: ["55", "54", "53", "52"] as Tile[], winner: 3 as Seat },
+  ];
+  const { step, scene, was, now } = taken(tricks, 400);
+  routed(step, was, now, scene).forEach((m, id) => {
+    const spot = GEO.tags[placeOf(id < 4 ? 1 : 3, 0)];
+    const tag = tagBox(spot, spot.minW);
+    const out = m.route?.via[0]?.pose;
+    if (out === undefined) throw new Error(`element ${id} goes straight`);
+    close(out.x, m.from.x + (tag.x + tag.w / 2 - m.from.x) * TOWARD_WINNER, `element ${id} x`);
+    close(out.y, m.from.y + (tag.y + tag.h / 2 - m.from.y) * TOWARD_WINNER, `element ${id} y`);
+  });
+});
+
+test("a move of any other kind goes straight, and so does a tile that stays put", () => {
+  const { step, scene, now } = taken([{ tiles: ["66", "65", "64", "63"], winner: 1 }], 400);
+  const kinds: Area[] = ["hand", "trick", "history", "trick"];
+  const still = step.map((m, id) => (id === 3 ? { ...m, ms: 0 } : m));
+  const out = routed(still, kinds, now, scene);
+  assert.equal(out[0]?.route, undefined, "hand to history");
+  assert.ok(out[1]?.route !== undefined, "trick to history");
+  assert.equal(out[2]?.route, undefined, "history to history");
+  assert.equal(out[3], still[3], "a trick tile that does not move");
 });

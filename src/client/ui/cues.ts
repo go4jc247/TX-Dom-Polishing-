@@ -1,8 +1,8 @@
 // When the table's sounds play (R-012). A sound belongs to a moment in the moves the stage made for a frame: the
 // shuffle as the deal leaves the pile, a click as a played tile lands, a click as each of a trick's tiles drops into
-// the trick history and the collect as the last one does, and the song at the game's end. The tile layer books each cue on the audio clock when it starts the moves,
-// so a sound plays when its tile gets there and not on a timer of its own; a run cut short takes back the cues not yet
-// heard. This file only decides the cues and their times; the clock is behind `Scheduler`.
+// the trick history and the collect as the last one does, and the song at the game's end. The tile layer books each
+// cue on the audio clock when it starts the moves, so a sound plays when its tile gets there and not on a timer of its
+// own; a run cut short takes back the cues not yet heard. This file only decides the cues and their times; the clock is behind `Scheduler`.
 
 import { teamOf } from "../../engine/seats.ts";
 import type { GameEvent } from "../../engine/t42/state.ts";

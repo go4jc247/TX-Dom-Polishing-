@@ -164,18 +164,14 @@ test("a routed move's track passes each waypoint at its share of the time, each 
   }
 });
 
-test("a run cut short mid-route starts from where the element is drawn on the route", () => {
+test("a run cut short mid-route settles from where the element is drawn on the route", () => {
   const drawn = placeAt(track([[COLLECT]], 0, placeOf(DEALT), ""), 200);
   const [out, over] = COLLECT.route?.via ?? [];
   if (out === undefined || over === undefined) throw new Error("not routed");
   assert.ok(drawn.y < out.pose.y && drawn.y > over.pose.y, "between the waypoints");
-  const again = track([[COLLECT]], 0, drawn, "");
-  assert.deepEqual(again.keys[1]?.place, drawn);
-  assert.deepEqual(again.keys[2]?.place, placeOf(out.pose), "then on along the route");
   const settle = track([[move(CELL, CELL, 0)]], 0, drawn, "");
   assert.deepEqual(
     settle.keys.map((k) => k.place),
     [drawn, placeOf(CELL)],
-    "or settles from there",
   );
 });

@@ -1,7 +1,7 @@
 // The sound cues through real games, frame by frame as the page draws them: a deal shuffles as it leaves the pile, a
-// played tile clicks as it lands, a trick's tiles click as each drops into the trick history and it is collected as the\n// last lands, and the game's end plays
-// the song for the seat's team; each cue's time is its move's delay plus its length, after the steps before it,
-// divided by the speed. Catch-up is silent, reduced motion plays at once, and a run cut short takes back what isn't due.
+// played tile clicks as it lands, a trick's tiles click as each drops into the trick history and it is collected as the
+// last lands, and the game's end plays the song for the seat's team; each cue's time is its move's delay plus its
+// length, after the steps before it, divided by the speed. Catch-up is silent, reduced motion plays at once, and a run cut short takes back what isn't due.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
