@@ -19,6 +19,8 @@ type Look = Pick<Board, "fit" | "historyShare">;
 const LOOKS: { readonly [Id in GameId]: Look | null } = {
   t42: { fit: fitCross, historyShare: null },
   tn51: { fit: fitHex, historyShare: 0.2 },
+  // Texas Moon's cross with the widow comes with its screen (docs/PLAN-TN51-MOON.md stage 7); until then it is not offered.
+  moon: null,
 };
 
 /** The screen can lay this game out: it has a table shape. */

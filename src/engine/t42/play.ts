@@ -7,8 +7,8 @@ import type { Tile } from "../tiles.ts";
 import { countPoints, isDouble } from "../tiles.ts";
 import type { Contract } from "../core/contract.ts";
 import { isTrump, legalPlays } from "../core/contract.ts";
-import { layDownIsCertain } from "../core/laydown.ts";
-import { playedTiles, takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
+import { mayLayDown } from "../core/laydown.ts";
+import { takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
 import type { Ruleset } from "./ruleset.ts";
@@ -39,16 +39,7 @@ export function playableTiles(state: GameState, seat: Seat): Tile[] {
 
 /** Whether `seat` may lay down now: the bidder, about to lead, with a claim that is certain. */
 export function canLayDown(state: GameState, seat: Seat): boolean {
-  if (state.phase !== "play" || state.trick.length > 0 || state.callPending || seat !== state.turn) return false;
-  const { bidder, contract } = bidding(state);
-  const hand = atSeat(state.hands, bidder);
-  if (seat !== bidder || hand.length < 2) return false;
-  const seen = new Set([...hand, ...playedTiles(state.tricks, state.trick)]);
-  return layDownIsCertain(
-    hand,
-    rulesetOf(state.game).tiles.filter((t) => !seen.has(t)),
-    contract,
-  );
+  return mayLayDown(state, seat, rulesetOf(state.game).tiles);
 }
 
 /**

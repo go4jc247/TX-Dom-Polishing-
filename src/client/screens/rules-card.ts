@@ -18,7 +18,8 @@ import type { Sounds } from "./sound.ts";
 const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
 
-const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51 };
+/** Each game's logo; Texas Moon's (assets/images/logo-moon.png) joins with its screen, so the page doesn't carry it unseen. */
+const LOGOS: { readonly [Id in GameId]: string | null } = { t42: logoT42, tn51: logoTn51, moon: null };
 
 function loadOptions(storage: KeyValue): Options {
   const text = readKey(storage, OPTIONS_KEY);
@@ -102,7 +103,7 @@ export class RulesCard {
     group.node.classList.add("games");
     GAMES_OFFERED.forEach((game, i) => {
       const logo = el("img", "gameLogo");
-      logo.src = LOGOS[game];
+      logo.src = LOGOS[game] ?? "";
       logo.alt = GAME_NAMES[game];
       group.node.children[i]?.replaceChildren(logo);
     });

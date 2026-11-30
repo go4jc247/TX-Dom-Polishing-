@@ -7,7 +7,9 @@
 // declared" belongs to the bid that wins, never to whoever declared it last.
 
 import type { Contract } from "../core/contract.ts";
+import { trumpContracts } from "../core/contract.ts";
 import type { Options } from "./options.ts";
+import { followMeChoices } from "./options.ts";
 import type { Ruleset } from "./ruleset.ts";
 
 export interface Bid {
@@ -74,10 +76,7 @@ function nelloChoices(options: Options): Contract[] {
  */
 export function contractChoices(rules: Ruleset, bid: Bid, before: Bid | null, options: Options): Contract[] {
   if (bid.nello) return nelloChoices(options);
-  const pips: Contract[] = rules.pips.map((pip) => ({ kind: "pip", pip }));
-  const follow = options.doublesFollowMe === "bidderPicks" ? [true, false] : [options.doublesFollowMe === "on"];
-  const doubles: Contract[] = follow.map((followMe) => ({ kind: "doubles", followMe }));
   const undeclared = !options.mustDeclareNello && isLegalBid(rules, { ...bid, nello: true }, before, options);
   const nello = undeclared ? nelloChoices(options) : [];
-  return [...pips, ...doubles, { kind: "noTrump" }, ...nello];
+  return [...trumpContracts(rules.pips, followMeChoices(options)), ...nello];
 }

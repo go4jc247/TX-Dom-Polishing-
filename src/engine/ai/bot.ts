@@ -1,6 +1,7 @@
 // A computer player. It sees exactly what a person in its seat would see (a SeatView) and answers with one of the
 // moves listed in that view, so a bot can never cheat or make an illegal move. The same view always gets the same
-// move: bots hold no state and use no randomness, which keeps games replayable from their event log.
+// move: bots hold no state and use no randomness, which keeps games replayable from their event log. Given a
+// partnership game's view (Texas 42, Tennessee 51) it answers with that game's move; given any game's, with any.
 
 import type { Tile } from "../tiles.ts";
 import { tile } from "../tiles.ts";
@@ -10,6 +11,9 @@ import type { ContractMove } from "../t42/moves.ts";
 import { T42 } from "../t42/ruleset.ts";
 import type { Action } from "../t42/state.ts";
 import type { SeatView } from "../t42/view.ts";
+import type { Action as AnyAction, SeatView as AnyView } from "../games.ts";
+import type { MoonAction } from "../moon/state.ts";
+import type { MoonView } from "../moon/view.ts";
 import { TN51 } from "../tn51/ruleset.ts";
 import type { HandJudge } from "./bidding.ts";
 import { chooseBid, chooseContract } from "./bidding.ts";
@@ -84,13 +88,24 @@ function partnershipPlayer(judge: HandJudge): Player {
   };
 }
 
-/** Each game's bot: the same play, each judging hands by its own game's fitted weights. */
+/** Each partnership game's bot: the same play, each judging hands by its own game's fitted weights. */
 const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
   t42: partnershipPlayer({ rules: T42, model: T42_BIDDING }),
   tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }),
 };
 
+/**
+ * Texas Moon's bot until stage 6 of docs/PLAN-TN51-MOON.md fits its own: a PLACEHOLDER that makes the first legal move
+ * (the lowest bid, the first swap, the first trump, the first playable tile), so a room with bots never waits on it.
+ */
+function moonPlaceholder(view: MoonView): MoonAction | null {
+  return view.legal[0] ?? null;
+}
+
 /** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */
-export function chooseAction(view: SeatView): Action | null {
+export function chooseAction(view: SeatView): Action | null;
+export function chooseAction(view: AnyView): AnyAction | null;
+export function chooseAction(view: AnyView): AnyAction | null {
+  if (view.game === "moon") return moonPlaceholder(view);
   return movesBy(PLAYERS[view.game], view) ?? view.legal[0] ?? null;
 }

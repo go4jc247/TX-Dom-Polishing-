@@ -5,9 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chooseAction } from "../../../src/engine/ai/bot.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
-import { view } from "../../../src/engine/t42/view.ts";
 import type { Match, Step } from "../../../src/host/match.ts";
-import { dealNext, eventsAfter, playMove, startMatch } from "../../../src/host/match.ts";
+import { dealNext, eventsAfter, playMove, startMatch, viewOf } from "../../../src/host/match.ts";
 
 function step(result: ReturnType<typeof playMove>): Step {
   if ("ok" in result) throw new Error(`refused: ${result.message}`);
@@ -23,7 +22,7 @@ function botMatch(firstEvent: number): Match {
       continue;
     }
     const seat = match.game.turn;
-    const action = chooseAction(view(match.game, seat));
+    const action = chooseAction(viewOf(match, seat));
     if (action === null) throw new Error("bot found no move");
     match = step(playMove(match, seat, action)).match;
   }

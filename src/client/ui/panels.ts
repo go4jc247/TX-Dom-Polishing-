@@ -6,9 +6,9 @@ import type { PerTeam, Seat, Team } from "../../engine/seats.ts";
 import { teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
-import type { Ruleset } from "../../engine/t42/ruleset.ts";
+import type { PartnershipGameId, Ruleset } from "../../engine/t42/ruleset.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
-import type { Action, GameId } from "../../engine/games.ts";
+import type { Action } from "../../engine/t42/state.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
@@ -91,7 +91,7 @@ function under(rules: Ruleset, lowest: Bid): Bid[] {
 }
 
 /** The bid card of `game` (its opening bid and all its points) from the seat's legal moves. */
-export function bidMenu(game: GameId, legal: readonly Action[]): BidMenu {
+export function bidMenu(game: PartnershipGameId, legal: readonly Action[]): BidMenu {
   const bids = legal.flatMap((a) => (a.type === "bid" ? [a.bid] : []));
   const offered = bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b));
   const lowest = offered[0];

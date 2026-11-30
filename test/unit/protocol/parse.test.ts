@@ -58,6 +58,18 @@ test("well-formed messages come back typed and cleaned", () => {
   for (const [raw, expected] of cases) assert.deepEqual(parseClientMessage(raw), expected);
 });
 
+test("a new room may be Texas Moon, made with the table options, missing ones taking their defaults", () => {
+  assert.deepEqual(
+    parseClientMessage({ t: "create", game: "moon", name: "Ann", options: { doublesFollowMe: "off" } }),
+    {
+      t: "create",
+      game: "moon",
+      name: "Ann",
+      options: { ...DEFAULT_OPTIONS, doublesFollowMe: "off" },
+    },
+  );
+});
+
 test("malformed messages are refused with a reason", () => {
   const bad: unknown[] = [
     null,
@@ -66,7 +78,8 @@ test("malformed messages are refused with a reason", () => {
     {},
     { t: "toString" },
     { t: "create", name: "Ann", options: "fast" },
-    { t: "create", game: "moon", name: "Ann", options: DEFAULT_OPTIONS },
+    { t: "create", game: "Moon", name: "Ann", options: DEFAULT_OPTIONS },
+    { t: "create", game: "moon", name: "Ann", options: { doublesFollowMe: "sometimes" } },
     { t: "create", game: null, name: "Ann", options: DEFAULT_OPTIONS },
     { t: "create", name: "Ann", options: { nelloDoubles: "sometimes" } },
     { t: "create", name: "", options: DEFAULT_OPTIONS },

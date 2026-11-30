@@ -67,6 +67,21 @@ test("only games the screen can lay out are offered, Texas 42 always", () => {
     GAME_IDS.filter((game) => drawable(game)),
   );
   assert.ok(GAMES_OFFERED.includes("t42"));
+  assert.ok(GAME_IDS.includes("moon"), "the engine plays Texas Moon");
+  assert.ok(!drawable("moon") && !GAMES_OFFERED.includes("moon"), "but its screen is stage 7, so it is not offered");
+});
+
+test("Texas Moon's rules are Call for the Double and Doubles Follow Me, named as in Texas 42", () => {
+  assert.deepEqual(
+    rulesFor("moon").map((rule) => rule.key),
+    ["callForDouble", "doublesFollowMe"],
+  );
+  for (const rule of rulesFor("moon")) {
+    assert.deepEqual(
+      rule,
+      rulesFor("t42").find((t42) => t42.key === rule.key),
+    );
+  }
 });
 
 test("the game kept on the device is a game on offer, or Texas 42 when nothing kept is", () => {

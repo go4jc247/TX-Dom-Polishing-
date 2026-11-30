@@ -2,7 +2,7 @@
 // (function calls) and the server tests' clients (WebSockets) both build on it.
 
 import assert from "node:assert/strict";
-import type { GameEvent } from "../../src/engine/t42/state.ts";
+import type { GameEvent } from "../../src/engine/games.ts";
 import type { ServerMessage } from "../../src/protocol/messages.ts";
 
 export type Of<T extends ServerMessage["t"]> = Extract<ServerMessage, { t: T }>;

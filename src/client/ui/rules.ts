@@ -8,7 +8,11 @@ import { MARKS_TO_WIN_CHOICES } from "../../engine/t42/options.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
 import { drawable } from "./boards.ts";
 
-export const GAME_NAMES: { readonly [Id in GameId]: string } = { t42: "Texas 42", tn51: "Tennessee 51" };
+export const GAME_NAMES: { readonly [Id in GameId]: string } = {
+  t42: "Texas 42",
+  tn51: "Tennessee 51",
+  moon: "Texas Moon",
+};
 
 /** The games a new game may be: those the screen can lay out, so a game without its table is never offered. */
 export const GAMES_OFFERED: readonly GameId[] = GAME_IDS.filter(drawable);
@@ -31,12 +35,28 @@ const ON_OFF: readonly Choice[] = [
   [false, "Off"],
 ];
 
-/** The house rules, each named with the game's own numbers (Nello's first bid of all the points is 42 or 51). */
+const CALL_FOR_DOUBLE: Rule = { key: "callForDouble", label: "Call for the double", choices: ON_OFF };
+
+const DOUBLES_FOLLOW_ME: Rule = {
+  key: "doublesFollowMe",
+  label: "Doubles follow me",
+  choices: [
+    ["on", "On"],
+    ["off", "Off"],
+    ["bidderPicks", "Bidder picks"],
+  ],
+};
+
+/**
+ * The house rules, each named with the game's own numbers (Nello's first bid of all the points is 42 or 51). Texas
+ * Moon has no marks and no Nello: it plays by Call for the Double and Doubles Follow Me alone (RULES-MOON.md 7).
+ */
 export function rulesFor(game: GameId): readonly Rule[] {
+  if (game === "moon") return [CALL_FOR_DOUBLE, DOUBLES_FOLLOW_ME];
   const allPoints = rulesetOf(game).allPoints;
   return [
     { key: "marksToWin", label: "Marks to win", choices: MARKS_TO_WIN_CHOICES.map((n) => [n, String(n)] as const) },
-    { key: "callForDouble", label: "Call for the double", choices: ON_OFF },
+    CALL_FOR_DOUBLE,
     { key: "mustDeclareNello", label: "Nello only when bidding", choices: ON_OFF },
     { key: "nelloRestrictFirst", label: `Nello is 1 mark until a ${allPoints} bid`, choices: ON_OFF },
     {
@@ -48,15 +68,7 @@ export function rulesFor(game: GameId): readonly Rule[] {
         ["bidderPicks", "Bidder picks"],
       ],
     },
-    {
-      key: "doublesFollowMe",
-      label: "Doubles follow me",
-      choices: [
-        ["on", "On"],
-        ["off", "Off"],
-        ["bidderPicks", "Bidder picks"],
-      ],
-    },
+    DOUBLES_FOLLOW_ME,
   ];
 }
 

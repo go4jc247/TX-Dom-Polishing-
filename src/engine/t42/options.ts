@@ -29,6 +29,11 @@ export const DEFAULT_OPTIONS: Options = {
   doublesFollowMe: "on",
 };
 
+/** The Doubles Follow Me rules a bidder naming doubles may choose between: the table's, or either when theirs to pick. */
+export function followMeChoices(options: Options): boolean[] {
+  return options.doublesFollowMe === "bidderPicks" ? [true, false] : [options.doublesFollowMe === "on"];
+}
+
 /** The values each option may take. */
 const ALLOWED: { readonly [K in keyof Options]: readonly Options[K][] } = {
   marksToWin: MARKS_TO_WIN_CHOICES,

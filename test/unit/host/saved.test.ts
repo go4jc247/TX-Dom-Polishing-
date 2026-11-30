@@ -4,6 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { SeatView } from "../../../src/engine/games.ts";
+import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { SavedRoom } from "../../../src/host/saved.ts";
 import { fromSaved, toSaved } from "../../../src/host/saved.ts";
 import type { Table } from "./harness.ts";
@@ -246,37 +248,74 @@ test("after a restart a reloaded page, holding no events, is sent the view alone
   assert.equal(back.view.phase, "gameOver");
 });
 
-/** A Tennessee 51 room Ann created and started, the bots in the five other seats. */
-function tn51Room(): { t: Table; ann: Client } {
+/** A game other than Texas 42 in a room: its seats and hand, the options it is made with, and how its game is won. */
+interface OtherGame {
+  readonly game: "tn51" | "moon";
+  readonly name: string;
+  readonly seats: number;
+  readonly hand: number;
+  readonly options: Json;
+  readonly won: (view: SeatView) => boolean;
+}
+
+const OTHER_GAMES: readonly OtherGame[] = [
+  {
+    game: "tn51",
+    name: "Tennessee 51",
+    seats: 6,
+    hand: 6,
+    options: { marksToWin: 3 },
+    won: (view) => view.game === "tn51" && Math.max(...view.marks) >= 3,
+  },
+  {
+    // Texas Moon's bots are stage 6's; the placeholder bot (the first legal move) plays its empty seats until then.
+    game: "moon",
+    name: "Texas Moon",
+    seats: 3,
+    hand: 7,
+    options: { doublesFollowMe: "off" },
+    won: (view) => view.game === "moon" && Math.max(...view.scores) >= 21,
+  },
+];
+
+/** A room of `other`'s game Ann created and started, the bots in the other seats. */
+function roomOf(other: OtherGame): { t: Table; ann: Client } {
   const t = table();
   const ann = new Client(t.rooms);
-  ann.say({ t: "create", game: "tn51", name: "Ann", options: { marksToWin: 3 } });
+  ann.say({ t: "create", game: other.game, name: "Ann", options: other.options });
   ann.say({ t: "start" });
   return { t, ann };
 }
 
-test("a Tennessee 51 room seats six, bots play the five empty seats, and the game plays to its end", () => {
-  const { t, ann } = tn51Room();
-  assert.equal(ann.room.game, "tn51");
-  assert.equal(ann.room.seats.length, 6);
-  assert.equal(ann.view.hand.length, 6);
-  playToEnd(t, [ann]);
-  assert.equal(ann.view.game, "tn51");
-  assert.ok(Math.max(...ann.view.marks) >= 3, "a team reached the marks to win");
-});
+for (const other of OTHER_GAMES) {
+  test(`a ${other.name} room seats ${other.seats}, bots play the empty seats, and the game plays to its end`, () => {
+    const { t, ann } = roomOf(other);
+    assert.equal(ann.room.game, other.game);
+    assert.equal(ann.room.seats.length, other.seats);
+    assert.equal(ann.view.hand.length, other.hand);
+    playToEnd(t, [ann]);
+    assert.equal(ann.view.game, other.game);
+    assert.ok(other.won(ann.view), "the game was won");
+  });
 
-test("a Tennessee 51 room saves in format 2 with its game, and resumes after a restart to the end", () => {
-  const { t, ann } = tn51Room();
+  test(`a ${other.name} room saves in format 2 with its game, and resumes after a restart to the end`, () => {
+    resumesAfterRestart(other);
+  });
+}
+
+function resumesAfterRestart(other: OtherGame): void {
+  const { t, ann } = roomOf(other);
   playSome(t, [ann], 60);
   const code = ann.room.code;
   const json = onDisk(t, code);
   assert.equal(json.format, 2);
-  assert.equal(json.game, "tn51");
-  assert.equal((json.players as unknown[]).length, 6);
+  assert.equal(json.game, other.game);
+  assert.equal((json.players as unknown[]).length, other.seats);
+  assert.deepEqual(json.options, { ...DEFAULT_OPTIONS, ...other.options });
   const loaded = fromSaved(json);
   assert.deepEqual(loaded, t.store.records.get(code), "replaying the moves rebuilds the same room");
   const t2 = restarted(t);
   const back = resumer(t2, code, ann);
   playToEnd(t2, [back]);
   assert.equal(back.room.phase, "over");
-});
+}

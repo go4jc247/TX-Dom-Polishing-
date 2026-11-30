@@ -26,6 +26,13 @@ export interface Play {
   readonly tile: Tile;
 }
 
+/** The contracts that name a trump (or none): each pip, doubles with each Doubles Follow Me choice, and no trump. */
+export function trumpContracts(pips: readonly Pip[], followMe: readonly boolean[]): Contract[] {
+  const byPip: Contract[] = pips.map((pip) => ({ kind: "pip", pip }));
+  const doubles: Contract[] = followMe.map((follow) => ({ kind: "doubles", followMe: follow }));
+  return [...byPip, ...doubles, { kind: "noTrump" }];
+}
+
 export function isTrump(t: Tile, c: Contract): boolean {
   if (c.kind === "pip") return hasPip(t, c.pip);
   if (c.kind === "doubles") return isDouble(t);

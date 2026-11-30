@@ -9,6 +9,7 @@ import type { PerSeat, Seat } from "../seats.ts";
 import { nextSeat, seatAt, seatsOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { byHighFirst } from "../tiles.ts";
+import { checkMove } from "../core/moves.ts";
 import type { Bid } from "./bidding.ts";
 import type { ContractMove } from "./moves.ts";
 import { contractMoves, findMove } from "./moves.ts";
@@ -127,28 +128,13 @@ function dispatch(state: GameState, seat: Seat, action: Action): ApplyResult {
   }
 }
 
-function isActionType(type: unknown): type is Action["type"] {
-  return typeof type === "string" && Object.hasOwn(PHASE_OF, type);
-}
-
-/** The move's type when it names one; a client can send anything, so this refuses rather than throws on junk. */
-function typeOf(action: unknown): Action["type"] | null {
-  if (typeof action !== "object" || action === null || !("type" in action)) return null;
-  return isActionType(action.type) ? action.type : null;
-}
-
 /**
  * One player's move, straight from a client. It is accepted only when it is one of the moves `legalActions` lists
  * for that seat, and the listed copy is what gets applied and stored.
  */
 export function apply(state: GameState, seat: Seat, action: unknown): ApplyResult {
-  const type = typeOf(action);
-  if (type === null) return fail("illegal", "That isn't a move");
-  if (state.phase !== PHASE_OF[type]) return fail("wrongPhase", `Can't ${type} during ${state.phase}`);
-  if (seat !== state.turn) return fail("notYourTurn", "It isn't your turn");
-  const move = findMove(state, seat, action);
-  if (move === null) return fail("illegal", "That move isn't allowed now");
-  return dispatch(state, seat, move);
+  const checked = checkMove(state, seat, action, PHASE_OF, (sent) => findMove(state, seat, sent));
+  return "move" in checked ? dispatch(state, seat, checked.move) : checked;
 }
 
 /** A move the table makes: deal the next hand from a fresh seed once the room has shown how the last one ended. */

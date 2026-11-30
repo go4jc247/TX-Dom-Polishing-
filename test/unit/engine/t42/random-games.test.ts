@@ -5,12 +5,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { RngState, Seed } from "../../../../src/engine/rng.ts";
-import { next, seedRng } from "../../../../src/engine/rng.ts";
+import type { Seed } from "../../../../src/engine/rng.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
 import { atSeat, seatsOf, teamOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
-import { countPoints, DOUBLE_SEVEN, DOUBLE_SEVEN_PIPS } from "../../../../src/engine/tiles.ts";
+import { countPoints } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
@@ -23,17 +22,10 @@ import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES } from "../../../../src/engine/t4
 import type { Action, GameEvent, GameState, HostAction } from "../../../../src/engine/t42/state.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
 import { games } from "../../scale.ts";
+import { actionKey, Dice, EVERY_PIP_AND_TILE, SHARED_MOVES, tilesIn } from "../random-play.ts";
 import { accepted } from "./fixtures.ts";
 
 const GAMES = games(60, 400);
-
-/** The same text for equal values whatever order their fields were written in. */
-function actionKey(value: unknown): string {
-  if (typeof value !== "object" || value === null) return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(actionKey).join(",")}]`;
-  const fields = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
-  return `{${fields.map(([k, v]) => `${k}:${actionKey(v)}`).join(",")}}`;
-}
 
 /** Malformed moves a client could send; each must be refused, never applied or thrown on. */
 const MALFORMED: readonly unknown[] = [
@@ -79,17 +71,10 @@ function nellosWithOpponents(rules: Ruleset): Action[] {
 function universe(rules: Ruleset): unknown[] {
   return [
     ...MALFORMED,
-    { type: "pass" },
-    { type: "layDown" },
-    { type: "callDouble", call: true },
-    { type: "callDouble", call: false },
-    { type: "contract", contract: { kind: "noTrump" } },
-    { type: "contract", contract: { kind: "doubles", followMe: true } },
-    { type: "contract", contract: { kind: "doubles", followMe: false } },
+    ...SHARED_MOVES,
     ...NELLOS.map((contract): Action => ({ type: "contract", contract })),
     ...nellosWithOpponents(rules),
-    ...DOUBLE_SEVEN_PIPS.map((pip): Action => ({ type: "contract", contract: { kind: "pip", pip } })),
-    ...DOUBLE_SEVEN.map((tile): Action => ({ type: "play", tile })),
+    ...EVERY_PIP_AND_TILE,
     ...Array.from({ length: 22 }, (_, i): Action => ({ type: "bid", bid: { points: 30 + i, marks: 1, nello: false } })),
     ...[42, 51].flatMap((points) =>
       [1, 2, 3, 4, 5].flatMap((marks) =>
@@ -97,30 +82,6 @@ function universe(rules: Ruleset): unknown[] {
       ),
     ),
   ];
-}
-
-class Dice {
-  private state: RngState;
-  constructor(seed: number) {
-    this.state = seedRng([seed, 0, 0, 0]);
-  }
-  word(): number {
-    const [r, after] = next(this.state);
-    this.state = after;
-    return r;
-  }
-  below(n: number): number {
-    return this.word() % n;
-  }
-  /** A deal's seed, standing in for the host's crypto RNG. */
-  seed(): Seed {
-    return [this.word(), this.word(), this.word(), this.word()];
-  }
-  pick<T>(items: readonly T[]): T {
-    const item = items[this.below(items.length)];
-    if (item === undefined) throw new Error("pick from an empty list");
-    return item;
-  }
 }
 
 function randomOptions(dice: Dice): Options {
@@ -155,13 +116,6 @@ function checkTiles({ rules }: Run, state: GameState): void {
   const left = [...state.hands.flat(), ...state.trick.map((p) => p.tile)].reduce((sum, t) => sum + countPoints(t), 0);
   const tricksLeft = rules.handSize - state.tricks.length;
   assert.equal(total + left + tricksLeft, rules.allPoints, `${rules.allPoints} points in a hand, won or still to win`);
-}
-
-function tilesIn(value: unknown, out: Set<Tile>): Set<Tile> {
-  if (typeof value === "string" && DOUBLE_SEVEN.includes(value as Tile)) out.add(value as Tile);
-  else if (Array.isArray(value)) for (const v of value) tilesIn(v, out);
-  else if (typeof value === "object" && value !== null) for (const v of Object.values(value)) tilesIn(v, out);
-  return out;
 }
 
 /** Events show only tiles already on the table, except a lay-down and a hand's end, which reveal hands by rule. */

@@ -13,7 +13,7 @@ import {
   wentDown,
   withoutRoom,
 } from "../../../src/client/state/state.ts";
-import { host, table } from "../host/harness.ts";
+import { Client, host, table } from "../host/harness.ts";
 import type { Of } from "../inbox.ts";
 
 /** What a host really sends: a player who opened a room with three bots and started, then made a move. */
@@ -64,6 +64,19 @@ test("the first game's update starts with its deal, so it carries on with its ev
   assert.deepEqual(b.change, { kind: "events", first: second.n, events: second.events });
   assert.deepEqual(b.state.view, second.view);
   assert.equal(b.state.next, second.n + second.events.length);
+});
+
+test("a Texas Moon room's updates, which this client can't draw until stage 7, are left undrawn", () => {
+  const t = table();
+  const ann = new Client(t.rooms);
+  ann.say({ t: "create", game: "moon", name: "Ann", options: {} });
+  ann.say({ t: "start" });
+  const moon = ann.last("update");
+  assert.equal(moon.view.game, "moon");
+  const joined = feed(online, [ann.last("joined")]);
+  const { state, change } = received(joined.state, moon);
+  assert.equal(change, null);
+  assert.equal(state, joined.state);
 });
 
 test("an update with no events for a client holding no game, as after a reload, resets to its view", () => {

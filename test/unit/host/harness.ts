@@ -6,7 +6,7 @@ import { chooseAction } from "../../../src/engine/ai/bot.ts";
 import type { Seat } from "../../../src/engine/seats.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Options } from "../../../src/engine/t42/options.ts";
-import type { SeatView } from "../../../src/engine/t42/view.ts";
+import type { SeatView } from "../../../src/engine/games.ts";
 import type { RoomInfo, ServerMessage } from "../../../src/protocol/messages.ts";
 import { JOIN_CODE_LETTERS } from "../../../src/protocol/parse.ts";
 import type { Pacing } from "../../../src/host/pacing.ts";

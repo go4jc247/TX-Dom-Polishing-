@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
-import type { GameEvent } from "../../../src/engine/t42/state.ts";
+import type { GameEvent } from "../../../src/engine/games.ts";
 import type { ServerMessage } from "../../../src/protocol/messages.ts";
 import type { Table } from "./harness.ts";
 import { Client, host, joiner, PACING, playToEnd, table } from "./harness.ts";

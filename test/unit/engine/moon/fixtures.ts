@@ -1,0 +1,85 @@
+// Builders for Texas Moon engine tests: a new game, a hand in play with chosen tiles, and moves that must be accepted.
+
+import assert from "node:assert/strict";
+import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
+import type { Tile } from "../../../../src/engine/tiles.ts";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
+import { applyMoon, newMoonGame } from "../../../../src/engine/moon/game.ts";
+import { legalMoonActions } from "../../../../src/engine/moon/moves.ts";
+import type { MoonAction, MoonApplied, MoonApplyResult, MoonBid } from "../../../../src/engine/moon/state.ts";
+import type { MoonState } from "../../../../src/engine/moon/state.ts";
+import type { Options } from "../../../../src/engine/t42/options.ts";
+import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
+import { testSeed } from "../t42/fixtures.ts";
+
+export const tricks = (n: number): MoonBid => ({ tricks: n, shoot: false });
+export const SHOOT: MoonBid = { tricks: 7, shoot: true };
+export const PASS: MoonAction = { type: "pass" };
+export const bid = (b: MoonBid): MoonAction => ({ type: "bid", bid: b });
+
+export function newMoon(n: number, options: Partial<Options> = {}): MoonState {
+  return newMoonGame({ ...DEFAULT_OPTIONS, ...options }, testSeed(n)).state;
+}
+
+export function acceptedMoon(result: MoonApplyResult, what = "the move"): MoonApplied {
+  if (result.ok) return result;
+  throw new assert.AssertionError({ message: `${what} was refused: ${result.message}` });
+}
+
+/** Apply a move that must be legal. */
+export function must(state: MoonState, seat: Seat, action: MoonAction): MoonApplied {
+  return acceptedMoon(applyMoon(state, seat, action), `${JSON.stringify(action)} by seat ${seat}`);
+}
+
+/** Each seat in turn makes the next of `moves`; every one must be accepted. */
+export function inTurn(start: MoonState, moves: readonly MoonAction[]): MoonApplied {
+  let applied: MoonApplied = { ok: true, state: start, events: [] };
+  for (const move of moves) {
+    const next = must(applied.state, applied.state.turn, move);
+    applied = { ...next, events: [...applied.events, ...next.events] };
+  }
+  return applied;
+}
+
+export interface MoonSetup {
+  readonly hands: PerSeat<readonly Tile[]>;
+  /** The tile left face up in the widow spot. */
+  readonly widow: Tile;
+  readonly bidder: Seat;
+  readonly bid: MoonBid;
+  readonly contract: Contract;
+  readonly options?: Partial<Options>;
+  readonly scores?: PerSeat<number>;
+}
+
+/** A hand ready for the bidder's first lead: the auction won, the widow settled and face up, trump named. */
+export function moonInPlay(setup: MoonSetup): MoonState {
+  const entry = { seat: setup.bidder, bid: setup.bid };
+  return {
+    ...newMoon(1, setup.options),
+    phase: "play",
+    hands: setup.hands,
+    widow: setup.widow,
+    widowShown: true,
+    bids: [entry],
+    high: entry,
+    contract: setup.contract,
+    turn: setup.bidder,
+    scores: setup.scores ?? [0, 0, 0],
+  };
+}
+
+/** Plays on until the hand is over: a seat with tiles in `chosen` plays them in order, any other its first legal tile. */
+export function playOut(start: MoonState, chosen: Partial<Record<Seat, readonly Tile[]>> = {}): MoonApplied {
+  const queues = new Map(Object.entries(chosen).map(([seat, tiles]) => [Number(seat), [...tiles]]));
+  let applied: MoonApplied = { ok: true, state: start, events: [] };
+  while (applied.state.phase === "play") {
+    const { state } = applied;
+    const tile = queues.get(state.turn)?.shift();
+    const first = legalMoonActions(state, state.turn).find((a) => a.type !== "layDown");
+    if (first === undefined) throw new Error(`seat ${state.turn} has no move`);
+    const next = must(state, state.turn, tile === undefined ? first : { type: "play", tile });
+    applied = { ...next, events: [...applied.events, ...next.events] };
+  }
+  return applied;
+}

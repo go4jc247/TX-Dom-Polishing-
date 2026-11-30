@@ -5,6 +5,7 @@ import type { Seed } from "../rng.ts";
 import type { PerSeat, PerTeam, Seat, Team } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import type { Contract, Play } from "../core/contract.ts";
+import type { ErrorCode, Refusal } from "../core/moves.ts";
 import type { Trick } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
@@ -102,7 +103,7 @@ export type GameEvent =
   | { readonly type: "handEnded"; readonly result: HandResult }
   | { readonly type: "gameEnded"; readonly winner: Team; readonly marks: PerTeam<number> };
 
-export type ErrorCode = "wrongPhase" | "notYourTurn" | "illegal";
+export type { ErrorCode } from "../core/moves.ts";
 
 export interface Applied {
   readonly ok: true;
@@ -110,7 +111,7 @@ export interface Applied {
   readonly events: readonly GameEvent[];
 }
 
-export type ApplyResult = Applied | { readonly ok: false; readonly code: ErrorCode; readonly message: string };
+export type ApplyResult = Applied | Refusal;
 
 /** What a new deal clears, in the state and in a client following it: no bids, contract, tricks or points yet. */
 export const NEW_HAND: Pick<

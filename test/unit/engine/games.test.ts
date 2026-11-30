@@ -8,12 +8,24 @@ import { seatsOf } from "../../../src/engine/seats.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { testSeed } from "./t42/fixtures.ts";
 
-test("the registry holds Texas 42 and Tennessee 51 by id, and nothing else yet", () => {
-  assert.deepEqual(GAME_IDS, ["t42", "tn51"]);
-  assert.deepEqual(Object.keys(GAMES), ["t42", "tn51"]);
-  assert.ok(isGameId("t42"));
-  assert.ok(isGameId("tn51"));
-  for (const id of ["moon", "T42", "TN51", "", 42, null]) assert.ok(!isGameId(id), String(id));
+test("the registry holds Texas 42, Tennessee 51 and Texas Moon by id, and nothing else", () => {
+  assert.deepEqual(GAME_IDS, ["t42", "tn51", "moon"]);
+  assert.deepEqual(Object.keys(GAMES), ["t42", "tn51", "moon"]);
+  for (const id of GAME_IDS) assert.ok(isGameId(id), id);
+  for (const id of ["Moon", "T42", "TN51", "", 42, null]) assert.ok(!isGameId(id), String(id));
+});
+
+test("Texas Moon's table: three seats, each for itself", () => {
+  const { seatRing } = GAMES.moon;
+  assert.equal(seatRing.seats, 3);
+  assert.deepEqual(seatsOf(seatRing).map(seatRing.sideOf), [0, 1, 2]);
+});
+
+test("a state given to another game's rules is refused loudly: the registry is the only way a state finds its game", () => {
+  const moon = GAMES.moon.newGame(DEFAULT_OPTIONS, testSeed(3)).state;
+  const t42 = GAMES.t42.newGame(DEFAULT_OPTIONS, testSeed(3)).state;
+  assert.throws(() => GAMES.t42.view(moon, 0), /Texas Moon state/);
+  assert.throws(() => GAMES.moon.view(t42, 0), /t42 state/);
 });
 
 test("Tennessee 51's table: six seats, team-mates alternate", () => {
@@ -28,10 +40,15 @@ test("Texas 42's table: four seats, partners opposite", () => {
   assert.deepEqual(seatsOf(seatRing).map(seatRing.sideOf), [0, 1, 0, 1]);
 });
 
-test("each game names its set and hand size, which the client draws: 28 tiles in hands of 7, 36 in hands of 6", () => {
+test("each game names its set and hand size, which the client draws: 28 in 7s, 36 in 6s, 22 in 7s and a widow", () => {
   assert.deepEqual([GAMES.t42.tiles.length, GAMES.t42.handSize], [28, 7]);
   assert.deepEqual([GAMES.tn51.tiles.length, GAMES.tn51.handSize], [36, 6]);
-  for (const id of GAME_IDS) assert.equal(GAMES[id].tiles.length, GAMES[id].seatRing.seats * GAMES[id].handSize, id);
+  assert.deepEqual([GAMES.moon.tiles.length, GAMES.moon.handSize], [22, 7]);
+  const widows = { t42: 0, tn51: 0, moon: 1 };
+  for (const id of GAME_IDS) {
+    const { tiles, seatRing, handSize } = GAMES[id];
+    assert.equal(tiles.length, seatRing.seats * handSize + widows[id], id);
+  }
 });
 
 test("a game's options are parsed by its own rules", () => {
