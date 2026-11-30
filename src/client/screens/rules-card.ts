@@ -1,7 +1,7 @@
 // The home screen's rules card, for a new game or room: which game, as John's logos at the top, and the button that
 // starts it. The house rules (ui/rules.ts names them) wait behind its Game Settings button (R-029), as chips on a
 // sheet that opens over the card. Each change is kept at once, so the next game starts as this one did. Both are
-// layers (layers.ts) with a scrim; a press outside the sheet closes only the sheet.
+// layers (layers.ts) with a scrim; a press outside the sheet, or a swipe down on it, closes only the sheet.
 
 import logoMoon from "../../../assets/images/logo-moon.png";
 import logoT42 from "../../../assets/images/logo-t42.png";
@@ -15,7 +15,7 @@ import { everyRule, GAME_NAMES, GAMES_OFFERED, keptGame, rulesFor } from "../ui/
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
-import { scrimLayer } from "./layers.ts";
+import { sheetLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
 const OPTIONS_KEY = "tx42.options";
@@ -83,8 +83,8 @@ export class RulesCard {
     const settingsScrim = el("div", "scrim off");
     this.nodes = [cardScrim, card, settingsScrim, this.#settings];
     this.#games.paint(GAMES_OFFERED.indexOf(this.#game));
-    this.#card = scrimLayer(layers, cardScrim, card);
-    this.#sheet = scrimLayer(layers, settingsScrim, this.#settings, this.#card);
+    this.#card = sheetLayer(layers, cardScrim, card);
+    this.#sheet = sheetLayer(layers, settingsScrim, this.#settings, this.#card);
   }
 
   open(goLabel: string): void {

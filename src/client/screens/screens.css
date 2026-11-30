@@ -738,6 +738,7 @@
   inset: 0;
   z-index: 3;
   background: rgba(0, 0, 0, 0.55);
+  will-change: opacity;
   transition:
     opacity 250ms var(--ease),
     visibility 0s linear 0s;
@@ -764,10 +765,24 @@
   border-radius: 20px 20px 0 0;
   background: #0b1640;
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  /* A swipe down moves it (sheet-swipe.ts): its own layer, so following the finger never repaints (UI-038). */
+  will-change: transform;
+  -webkit-user-select: none;
+  user-select: none;
   transition:
     transform 300ms var(--ease),
     opacity 300ms var(--ease),
     visibility 0s linear 0s;
+}
+/* Its surface goes on below the screen, so the little an upward drag lifts it opens no gap under it. */
+.sheet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 40px;
+  background: inherit;
 }
 .sheet.off {
   opacity: 1;
