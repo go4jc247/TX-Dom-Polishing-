@@ -5,7 +5,7 @@
 // Pure geometry in CSS pixels: sprites.ts puts the tiles on it.
 
 import type { Team } from "../../../engine/seats.ts";
-import { drawerHeight, drawerIn } from "../bones.ts";
+import { drawerHeight, sideDrawer } from "../bones.ts";
 
 /** The screen's safe-area insets: what the notch, the clock and the home bar cover. */
 export interface Insets {
@@ -107,7 +107,7 @@ export interface Geometry extends TablePart {
   readonly bones: Box;
   /**
    * The BONES drawer: over the history upright; sideways, from under the BONES button down to the bottom margin,
-   * reaching left over the table (R-022). The page sets its width; its height follows (drawerHeight).
+   * reaching left over the table, three quarters of the most that fits there (R-022, R-035). Its height follows.
    */
   readonly drawer: Box;
   readonly history: History;
@@ -368,7 +368,7 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     sideways,
     menu,
     bones,
-    drawer: sideways ? drawerIn(room, board.bonesRows) : { ...panel, h: drawerHeight(panel.w, board.bonesRows) },
+    drawer: sideways ? sideDrawer(room, board.bonesRows) : { ...panel, h: drawerHeight(panel.w, board.bonesRows) },
     history,
     scores,
     ...table,
