@@ -26,7 +26,7 @@ const TN51_GAMES = 20;
  */
 function assertSteps(before: GameState, events: readonly GameEvent[], after: GameState): void {
   const dealt = events.some((e) => e.type === "dealt");
-  for (const seat of seatsOf(RULES[before.game].table)) {
+  for (const seat of seatsOf(RULES[before.game].seatRing)) {
     const stepped = events.reduce<Table>(step, fromView(view(before, seat)));
     const truth = fromView(view(after, seat));
     assert.deepEqual(stepped.legal, []);

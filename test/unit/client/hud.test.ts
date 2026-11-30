@@ -153,7 +153,7 @@ test("tally marks come in fives, team-coloured by the CSS, 2px strokes filling t
 });
 
 test("Tennessee 51: six tags and six bid labels, each place showing the seat that many to your left", () => {
-  const seats = seatsOf(TN51.table);
+  const seats = seatsOf(TN51.seatRing);
   const room: RoomInfo = {
     ...ROOM,
     game: "tn51",
@@ -166,7 +166,7 @@ test("Tennessee 51: six tags and six bid labels, each place showing the seat tha
     assert.equal(out.tags.length, 6, `seat ${me}`);
     assert.equal(out.labels.length, 6, `seat ${me}`);
     for (const place of seats) {
-      const seat = seatAt(TN51.table, me + place);
+      const seat = seatAt(TN51.seatRing, me + place);
       const tag = atPlace(out.tags, place);
       assert.equal(tag.name, place === 0 ? "You" : `P${seat}`, `seat ${me}, place ${place}`);
       assert.equal(tag.team, teamOf(seat));

@@ -154,7 +154,7 @@ test("a hand laid down glows while it is shown, through its hand end; nothing el
 });
 
 test("Tennessee 51: each of the six seats sits as many places to your left as it is seats on, with its six tiles", () => {
-  const seats = seatsOf(TN51.table);
+  const seats = seatsOf(TN51.seatRing);
   const { state } = opening(1, TN51);
   for (const me of seats) {
     const table = fromView(view(state, me));
