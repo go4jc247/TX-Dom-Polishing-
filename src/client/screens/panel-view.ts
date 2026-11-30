@@ -24,7 +24,7 @@ import {
 } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
 import { Card } from "./card.ts";
-import { button, el, shown } from "./dom.ts";
+import { button, el } from "./dom.ts";
 import type { Sounds } from "./sound.ts";
 
 /** What the card's buttons do. */
@@ -178,7 +178,7 @@ export class PanelView {
 
   /**
    * Opens on the opening bid; a step under the high bid shows on a grey Bid button that can't be pressed (D2). The
-   * other bid that goes with a step (Nel-O, or Shoot the Moon) shows beside it where it may be made.
+   * other bid that goes with a step (Nel-O, or Shoot the Moon) stays beside it, greyed at a step it may not go with.
    */
   #bid(menu: BidMenu, high: string): HTMLElement[] {
     const pass = menu.pass ? [this.#move("Pass", "no", { type: "pass" })] : [];
@@ -209,7 +209,7 @@ export class PanelView {
       value.textContent = text;
       bid.textContent = `Bid ${text}`;
       bid.disabled = !canBid(menu, index);
-      if (extra !== null) shown(extra, extraAt(menu, index) !== null);
+      if (extra !== null) extra.disabled = extraAt(menu, index) === null;
       const span = Math.max(1, menu.steps.length - 1);
       slider.style.setProperty("--pct", `${(index / span) * 100}%`);
     };

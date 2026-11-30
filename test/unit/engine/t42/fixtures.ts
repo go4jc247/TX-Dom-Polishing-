@@ -127,3 +127,14 @@ export function playGame(
 
 export const pass: Action = { type: "pass" };
 export const points = (n: number): Action => ({ type: "bid", bid: { points: n, marks: 1, nello: false } });
+
+/**
+ * Whether `move` was a move before R-031, when Nello went only with a bid of all the points (declared with it, or named
+ * after winning it); `high` is the high bid of the view or state it was offered in. Recorded games and seeded random
+ * games keep to these moves, so they play as they did.
+ */
+export function movedBeforeR031(rules: Ruleset, high: Bid | null | undefined, move: Action): boolean {
+  if (move.type === "bid") return !move.bid.nello || move.bid.points === rules.allPoints;
+  if (move.type === "contract" && move.contract.kind === "nello") return high?.points === rules.allPoints;
+  return true;
+}

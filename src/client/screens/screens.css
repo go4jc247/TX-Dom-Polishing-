@@ -492,11 +492,12 @@
   gap: calc(8px * var(--k, 1));
 }
 /* Wide enough for any bid ("Bid 30", "Bid 2x"), so the row doesn't shift as the slider moves. Grey while the value
-   is under the high bid (D2). */
+   is under the high bid (D2); Nel-O greys the same way where no Nello goes with the value, rather than vanishing. */
 .panel .btn.bid {
   min-width: calc(92px * var(--k, 1));
 }
-.panel .btn.bid:disabled {
+.panel .btn.bid:disabled,
+.panel .btn.nello:disabled {
   background: #4b5563;
   opacity: 1;
 }

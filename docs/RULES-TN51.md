@@ -46,7 +46,8 @@ Same structure as Texas 42 (RULES-T42.md section 2), with these numbers:
    mark than the high bid. A mark bid is recorded as 51 points for N marks.
 5. **Nello** is declared from the bid card as in Texas 42, but at the 51 level (`getNelloButtonState`,
    game.js:3969-4025, `maxBid = 51` at game.js:3970 and 12217). "Nello restricted to 1x first" applies with 51 in place
-   of 42 (game.js:3986-4007).
+   of 42 (game.js:3986-4007). **The rebuild differs (R-031):** Nello may be declared with any bid, 34 Nel-O up to 51
+   and the mark bids, as in Texas 42 (RULES-T42.md 2.4 item 5); a points-bid Nello is worth 1 mark.
 6. All pass: the hand is thrown in and the next dealer deals (game.js:8668-8682). No forced bid.
 7. No Plunge, Splash or Sevens, as in Texas 42.
 
@@ -56,7 +57,8 @@ Same structure as Texas 42 (RULES-T42.md section 2), with these numbers:
    allowed (game.js:4681-4685). The rules for each are as in Texas 42 (RULES-T42.md 3.1 to 3.3), with eight pip suits.
 2. The bid winner leads the first trick (game.js:642-646).
 3. Nel-O is offered at trump selection only when the bid is 51 or a mark bid, and the Nello options allow it
-   (game.js:4681-4685; `_nelloAllowedAtTrump`, game.js:8767-8780 and 8955-8973, with 51 for 42).
+   (game.js:4681-4685; `_nelloAllowedAtTrump`, game.js:8767-8780 and 8955-8973, with 51 for 42). The rebuild offers
+   it after any winning bid with which it could have been declared (R-031, RULES-T42.md 2.7 item 5).
 4. A Nello declared while bidding skips trump selection (game.js:8735-8762, 8902-8949), as in Texas 42.
 
 ### 3.1 Nel-O in Tennessee 51 (differs from Texas 42)

@@ -13,7 +13,7 @@ import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import type { Action } from "../../../../src/engine/t42/state.ts";
 import type { SeatView } from "../../../../src/engine/t42/view.ts";
 import type { Chooser } from "../t42/fixtures.ts";
-import { playGame, randomPlayer } from "../t42/fixtures.ts";
+import { movedBeforeR031, playGame, randomPlayer } from "../t42/fixtures.ts";
 
 /** One game's bot moves as recorded: a digest of them in order, and how many there were. */
 export interface RecordedBotGame {
@@ -70,6 +70,14 @@ function lowBidder(seed: number): Chooser {
     const bids = view.legal.flatMap((a) => (a.type === "bid" && !a.bid.nello ? [a] : []));
     return bids.sort((a, b) => bidValue(a.bid) - bidValue(b.bid))[0] ?? pass;
   };
+}
+
+/**
+ * A random player choosing only from the moves there were when the corpus was recorded (Nello only with a bid of all
+ * the points, before R-031), so its games stay as recorded and only a change in the bots shows.
+ */
+function movingAsBeforeR031(pick: Chooser): Chooser {
+  return (view) => pick({ ...view, legal: view.legal.filter((move) => movedBeforeR031(T42, view.high?.bid, move)) });
 }
 
 /**
@@ -132,7 +140,7 @@ export function playBotGame(g: number): BotGame {
   };
   const seed = 1000 + g;
   const botSeats = BOT_SEATS[g % BOT_SEATS.length] ?? [];
-  const random = g % 2 === 0 ? lowBidder(seed) : randomPlayer(seed);
+  const random = movingAsBeforeR031(g % 2 === 0 ? lowBidder(seed) : randomPlayer(seed));
   const players: PerSeat<Chooser> = seatsOf(T42.seatRing).map((seat) => (botSeats.includes(seat) ? bot : random));
   playGame(T42, seed, players, OPTION_SETS[Math.floor(g / BOT_SEATS.length) % OPTION_SETS.length]);
   const digest = createHash("sha256").update(JSON.stringify(moves)).digest("hex").slice(0, 16);

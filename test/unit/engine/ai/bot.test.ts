@@ -74,6 +74,15 @@ test("a hand that can lay down bids marks, and a hand with nothing to fear bids 
   assert.deepEqual(chooseBid(JUDGE, atSeat(NELLO_DEAL, 0), [...OPENING_BIDS, nello], null), nello);
 });
 
+test("a Nello at any level needs the certainty of a 42 bid, and a sure one is bid at 42", () => {
+  const nellos = [...OPENING_BIDS.map((b) => ({ ...b, nello: true })), { points: 42, marks: 1, nello: true }];
+  // About a 3 in 4 chance of Nello: enough for a points bid, not for a hand lost on one trick.
+  const fair: readonly Tile[] = ["61", "60", "32", "31", "30", "20", "00"];
+  assert.equal(chooseBid(JUDGE, fair, [...OPENING_BIDS, ...nellos], null)?.nello ?? false, false);
+  const sure = chooseBid(JUDGE, atSeat(NELLO_DEAL, 0), [...OPENING_BIDS, ...nellos], null);
+  assert.deepEqual(sure, { points: 42, marks: 1, nello: true });
+});
+
 test("a bot takes its partner's bid only with points to spare", () => {
   // On its own this hand bids 38.
   const hand: readonly Tile[] = ["66", "65", "64", "63", "61", "55", "20"];

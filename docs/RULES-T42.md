@@ -63,6 +63,12 @@ Words used below:
    - When the restriction is off, any Nello marks level is valid (game.js:3892-3904).
 3. A declared Nello is submitted as a bid of 42 (1x) or "Nx" (game.js:11888-11894). It follows the same must-beat rules as other bids.
 4. Declaring sets `_nelloWasDeclared` and `_nelloDeclaredMarks` (game.js:8848-8851).
+5. **The rebuild differs (R-031): Nello may be declared with any bid**, not only at 42.
+   - The Nel-O button goes with every step of the bid slider that may be bid: 30 Nel-O, 31 Nel-O and so on up to 42 and the mark bids.
+   - A Nello bid ranks by its points or marks alone, so a 30 Nel-O is beaten by 31, and 30 can't be bid over it.
+   - A points-bid Nello is worth 1 mark, like any points bid. A mark-bid Nello is worth its marks.
+   - "Nello restricted to 1x first" still applies: until someone bids 42, a Nello is 1 mark, so a mark-bid Nello waits for a 42 bid.
+   - Where no Nello goes with the slider's value (under the high bid, or 2x before a 42 bid with the restriction on), the button stays in place, grey.
 
 ### 2.5 All pass
 1. If every player passes, the hand is thrown in and redealt (game.js:8396-8410).
@@ -84,6 +90,7 @@ Words used below:
      - At 42 with no mark bids, it is allowed at up to 2 marks.
      - In multiplier mode, it is allowed at up to highMultiplier + 1. The winning bid always meets this, so it is always allowed.
    - Otherwise it is true.
+5. **The rebuild differs (R-031):** Nello is offered at trump selection after any winning bid with which it could have been declared (2.4 item 5), so after a 30 as well as a 42. "Must declare Nello" still removes it, and "Nello restricted to 1x first" still keeps it from a 2x won before anyone bid 42.
 
 ## 3. Trump and contracts
 
@@ -91,7 +98,7 @@ The bid winner chooses one of the following (game.js:4549-4600, index.html:798-8
 - a pip trump, 0 to 6 (slider max 6);
 - Doubles;
 - No Trump;
-- Nel-O, but only if `current_bid >= 42 or inMultiplierMode`, and `_nelloAllowedAtTrump` (game.js:4555-4557, 4573).
+- Nel-O, but only if `current_bid >= 42 or inMultiplierMode`, and `_nelloAllowedAtTrump` (game.js:4555-4557, 4573). The rebuild offers it after any bid (2.7 item 5).
 
 Doubles trump is available in T42; the line that would hide it is commented out (game.js:4575).
 
@@ -208,7 +215,7 @@ The bid winner leads the first trick in every contract (game.js:678-680).
 ### 5.2 Nel-O
 1. The hand ends the moment the bidder takes a trick (`_nello_caught_point`, game.js:796-803), or after all tricks.
 2. If the bidder's team took 0 tricks, the bidder's team gains `bid_marks`. Otherwise the defenders gain `bid_marks` (game.js:868-875).
-3. Nello is worth the bid's marks: 1 for a plain 42-level Nello, N for an "Nx" Nello.
+3. Nello is worth the bid's marks: 1 for a plain 42-level Nello, N for an "Nx" Nello. In the rebuild a Nello with any points bid is worth 1 mark (2.4 item 5).
 
 ### 5.3 Lay-down (early claim)
 1. The check runs only when the bidder is about to lead (`checkLayDown`, game.js:940-984). It is skipped when:
@@ -264,7 +271,7 @@ Each item gives what the code does and how that differs from common tournament/h
 8. **The hand ends the moment it is made or set.** Some tables play on, and some score a 42 bid only when all 7 tricks are won. Both give the same marks here, because the result is decided either way.
 9. **A set costs exactly the bid's marks.** There is no extra penalty. This is standard.
 10. **Nello:**
-    - Nello is a 42-level contract. Its partner sits out. It is worth the bid's marks.
+    - Nello is a 42-level contract. Its partner sits out. It is worth the bid's marks. The rebuild lets it go with any bid (R-031, 2.4 item 5).
     - The bidder leads, which is standard.
     - There is no option for the partner to play.
 11. **Declared Nello skips trump selection whatever the setting** (game.js:8628). The code comment says otherwise. Treat the code as the intended behavior (V12.10.19).

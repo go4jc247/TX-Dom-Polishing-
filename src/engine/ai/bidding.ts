@@ -39,7 +39,7 @@ export interface HandJudge {
 
 /** A bot bids only what it expects to make at least this often. */
 const CONFIDENCE = 0.7;
-/** Bids of all the points and mark bids lose the hand on a single trick, so they need more certainty. */
+/** All-points bids, mark bids and Nellos at any level lose the hand on a single trick, so they need more certainty. */
 const ALL_POINTS_CONFIDENCE = 0.85;
 /** A team-mate already holds the bid: raise it only with this many points to spare. */
 const TEAM_MATE_MARGIN = 4;
@@ -99,7 +99,7 @@ export function chanceOfBid(judge: HandJudge, hand: readonly Tile[], bid: Bid): 
 }
 
 function confidenceFor(judge: HandJudge, bid: Bid): number {
-  return bid.points === judge.rules.allPoints ? ALL_POINTS_CONFIDENCE : CONFIDENCE;
+  return bid.nello || bid.points === judge.rules.allPoints ? ALL_POINTS_CONFIDENCE : CONFIDENCE;
 }
 
 /** A bid's size on one scale: points, then one more per mark above the first. */

@@ -221,6 +221,20 @@ test("the bid card opens on the opening bid, not raised to the lowest legal one 
   assert.equal(extraAt(over2x, over2x.steps.length - 2), null, "no Nel-O under the high bid");
 });
 
+test("Nel-O goes with every step that may be bid, and with 2x once someone has bid 42 (R-031)", () => {
+  const nelloAt = (bid: Bid): Action => ({ type: "bid", bid: { ...bid, nello: true } });
+  const first = menuOver(null);
+  assert.deepEqual(extraAt(first, 0), nelloAt(one(30)));
+  assert.deepEqual(extraAt(first, 12), nelloAt(one(42)));
+  assert.equal(extraAt(first, 13), null, "Nello is 1 mark until a 42 bid");
+  assert.deepEqual(first.extra, { label: "Nel-O", kind: "nello" });
+
+  const over34 = menuOver(one(34));
+  assert.equal(extraAt(over34, 4), null, "no Nel-O under the high bid");
+  assert.deepEqual(extraAt(over34, 5), nelloAt(one(35)));
+  assert.deepEqual(extraAt(menuOver(one(42)), 13), nelloAt(markBid(2)));
+});
+
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
   const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
   const seats: RoomInfo["seats"] = [player("Ann"), { kind: "bot" }, player("Ben"), { kind: "bot" }];
