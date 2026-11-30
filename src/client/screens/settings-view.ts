@@ -5,8 +5,9 @@ import type { RoomInfo } from "../../protocol/messages.ts";
 import { ruleLines } from "../ui/rules.ts";
 import type { Speed } from "../ui/settings.ts";
 import { SPEEDS } from "../ui/settings.ts";
-import { button, chipGroup, el, shown } from "./dom.ts";
+import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
+import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
 export interface SettingsActions {
@@ -66,15 +67,7 @@ export class SettingsSheet {
     );
     this.#sheet.append(el("div", "sheetHead", "Game Settings"), list);
     root.append(this.#scrim, this.#sheet);
-    this.#layer = layers.add({
-      parts: [this.#sheet],
-      dismissable: true,
-      modal: true,
-      show: (open) => {
-        shown(this.#scrim, open);
-        shown(this.#sheet, open);
-      },
-    });
+    this.#layer = scrimLayer(layers, this.#scrim, this.#sheet);
   }
 
   /** Opens it, listing the rules of the game being played (none before a room is known). */

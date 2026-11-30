@@ -19,12 +19,53 @@ test("opening a layer closes the one that was open", () => {
   const state = new LayerState();
   const menu = state.add(POP);
   const bones = state.add(POP);
-  assert.equal(state.show(menu), null);
-  assert.equal(state.show(bones), menu);
+  assert.deepEqual(state.show(menu), []);
+  assert.deepEqual(state.show(bones), [menu]);
   assert.equal(state.open, bones);
-  assert.equal(state.show(bones), null, "opening the open layer closes nothing");
-  assert.equal(state.hide(menu), false, "closing a closed layer changes nothing");
-  assert.equal(state.hide(bones), true);
+  assert.deepEqual(state.show(bones), [], "opening the open layer closes nothing");
+  assert.deepEqual(state.hide(menu), [], "closing a closed layer changes nothing");
+  assert.deepEqual(state.hide(bones), [bones]);
+  assert.equal(state.open, null);
+});
+
+test("a layer opened over another stacks on it, and closing the one under closes both", () => {
+  const state = new LayerState();
+  const card = state.add(SHEET);
+  const settings = state.add({ ...SHEET, over: card });
+  state.show(card);
+  assert.deepEqual(state.show(settings), [], "the card stays open under it");
+  assert.equal(state.open, settings);
+  assert.equal(state.isOpen(card), true);
+  assert.deepEqual(state.show(card), [settings], "opening the card again brings it back to the top");
+  state.show(settings);
+  assert.deepEqual(state.hide(card), [settings, card], "top first");
+  assert.equal(state.isOpen(settings), false);
+});
+
+test("a layer that opens over one that is closed opens alone", () => {
+  const state = new LayerState();
+  const card = state.add(SHEET);
+  const menu = state.add(POP);
+  const settings = state.add({ ...SHEET, over: card });
+  state.show(menu);
+  assert.deepEqual(state.show(settings), [menu]);
+  assert.equal(state.isOpen(card), false);
+});
+
+test("a press outside, or Escape, closes only the top layer", () => {
+  const state = new LayerState();
+  const card = state.add(SHEET);
+  const settings = state.add({ ...SHEET, over: card });
+  state.show(card);
+  state.show(settings);
+  assert.deepEqual(state.press({ inside: card, toggle: null }), {
+    closed: settings,
+    swallow: true,
+  });
+  assert.equal(state.open, card);
+  state.show(settings);
+  assert.equal(state.escape(), settings);
+  assert.equal(state.escape(), card);
   assert.equal(state.open, null);
 });
 
@@ -41,8 +82,14 @@ test("a press inside, or on its own button, leaves the layer to them", () => {
   const state = new LayerState();
   const menu = state.add(POP);
   state.show(menu);
-  assert.deepEqual(state.press({ inside: menu, toggle: null }), { closed: null, swallow: false });
-  assert.deepEqual(state.press({ inside: null, toggle: menu }), { closed: null, swallow: false });
+  assert.deepEqual(state.press({ inside: menu, toggle: null }), {
+    closed: null,
+    swallow: false,
+  });
+  assert.deepEqual(state.press({ inside: null, toggle: menu }), {
+    closed: null,
+    swallow: false,
+  });
   assert.equal(state.open, menu);
 });
 
@@ -51,7 +98,10 @@ test("a press on another layer's button closes this one and goes on to that butt
   const menu = state.add(POP);
   const bones = state.add(POP);
   state.show(menu);
-  assert.deepEqual(state.press({ inside: null, toggle: bones }), { closed: menu, swallow: false });
+  assert.deepEqual(state.press({ inside: null, toggle: bones }), {
+    closed: menu,
+    swallow: false,
+  });
 });
 
 test("over a scrim, nothing under it is reached, other layers' buttons included", () => {
@@ -59,7 +109,10 @@ test("over a scrim, nothing under it is reached, other layers' buttons included"
   const rules = state.add(SHEET);
   const menu = state.add(POP);
   state.show(rules);
-  assert.deepEqual(state.press({ inside: null, toggle: menu }), { closed: rules, swallow: true });
+  assert.deepEqual(state.press({ inside: null, toggle: menu }), {
+    closed: rules,
+    swallow: true,
+  });
 });
 
 test("a card that must be answered ignores presses outside and Escape", () => {
@@ -143,7 +196,11 @@ interface Rig {
 
 function rig(): Rig {
   const page = new FakePage();
-  return { page, layers: new Layers(page as unknown as Document), felt: new FakeElement() };
+  return {
+    page,
+    layers: new Layers(page as unknown as Document),
+    felt: new FakeElement(),
+  };
 }
 
 interface Popup {
@@ -260,4 +317,21 @@ test("on the page: Escape closes the open layer, but not one that must be answer
   replaced.layer.open();
   page.fire("keydown", new FakeEvent(null, { key: "Escape" }));
   assert.equal(replaced.layer.isOpen, true);
+});
+
+test("on the page: a tap on the card under a sheet opened over it closes only the sheet, and reaches nothing", () => {
+  const { page, layers } = rig();
+  const card = popup(layers, SHEET);
+  const settings = popup(layers, { ...SHEET, over: card.layer.id });
+  card.layer.open();
+  settings.layer.open();
+  const start = card.panel.children[0] ?? null;
+  assert.equal(page.tap(start).stopped, true, "the card's Start under the sheet is not pressed");
+  assert.equal(settings.layer.isOpen, false);
+  assert.equal(card.layer.isOpen, true);
+  assert.deepEqual(card.shows, [true], "the card under it is never redrawn");
+  settings.layer.open();
+  card.layer.close();
+  assert.deepEqual(settings.shows, [true, false, true, false], "closing the card closes the sheet over it");
+  assert.equal(settings.dismissals, 1);
 });

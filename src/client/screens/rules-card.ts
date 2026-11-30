@@ -1,6 +1,7 @@
-// The home screen's rules card, for a new game or room: which game, as John's logos at the top, then the house rules
-// as chips (ui/rules.ts names them). Each change is kept at once, so the next game starts as this one did. A layer
-// (layers.ts) with a scrim.
+// The home screen's rules card, for a new game or room: which game, as John's logos at the top, and the button that
+// starts it. The house rules (ui/rules.ts names them) wait behind its Game Settings button (R-029), as chips on a
+// sheet that opens over the card. Each change is kept at once, so the next game starts as this one did. Both are
+// layers (layers.ts) with a scrim; a press outside the sheet closes only the sheet.
 
 import logoMoon from "../../../assets/images/logo-moon.png";
 import logoT42 from "../../../assets/images/logo-t42.png";
@@ -12,15 +13,20 @@ import { readKey, writeKey } from "../net/local-store.ts";
 import type { Rule } from "../ui/rules.ts";
 import { everyRule, GAME_NAMES, GAMES_OFFERED, keptGame, rulesFor } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
-import { button, chipGroup, el, shown } from "./dom.ts";
+import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
+import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
 const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
 
 /** Each game's logo. */
-const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
+const LOGOS: { readonly [Id in GameId]: string } = {
+  t42: logoT42,
+  tn51: logoTn51,
+  moon: logoMoon,
+};
 
 function loadOptions(storage: KeyValue): Options {
   const text = readKey(storage, OPTIONS_KEY);
@@ -38,18 +44,21 @@ export interface RulesCardActions {
 }
 
 export class RulesCard {
-  readonly scrim = el("div", "scrim off");
-  readonly sheet = el("div", "sheet off");
+  /** The card and the sheet with their scrims, in the order they stack: the screen appends them. */
+  readonly nodes: readonly HTMLElement[];
   readonly #go: HTMLButtonElement;
   readonly #games: ChipGroup;
+  /** The Game Settings sheet's list: the chosen game's rules, put in when the sheet opens. */
+  readonly #list = el("div", "rules");
+  readonly #settings = el("div", "sheet over off");
   readonly #groups = new Map<keyof Options, ChipGroup>();
   /** Each rule's name, which carries the game's numbers. */
   readonly #names = new Map<keyof Options, HTMLElement>();
-  /** Each rule's row: a game shows only its own rules. */
   readonly #rows = new Map<keyof Options, HTMLElement>();
   readonly #storage: KeyValue;
   readonly #sounds: Sounds;
-  readonly #layer: Layer;
+  readonly #card: Layer;
+  readonly #sheet: Layer;
   #game: GameId;
   #options: Options;
 
@@ -66,31 +75,30 @@ export class RulesCard {
       sounds.play("click");
       this.close();
     });
+    const settings = button("Game Settings", "plain", () => this.#openSettings());
     this.#games = this.#gameRow();
-    const list = el("div", "rules");
-    for (const rule of everyRule()) list.append(this.#row(rule));
+    for (const rule of everyRule()) this.#row(rule);
     const buttons = el("div", "pair");
     buttons.append(back, this.#go);
-    this.sheet.append(this.#games.node, el("div", "sheetHead", "Rules"), list, buttons);
-    this.#paint();
-    this.#layer = layers.add({
-      parts: [this.sheet],
-      dismissable: true,
-      modal: true,
-      show: (open) => {
-        shown(this.scrim, open);
-        shown(this.sheet, open);
-      },
-    });
+    const card = el("div", "sheet off");
+    card.append(this.#games.node, settings, buttons);
+    this.#settings.append(el("div", "sheetHead", "Game Settings"), this.#list);
+    const cardScrim = el("div", "scrim off");
+    const settingsScrim = el("div", "scrim off");
+    this.nodes = [cardScrim, card, settingsScrim, this.#settings];
+    this.#games.paint(GAMES_OFFERED.indexOf(this.#game));
+    this.#card = scrimLayer(layers, cardScrim, card);
+    this.#sheet = scrimLayer(layers, settingsScrim, this.#settings, this.#card);
   }
 
   open(goLabel: string): void {
     this.#go.textContent = goLabel;
-    this.#layer.open();
+    this.#card.open();
   }
 
+  /** Closes the card, and the Game Settings sheet with it. */
   close(): void {
-    this.#layer.close();
+    this.#card.close();
   }
 
   lock(locked: boolean): void {
@@ -113,7 +121,7 @@ export class RulesCard {
     return group;
   }
 
-  #row(rule: Rule): HTMLElement {
+  #row(rule: Rule): void {
     const group = chipGroup(
       rule.choices.map(([, label]) => label),
       (i) => this.#pick(rule.key, rule.choices[i]?.[0]),
@@ -124,7 +132,6 @@ export class RulesCard {
     const row = el("div", "rule");
     row.append(name, group.node);
     this.#rows.set(rule.key, row);
-    return row;
   }
 
   #pickGame(game: GameId | undefined): void {
@@ -132,7 +139,7 @@ export class RulesCard {
     if (game === undefined) return;
     this.#game = game;
     writeKey(this.#storage, GAME_KEY, game);
-    this.#paint();
+    this.#games.paint(GAMES_OFFERED.indexOf(game));
   }
 
   #pick(key: keyof Options, value: unknown): void {
@@ -141,17 +148,21 @@ export class RulesCard {
     if (typeof next === "string") return;
     this.#options = next;
     writeKey(this.#storage, OPTIONS_KEY, JSON.stringify(next));
-    this.#paint();
+    this.#paintRules();
   }
 
-  #paint(): void {
-    this.#games.paint(GAMES_OFFERED.indexOf(this.#game));
-    // A rule the game doesn't have keeps its room at the end of the list, hidden, so the card keeps its size.
-    const keys = new Set(rulesFor(this.#game).map((rule) => rule.key));
-    for (const [key, row] of this.#rows) {
-      shown(row, keys.has(key));
-      row.style.order = keys.has(key) ? "" : "1";
-    }
+  /** Opens the sheet with the chosen game's rules, laid out before it moves (UI-021). */
+  #openSettings(): void {
+    this.#sounds.play("click");
+    const rules = rulesFor(this.#game);
+    this.#list.replaceChildren(...rules.flatMap((rule) => this.#rows.get(rule.key) ?? []));
+    this.#list.scrollTop = 0;
+    this.#paintRules();
+    void this.#settings.offsetHeight;
+    this.#sheet.open();
+  }
+
+  #paintRules(): void {
     for (const rule of rulesFor(this.#game)) {
       const name = this.#names.get(rule.key);
       if (name !== undefined) name.textContent = rule.label;

@@ -804,9 +804,10 @@
     height: 48px;
   }
 }
-/* The game's settings sheet (settings-view.ts) leaves room above it to press outside and close it (R-013); its rules
-   are read-only lines. */
-.game .sheet {
+/* The game's settings sheet (settings-view.ts) and the home screen's Game Settings sheet over the rules card
+   (rules-card.ts) leave room above them to press outside and close them (R-013). The game's rules are read-only lines. */
+.game .sheet,
+.sheet.over {
   max-height: calc(100% - 56px - env(safe-area-inset-top));
 }
 .ruleLines {
