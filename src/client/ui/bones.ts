@@ -47,6 +47,15 @@ export function drawerIn(room: Rect, rows: number): Rect {
   return { x: room.x + room.w - w, y: room.y, w, h: drawerHeight(w, rows) };
 }
 
+/** Sideways (desktops too) the drawer is this share as wide as the biggest that fits its room (R-035). */
+export const SIDE_DRAWER_SHARE = 0.75;
+
+/** The sideways drawer: SIDE_DRAWER_SHARE as wide as the biggest in the room, its top-right corner at the room's. */
+export function sideDrawer(room: Rect, rows: number): Rect {
+  const w = SIDE_DRAWER_SHARE * drawerIn(room, rows).w;
+  return { x: room.x + room.w - w, y: room.y, w, h: drawerHeight(w, rows) };
+}
+
 /** The tiles out of play this hand: every won trick's, the trick on the table, and Texas Moon's discard once face up. */
 export function playedTiles(table: Table): ReadonlySet<Tile> {
   const plays = [...table.tricks.flatMap((t) => t.plays), ...table.trick].map((p) => p.tile);

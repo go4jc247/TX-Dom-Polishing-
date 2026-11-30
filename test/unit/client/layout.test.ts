@@ -11,11 +11,11 @@ import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Box, Geometry, Place } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
-import { drawerHeight } from "../../../src/client/ui/bones.ts";
+import { drawerHeight, drawerIn } from "../../../src/client/ui/bones.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
-import { BAR, NONE, NOTCH, NOTCH_LEFT, NOTCH_RIGHT, NOTCH_SIDEWAYS, SCREENS, T42_BOARD } from "./phone.ts";
+import { BAR, NONE, NOTCH, NOTCH_LEFT, NOTCH_RIGHT, NOTCH_SIDEWAYS, SCREENS, T42_BOARD, TN51_BOARD } from "./phone.ts";
 import { assertFixedPartsFit, assertCutoutsClearOfTags, assertTableFits, screensFor } from "./table-checks.ts";
 
 const PLACES: readonly Place[] = [0, 1, 2, 3];
@@ -239,11 +239,21 @@ test("sideways the BONES drawer runs from under the BONES button to the bottom m
     assert.ok(drawer.y >= bones.y + bones.h, `${label}: the drawer covers the BONES button`);
     assert.ok(Math.abs(drawer.x + drawer.w - (bones.x + bones.w)) < 0.01, `${label}: not right-aligned under BONES`);
     assert.ok(drawer.x >= g.menu.x - 0.01, `${label}: past the left margin`);
-    // As tall as the room under the button, unless the screen is too narrow for the grid at that height.
-    const room = safe.y + safe.h - (bones.y + bones.h + 2);
-    const tallest = drawer.h >= room - 24 - 0.01;
-    const widest = Math.abs(drawer.x - g.menu.x) < 0.01;
-    assert.ok(tallest || widest, `${label}: drawer ${drawer.h}px tall in ${room}px, and not as wide as it may be`);
+  }
+});
+
+test("sideways, desktops too, the BONES drawer is three quarters as wide as the biggest under the button (R-035)", () => {
+  for (const board of [T42_BOARD, TN51_BOARD]) {
+    const rows = board.bonesRows;
+    for (const { g, safe } of screensFor(board, SCREENS).filter(({ g }) => g.sideways)) {
+      const label = `${g.w}x${g.h}, ${rows} rows`;
+      const { drawer, bones, menu } = g;
+      const margin = menu.x - safe.x;
+      const room = { x: menu.x, y: drawer.y, w: bones.x + bones.w - menu.x, h: safe.y + safe.h - margin - drawer.y };
+      const most = drawerIn(room, rows);
+      assert.ok(Math.abs(drawer.w - 0.75 * most.w) < 0.01, `${label}: drawer ${drawer.w}px wide, most ${most.w}px`);
+      assert.ok(Math.abs(drawer.h - drawerHeight(drawer.w, rows)) < 0.01, `${label}: its height follows its width`);
+    }
   }
 });
 
@@ -255,11 +265,12 @@ test("held sideways, a phone's BONES drawer is much larger than the panel-wide b
     [932, 430, NOTCH_RIGHT],
   ] as const) {
     const g = layout(w, h, insets, T42_BOARD);
-    // It was as wide as the side panel (the scores' width), with the height that gives.
+    // It was as wide as the side panel (the scores' width), with the height that gives. R-022 made it far bigger;
+    // R-035 took it down to three quarters of that, still much larger than it was.
     const was = g.scores.w;
-    assert.ok(g.drawer.w >= 2.2 * was, `${w}x${h}: drawer ${g.drawer.w}px wide, was ${was}px`);
+    assert.ok(g.drawer.w >= 1.6 * was, `${w}x${h}: drawer ${g.drawer.w}px wide, was ${was}px`);
     const area = g.drawer.w * g.drawer.h;
-    assert.ok(area >= 5 * was * drawerHeight(was, 7), `${w}x${h}: drawer ${g.drawer.w}x${g.drawer.h}px`);
+    assert.ok(area >= 3 * was * drawerHeight(was, 7), `${w}x${h}: drawer ${g.drawer.w}x${g.drawer.h}px`);
     // Its tiles at least as big as the played tiles lying flat on the table: 2:1 cells, seven to a row.
     const tileW = (g.drawer.w - 44) / 7;
     assert.ok(tileW >= 2 * g.played * TILE_W, `${w}x${h}: drawer tiles ${tileW}px wide`);
