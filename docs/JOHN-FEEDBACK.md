@@ -3,7 +3,7 @@
 This file collects what John said about how his game should look and behave while he built Texas 42 / TN51 / Moon
 with Claude: complaints, corrections, preferences, rejected attempts, approvals and lessons he recorded. Each item is
 checked against our rebuilt Texas 42 client (`src/client/`). It is a review of his feedback, not a list of his
-features. Sources, most useful first: his project file `CLAUDE.md` (version notes v13 to v14.13.3, read from
+features. Sources, most useful first: his project file `CLAUDE.md`, kept here as `docs/JOHN-CLAUDE.md` (version notes v13 to v14.13.3, read from
 `upstream/main` after `git fetch upstream main` on 2026-11-29, which added v14.9.1 to v14.13.3 on top of the fork's
 v14.9.0); his commit history (`git log upstream/main`, 120 commits, 2026-03-20 to 2026-11-29); comments in his code
 that record his choices (`assets/js`, `assets/css` on `upstream/main`); and the TN51 reference clone in
