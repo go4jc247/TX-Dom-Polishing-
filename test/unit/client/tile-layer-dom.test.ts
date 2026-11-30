@@ -12,7 +12,7 @@ import { cuesFor, cueTimes } from "../../../src/client/ui/cues.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Cast, Pose, Step } from "../../../src/client/ui/stage.ts";
 import { cast, transition } from "../../../src/client/ui/stage.ts";
-import { placeAt, placeOf, TileLayer, track, transform } from "../../../src/client/ui/tile-layer.ts";
+import { placeAt, placeOf, restTransform, TileLayer, track, transform } from "../../../src/client/ui/tile-layer.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { opening, randomGame } from "./games.ts";
 import { PHONE as G, TILES } from "./phone.ts";
@@ -200,6 +200,17 @@ function checkSwap(swap: readonly FakeAnimation[], tile: FakeElement, motion: Fa
   assert.equal(shown?.anims.at(-1)?.frames.at(-1)?.opacity, 1, `${label}: the layer left in view ends opaque`);
 }
 
+/**
+ * An element at rest is flat (R-034): a 2D transform with no perspective or turn over, and the class that hides the
+ * side it doesn't lie on. A moving one is in 3D, at the transform its animation ends on, so it can turn over.
+ */
+function checkFlat(tile: FakeElement, pose: Pose, still: boolean, label: string): void {
+  const style = tile.style.transform ?? "";
+  assert.equal(tile.classes.has("rest"), still, `${label}: rest exactly when still`);
+  assert.equal(style, still ? restTransform(placeOf(pose)) : transform(placeOf(pose)), label);
+  if (still) assert.doesNotMatch(style, /perspective|rotateY|3d/, `${label}: drawn in 3D at rest`);
+}
+
 /** Checks one element after a run started; says whether its face swaps. */
 function checkTile(
   tile: FakeElement,
@@ -208,10 +219,10 @@ function checkTile(
   ran: number,
   label: string,
 ): boolean {
-  assert.equal(tile.style.transform, transform(placeOf(pose)), label);
   assert.equal(tile.classes.has("glow"), pose.glow, label);
   const fresh = animsOf(tile).filter((a) => !old.has(a));
   const motion = tile.anims.find((a) => fresh.includes(a));
+  checkFlat(tile, pose, motion === undefined, label);
   if (motion !== undefined) {
     checkMotion(motion, tile, ran, label);
     assert.equal(tile.style.zIndex, String(TILES + pose.z), `${label}: moving, lies above the still tiles`);
@@ -242,20 +253,28 @@ test("every run in a game: keyframes valid, ends where the style says, face swap
     await new Promise((resolve) => setTimeout(resolve, 0));
     now.poses.forEach((pose, id) => {
       assert.equal(tiles[id]?.style.zIndex, String(pose.z), `frame ${i}, element ${id}: laid at its place`);
-      const down = tiles[id]?.classes.has("down");
+      const tile = tiles[id] ?? assert.fail(`no element ${id}`);
+      const down = tile.classes.has("down");
       assert.equal(down, pose.face === null, `frame ${i}, element ${id}: front hidden exactly when face down at rest`);
+      checkFlat(tile, pose, true, `frame ${i}, element ${id}, arrived`);
     });
   }
   assert.ok(swaps > 0, "no deal swapped a face");
 });
 
-test("a run that cuts in stops the one before and starts from where the element is drawn", () => {
-  const { layer, tiles } = page();
+/** A page with the game's first frame placed, and the first deal (a two-step change) still to run. */
+function beforeDeal(): Page & { readonly first: Change; readonly deal: Change } {
+  const drawn = page();
   const list = changes();
   const deal = list.find(({ steps }) => steps.length === 2);
   const first = list[0];
   if (deal === undefined || first === undefined) throw new Error("no deal");
-  layer.place(first.cast);
+  drawn.layer.place(first.cast);
+  return { ...drawn, first, deal };
+}
+
+test("a run that cuts in stops the one before and starts from where the element is drawn", () => {
+  const { layer, tiles, deal } = beforeDeal();
   layer.run(deal.steps, 1, false, []);
   const running = tiles.flatMap((t) => animsOf(t));
   assert.ok(running.length > 0);
@@ -283,9 +302,21 @@ test("with reduced motion everything is drawn at once where the last step leaves
   assert.equal(layer.run(deal.steps, 1, true, []), 0);
   assert.equal(tiles.flatMap((t) => animsOf(t)).length, 0);
   deal.cast.poses.forEach((pose, id) => {
-    assert.equal(tiles[id]?.style.transform, transform(placeOf(pose)));
-    assert.equal(tiles[id]?.style.zIndex, String(pose.z));
+    const tile = tiles[id] ?? assert.fail(`no element ${id}`);
+    checkFlat(tile, pose, true, `element ${id}`);
+    assert.equal(tile.style.zIndex, String(pose.z));
   });
+});
+
+test("tiles at rest are drawn flat, never on a 3D layer (R-034): placed, arrived, or cut short and placed", () => {
+  const { layer, tiles, first, deal } = beforeDeal();
+  first.cast.poses.forEach((pose, id) => checkFlat(tiles[id] ?? assert.fail(), pose, true, `placed ${id}`));
+  layer.run(deal.steps, 1, false, []);
+  const moving = tiles.filter((t) => t.anims.some((a) => !a.cancelled));
+  assert.ok(moving.length > 0, "the deal moves tiles");
+  for (const tile of moving) assert.match(tile.style.transform ?? "", /perspective\(600px\) rotateY/, "moving in 3D");
+  layer.place(deal.cast);
+  deal.cast.poses.forEach((pose, id) => checkFlat(tiles[id] ?? assert.fail(), pose, true, `cut short ${id}`));
 });
 
 /** The time into its run at which element `id`'s animation reaches its end place: where its tile lands. */
