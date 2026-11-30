@@ -3,7 +3,7 @@
 What the user wants, built from their feedback. Rebuilt by `palladium req` from
 `.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
 
-## Active (33)
+## Active (37)
 
 ### Architecture
 
@@ -97,3 +97,11 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "Pop up draws on menu for new game and game settings need swipe down close control (it should move with finger, not instant snapping)"
 - **R-032** A won trick moves all the way to the trick winner, pauses, then goes into place; the pause follows fast/normal speed
   > "When trick goes toward the winner of the trick, it should too the trick all the way to the winner, pause then go into place (account for how long to pause based on fast/normal mode as well)"
+- **R-034** No stray line across the dominoes on desktop
+  > "sometimes there is this line across the domineos on desktop"
+- **R-035** BONES is smaller on desktop and sideways, about 75% of its current size
+  > "desktop bones is too big. also too big on horizontal (porbably needs to just be 75% its current size)"
+- **R-036** A declared Nel-O doesn't show a Choose trump screen with a lone Nel-O button; it goes straight to the doubles question
+  > "playing nel-o has an initial screen that says "choose trump" with a button that says Nel-O. clicking that takes me to the doubles question. the choose trump and nelo button make no sense"
+- **R-037** The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
+  > "the pour dominoes sound effect that happens when the dominoes go to their log area is way off (like maybe 400-500 ms late)."

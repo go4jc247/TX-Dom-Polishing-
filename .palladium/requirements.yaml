@@ -153,6 +153,21 @@ feedback:
   date: 2026-11-30 14:07
   said: Don't add a nello on/off setting. There is a setting that says nello only when bidding, which
     is what i was referring to by settings
+- id: F-042
+  date: 2026-11-30 17:52
+  said: sometimes there is this line across the domineos on desktop
+- id: F-043
+  date: 2026-11-30 17:52
+  said: desktop bones is too big.  also too big on horizontal (porbably needs to just be 75% its current
+    size)
+- id: F-044
+  date: 2026-11-30 17:52
+  said: playing nel-o has an initial screen that says "choose trump" with a button that says Nel-O.  clicking
+    that takes me  to the doubles question.  the choose trump and nelo button make no sense
+- id: F-045
+  date: 2026-11-30 17:52
+  said: the pour dominoes sound effect that happens when the dominoes go to their log area is way off
+    (like maybe 400-500 ms late).
 requirements:
 - id: R-001
   status: active
@@ -556,3 +571,41 @@ requirements:
     text: Nello can be played doubles-catch-doubles (doubles are their own suit) or regular; the bidder
       declares it after winning the bid and the table is told then; bots play both ways; also in Moon/TN51
       where it fits naturally; built last, after telemetry is run and documented
+- id: R-034
+  status: active
+  area: ui
+  text: No stray line across the dominoes on desktop
+  history:
+  - date: 2026-11-30 17:52
+    change: added
+    feedback: F-042
+    text: No stray line across the dominoes on desktop
+- id: R-035
+  status: active
+  area: ui
+  text: BONES is smaller on desktop and sideways, about 75% of its current size
+  history:
+  - date: 2026-11-30 17:52
+    change: added
+    feedback: F-043
+    text: BONES is smaller on desktop and sideways, about 75% of its current size
+- id: R-036
+  status: active
+  area: ui
+  text: A declared Nel-O doesn't show a Choose trump screen with a lone Nel-O button; it goes straight
+    to the doubles question
+  history:
+  - date: 2026-11-30 17:52
+    change: added
+    feedback: F-044
+    text: A declared Nel-O doesn't show a Choose trump screen with a lone Nel-O button; it goes straight
+      to the doubles question
+- id: R-037
+  status: active
+  area: ui
+  text: The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
+  history:
+  - date: 2026-11-30 17:52
+    change: added
+    feedback: F-045
+    text: The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
