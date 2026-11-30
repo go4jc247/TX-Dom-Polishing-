@@ -1,6 +1,7 @@
 // Texas Moon bots: whole games of three bots, every move legal and the same for the same view; a bot against random
 // players and against the placeholder that played before it; the widow trade by the bot's own measure; and small
-// positions: bidding and shooting, trump, leaving a sure trick to the other player against the bidder.
+// positions: bidding and shooting, trump, the face-up widow tile read as out of play, leaving a sure trick to the other
+// player against the bidder.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +13,9 @@ import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { chooseMoonBid } from "../../../../src/engine/ai/moon/bidding.ts";
 import type { MoonHand } from "../../../../src/engine/ai/moon/judge.ts";
 import { bidsBetter, handsWithWidow, prospects, standingOf } from "../../../../src/engine/ai/moon/judge.ts";
+import { knowMoon } from "../../../../src/engine/ai/moon/play.ts";
 import { widowTrade } from "../../../../src/engine/ai/moon/player.ts";
+import { opponentsMayHoldTrump } from "../../../../src/engine/ai/play.ts";
 import { MOON_BIDDING } from "../../../../src/engine/ai/moon/weights.ts";
 import { moonContractChoices } from "../../../../src/engine/moon/bidding.ts";
 import type { MoonAction, MoonBid, MoonEvent, MoonState } from "../../../../src/engine/moon/state.ts";
@@ -165,6 +168,17 @@ test("a Moon bot names the trump most likely to make its bid: its long run of to
   const entry = { seat: 0 as const, bid: tricks(5) };
   const state: MoonState = { ...sixesInPlay(), phase: "contract", bids: [entry], high: entry, contract: null };
   assert.deepEqual(chooseAction(moonView(state, 0)), { type: "contract", contract: SIXES });
+});
+
+test("the tile face up in the widow spot is out of play: a bidder holding every other trump has none left to draw", () => {
+  const hands: PerSeat<readonly Tile[]> = [
+    ["66", "65", "64", "63", "62", "21", "11"],
+    ["22", "32", "42", "52", "55", "54", "00"],
+    ["33", "31", "53", "51", "44", "43", "41"],
+  ];
+  const k = knowMoon(moonView(moonInPlay({ hands, widow: "61", bidder: 0, bid: tricks(5), contract: SIXES }), 0));
+  assert.ok(k.played.has("61") && !k.unseen.includes("61"), "the 6-1 lies face up in the widow spot");
+  assert.equal(opponentsMayHoldTrump(k), false);
 });
 
 test("a Moon bidder draws trump from the top", () => {
