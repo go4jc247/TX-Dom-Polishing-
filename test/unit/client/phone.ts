@@ -5,7 +5,7 @@
 import { GAMES } from "../../../src/engine/games.ts";
 import { boardOf } from "../../../src/client/ui/boards.ts";
 import type { Box, Geometry, Insets, TablePart, TableRoom } from "../../../src/client/ui/layout/frame.ts";
-import { atPlace, labelBox, layout } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, layout } from "../../../src/client/ui/layout/frame.ts";
 
 export const T42_BOARD = boardOf("t42");
 export const TN51_BOARD = boardOf("tn51");
@@ -58,7 +58,6 @@ export function ring(places: number): (room: TableRoom) => TablePart {
       y: cy + 60 * Math.cos((2 * Math.PI * p) / places),
     }));
     return {
-      labels: spots.map((spot) => labelBox(spot)),
       rows: spots.map((spot, p) => (p === 0 ? room.hand : { ...spot, dx: 0, dy: 0, rot: 0, scale: 0.3 })),
       spots,
       played: 0.3,

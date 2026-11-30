@@ -20,7 +20,7 @@ import { BAR, safeArea, SCREENS, TN51_BOARD } from "./phone.ts";
 import {
   assertApart,
   assertFixedPartsFit,
-  assertLabelsClearOfTags,
+  assertCutoutsClearOfTags,
   assertTableFits,
   fixedParts,
   screensFor,
@@ -172,13 +172,13 @@ test("each tag sits inside its row, centred on it unless the middle needs it sli
   }
 });
 
-test("no bid label covers a tag or another label; the bid rooms keep clear of them (D3)", () => {
+test("no cutout covers a tag or another cutout; the bid rooms keep clear of them (D3, R-027)", () => {
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    assertLabelsClearOfTags(g, label);
-    g.labels.forEach((a, i) => g.labels.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${label}: labels`)));
+    assertCutoutsClearOfTags(g, label);
+    g.cutouts.forEach((a, i) => g.cutouts.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${label}: cutouts`)));
     assert.ok(g.bidRooms.length > 0, `${label}: no bid room`);
-    for (const room of g.bidRooms) for (const box of g.labels) assert.ok(!overlap(room, box), label);
+    for (const room of g.bidRooms) for (const box of g.cutouts) assert.ok(!overlap(room, box), label);
   }
 });
 

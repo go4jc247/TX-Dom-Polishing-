@@ -1,6 +1,6 @@
 // What the table says around the tiles, through every view of real games: your tag is "You", the turn glows on one
-// seat while a hand is live, bids lie at their seats only while bidding, and the trump and LEAD markers follow the
-// contract and the trick.
+// seat while a hand is live, bids lie in their seats' cutouts while bidding and the bid that won stays through the
+// hand, and the trump and LEAD markers follow the contract and the trick.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -52,14 +52,13 @@ function checkTags(table: Table, out: Hud): void {
   assert.equal(out.tags.filter((t) => t.turn).length, live ? 1 : 0);
 }
 
+/** Every bid while bidding and choosing trump; from then on only the bid that won, in its bidder's cutout (R-027). */
 function checkLabels(table: Table, out: Hud): void {
   const labels = out.labels.filter((l) => l !== null);
-  if (table.phase !== "bidding" && table.phase !== "contract") {
-    assert.equal(labels.length, 0, table.phase);
-    return;
-  }
-  assert.equal(labels.length, table.bids.length);
-  assert.equal(labels.filter((l) => l.kind === "pass").length, table.bids.filter((b) => b.bid === null).length);
+  const auction = table.phase === "bidding" || table.phase === "contract";
+  assert.equal(labels.length, auction ? table.bids.length : table.high === null ? 0 : 1, table.phase);
+  const passes = auction ? table.bids.filter((b) => b.bid === null).length : 0;
+  assert.equal(labels.filter((l) => l.kind === "pass").length, passes);
   assert.equal(labels.filter((l) => l.kind === "high").length, table.high === null ? 0 : 1);
   if (table.high?.bid != null) {
     assert.deepEqual(atPlace(out.labels, placeOf(table.high.seat, table)), {

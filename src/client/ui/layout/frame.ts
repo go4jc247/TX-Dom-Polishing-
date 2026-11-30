@@ -78,11 +78,6 @@ export interface TagSpot extends Point {
 
 /** What a table shape places: everything at the seats, the LEAD box and the trump marker. */
 export interface TablePart {
-  /**
-   * The bids lying at the played spots while bidding (hud-view.ts draws them). Each table shape sizes them to stay clear
-   * of the seats' tags and rows.
-   */
-  readonly labels: PerPlace<Box>;
   /** Each seat's hand; yours (place 0) is the frame's. */
   readonly rows: PerPlace<Row>;
   /** Played tiles' centres; they lie flat at `played` scale. */
@@ -126,9 +121,14 @@ export interface Geometry extends TablePart {
    */
   readonly open: Box;
   /**
-   * Where the bid card may go: the parts of the open middle above, below, left and right of the bid labels, so the
-   * card never covers a bid (D3), then the trick history's part of the screen, which is empty while bidding (R-026).
-   * Parts with no room are left out.
+   * Each seat's cutout (R-027): the box its played tile lies in, outlined for the whole hand. The bids lie in them
+   * while bidding, and the winning bid stays in its bidder's through the hand, under a tile played there.
+   */
+  readonly cutouts: PerPlace<Box>;
+  /**
+   * Where the bid card may go: the parts of the open middle above, below, left and right of the cutouts, so the card
+   * never covers a bid (D3), then the trick history's part of the screen, which is empty while bidding (R-026). Parts
+   * with no room are left out.
    */
   readonly bidRooms: readonly Box[];
 }
@@ -194,8 +194,6 @@ export const TILE_H = 112;
 export const PITCH = 1.08;
 export const TAG_H = 22;
 export const GAP = 6;
-/** A bid label at its widest. */
-export const LABEL_W = 80;
 /** The other seats' tiles at their smallest, the floor every table shape searches down to. */
 export const MIN_OPPONENT = 0.15;
 /** The other seats' tiles at their biggest, and so the history's. */
@@ -283,9 +281,11 @@ export function tagBox(tag: TagSpot, w = tag.maxW): Box {
   return { x: left, y: tag.y - TAG_H / 2, w, h: TAG_H };
 }
 
-/** A bid label's box, centred on its played spot. */
-export function labelBox(spot: Point, w = LABEL_W): Box {
-  return { x: spot.x - w / 2, y: spot.y - TAG_H / 2, w, h: TAG_H };
+/** A cutout: the box a tile played at `spot` covers, lying flat at the `played` scale. */
+export function cutoutAt(spot: Point, played: number): Box {
+  const w = TILE_H * played;
+  const h = TILE_W * played;
+  return { x: spot.x - w / 2, y: spot.y - h / 2, w, h };
 }
 
 /** The LEAD box's size, and how far from its centre the played tiles lie: above or below it, and beside it. */
@@ -454,12 +454,12 @@ function trumpCorners(area: Box, margin: number, below: number, sideways: boolea
   return sideways ? [topLeft, bottomLeft] : [topLeft];
 }
 
-/** The parts of `open` above, below, left and right of the labels, a gap clear of them, that have room. */
-function roomsBeside(open: Box, labels: readonly Box[]): Box[] {
-  const left = Math.min(...labels.map((b) => b.x)) - GAP;
-  const right = Math.max(...labels.map((b) => b.x + b.w)) + GAP;
-  const top = Math.min(...labels.map((b) => b.y)) - GAP;
-  const bottom = Math.max(...labels.map((b) => b.y + b.h)) + GAP;
+/** The parts of `open` above, below, left and right of the cutouts, a gap clear of them, that have room. */
+function roomsBeside(open: Box, cutouts: readonly Box[]): Box[] {
+  const left = Math.min(...cutouts.map((b) => b.x)) - GAP;
+  const right = Math.max(...cutouts.map((b) => b.x + b.w)) + GAP;
+  const top = Math.min(...cutouts.map((b) => b.y)) - GAP;
+  const bottom = Math.max(...cutouts.map((b) => b.y + b.h)) + GAP;
   const openRight = open.x + open.w;
   const openBottom = open.y + open.h;
   return [
@@ -470,7 +470,7 @@ function roomsBeside(open: Box, labels: readonly Box[]): Box[] {
   ].filter((room) => room.w > 0 && room.h > 0);
 }
 
-type TableArea = Pick<Geometry, "table" | "open" | "bidRooms">;
+type TableArea = Pick<Geometry, "table" | "open" | "cutouts" | "bidRooms">;
 
 /**
  * Your hand along the bottom, the game's table fitted between `top` and it, and the open middle. Upright (no menu on
@@ -487,10 +487,12 @@ function fitTable(area: Box, top: number, margin: number, menu: Box | null, boar
   const part = board.fit({ area, top, margin, menu, tricks: board.tricks, hand, handTop, handBox, corners });
   const openTop = Math.max(top, below);
   const open: Box = { x: area.x + margin, y: openTop, w: area.w - 2 * margin, h: handTop - margin - openTop };
+  const cutouts = part.spots.map((spot) => cutoutAt(spot, part.played));
   return {
     ...part,
     table: { x: area.x, y: top, w: area.w, h: handTop - top },
     open,
-    bidRooms: roomsBeside(open, part.labels),
+    cutouts,
+    bidRooms: roomsBeside(open, cutouts),
   };
 }

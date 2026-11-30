@@ -48,7 +48,6 @@ export function fitMoon(room: TableRoom): TablePart {
   const tileH = TILE_W * cross.size.scale;
   return {
     ...part,
-    labels: withoutTop(part.labels),
     rows: withoutTop(part.rows),
     spots: withoutTop(part.spots),
     tags: withoutTop(part.tags),

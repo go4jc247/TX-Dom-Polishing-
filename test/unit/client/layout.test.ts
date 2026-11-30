@@ -16,7 +16,7 @@ import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
 import { BAR, NONE, NOTCH, NOTCH_LEFT, NOTCH_RIGHT, NOTCH_SIDEWAYS, SCREENS, T42_BOARD } from "./phone.ts";
-import { assertFixedPartsFit, assertLabelsClearOfTags, assertTableFits, screensFor } from "./table-checks.ts";
+import { assertFixedPartsFit, assertCutoutsClearOfTags, assertTableFits, screensFor } from "./table-checks.ts";
 
 const PLACES: readonly Place[] = [0, 1, 2, 3];
 
@@ -43,15 +43,21 @@ test("the open middle is on the safe area and clear of your full hand, the butto
   }
 });
 
-test("the bid rooms are parts of the open middle clear of every bid label, which sit on the played spots (D3)", () => {
+test("each cutout is the box its seat's played tile lies in (R-027)", () => {
+  for (const { g } of GEOMETRIES) {
+    for (const place of PLACES) {
+      const box = atPlace(g.cutouts, place);
+      const spot = atPlace(g.spots, place);
+      const tile = tileBox(spot.x, spot.y, 90, g.played);
+      for (const key of ["x", "y", "w", "h"] as const)
+        assert.ok(Math.abs(box[key] - tile[key]) < 1e-9, `${g.w}x${g.h}: cutout ${place} is not its tile's box`);
+    }
+  }
+});
+
+test("the bid rooms are parts of the open middle clear of every cutout, where the bids lie (D3)", () => {
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    for (const place of PLACES) {
-      const box = atPlace(g.labels, place);
-      const spot = atPlace(g.spots, place);
-      const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-      assert.ok(Math.hypot(centre.x - spot.x, centre.y - spot.y) < 0.01, `${label}: label ${place} off its spot`);
-    }
     assert.ok(g.bidRooms.length > 1, `${label}: no bid room on the table`);
     // The last room is the history's part of the screen, empty while bidding (R-026); the others are on the table.
     const history = g.bidRooms.at(-1);
@@ -62,10 +68,10 @@ test("the bid rooms are parts of the open middle clear of every bid label, which
       assert.ok(inside(room, g.open), `${label}: a bid room is off the open middle`);
     }
     for (const room of g.bidRooms) {
-      for (const box of g.labels) assert.ok(!overlap(room, box), `${label}: a bid room covers a label`);
+      for (const box of g.cutouts) assert.ok(!overlap(room, box), `${label}: a bid room covers a cutout`);
     }
   }
-  // Upright, a phone's card has the whole width above the labels; sideways, the room beside them.
+  // Upright, a phone's card has the whole width above the cutouts; sideways, the room beside them.
   const tall = GEOMETRIES.map(({ g }) => g).find((g) => g.w === 390);
   assert.ok(tall?.bidRooms.some((room) => room.w === tall.open.w && room.y === tall.open.y));
 });
@@ -187,16 +193,11 @@ test("held sideways the score boxes are taller, with room for 'Team 1' and the p
   }
 });
 
-test("no bid label covers a seat's tag at its widest: a side seat's label keeps to its tile", () => {
+test("no cutout covers a seat's tag at its widest, and a side seat's has room for a bid", () => {
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    assertLabelsClearOfTags(g, label);
-    for (const place of [1, 3] as const)
-      assert.ok(
-        atPlace(g.labels, place).w <= Math.min(80, 112 * g.played) + 1e-9,
-        `${label}: side label ${place} too wide`,
-      );
-    assert.ok(atPlace(g.labels, 1).w >= 36, `${label}: a side label only ${atPlace(g.labels, 1).w}px wide`);
+    assertCutoutsClearOfTags(g, label);
+    assert.ok(atPlace(g.cutouts, 1).w >= 36, `${label}: a side cutout only ${atPlace(g.cutouts, 1).w}px wide`);
   }
 });
 

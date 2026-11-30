@@ -10,8 +10,6 @@ import type { Box, Corner, Found, LeadSize, Point, Row, TablePart, TableRoom, Ta
 import {
   biggestFitting,
   GAP,
-  LABEL_W,
-  labelBox,
   leadAt,
   MAX_OPPONENT,
   MIN_OPPONENT,
@@ -24,7 +22,7 @@ import {
   trumpScale,
 } from "./frame.ts";
 import type { Polygon } from "./polygons.ts";
-import { bounds, boxCorners, near, turnedBox } from "./polygons.ts";
+import { bounds, boxCorners, near, rowShape, turnedBox } from "./polygons.ts";
 
 /**
  * The played tiles are never smaller than this while the seats' rows can shrink instead, so their pips stay readable
@@ -37,8 +35,12 @@ const READABLE = 0.4;
  */
 const WIDE_TAG = 140;
 const SEAT_TAG = 56;
-/** A bid label is as wide as the tile at its spot, but never too narrow for "2x Nel-O" in its smallest writing. */
+/**
+ * A bid lies in its seat's cutout, the tile's box; one too long for it at its smallest writing ("2x Nel-O") widens past
+ * it. The middle keeps room for a bid this wide, centred on its spot, and no wider than LABEL_W.
+ */
 const LABEL_MIN = 48;
+const LABEL_W = 80;
 /** Sideways, the stretched top edges tried, as shares of the width a regular hexagon leaves, widest first. */
 const STRETCHES = [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0];
 const ROOT3 = Math.sqrt(3);
@@ -80,7 +82,12 @@ interface Hex {
   readonly lead: Box;
   readonly spots: readonly Point[];
   readonly tags: readonly TagSpot[];
+  /** The room each bid's writing may take, centred on its spot. */
   readonly labels: readonly Box[];
+}
+
+function labelBox(spot: Point, w: number): Box {
+  return { x: spot.x - w / 2, y: spot.y - TAG_H / 2, w, h: TAG_H };
 }
 
 /** Place p's direction out from the middle, toward the seat: down for you, up for the top seat. */
@@ -247,14 +254,9 @@ function overlapping(shapes: readonly Polygon[]): boolean {
   return shapes.some((a, i) => shapes.slice(i + 1).some((b) => near(a, b, -ROUNDING)));
 }
 
-/** The shape a row of a full hand covers. */
-function rowShape(row: Row, tricks: number): Polygon {
-  return turnedBox(row, rowLength(row.scale, tricks), TILE_H * row.scale, row.rot);
-}
-
 /**
- * The middle: the LEAD box, the played tiles and the bid labels at their spots. They sit close by design, but no played
- * tile covers the LEAD box or another, and no label covers it or another label (labels and tiles never show together).
+ * The middle: the LEAD box, the played tiles and the bids' room at their spots. They sit close by design, but no played
+ * tile covers the LEAD box or another, and no bid's room covers it or another's (a tile played on a bid covers it).
  */
 function middleOf(hex: Hex): { readonly shapes: Polygon[]; readonly ok: boolean } {
   const lead = boxCorners(hex.lead);
@@ -337,7 +339,6 @@ export function fitHex(room: TableRoom): TablePart {
   const { table: hex } = best;
   const { trump } = best.room;
   return {
-    labels: hex.labels,
     rows: [room.hand, ...hex.rows],
     spots: hex.spots,
     played: hex.played,

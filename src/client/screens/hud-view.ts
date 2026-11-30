@@ -1,14 +1,17 @@
 // Draws what the table says around the tiles (ui/hud.ts decides what): the score boxes (the teams' with their tally
-// marks, or Texas Moon's three with their bid and tricks line), each seat's tag, the bids lying at the played spots,
-// the trump marker, the LEAD box, a note, Texas Moon's widow caption and the strips along its history's groups. Every
-// element is made once and placed from the layout; a frame only changes their text and classes, so nothing jumps.
+// marks, or Texas Moon's three with their bid and tricks line), each seat's tag, its cutout (the outlined box its
+// played tile lies in, drawn like the LEAD box) with its bid inside, the trump marker, the LEAD box, a note, Texas
+// Moon's widow caption and the strips along its history's groups. Every element is made once and placed from the
+// layout; a frame only changes their text and classes, so nothing jumps. The tiles lie over all of it, so a tile
+// played into a cutout covers the bid there until its trick is taken.
 
 import type { BidLabel, Hud, Mark, Score, Tag } from "../ui/hud.ts";
 import { tally } from "../ui/hud.ts";
 import type { Strip } from "../ui/history.ts";
 import type { Geometry, TagSpot } from "../ui/layout/frame.ts";
 import { atPlace, TAG_H } from "../ui/layout/frame.ts";
-import { pipSquare } from "../ui/domino.ts";
+import { noteBox } from "../ui/layout/note.ts";
+import { pipSquare, RADIUS } from "../ui/domino.ts";
 import { el, placeAt, shown } from "./dom.ts";
 
 /** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
@@ -57,14 +60,18 @@ function placeTag(node: HTMLElement, tag: TagSpot): void {
   node.style.transform = `translateX(${SHIFT[tag.align]})`;
 }
 
-/** A bid label's writing, biggest first: a side seat's label is only as wide as the tile at its spot. */
+/** A bid's writing, biggest first: it lies inside its cutout, the size of the tile at its spot. */
 const LABEL_FONTS = [14, 12, 10] as const;
 
-/** Sets the biggest writing at which the text fits its box on one line. */
-function fitText(node: HTMLElement): void {
+/**
+ * Sets the biggest writing at which the bid fits inside its cutout on one line. A bid that doesn't fit even at the
+ * smallest (a Nello bid on the smallest tables, any bid on a cramped table's tiny tiles) grows past the cutout,
+ * centred on it, rather than be cut off.
+ */
+function fitText(node: HTMLElement, cutout: HTMLElement): void {
   for (const px of LABEL_FONTS) {
     node.style.fontSize = `${px}px`;
-    if (node.scrollWidth <= node.clientWidth) return;
+    if (node.offsetWidth <= cutout.clientWidth && node.offsetHeight <= cutout.clientHeight) return;
   }
 }
 
@@ -77,12 +84,16 @@ function drawTag(node: HTMLElement, tag: Tag): void {
   node.classList.toggle("away", tag.away);
 }
 
-function drawLabel(node: HTMLElement, label: BidLabel | null): void {
-  node.className = `bidLabel ${label?.kind ?? "off"}`;
-  if (label !== null && node.textContent !== label.text) {
-    node.textContent = label.text;
-    fitText(node);
+/** A bid in its cutout. One going off keeps its writing and colour while it fades. */
+function drawLabel(node: HTMLElement, label: BidLabel | null, cutout: HTMLElement): void {
+  if (label === null) {
+    node.classList.add("off");
+    return;
   }
+  node.className = `bidLabel ${label.kind}`;
+  if (node.textContent === label.text) return;
+  node.textContent = label.text;
+  fitText(node, cutout);
 }
 
 export class HudView {
@@ -93,8 +104,12 @@ export class HudView {
   #boxesKind = "";
   readonly #strips = el("div", "strips");
   readonly #widow = el("div", "widowCaption off");
-  /** A tag and a bid label per place round the game's table, made when the layout first says how many places. */
+  /**
+   * A tag, a cutout and the bid in it per place round the game's table, made when the layout first says how many
+   * places.
+   */
   #tags: HTMLElement[] = [];
+  #cutouts: HTMLElement[] = [];
   #labels: HTMLElement[] = [];
   readonly #trump = el("div", "trump off");
   readonly #trumpMark = el("div", "mark");
@@ -119,14 +134,16 @@ export class HudView {
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));
     placeAt(this.#lead, geo.lead);
-    const below = geo.lead.y + geo.lead.h + 6;
-    placeAt(this.#note, { x: geo.lead.x + geo.lead.w / 2 - 90, y: below, w: 180, h: TAG_H });
+    placeAt(this.#note, noteBox(geo));
     this.#seat(geo.tags.length);
     geo.tags.forEach((tag, place) => placeTag(atPlace(this.#tags, place), tag));
-    geo.labels.forEach((box, place) => {
-      const node = atPlace(this.#labels, place);
-      placeAt(node, box);
-      fitText(node);
+    geo.cutouts.forEach((box, place) => {
+      const cutout = atPlace(this.#cutouts, place);
+      placeAt(cutout, box);
+      cutout.style.setProperty("--r", `${RADIUS * geo.played}px`);
+      // A tiny cutout (Tennessee 51 on the smallest phones) keeps an outline round an open middle, not a solid bar.
+      cutout.style.setProperty("--edge", `${Math.max(1, Math.min(3, Math.min(box.w, box.h) / 6))}px`);
+      fitText(atPlace(this.#labels, place), cutout);
     });
   }
 
@@ -144,7 +161,7 @@ export class HudView {
       }),
     );
     hud.tags.forEach((tag, place) => drawTag(atPlace(this.#tags, place), tag));
-    hud.labels.forEach((label, place) => drawLabel(atPlace(this.#labels, place), label));
+    hud.labels.forEach((label, place) => drawLabel(atPlace(this.#labels, place), label, atPlace(this.#cutouts, place)));
     this.#marker("trump", this.#trump, this.#trumpMark, hud.trump);
     this.#marker("lead", this.#lead, this.#leadMark, hud.lead, true);
     shown(this.#note, hud.note !== null);
@@ -152,15 +169,20 @@ export class HudView {
   }
 
   /**
-   * A tag and a label for each of `places` places, in the page order the HUD has always had (before the LEAD box), so
-   * they stack as before. Made again only when the number of places changes (another game).
+   * A tag and a cutout with its bid for each of `places` places, in the page order the HUD has always had (before the
+   * LEAD box), so they stack as before. Made again only when the number of places changes (another game).
    */
   #seat(places: number): void {
     if (this.#tags.length === places) return;
-    for (const node of [...this.#tags, ...this.#labels]) node.remove();
+    for (const node of [...this.#tags, ...this.#cutouts]) node.remove();
     this.#tags = Array.from({ length: places }, () => el("div", "tag"));
     this.#labels = Array.from({ length: places }, () => el("div", "bidLabel off"));
-    this.#lead.before(...this.#tags, ...this.#labels);
+    this.#cutouts = this.#labels.map((label) => {
+      const cutout = el("div", "cutout");
+      cutout.append(label);
+      return cutout;
+    });
+    this.#lead.before(...this.#tags, ...this.#cutouts);
   }
 
   /** The score boxes the HUD needs, made again only when their number or kind changes (another game). */

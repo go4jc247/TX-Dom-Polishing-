@@ -66,7 +66,7 @@ export function assertTableFits(table: Table, screens: readonly Screen[], label:
   }
 }
 
-export function assertLabelsClearOfTags(g: Geometry, label: string): void {
+export function assertCutoutsClearOfTags(g: Geometry, label: string): void {
   const tags = g.tags.map((t) => tagBox(t));
-  for (const box of g.labels) for (const tag of tags) assert.ok(!overlap(box, tag), `${label}: a label covers a tag`);
+  for (const box of g.cutouts) for (const tag of tags) assert.ok(!overlap(box, tag), `${label}: a cutout covers a tag`);
 }

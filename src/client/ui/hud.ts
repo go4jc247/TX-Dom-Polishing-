@@ -1,6 +1,7 @@
-// What the table shows around the tiles, as plain data: the score boxes, each seat's tag, the bids lying at the
-// played spots while bidding, the trump marker, the LEAD box, a note, and Texas Moon's widow caption. The screen draws
-// it (hud-view.ts); this module only decides what it says, from the table and the room's seats.
+// What the table shows around the tiles, as plain data: the score boxes, each seat's tag, the bids lying in the
+// seats' cutouts (the bid that won stays through the hand), the trump marker, the LEAD box, a note, and Texas Moon's
+// widow caption. The screen draws it (hud-view.ts); this module only decides what it says, from the table and the
+// room's seats.
 
 import type { Seat, Team } from "../../engine/seats.ts";
 import { atSeat, seatAt, seatsOf } from "../../engine/seats.ts";
@@ -40,7 +41,7 @@ export interface Tag {
   readonly away: boolean;
 }
 
-/** A bid lying at a seat's played spot: a bid, a pass, or the bid that won. */
+/** A bid lying in a seat's cutout: a bid, a pass, or the bid that won. */
 export interface BidLabel {
   readonly text: string;
   readonly kind: "bid" | "pass" | "high";
@@ -105,17 +106,16 @@ function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined): Tag {
 }
 
 /**
- * The bids lie at the played spots until the contract is set; in Texas Moon only while bidding, as from then on the
- * bid that won is on its player's score box, and the widow's note takes the middle.
+ * Every bid lies in its seat's cutout until the contract is set; in Texas Moon only while bidding, as the widow's note
+ * then takes the middle. From then on only the bid that won stays, in its bidder's cutout, to the hand's end (R-027).
  */
 function bidsShown(table: Table): boolean {
   return table.phase === "bidding" || (table.phase === "contract" && table.game !== "moon");
 }
 
 function labelOf(table: Table, seat: Seat): BidLabel | null {
-  if (!bidsShown(table)) return null;
   const entry = table.bids.find((b) => b.seat === seat);
-  if (entry === undefined) return null;
+  if (entry === undefined || (!bidsShown(table) && table.high?.seat !== seat)) return null;
   if (entry.bid === null) return { text: "Pass", kind: "pass" };
   return { text: anyBidText(entry.bid), kind: table.high?.seat === seat ? "high" : "bid" };
 }

@@ -20,7 +20,7 @@ import { SCREENS } from "./phone.ts";
 import {
   assertApart,
   assertFixedPartsFit,
-  assertLabelsClearOfTags,
+  assertCutoutsClearOfTags,
   assertTableFits,
   screensFor,
 } from "./table-checks.ts";
@@ -59,7 +59,7 @@ test("the fixed parts and the widow fit the safe area without covering each othe
     const { g, safe } = screen;
     const label = `${g.w}x${g.h}`;
     assertFixedPartsFit(screen);
-    assertLabelsClearOfTags(g, label);
+    assertCutoutsClearOfTags(g, label);
     const widow = widowBoxes(g);
     for (const box of widow) assert.ok(inside(box, safe), `${label}: the widow is off the safe area`);
     const parts = [g.menu, g.bones, g.scores, g.history.box, g.lead, g.trump, ...g.tags.map((t) => tagBox(t))];
