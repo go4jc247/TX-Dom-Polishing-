@@ -46,7 +46,7 @@ export function newRoom(code: string, game: GameId, options: Options): RoomRecor
 }
 
 /** Notes since when nobody has been connected: kept while the room stays empty (from `now` if it just emptied). */
-export function withConnected(rec: RoomRecord, connected: ReadonlySet<Seat>, now: number): RoomRecord {
+export function withEmptySince(rec: RoomRecord, connected: ReadonlySet<Seat>, now: number): RoomRecord {
   const emptySince = connected.size > 0 ? null : (rec.emptySince ?? now);
   return emptySince === rec.emptySince ? rec : { ...rec, emptySince };
 }

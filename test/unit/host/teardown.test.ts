@@ -65,7 +65,7 @@ for (const game of Object.keys(NAMES) as GameId[]) {
     assert.equal(ann.received.length, heard, "nothing more came from the closed room");
   });
 
-  test(`${name}, single player: Home mid-hand keeps the game, and bots play only up to the player's turn`, () => {
+  test(`${name}: with the player connected but not moving, bots play up to the player's turn, then nothing is timed`, () => {
     const { t, ann } = midHand(game, false);
     for (let i = 0; i < 100 && t.clock.step(); i++);
     assert.equal(t.clock.pending, 0, "once it is the player's turn no bot timer is set");
@@ -127,6 +127,14 @@ for (const game of Object.keys(NAMES) as GameId[]) {
     assertGone(back, code);
   });
 }
+
+test("a room loaded after the clock was set back still closes within the idle time", () => {
+  const { t, ann, code } = midHand("t42", false);
+  ann.drop();
+  const back = restarted(t, -PACING.idleMs);
+  back.clock.advance(PACING.idleMs);
+  assertGone(back, code);
+});
 
 test("a room file from before rooms kept when they emptied counts its idle time from when it is loaded", () => {
   const { t, ann, code } = midHand("t42", false);

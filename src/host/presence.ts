@@ -24,13 +24,15 @@ export class Presence {
 
   /**
    * Starts with nobody connected, as nobody has been since `emptySince` (a room loaded after a restart may have been
-   * empty for a while), so the idle timer has what is left of the idle time from then.
+   * empty for a while), so the idle timer has what is left of the idle time from then. Never more than the idle time:
+   * a clock set back can make `emptySince` look later than now.
    */
   constructor(timers: Timers, pacing: Pacing, events: PresenceEvents, emptySince: number) {
     this.#timers = timers;
     this.#pacing = pacing;
     this.#events = events;
-    this.#watchIdle(Math.max(0, emptySince + pacing.idleMs - timers.now()));
+    const left = emptySince + pacing.idleMs - timers.now();
+    this.#watchIdle(Math.min(pacing.idleMs, Math.max(0, left)));
   }
 
   get count(): number {
