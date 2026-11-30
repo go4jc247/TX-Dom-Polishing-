@@ -1,8 +1,8 @@
 // When the table's sounds play (R-012). A sound belongs to a moment in the moves the stage made for a frame: the
-// shuffle as the deal leaves the pile, a click as a played tile lands, a click as each of a trick's tiles drops into
-// the trick history and the collect as the last one does, and the song at the game's end. The tile layer books each
-// cue on the audio clock when it starts the moves, so a sound plays when its tile gets there and not on a timer of its
-// own; a run cut short takes back the cues not yet heard. This file only decides the cues and their times; the clock is behind `Scheduler`.
+// shuffle as the deal leaves the pile, a click as a played tile lands, the collect as a trick's tiles reach the trick
+// history, and the song at the game's end. The tile layer books each cue on the audio clock when it starts the moves,
+// so a sound plays when its tile gets there and not on a timer of its own; a run cut short takes back the cues not yet
+// heard. This file only decides the cues and their times; the clock is behind `Scheduler`.
 
 import { teamOf } from "../../engine/seats.ts";
 import type { GameEvent } from "../../engine/t42/state.ts";
@@ -50,31 +50,23 @@ export const DUE_MS = 17;
 export function cuesFor(event: GameEvent | null, table: Table, cast: Cast, steps: readonly Step[]): Cue[] {
   const step = steps.length - 1;
   const last = steps[step];
-  const cues = event === null || last === undefined ? [] : cuesOf(event, table, cast, last);
-  return cues.map((cue) => ({ ...cue, step }));
+  const cue = event === null || last === undefined ? null : cueOf(event, table, cast, last);
+  return cue === null ? [] : [{ ...cue, step }];
 }
 
-/**
- * The event's cues in the last step of its moves, if it makes a sound. A trick taken clicks as each of its tiles lands
- * in the trick history, and is collected as the last one lands.
- */
-function cuesOf(event: GameEvent, table: Table, cast: Cast, last: Step): Omit<Cue, "step">[] {
+/** The event's cue in the last step of its moves, if it makes a sound. */
+function cueOf(event: GameEvent, table: Table, cast: Cast, last: Step): Omit<Cue, "step"> | null {
   switch (event.type) {
     case "dealt":
-      return [{ sound: "shuffle", ids: last.map((m) => m.id), at: "start" }];
+      return { sound: "shuffle", ids: last.map((m) => m.id), at: "start" };
     case "played":
-      return [{ sound: "landed", ids: idsOf(cast, [event.tile]), at: "land" }];
-    case "trickWon": {
-      const ids = idsOf(cast, lastTrick(table));
-      return [
-        { sound: "collect", ids, at: "gathered" },
-        ...ids.map((id) => ({ sound: "landed" as const, ids: [id], at: "land" as const })),
-      ];
-    }
+      return { sound: "landed", ids: idsOf(cast, [event.tile]), at: "land" };
+    case "trickWon":
+      return { sound: "collect", ids: idsOf(cast, lastTrick(table)), at: "gathered" };
     case "gameEnded":
-      return [{ sound: event.winner === teamOf(table.seat) ? "win" : "lose", ids: [], at: "start" }];
+      return { sound: event.winner === teamOf(table.seat) ? "win" : "lose", ids: [], at: "start" };
     default:
-      return [];
+      return null;
   }
 }
 

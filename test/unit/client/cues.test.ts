@@ -1,7 +1,7 @@
 // The sound cues through real games, frame by frame as the page draws them: a deal shuffles as it leaves the pile, a
-// played tile clicks as it lands, a trick's tiles click as each drops into the trick history and it is collected as the
-// last lands, and the game's end plays the song for the seat's team; each cue's time is its move's delay plus its
-// length, after the steps before it, divided by the speed. Catch-up is silent, reduced motion plays at once, and a run cut short takes back what isn't due.
+// played tile clicks as it lands, a trick is collected as its tiles reach the trick history, and the game's end plays
+// the song for the seat's team; each cue's time is its move's delay plus its length, after the steps before it,
+// divided by the speed. Catch-up is silent, reduced motion plays at once, and a run cut short takes back what isn't due.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,7 +11,6 @@ import { view } from "../../../src/engine/t42/view.ts";
 import type { Cue } from "../../../src/client/ui/cues.ts";
 import { cuesFor, cueTimes, DUE_MS, takeBack } from "../../../src/client/ui/cues.ts";
 import { layout } from "../../../src/client/ui/layout.ts";
-import { LAND_GAP_MS } from "../../../src/client/ui/routes.ts";
 import { plan } from "../../../src/client/ui/plan.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
@@ -79,23 +78,18 @@ test("a tile played clicks as it lands: its move's delay plus its length, at the
   assert.ok(n > 50, `only ${n} plays`);
 });
 
-test("a trick taken clicks as each tile drops into the history, and is collected as the last of them lands", () => {
+test("a trick is collected as its tiles have gathered in the trick history: as the last of them lands", () => {
   let n = 0;
   for (const f of ALL) {
     if (f.event?.type !== "trickWon") continue;
     const tiles = f.table.tricks.at(-1)?.plays.map((p) => p.tile) ?? [];
-    const ids = tiles.flatMap((t) => f.cast.ids.get(t) ?? []);
-    const clicks = ids.map((id) => ({ sound: "landed", step: 0, ids: [id], at: "land" }));
-    assert.deepEqual(f.cues, [{ sound: "collect", step: 0, ids, at: "gathered" }, ...clicks]);
+    const ids = tiles.map((t) => f.cast.ids.get(t));
+    assert.deepEqual(f.cues, [{ sound: "collect", step: 0, ids, at: "gathered" }]);
     const ends = ids.map((id) => {
-      const m = f.steps[0]?.[id];
+      const m = f.steps[0]?.[id ?? -1];
       return m === undefined ? -1 : m.delay + m.ms;
     });
-    const times = cueTimes(f.steps, f.cues, 2, false).map((t) => t.ms);
-    close(times[0] ?? -1, Math.max(...ends) / 2, "collect");
-    ends.forEach((end, i) => close(times[i + 1] ?? -1, end / 2, `tile ${i} lands`));
-    const landings = [...ends].sort((a, b) => a - b);
-    landings.slice(1).forEach((end, i) => close(end - (landings[i] ?? 0), LAND_GAP_MS, "landings apart"));
+    close(timeOf(f, 1), Math.max(...ends), "collect");
     n += 1;
   }
   assert.ok(n > 20, `only ${n} tricks`);
