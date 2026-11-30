@@ -102,6 +102,25 @@ html.standalone {
 .tile.down > .front {
   visibility: hidden;
 }
+
+/* A tile at rest is flat (R-034): no 3D context and a 2D transform (tile-layer.ts restTransform), so the browser paints
+   it like any other element. Left in 3D, it stays a 3D layer, and some GPUs draw a see-through seam across such a
+   layer. Flat, nothing is turned over: the side it lies on shows the right way round and the other side is hidden. */
+.tile.rest {
+  transform-style: flat;
+}
+.tile.rest > .front,
+.tile.rest > .back,
+.tile.rest > .front > .layer {
+  -webkit-backface-visibility: visible;
+  backface-visibility: visible;
+}
+.tile.rest > .back {
+  transform: none;
+}
+.tile.rest:not(.down) > .back {
+  visibility: hidden;
+}
 .tile .domino {
   display: block;
 }
