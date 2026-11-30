@@ -1,8 +1,9 @@
 // When the table's sounds play (R-012). A sound belongs to a moment in the moves the stage made for a frame: the
-// shuffle as the deal leaves the pile, a click as a played tile lands, the collect as a trick's tiles reach the trick
-// history, and the song at the game's end. The tile layer books each cue on the audio clock when it starts the moves,
-// so a sound plays when its tile gets there and not on a timer of its own; a run cut short takes back the cues not yet
-// heard. This file only decides the cues and their times; the clock is behind `Scheduler`.
+// shuffle as the deal leaves the pile, a click as a played tile lands, the pour (collect) as a trick's first tile lands
+// in the trick history, and the song at the game's end. The tile layer books each cue on the audio clock when it starts
+// the moves, so a sound plays when its tile gets there and not on a timer of its own; a run cut short takes back the
+// cues not yet heard. A cue's time comes from the moves themselves, so it follows any change to how they go (R-037).
+// This file only decides the cues and their times; the clock is behind `Scheduler`.
 
 import type { GameEvent } from "../../engine/games.ts";
 import { GAMES } from "../../engine/games.ts";
@@ -14,10 +15,10 @@ import type { Table } from "./table.ts";
 export type CueSound = "shuffle" | "landed" | "collect" | "win" | "lose";
 
 /**
- * When in its step a cue plays: as the first of its elements starts to move, as its element lands, or as the last of
- * its elements lands (they have gathered where they go). With no elements it plays as the step starts.
+ * When in its step a cue plays: as the first of its elements starts to move, or as the first of them lands (a trick's
+ * tiles land one after another, and the pour starts with the first). With no elements it plays as the step starts.
  */
-export type Moment = "start" | "land" | "gathered";
+export type Moment = "start" | "land";
 
 export interface Cue {
   readonly sound: CueSound;
@@ -62,7 +63,7 @@ function cueOf(event: GameEvent, table: Table, cast: Cast, last: Step): Omit<Cue
     case "played":
       return { sound: "landed", ids: idsOf(cast, [event.tile]), at: "land" };
     case "trickWon":
-      return { sound: "collect", ids: idsOf(cast, lastTrick(table)), at: "gathered" };
+      return { sound: "collect", ids: idsOf(cast, lastTrick(table)), at: "land" };
     case "gameEnded":
       return { sound: event.winner === sideOf(table) ? "win" : "lose", ids: [], at: "start" };
     default:
@@ -100,7 +101,7 @@ function momentOf(step: Step, cue: Cue): number {
   const moving = moves.filter((m) => m.ms > 0);
   if (moving.length === 0) return 0;
   if (cue.at === "start") return Math.min(...moving.map((m) => m.delay));
-  return Math.max(...moving.map((m) => m.delay + m.ms));
+  return Math.min(...moving.map((m) => m.delay + m.ms));
 }
 
 /** A cue booked on the clock: its time there, and what takes it back. */
