@@ -354,14 +354,21 @@ const madeAudio: FakeAudio[] = [];
 
 test("without Web Audio, a file is played from its measured onset, 5 ms early (R-037)", (t: TestContext) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
+  // The player reads performance.now(); a real clock would let a busy machine eat into the delay.
+  let clockMs = 1000;
+  t.mock.method(performance, "now", () => clockMs);
+  const tick = (step: number): void => {
+    clockMs += step;
+    t.mock.timers.tick(step);
+  };
   const page = globalThis as { Audio?: unknown };
   page.Audio = FakeAudio;
   t.after(() => delete page.Audio);
   const out = new ElementOut(new Map([["collect.mp3", 0.5637]]));
   out.start("collect.mp3", 1, out.now() + 1, () => undefined);
-  t.mock.timers.tick(993);
+  tick(994);
   assert.equal(madeAudio.length, 0, "not before its time less the pre-roll");
-  t.mock.timers.tick(4);
+  tick(2);
   const audio = madeAudio[0] ?? assert.fail("no element was made");
   assert.equal(audio.played, 1);
   assert.equal(audio.currentTime, 0, "its length isn't known yet");
@@ -369,9 +376,9 @@ test("without Web Audio, a file is played from its measured onset, 5 ms early (R
   assert.equal(ms(audio.currentTime), 559, "sought once it is");
   out.start("collect.mp3", 1, out.now(), () => undefined);
   audio.currentTime = 2;
-  t.mock.timers.tick(1);
+  tick(1);
   assert.equal(ms(audio.currentTime), 559, "played again, the loaded element is sought at once");
   out.start("click.mp3", 1, out.now(), () => undefined);
-  t.mock.timers.tick(1);
+  tick(1);
   assert.equal(madeAudio[1]?.currentTime, 0, "a file with no onset known plays from its start");
 });
