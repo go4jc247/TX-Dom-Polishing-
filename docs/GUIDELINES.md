@@ -57,27 +57,36 @@ When John makes a new decision, add it here in the same change.
 
 ## 4. UI quality rules (any visual change)
 
-- **No layout shift.** Using a control never moves or resizes anything around it. Reserve room for what can appear.
+Code comments cite these by their ids (UI-0xx, MW-0xx), shown in brackets.
+
+- **No layout shift** (UI-010). Using a control never moves or resizes anything around it. Reserve room for what
+  can appear.
 - **Nothing teleports.** Things move on and off; an instant show or a fade in place counts as teleporting. Content is
-  ready before the motion starts (no timer before it).
+  ready before the motion starts, with no timer before it (UI-021).
 - **Motion curves:** entries `cubic-bezier(.2,0,0,1)`, duration scaled to the distance, starting fully off screen;
   exits `cubic-bezier(.3,0,.8,.15)` at about 300 ms. Use the shared curves, never one-off durations. When one sheet
   replaces another, one rises as the other leaves.
-- **Gestures:** a swipe release continues from the finger's position and speed (R-030). Anything that follows the
-  finger changes only `transform` and `opacity`, once per frame. Scrolling a list never closes its sheet; only a
-  deliberate swipe does.
+- **Gestures:** a swipe release continues from the finger's position and speed (UI-025, R-030). Anything that
+  follows the finger changes only `transform` and `opacity`, once per frame (UI-038). Scrolling a list never closes
+  its sheet; only a deliberate swipe does (UI-036). Overlays swipe away and Back closes the top layer first, as
+  phones have taught people (MW-017).
 - **Layers:** every pop-up (menu, BONES, sheets, cards) opens and closes through the one shared layer model
   (`src/client/ui/layers.ts`, `src/client/screens/layers.ts`): tap outside or Escape closes it (R-013). Only the
-  controls catch taps, with no dead zones around them. A closing press never activates what lies under the finger.
-- **Sheets cover the page; they don't push it.** Honour `prefers-reduced-motion`.
+  controls catch taps, with no dead zones around them. A closing press never activates what lies under the finger
+  (UI-027).
+- **Sheets cover the page; they don't push it.** Honour `prefers-reduced-motion` (UI-028).
 - **Nothing is cut off:** keep inside the safe areas, work down to a 320 px wide phone, never split a word across
   lines. Moving tiles move as whole elements.
-- **Contrast:** shapes and markers at least 3:1 against what's behind them; small text at least 4.5:1 on every surface.
-  Tiles have a clean edge and a light border.
+- **Contrast:** shapes and markers at least 3:1 against what's behind them (UI-050); small text at least 4.5:1 on
+  every surface. Tiles have a clean edge and a light border.
 - **Never flash the screen white**, while opening, loading or changing screens.
 - **Tap targets** at least 44 x 44 px (the hit area can be bigger than what's drawn).
 - **Use the shared components** (layers, sheets, swipe, routes for tile motion) rather than writing a one-off copy.
 - Fix layout problems by design, not by patching one case (R-014).
+- **Installed iPhone app:** an opaque status bar and a manifest (MW-010); the page at least screen-tall when
+  installed (MW-011).
+- **Updates:** the page is never cached stale (MW-021); the service worker answers from its cache with a clone and
+  compares version stamps, never whole pages (MW-023).
 
 ## 5. Code guidance the checks can't enforce
 

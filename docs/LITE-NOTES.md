@@ -219,3 +219,87 @@ still stands.
 3. **Tightening the boundary rows** to file paths where the brackets name files (core, tn51, moon, protocol, host).
 4. The two **map additions** (the `src/client/` row; the tools row's dependencies) are transcriptions of what the map
    already said in words; confirm they are what you want.
+
+## Step c: the owner docs
+
+### Files written, and their sources
+
+| File | Sources | What it holds |
+|---|---|---|
+| `CLAUDE.md` (new, 72 lines) | HANDOFF section 2; this file's rule table (REV-002, PLAN-001 to PLAN-005, VC-001); John's old CLAUDE.md (model preference, workflow preference, token-efficiency rules, rules 1, 4, 6, 7, 9, 10) | What the project is; the commands; four rules never bent (`npm run check` before every commit and no `--no-verify` or weakened check; the enforced map; rules from `docs/RULES-*.md`; engine and screens purity); small-plan habits; how John likes to work; which docs are current and which are history |
+| `docs/GUIDELINES.md` (new, about 120 lines) | HANDOFF section 3; ARCHITECTURE's "Rules for this project"; REBUILD's Decisions; REVIEW's "rule choices to confirm"; REQUIREMENTS (R-002, R-004, R-012, R-013, R-014, R-018, R-021, R-026, R-028, R-030, R-031, R-033, R-036); JOHN-FEEDBACK's lessons; John's old CLAUDE.md (previews in view, his backlog); `admin\standards\ui.md` and `mobile-web.md` | Seven sections: how the game is built, game rule decisions, John's look and feel, UI quality rules (with the UI-/MW- ids the code's comments cite), the guidance-only rules from the table above, testing, his ideas for later |
+| `README.md` (rewritten; was two lines) | `package.json`, `src/server/config.ts`, `main.ts`, `static-files.ts`, `tools/build.ts`, the workflow | Run, test, build, deploy: Node per `engines`, `npm ci`, `npm run build`, `npm start`; `PORT` (8152), `TX_DOM_DATA` (`data`), `TX_DOM_DIST` (`dist`); the server listens on 127.0.0.1 only, so a reverse proxy carries HTTPS and the `/ws` upgrade |
+
+UI standards left out as not fitting a domino-games PWA: UI-004 to UI-006 (instruction text), UI-013 (text-size
+setting), UI-035, UI-037, UI-039 (zoom, picture throw, picture grid), UI-053 (picture sharpness), UI-060 to UI-072
+(reading text and picture layout), MW-004, MW-014, MW-018 (inputs and the keyboard), MW-020 and MW-022 (joshparrott.com
+hosting), MW-031's ui_test.py (a script on Josh's machine). The checklist's evidence scripts (`contrast_sheet.py` and
+the rest) live on Josh's machine, so GUIDELINES states the rule without them.
+
+### Other changes in step c
+
+- `docs/JOHN-CLAUDE.md` removed. Carried: Sonnet by default, Opus for hard cases; previews always in view; just fix
+  bugs; answer first, then act; warn before risky changes; no deletions or feature removals without his clear yes; no
+  restructuring without asking; voice-to-text; keep him focused; a summary at delivery; work only in the repo; his
+  backlog (Hand Analyzer, Pure 42, tutorial, physics shuffle, 3D table, better sound files). Dropped as the old app's:
+  the three version locations (the build stamps the version now), main before gh-pages, iCloud and Mac paths, the
+  old file architecture and lazy loading. `docs/JOHN-FEEDBACK.md` now points to it in git.
+- `ARCHITECTURE.md`: the `test/` row no longer claims Playwright four-phone tests (step b's stale claim; there is no
+  `test/e2e/`), and REBUILD.md is named as history rather than "plan and progress".
+
+## Step d: unsubscribed from Palladium
+
+### Files removed
+
+`palladium.yaml`, `palladium.lock`, `.palladium/` (`.gitattributes`, `baseline.json`, `requirements.yaml`,
+`reviews.jsonl`), `REVIEW.md` (its rule choices went to GUIDELINES; the old app's defects it lists died with the old
+app), `.claude/settings.json` (it only turned on Palladium's self-compact plugin), and the untracked `.palladium/local/`
+(this month's telemetry and tool results; a copy is in `tx-dom-ref\scratch\lite-cd\palladium-local-backup\`).
+
+### Requirements
+
+`REQUIREMENTS.md` stays as a plain record: the "rebuilt by `palladium req`, don't edit by hand" header is replaced, all
+38 requirements keep their ids and text. Checked against `.palladium/requirements.yaml`: it held three of Josh's quotes
+in full that the rendered file had cut short (R-021, R-025, R-033; now in full), the 47 feedback messages (now a
+"Josh's feedback, in order" section), and each requirement's earlier wordings (left in git, and the header says where:
+`git show ee8e3ce:.palladium/requirements.yaml`).
+
+### Other Palladium mentions
+
+- `eslint.config.mjs`, `tools/checks/cycles.ts`, `tools/checks/suppressions.ts`: comments no longer cite Palladium
+  or its rule ids (which John's agents can't look up); they say what each rule does.
+- Code comments citing Josh's standards (UI-010 and the like) are kept: GUIDELINES section 4 now gives those ids.
+- Left, as history or Josh's own words: `docs/HANDOFF.md`, `docs/REBUILD.md`, this file, and `REQUIREMENTS.md` (R-020,
+  and feedback F-023 and F-047, quoted word for word; the header's pointer into git).
+- Nothing in `package.json`, the scripts, the workflow, `.gitignore`, `.gitattributes` or `ARCHITECTURE.md` named it.
+
+### Git hooks on this machine
+
+Palladium's `.git/hooks/pre-commit` and `pre-push` deleted; `npm install` then set `core.hooksPath` to `.githooks`, so
+a commit runs `npm run check` and nothing else (step d's commit was the first). Palladium's Claude Code hooks find a
+project by the nearest `palladium.yaml` at or above a path (`engine/palladium/locate.py`, `find_project_root`); none
+is left in the fork or above it, so they treat the fork as an ordinary folder.
+
+### tx-dom specifics
+
+- A Palladium pre-commit refuses a commit while `REQUIREMENTS.md` differs from its log (REQ-004), even when the change
+  is unstaged: step c's commit had to set the edited file aside. A generic unsubscribe should change REQUIREMENTS.md
+  in the same commit that removes the log.
+- The server's host is fixed at 127.0.0.1 in `config.ts`, so any deploy needs a reverse proxy; README says so.
+- One unit test is timing-sensitive: "without Web Audio, a file is played from its measured onset, 5 ms early"
+  (`test/unit/client/sound.test.ts:355`) failed once in a full check under load (1 audio made where 0 were expected)
+  and passed on every rerun; its `out.now()` likely reads the real clock while the timers are mocked.
+
+### Timings (MINI_IT13, Node 24.19)
+
+`npm run check` after step d: **43.7 s** (717 tests). `npm run build`: about 1 s of work, 10 s with npm's start-up.
+
+### For Josh or Pallas to decide
+
+1. **The flaky sound test** above: fix it (a mocked clock for `now()`) before it blocks one of John's commits.
+2. **No end-to-end tests:** the `e2e` script and the `playwright` dev dependency remain with nothing to run. Bring the
+   four-phone tests, or drop the script and the dependency.
+3. **Hosting:** R-003 (hosting on Josh's machine) is still in REQUIREMENTS as history; where John hosts it is his call.
+   If his host can't run a reverse proxy, `config.ts`'s fixed 127.0.0.1 needs a `HOST` setting.
+4. The step a and b items above still stand (TypeScript 6, sonarjs advisory, the test-file rule, DUP-001, tightening
+   the boundary rows).

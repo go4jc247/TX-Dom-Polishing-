@@ -1,6 +1,5 @@
-// The no-disable-comments check (Palladium's EXC-003, the markers of its suppression-scan tool that apply to
-// JavaScript, TypeScript and CSS): no comment may switch a check off. The markers are written so this file doesn't
-// match them itself.
+// The no-disable-comments check (the markers that apply to JavaScript, TypeScript and CSS): no comment may switch a
+// check off. The markers are written so this file doesn't match them itself.
 
 import type { Problem } from "./problem.ts";
 

@@ -1,10 +1,9 @@
-// ESLint config for tx-dom. Copied from Palladium's (release 1.16, technologies/eslint/config/eslint.config.mjs) with
-// the rules Palladium turned on for this project written in, and the limits Palladium's systems set (see
-// docs/LITE-NOTES.md). Don't weaken a rule or a limit to make the check pass: fix the code.
+// ESLint config for tx-dom: the project's lint rules and size limits (where each came from: docs/LITE-NOTES.md).
+// Don't weaken a rule or a limit to make the check pass: fix the code.
 import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
-// Bug-prone patterns (Palladium CONV-003).
+// Bug-prone patterns.
 const CONV = [
   "no-dupe-keys",
   "no-unreachable",
@@ -30,7 +29,7 @@ const CONV = [
 const JS = { unused: "no-unused-vars" };
 const TS = { unused: "@typescript-eslint/no-unused-vars" };
 
-// No `any` (TS-002), no `!` non-null assertions (TS-003).
+// No `any`, no `!` non-null assertions.
 function typeRules() {
   return {
     "@typescript-eslint/no-explicit-any": "error",
@@ -38,24 +37,24 @@ function typeRules() {
   };
 }
 
-// A file has at most 500 lines (STATIC-001; Palladium counts newlines, as this does with nothing skipped).
+// A file has at most 500 lines (every newline counts, blank lines and comments too).
 const MAX_LINES = ["error", { max: 500, skipBlankLines: false, skipComments: false }];
 
 function rulesFor(language = JS) {
   return {
     ...(language === TS ? typeRules() : {}),
     ...Object.fromEntries(CONV.map((name) => [name, "error"])),
-    // Size and complexity (STATIC-001 to STATIC-006).
+    // Size and complexity.
     "max-lines": MAX_LINES,
     "max-lines-per-function": ["error", { max: 50, skipBlankLines: true, skipComments: true }],
     "sonarjs/cognitive-complexity": ["error", 15],
     "max-depth": ["error", 4],
     complexity: ["error", 10],
     "max-params": ["error", 5],
-    // No dead code (STATIC-007).
+    // No dead code.
     [language.unused]: ["error", { vars: "all", args: "after-used", caughtErrors: "none" }],
     "no-unused-private-class-members": "error",
-    // No var, no == (JS-001, JS-002; TS-004, TS-005).
+    // No var, no ==.
     "no-var": "error",
     eqeqeq: ["error", "smart"],
     // No shared globals.

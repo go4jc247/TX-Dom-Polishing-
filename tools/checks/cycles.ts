@@ -1,5 +1,5 @@
-// The import-cycle check (Palladium's ARCH-002, the same logic as its import-cycles tool): no group of files imports
-// each other in a circle. Type-only imports don't count: they are erased before the code runs.
+// The import-cycle check: no group of files imports each other in a circle. Type-only imports don't count: they are
+// erased before the code runs.
 
 import type { Problem } from "./problem.ts";
 import type { Import } from "./imports.ts";

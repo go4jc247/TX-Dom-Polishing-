@@ -1,7 +1,8 @@
 # tx-dom: requirements
 
-What the user wants, built from their feedback. Rebuilt by `palladium req` from
-`.palladium/requirements.yaml`; don't edit it by hand. Full history: `palladium req show R-001`.
+What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirement with his words. A
+plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
+clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
 ## Active (38)
 
@@ -25,7 +26,7 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 ### Layout
 
 - **R-021** On the installed iPhone app the table and the home screen stay inside the safe margins (nothing cut off at the bottom), and stay right after turning the phone sideways and back (nothing cut off at the top, BONES still there)
-  > "There are layout problems. First two show clear violation of the save margin at the bottom. After changing layout to horizontal and back I get the issue in the third (cutting off at the top and bones ..."
+  > "There are layout problems. First two show clear violation of the save margin at the bottom. After changing layout to horizontal and back I get the issue in the third (cutting off at the top and bones button gone"
 
 ### Multiplayer
 
@@ -53,7 +54,7 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 - **R-031** The Nel-O button is offered at every bid on the slider, not only at 42, whenever the existing 'Nello only when bidding' setting is on; no new Nello on/off setting _(clarified 2026-11-30)_
   > "Don't add a nello on/off setting. There is a setting that says nello only when bidding, which is what i was referring to by settings"
 - **R-033** Nello can be played doubles-catch-doubles (doubles are their own suit) or regular; the bidder declares it after winning the bid and the table is told then; bots play both ways; also in Moon/TN51 where it fits naturally; built last, after telemetry is run and documented
-  > "When going nil (nelo) you can go doubles catch doubles (doubles are their own suit) or regular (the way nelo works in 42 now). Implement this (along with bots understanding how to play the new way). T..."
+  > "When going nil (nelo) you can go doubles catch doubles (doubles are their own suit) or regular (the way nelo works in 42 now). Implement this (along with bots understanding how to play the new way). This change should be done after each of the other changes. Run telemetry after everything but doubles catch doubles feature, document it, then continue with that feature. I don't know how to play Texas moon or tn51, so if doubles catch doubles naturally fits there feel free to implement it. After winning the bid is when you declare doubles catch doubles, and the table gets to know at that point"
 
 ### Server
 
@@ -91,7 +92,7 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
 - **R-024** Highlight trumps is an option in Game Settings (on by default); when on, trump tiles show the stronger mark only (white face plus a gold edge), when off every tile looks alike.
   > "What's with the different shade of these two dominoes? ... Make it an option and only show stronger."
 - **R-025** When a trick is taken, its dominoes leave the table toward the seat that won it, then drop into their place in the trick history from above; built as one reusable motion framework (any game, any tile move), not a one-off
-  > "Also, as a framework for how dominoes go front table to the log (or whatever we call it), have the domines leav toward the player that one the trick, then drop in place from top. Don't one off this. M..."
+  > "Also, as a framework for how dominoes go front table to the log (or whatever we call it), have the domines leav toward the player that one the trick, then drop in place from top. Don't one off this. Make it a function/framework that's reusable"
 - **R-026** The TN51 bid pop-up must not cover seat tags, tiles or its own slider thumb
   > "This is a problem with tn51 pop up"
 - **R-027** Bids sit in outlined slots where the dominoes go during play; the slots stay during play and the winning bid stays in its slot; same design in every game
@@ -110,3 +111,55 @@ What the user wants, built from their feedback. Rebuilt by `palladium req` from
   > "playing nel-o has an initial screen that says "choose trump" with a button that says Nel-O. clicking that takes me to the doubles question. the choose trump and nelo button make no sense"
 - **R-037** The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
   > "the pour dominoes sound effect that happens when the dominoes go to their log area is way off (like maybe 400-500 ms late)."
+
+## Josh's feedback, in order
+
+Every message the requirements above were built from, word for word.
+
+- **F-001** (2026-11-28 20:03) "especially fix the multiplayer which is broken"
+- **F-002** (2026-11-28 20:54) "we are fixing multiplayer, we are changing how it will be served (your thin client etc. and everything you called out in the server-client plan is good)"
+- **F-003** (2026-11-28 20:54) "hosting on mini on joshparrott.com for now as one of my apps."
+- **F-004** (2026-11-28 20:54) "yes private join codes"
+- **F-005** (2026-11-28 20:54) "we are fixing the game, you are free to make any changes needed."
+- **F-006** (2026-11-28 22:07) "My main priority is Texas 42 being setup with a proper server/client architecture, proper code model done correctly, and working without bugs."
+- **F-007** (2026-11-28 22:07) "I don't want wackamole on the bugs, the original codebase may be badly done and rebuilding from scratch will be trivial. Don't be afraid to redo it properly"
+- **F-008** (2026-11-29 10:26) "let's keep our screens for now and we will return to them afterwards"
+- **F-009** (2026-11-29 11:17) "here are some other problems: 1. bones renders under the dominos 2. on desktop the dominoes render in the wrong orientation 3. on desktop the name tags are too long for left/right players 4. on mobile the name tags are too wide for top/bottom players 5. on desktop the trump icon in top left is too small"
+- **F-010** (2026-11-29 12:04) "Yes mark it down as needing fixing"
+- **F-011** (2026-11-29 12:04) "Trump is still not large enough. Model after John's game"
+- **F-012** (2026-11-29 12:04) "Use his round end pop up layout, but use our text size"
+- **F-013** (2026-11-29 12:04) "Sounds need to be timed exactly and we will need to devise a system for this"
+- **F-014** (2026-11-29 12:04) "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
+- **F-015** (2026-11-29 12:04) "Sometimes screen orientation change doesn't load the new properly (do not wackamole this, correct design only)"
+- **F-016** (2026-11-29 12:04) "Landscape view puts the dominoes horizontal in the right panel (intentional? Prefer the regular orientation unless it causes layout problems)"
+- **F-017** (2026-11-29 12:04) "Bones drop down does not have good visibility"
+- **F-018** (2026-11-29 12:14) "Domino picker we will implement"
+- **F-019** (2026-11-29 12:14) "Tn51 and moon will be implemented"
+- **F-020** (2026-11-29 12:47) "Fix these feedbacks along with the ones I gave you. Don't do a full redesign, for now we will build on our own work. Don't do the other game modes yet."
+- **F-021** (2026-11-29 13:03) "We make games John doesn't. Use your judgment for the game settings what belongs there and what doesn't"
+- **F-022** (2026-11-29 13:03) "yeah, you can implement the domino picker right after: Use the themes from his repo."
+- **F-023** (2026-11-29 13:29) "Document this design approach and when we are done at a later point, we can send it to Pallas. One correction though we will be handing over the project to John. We're not going to be running full palladium on this. He will manage the repo going forward. As to where it's being hosted that is not relevant right now so the handoff needs to be like a palladium light and also include project specific guidelines"
+- **F-024** (2026-11-29 14:09) "alright yeah build it"
+- **F-025** (2026-11-29 15:28) "There are layout problems. First two show clear violation of the save margin at the bottom. After changing layout to horizontal and back I get the issue in the third (cutting off at the top and bones button gone"
+- **F-026** (2026-11-29 15:56) "This is not what I meant about the fomioes organization. The other way is better Thant this."
+- **F-027** (2026-11-29 15:56) "Then bones should be much larger than this in horizontal view"
+- **F-028** (2026-11-29 16:06) "Any way to get the top bar to match these gradients? ... Yeah let's try the fade"
+- **F-029** (2026-11-29 17:28) "What's with the different shade of these two dominoes? ... Make it an option and only show stronger."
+- **F-030** (2026-11-29 17:28) "Then implement the alternate domino looks. Then after that tack tn and moon"
+- **F-031** (2026-11-29 17:46) "I don't know anything about Texas Moon or Tennessee 51 so you just handle it"
+- **F-032** (2026-11-29 18:15) "Also, as a framework for how dominoes go front table to the log (or whatever we call it), have the domines leav toward the player that one the trick, then drop in place from top. Don't one off this. Make it a function/framework that's reusable"
+- **F-033** (2026-11-30 07:04) "This is a problem with tn51 pop up"
+- **F-034** (2026-11-30 08:12) "On 42 the bids should be in the slots the dominoes fit during play. Also the winning bid should stay in that cutout during play (and the cutouts should stay). Same design for the other games"
+- **F-035** (2026-11-30 08:12) "Confirm ending games in the middle doesn't leave stray bot processes. Including if I host a multiplayer game and I'm the last person to leave."
+- **F-036** (2026-11-30 08:12) "Move all the game start settings into a game settings button instead of showing it by default"
+- **F-037** (2026-11-30 13:59) "Pop up draws on menu for new game and game settings need swipe down close control (it should move with finger, not instant snapping)"
+- **F-038** (2026-11-30 13:59) "Nello only shows up when bid slider is on 42 (should always be available if enabled in game settings"
+- **F-039** (2026-11-30 13:59) "When trick goes toward the winner of the trick, it should too the trick all the way to the winner, pause then go into place (account for how long to pause based on fast/normal mode as well)"
+- **F-040** (2026-11-30 13:59) "When going nil (nelo) you can go doubles catch doubles (doubles are their own suit) or regular (the way nelo works in 42 now). Implement this (along with bots understanding how to play the new way). This change should be done after each of the other changes. Run telemetry after everything but doubles catch doubles feature, document it, then continue with that feature. I don't know how to play Texas moon or tn51, so if doubles catch doubles naturally fits there feel free to implement it. After winning the bid is when you declare doubles catch doubles, and the table gets to know at that point"
+- **F-041** (2026-11-30 14:07) "Don't add a nello on/off setting. There is a setting that says nello only when bidding, which is what i was referring to by settings"
+- **F-042** (2026-11-30 17:52) "sometimes there is this line across the domineos on desktop"
+- **F-043** (2026-11-30 17:52) "desktop bones is too big. also too big on horizontal (porbably needs to just be 75% its current size)"
+- **F-044** (2026-11-30 17:52) "playing nel-o has an initial screen that says "choose trump" with a button that says Nel-O. clicking that takes me to the doubles question. the choose trump and nelo button make no sense"
+- **F-045** (2026-11-30 17:52) "the pour dominoes sound effect that happens when the dominoes go to their log area is way off (like maybe 400-500 ms late)."
+- **F-046** (2026-11-30 21:57) "1 I played them and they seem fine."
+- **F-047** (2026-11-30 21:57) "Yes coordinate with Pallas. I want you to make a fork of the current repo for these changes (unsubscribing etc."
