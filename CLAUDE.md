@@ -65,8 +65,8 @@ While working, run the test file you're changing; run the full `npm run check` b
 - `docs/GUIDELINES.md`: read before any UI change, multiplayer change or game decision. John's decisions, the UI
   rules, the code guidance the checks can't enforce.
 - `docs/HOSTING.md`: read before any deploy or hosting change. Where the app runs today, John's old Render relay
-  (the new app doesn't use it), what the server needs, John's hosting options and the code changes each needs.
-- `README.md`: running, building and deploying.
+  (the new app doesn't use it), and moving the app to a new host.
+- `README.md`: running, building and deploying (each hosting option step by step, and the settings).
 - `REQUIREMENTS.md`: what was asked for during the rebuild, with the words used.
 - `docs/JOHN-FEEDBACK.md`: John's feedback on the look, checked item by item against this app.
 
