@@ -23,9 +23,13 @@ npm test            # unit tests (node:test)
 npm run test:stress # the long seeded runs (random games, bot games) at their full counts
 npm run check       # type check, lint, project rules, format check and unit tests: what every commit must pass
 node --test test/unit/client/sound.test.ts   # one test file
+npm run e2e         # browser tests (about 4 min): two phones online in Tennessee 51 and Texas Moon, Texas 42 at six sizes
 ```
 
-`npm run e2e` is a placeholder: there are no end-to-end tests yet (`test/e2e/` doesn't exist).
+`npm run e2e` needs Playwright's Chromium once: `npx playwright install chromium`. It builds the client into a
+temporary folder and starts its own server, so nothing else needs to be running. It isn't part of `npm run check`;
+run it after a change to the screens, the layout or online play. A failing test saves screenshots in
+`test-results/e2e/`.
 
 The pre-commit hook runs `npm run check`, and the GitHub workflow (`.github/workflows/check.yml`) runs it on every
 push and pull request.

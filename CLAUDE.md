@@ -18,7 +18,8 @@ player runs the same room code in the browser). John owns the repo and decides w
 
 `npm run check` = type check (strict) + eslint + project rules (`tools/check-rules.ts`) + prettier + unit tests.
 While working, run the test file you're changing; run the full `npm run check` before committing.
-`npm run e2e` has no tests yet (`test/e2e/` doesn't exist): it proves nothing, so don't report it as a pass.
+`npm run e2e` runs the browser tests in `test/e2e/` (about 4 min; Chromium from `npx playwright install chromium`):
+run it after changing the screens, the layout or online play. It isn't part of `npm run check`.
 
 ## The rules that are never bent
 

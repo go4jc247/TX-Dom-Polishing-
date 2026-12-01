@@ -296,10 +296,10 @@ is left in the fork or above it, so they treat the fork as an ordinary folder.
 
 ### For Josh or Pallas to decide
 
-1. **The flaky sound test** above: fix it (a mocked clock for `now()`) before it blocks one of John's commits.
-2. **No end-to-end tests:** the `e2e` script and the `playwright` dev dependency remain with nothing to run. Bring the
-   four-phone tests, or drop the script and the dependency.
+1. **The flaky sound test** above: fixed since (the test mocks the clock).
+2. **No end-to-end tests:** done since (R-041): the browser tests are in `test/e2e/` and `npm run e2e` runs them. The
+   E2E rows and the screen modules' "no test file" above were written before that.
 3. **Hosting:** R-003 (hosting on Josh's machine) is still in REQUIREMENTS as history; where John hosts it is his call.
-   If his host can't run a reverse proxy, `config.ts`'s fixed 127.0.0.1 needs a `HOST` setting.
+   The `HOST` setting and the README's deploy options were added since (R-040).
 4. The step a and b items above still stand (TypeScript 6, sonarjs advisory, the test-file rule, DUP-001, tightening
    the boundary rows).
