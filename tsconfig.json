@@ -14,7 +14,7 @@
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": false,
     "noEmit": true,
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "tools/**/*.ts"]

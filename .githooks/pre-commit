@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs the project's checks before every commit. `npm install` points git here (tools/git-hooks.ts).
+# A failing check stops the commit: fix the code; never skip the hook.
+exec npm run check

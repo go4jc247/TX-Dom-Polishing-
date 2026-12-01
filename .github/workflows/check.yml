@@ -1,0 +1,20 @@
+# Runs the project's whole check (type check, lint, format, unit tests) on every push and pull request, so a red check
+# shows on GitHub even if a commit skipped the local hook.
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          # The Node version package.json's "engines" asks for.
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run check
