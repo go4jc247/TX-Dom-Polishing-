@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (38)
+## Active (45)
 
 ### Architecture
 
@@ -116,6 +116,29 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "playing nel-o has an initial screen that says "choose trump" with a button that says Nel-O. clicking that takes me to the doubles question. the choose trump and nelo button make no sense"
 - **R-037** The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
   > "the pour dominoes sound effect that happens when the dominoes go to their log area is way off (like maybe 400-500 ms late)."
+
+### Added in tx-dom after the handoff
+
+- **R-042** Competent, efficient, strong bots in every game, not just fixes for the symptoms: bidding that weighs what each bid means (32 can't lose a ten count; 33 is about as easy as 32), 84 (a straight off versus the double to the off), Nello regular and doubles-catch-doubles; defence against each bid (against 84, save a double or an off to the double); partner play in 84 (save a domino to catch partner; save an off so it looks like partner could hold it); walkers (when a domino becomes a walker, making walkers by pulling a suit or waiting); tracking who played what to read hands and decide from what is left; no partner conventions: bots keep information hidden from the other team as long as possible (e.g. holding a blank-one keeps the other side guessing about ones instead of letting them throw off the double-one). Claude designs the approach. Tuned in tx-dom first, then brought to the fork _(clarified 2026-12-01)_
+  > "No real partner conventions. It's more about changing the information that can be read about the game. For example, if somebody bids 84 their whole hand is basically set out there's nothing to do but ..."
+
+- **R-043** Bots think on the same thread as the game (no Web Worker or worker_thread) for now; their decisions stay fast enough for that.
+  > "For now we will keep the bots on the same thread"
+
+- **R-044** Refreshing the site must not stutter or block buttons while the home starburst plays, on desktop as well as phone; Josh sees the stutter on desktop, phone seems fine. _(clarified 2026-12-01)_
+  > "it actually seems fine on phone, it's desktop that is stuttering"
+
+- **R-045** The Nel-O button on the bid card is never blocked while a Nello may be bid: with the slider under the high bid it bids Nello at the lowest legal level.
+  > "also nelo is blocked when the bid is below the high bid. nelo shouldn't ever be blocked"
+
+- **R-046** Texas 42 Nello ranking: a Nello bid has no point number (never '30 Nello' or '42 Nello'); it is just Nello. It beats every points bid, 42 included, and no points bid beats it. The first Nello is always 1 mark; its marks rise only from the bids before it, never by the bidder's choice: over a Nello only 2 marks (84 or a 2-mark Nello), and from any mark bid the next bid is exactly one mark more, Nello or not (a 3-mark Nello beats 84). _(clarified 2026-12-01)_
+  > "hmm... I am realizing when I bid nello it says "30 nello" or "42 nello". that is not a real thing. there is nello which starts at 1 mark and can increase from there only based on previous bids. is tha..."
+
+- **R-047** The bid card never shows a scroll bar when its content fits (on desktop it showed one that scrolled only a few pixels).
+  > "see screenshot from desktop where this scroll bar does nothing (scrolls a few pixels)"
+
+- **R-048** The lead and trump shown during play, and the trump choices on the trump selection screen, are drawn in the domino style the player has selected. _(clarified 2026-12-01)_
+  > "I assume the R-048 will also apply to trump selection. just make sure it does"
 
 ## Josh's feedback, in order
 

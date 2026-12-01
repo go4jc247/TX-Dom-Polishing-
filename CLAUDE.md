@@ -49,6 +49,18 @@ run it after changing the screens, the layout or online play. It isn't part of `
   Sonnet has already failed on.
 - **The version is automatic:** the build stamps the page from its contents. There is nothing to bump by hand.
 
+## If you hand work to subagents
+
+Start every subagent's brief with this line, word for word:
+
+> Time matters here: do not spend time that can be avoided, and the earlier a correct result is obtained, the better.
+
+Then keep the brief to what the task needs: the one task, John's words for it, the files to look at, what you
+already ruled out, and the proof it must bring back. For a fix that proof is a test that fails before and passes
+after, plus `npm run check` (and `npm run e2e` if it touched the screens); ask for long bot matches, many screenshots
+or wide sweeps only when the change really risks something they would catch. Give the whole scope up front: changing
+it mid-task sends the subagent back over finished work.
+
 ## How John likes to work
 
 - Answer a question first; act on an instruction. Don't mix the two.
