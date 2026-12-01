@@ -168,6 +168,13 @@ feedback:
   date: 2026-11-30 17:52
   said: the pour dominoes sound effect that happens when the dominoes go to their log area is way off
     (like maybe 400-500 ms late).
+- id: F-046
+  date: 2026-11-30 21:57
+  said: 1 I played them and they seem fine.
+- id: F-047
+  date: 2026-11-30 21:57
+  said: Yes coordinate with Pallas. I want you to make a fork of the current repo for these changes (unsubscribing
+    etc.
 requirements:
 - id: R-001
   status: active
@@ -423,8 +430,9 @@ requirements:
   area: process
   text: 'The project is handed over to John, who manages the repo afterwards: no full Palladium and no
     reviews from our side; the handoff is a ''Palladium Lite'' (checks that run without Palladium or Claude
-    usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the design is
-    documented now and sent to Pallas when we are done'
+    usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; built with Pallas
+    (Palladium provides the Lite mode), and the handoff changes (unsubscribing from Palladium etc.) are
+    made in a fork of the current repo, not in this one'
   history:
   - date: 2026-11-29 13:29
     change: added
@@ -433,6 +441,14 @@ requirements:
       no reviews from our side; the handoff is a ''Palladium Lite'' (checks that run without Palladium
       or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; the
       design is documented now and sent to Pallas when we are done'
+  - date: 2026-11-30 21:57
+    change: clarified
+    feedback: F-047
+    text: 'The project is handed over to John, who manages the repo afterwards: no full Palladium and
+      no reviews from our side; the handoff is a ''Palladium Lite'' (checks that run without Palladium
+      or Claude usage) plus project-specific guidelines for his agents, sized for a $20 Claude plan; built
+      with Pallas (Palladium provides the Lite mode), and the handoff changes (unsubscribing from Palladium
+      etc.) are made in a fork of the current repo, not in this one'
 - id: R-021
   status: active
   area: layout
@@ -619,3 +635,12 @@ requirements:
     change: added
     feedback: F-045
     text: The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
+- id: R-038
+  status: active
+  area: rebuild
+  text: 'Retire the old app now: Josh has played the new Tennessee 51 and Texas Moon'
+  history:
+  - date: 2026-11-30 21:57
+    change: added
+    feedback: F-046
+    text: 'Retire the old app now: Josh has played the new Tennessee 51 and Texas Moon'
