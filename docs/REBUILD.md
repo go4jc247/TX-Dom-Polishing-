@@ -103,8 +103,9 @@ Ground rules:
 
 ## Server
 
-All settings are in `src/server/config.ts`; `PORT` (default 8152), `TX_DOM_DATA` and `TX_DOM_DIST` come from the
-environment.
+All settings are in `src/server/config.ts`; `PORT` (default 8152), `HOST` (the address it listens on, default
+`127.0.0.1`; `0.0.0.0` on a hosting service), `TX_DOM_CLIENT_ADDRESS` (below), `TX_DOM_DATA` and `TX_DOM_DIST` come
+from the environment. A value that isn't allowed stops the start.
 
 - **Rooms on disk.** One JSON file per room in the data folder, written 500 ms after the first change since the last
   write (changes in between collect into one write) and removed when the room closes. Each file is written to a
@@ -129,8 +130,11 @@ environment.
   every room's timers, write every waiting change, exit. Nothing changes after the write, and players get their
   grace period when the server comes back.
 - **Rate limits** (token buckets): create, join and resume per client address, so trying codes or opening rooms is
-  slow even across new connections; every message per connection; chat per connection. The address is
-  `CF-Connecting-IP` only when the socket comes from loopback (the tunnel), else the socket's own address. An IPv6
+  slow even across new connections; every message per connection; chat per connection. Where the address comes
+  from is `TX_DOM_CLIENT_ADDRESS` (R-040): `cloudflare-tunnel` (the default) takes `CF-Connecting-IP` only when the
+  socket comes from loopback (`cloudflared` on the same machine); `x-forwarded-for` takes the right-most
+  `X-Forwarded-For` entry, the one a hosting service's proxy added (the entries left of it are the client's own
+  and can be forged); `socket` takes the socket's address. Each falls back to the socket's address. An IPv6
   address counts by its /64 network (one home or phone line gets a whole /64); an IPv4 address written as IPv6
   (`::ffff:…`) counts as the IPv4 address.
 - **Socket limits.** Messages over 4 KB close the connection (1009). Text that isn't JSON and binary frames get
@@ -232,6 +236,10 @@ environment.
   `index.html`, `sw.js`, `manifest.webmanifest` and `cover-test.html`, `assets/js/`, `assets/css/`, and the images and
   sounds only it used (the bgm1-3 music, `splash-bg.png`, `icon-512.png`). `assets/` keeps the images and sounds the
   client imports. The old files stay in git history: read them at fa3a0a4 (`git show fa3a0a4:assets/js/game.js`).
+- 2026-12-01: R-040, any host. `HOST` and `TX_DOM_CLIENT_ADDRESS` settings (above; the defaults keep Josh's tunnel
+  setup as it was). The service worker answers every navigation to `/` from the saved page, with or without
+  `?join=`, since on other hosts the address carries no code. Josh's gate still works: a first visit has no worker,
+  so the gate answers it, and a browser only gets the worker after the gate let it in.
 
 ## To do (Josh, 2026-11-29, after playing)
 

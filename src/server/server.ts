@@ -6,6 +6,7 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import type { RawData } from "ws";
@@ -14,7 +15,7 @@ import type { Connection } from "../host/room.ts";
 import { refuse } from "../host/room.ts";
 import type { Rooms } from "../host/rooms.ts";
 import type { Log } from "../host/sources.ts";
-import type { ServerConfig } from "./config.ts";
+import type { ClientAddressSource, ServerConfig } from "./config.ts";
 import { MessageLimits } from "./limits.ts";
 import { serveStatic } from "./static-files.ts";
 
@@ -34,11 +35,25 @@ export interface RunningServer {
 
 const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
-/** The client's address: Cloudflare's header when the request came through the local tunnel, else the socket's. */
-export function clientIp(req: IncomingMessage): string {
+/**
+ * The address the proxy in front put in the header: Cloudflare's own header, or the right-most `X-Forwarded-For`
+ * entry (a proxy appends the address it saw; the entries left of it come from the client, who can write anything).
+ * Null when there is none, or it isn't an IP address.
+ */
+function proxiedIp(req: IncomingMessage, from: ClientAddressSource): string | null {
+  const header = from === "cloudflare-tunnel" ? req.headers["cf-connecting-ip"] : req.headers["x-forwarded-for"];
+  const entry = typeof header === "string" ? header.split(",").at(-1)?.trim() : undefined;
+  return entry !== undefined && isIP(entry) !== 0 ? entry : null;
+}
+
+/**
+ * The client's address, from where the settings say (`ClientAddressSource`): Cloudflare's header only when the socket
+ * is loopback (the tunnel on this machine), the hosting proxy's `X-Forwarded-For` entry, or the socket's own address.
+ */
+export function clientIp(req: IncomingMessage, from: ClientAddressSource): string {
   const direct = req.socket.remoteAddress ?? "";
-  const forwarded = req.headers["cf-connecting-ip"];
-  return LOOPBACK.has(direct) && typeof forwarded === "string" && forwarded !== "" ? forwarded : direct;
+  if (from === "socket" || (from === "cloudflare-tunnel" && !LOOPBACK.has(direct))) return direct;
+  return proxiedIp(req, from) ?? direct;
 }
 
 function frameText(data: RawData): string {
@@ -131,7 +146,9 @@ class GameServer implements RunningServer {
       socket.destroy();
       return;
     }
-    this.#wss.handleUpgrade(req, socket, head, (ws: WebSocket) => this.#connected(ws, clientIp(req)));
+    this.#wss.handleUpgrade(req, socket, head, (ws: WebSocket) =>
+      this.#connected(ws, clientIp(req, this.#config.clientAddress)),
+    );
   }
 
   #connected(ws: WebSocket, ip: string): void {

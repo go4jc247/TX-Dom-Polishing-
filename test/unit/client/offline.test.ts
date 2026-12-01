@@ -109,8 +109,17 @@ test("a navigation to the root with a join code is the page", () => {
   assert.equal(route(PAGE_URL, "navigate"), "page");
 });
 
-test("a navigation without the join code passes, so the gate can add it", () => {
-  assert.equal(route(`${ORIGIN}/`, "navigate"), "pass");
+test("a navigation to the root without a join code is the page too, so it opens offline on any host", () => {
+  assert.equal(route(`${ORIGIN}/`, "navigate"), "page");
+  assert.equal(route(`${ORIGIN}/?room=BCDFG`, "navigate"), "page");
+});
+
+test("with nothing saved, a page opened without a join code is fetched from its own address and saved", async () => {
+  const r = rig(() => html(page("aa01")));
+  const response = await servePage(r.deps, new Request(`${ORIGIN}/`), () => undefined);
+  assert.equal(await response.text(), page("aa01"));
+  assert.deepEqual(r.fetched, [`${ORIGIN}/`]);
+  assert.equal(r.cache.has(PAGE_KEY), true);
 });
 
 test("navigations elsewhere, other methods and other origins pass", () => {

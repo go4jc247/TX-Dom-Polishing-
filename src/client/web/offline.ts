@@ -40,13 +40,14 @@ export interface RequestInfo {
 }
 
 /**
- * The page is a navigation to the site's root that carries a join code. One without the code passes, so the site's
- * gate can send it to the address with the code (a phone saves a home-screen app from that address).
+ * The page is any navigation to the site's root, with a join code or without: on most hosts the address has none, and
+ * the page must still open offline. Josh's gate is unaffected: a browser only has this worker after the gate let it
+ * in, and a home-screen app starts from the address with the code.
  */
 export function routeOf(request: RequestInfo, origin: string): Route {
   const url = new URL(request.url);
   if (request.method !== "GET" || request.range || url.origin !== origin) return "pass";
-  if (request.mode === "navigate") return url.pathname === "/" && url.searchParams.has("join") ? "page" : "pass";
+  if (request.mode === "navigate") return url.pathname === "/" ? "page" : "pass";
   return url.pathname.startsWith("/assets/") ? "asset" : "pass";
 }
 

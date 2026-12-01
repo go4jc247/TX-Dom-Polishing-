@@ -1,6 +1,7 @@
 // Every setting the server has, in one place: where it listens, where it keeps rooms and finds the built client, its
 // rate limits and socket limits, and the room pacing. A few can be set from the environment; the rest are fixed here.
 
+import { isIP } from "node:net";
 import { resolve } from "node:path";
 import type { Pacing } from "../host/pacing.ts";
 import { PACING } from "../host/pacing.ts";
@@ -20,8 +21,27 @@ export interface Limits {
   readonly chat: Rate;
 }
 
+/**
+ * Where a client's address (which the entry rate limit is kept by) comes from:
+ * - `cloudflare-tunnel`: Cloudflare's `CF-Connecting-IP` when the socket is loopback (`cloudflared` on the same
+ *   machine), else the socket's address.
+ * - `x-forwarded-for`: the right-most `X-Forwarded-For` entry, the one the hosting service's proxy added (the entries
+ *   left of it are whatever the client sent), else the socket's address.
+ * - `socket`: the socket's address, for a server players reach directly.
+ */
+export const CLIENT_ADDRESS_SOURCES = ["cloudflare-tunnel", "x-forwarded-for", "socket"] as const;
+export type ClientAddressSource = (typeof CLIENT_ADDRESS_SOURCES)[number];
+
+function isClientAddressSource(value: string): value is ClientAddressSource {
+  return (CLIENT_ADDRESS_SOURCES as readonly string[]).includes(value);
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
 export interface ServerConfig {
+  /** The address it listens on: 127.0.0.1 behind a tunnel on the same machine, 0.0.0.0 on a hosting service. */
   readonly host: string;
+  readonly clientAddress: ClientAddressSource;
   /** 0 picks a free port (tests). */
   readonly port: number;
   /** Where rooms are saved, one JSON file each. */
@@ -41,14 +61,39 @@ export interface ServerConfig {
 }
 
 export const DEFAULT_PORT = 8152;
+export const DEFAULT_HOST = "127.0.0.1";
+export const DEFAULT_CLIENT_ADDRESS: ClientAddressSource = "cloudflare-tunnel";
 
-/** The settings, with PORT, TX_DOM_DATA and TX_DOM_DIST from `env`; relative paths are taken from `cwd`. */
-export function loadConfig(env: Readonly<Record<string, string | undefined>>, cwd: string): ServerConfig {
+// Each setting read from the environment is checked as it is read: a value that isn't allowed stops the start, rather
+// than the server running on a guess.
+
+function portOf(env: Env): number {
   const port = Number(env.PORT ?? DEFAULT_PORT);
   if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new Error(`PORT must be a port number: ${env.PORT}`);
+  return port;
+}
+
+function hostOf(env: Env): string {
+  const host = env.HOST ?? DEFAULT_HOST;
+  if (isIP(host) === 0) throw new Error(`HOST must be an IP address to listen on, like 127.0.0.1 or 0.0.0.0: ${host}`);
+  return host;
+}
+
+function clientAddressOf(env: Env): ClientAddressSource {
+  const source = env.TX_DOM_CLIENT_ADDRESS ?? DEFAULT_CLIENT_ADDRESS;
+  if (isClientAddressSource(source)) return source;
+  throw new Error(`TX_DOM_CLIENT_ADDRESS must be one of ${CLIENT_ADDRESS_SOURCES.join(", ")}: ${source}`);
+}
+
+/**
+ * The settings, with PORT, HOST, TX_DOM_CLIENT_ADDRESS, TX_DOM_DATA and TX_DOM_DIST from `env`; relative paths are
+ * taken from `cwd`.
+ */
+export function loadConfig(env: Env, cwd: string): ServerConfig {
   return {
-    host: "127.0.0.1",
-    port,
+    host: hostOf(env),
+    clientAddress: clientAddressOf(env),
+    port: portOf(env),
     dataDir: resolve(cwd, env.TX_DOM_DATA ?? "data"),
     distDir: resolve(cwd, env.TX_DOM_DIST ?? "dist"),
     pacing: PACING,
