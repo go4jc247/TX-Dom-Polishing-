@@ -1,5 +1,5 @@
-# Runs the project's whole check (type check, lint, format, unit tests) on every push and pull request, so a red check
-# shows on GitHub even if a commit skipped the local hook.
+# Runs the project's whole check (type check, lint, project rules, format, unit tests) on every push and pull
+# request, so a red check shows on GitHub even if a commit skipped the local hook.
 name: check
 
 on:

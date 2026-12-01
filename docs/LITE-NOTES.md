@@ -72,3 +72,150 @@ straight away.
    Palladium's own toolchain carries the same advisory.
 3. **Formatting beyond code** (Markdown, JSON): left out, as above. Turning it on means reformatting 13 files, some of
    them Palladium's own until the unsubscribe step.
+
+## Step b: the rules as checks
+
+### What `npm run check` runs now
+
+`npm run typecheck && npm run lint && npm run rules && npm run format:check && npm test`: stops at the first failure.
+`lint` is now `eslint . --max-warnings 0`, so a warning fails it too. `rules` is `node tools/check-rules.ts`.
+
+| Rule (brief item) | Where | How it works |
+|---|---|---|
+| 1. Import boundaries | `tools/check-rules.ts`, `tools/checks/architecture.ts`, `boundaries.ts`, `imports.ts` | Reads the "## Modules" table of `ARCHITECTURE.md`, the one place the boundaries are written. A file belongs to the row with the longest path containing it. A module may import its own folder (with everything under it) and every backticked `src/...` or `tools/...` path in its "May depend on" cell: a folder with everything under it, or one file. Words in brackets are notes for people, not checked. "nothing" or "—" means only its own folder; "everything" (the tests) means no limit. Imports are read with the TypeScript parser (static, re-export, dynamic; type-only imports count too). It also fails on a file in no row, and on a path in the table that doesn't exist. Covers `src/` and `tools/`. |
+| ARCH-002 (comes with 1) | `tools/checks/cycles.ts` | No import cycles: Palladium's import-cycles logic (Tarjan's strongly connected components; type-only imports don't count), on the same graph. |
+| 2. Engine purity | `eslint.config.mjs`, block for `src/engine/**/*.ts` | `no-restricted-globals` (the page: `window`, `document`, `navigator`, `location`, storage, `self`; the network: `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`; timers: `setTimeout` and the rest, `requestAnimationFrame`, `queueMicrotask`; the clock: `Date`, `performance`; also `crypto`, `globalThis`, `process`, `Buffer`, `require`), `no-restricted-properties` (`Math.random`), and `@typescript-eslint/no-restricted-imports` (any import that isn't relative: no `node:*`, no package). `Date` used only as a type is allowed (it reads no clock). |
+| 3. Screens never change game state | `eslint.config.mjs`, block for `src/client/screens/**/*.ts`, and the boundary table | A screen may not import `src/host/` (the room host is the only thing that applies a move); may import `src/client/state/` only as `import type` (never the reducer or the controller); may not import the engine's state changers (`apply`, `applyHost`, `newGame`, `applyMoon`, `applyMoonHost`, `newMoonGame`), nor reach them through the registry (`GAMES[id].apply`, `const { apply } = GAMES[id]`). The client state is already `readonly` throughout, so tsc stops a screen writing to it. In the table, `src/host/` moved from the screens row to the new `src/client/` row (only `app.ts` starts a room host). |
+| 4. No `any` | eslint `@typescript-eslint/no-explicit-any` (step a) | Unchanged. |
+| 4. No globals | eslint, every file | `no-global-assign`, and `no-restricted-syntax`: no exported `let` or `var` (a mutable value every importer shares), no `declare global`, no assignment to `globalThis.x`, `window.x` or `self.x`. Module-private state behind the module's own functions stays allowed (ARCH-004 allows it). |
+| 4. No disable comments | `tools/checks/suppressions.ts` (in `rules`), and eslint `linterOptions.noInlineConfig: true` | The checker fails on `eslint-disable`, `prettier-ignore`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` and `jscpd:ignore` in any `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` or `.css` file under `src/`, `tools/`, `test/` and the top folder: Palladium's suppression-scan markers that apply to these languages. `noInlineConfig` makes ESLint ignore every inline config comment anyway (it then warns, which `--max-warnings 0` fails). |
+| 5. Size and complexity | eslint (step a) plus `max-lines` | Step a had the per-function caps (STATIC-002 to STATIC-006) but **not file length**: added `max-lines` 500 with nothing skipped (Palladium's line-count counts newlines), on every code file including declaration files. The longest file today has 499 lines (`src/client/ui/layout/frame.ts`). |
+| 6. Every source module has a test file | `tools/checks/test-files.ts`; **not in `npm run check`**: `npm run rules:test-files` | A module under `src/` counts as tested when a file under `test/unit/` (a test, or a helper the tests share) imports it. **The existing code fails it: 34 of 126 modules** (listed below), so per Josh's rule it is built and tested but not switched on, and nothing was baselined or exempted. |
+
+Every message says what is wrong and what the rule is, in plain words, and what to do (fix the code; change
+ARCHITECTURE.md only for a dependency John agreed to). The checkers have their own unit tests in
+`test/unit/tools/checks/` and `test/unit/tools/check-rules.test.ts`.
+
+**Which "test file" definition.** The repo's tests aren't one file per module: they are named by feature
+(`test/unit/client/moon-ui.test.ts`, `test/unit/engine/t42/random-games.test.ts`), so a same-name rule
+(`src/x/y.ts` to `test/unit/x/y.test.ts`) fails 60 of 126 modules. The import rule above is the honest version of
+"has a test file" for this layout, and still fails 34. Modules with none today:
+
+- `src/client/app.ts`, `src/client/main.ts` (wiring and the page's entry)
+- `src/client/screens/`: `about-card`, `bones-view`, `burst-view`, `card`, `dom`, `game-screen`, `home`, `hud-view`,
+  `lobby`, `menu-view`, `panel-view`, `picker-view`, `prefs`, `rules-card`, `settings-view`, `sheet-swipe`,
+  `status-tint`, `texture-files`, `update-check` (19: the DOM layer; ARCHITECTURE.md's Playwright tests would cover
+  them, but there is no `test/e2e/` in the repo, see below)
+- `src/client/ui/layout/`: `cross`, `hex`, `moon` (tested only through `boards.ts` and `frame.ts`)
+- `src/client/web/sw.ts`, `worker-link.ts` (the browser side of the service worker; `offline.ts` is tested)
+- `src/engine/ai/nello.ts`, `ai/reading.ts`, `core/moves.ts`, `moon/widow.ts`, `t42/play.ts` (tested only through
+  `game.ts`, `bot.ts` and the seeded random games)
+- `src/host/presence.ts` (through `room.ts`), `src/server/main.ts`, `src/server/server.ts` (through `app.ts`)
+
+### Changes to ARCHITECTURE.md (the boundary check reads it)
+
+- The `src/client/screens/` row was wrapped onto two lines, which broke the Markdown table: joined.
+- `src/client/app.ts` and `src/client/main.ts` were in no row (described inside the screens and web rows): a new
+  `src/client/` row holds them, with `src/engine/` (types) and `src/host/` (single player). Its folders below are its
+  parts, so `app.ts` may import them.
+- The tools row said "—", but `calibrate-bots.ts` and `calibrate-moon.ts` import the engine and `onsets.ts` imports
+  `src/client/screens/sound.ts`, as the row's own text describes: now listed. The row also names `check-rules.ts`.
+- A paragraph under the table says how the check reads it.
+
+No source file changed for this step: apart from the two map gaps above, the existing code passed every switched-on
+rule as it was.
+
+**Precision left on the table.** Folder entries cover everything under them, which is how the table is written
+(`src/engine/` in the ui, screens and ai rows means the whole engine), but it makes some rows looser than their
+bracketed notes: `src/engine/core/` lists `src/engine/` "(tiles, seats)", so the check would let core import a game's
+folder. Writing file paths instead (`src/engine/tiles.ts`, `src/engine/seats.ts`) tightens a row with no change to the
+checker. Not done here: it is a design call for Josh or John, not a transcription.
+
+### Palladium's rules for this project, and how the fork enforces each
+
+Frameworks in `palladium.yaml`: coding, requirements, testing (and core, always). Languages: TypeScript, and
+JavaScript (`eslint.config.mjs`). Rule files: the clone at 1.16, bb7d120.
+
+| Rule | How the fork enforces it | Why |
+|---|---|---|
+| ARCH-001 Module map kept current | `rules`: every file in a row, every path in the table exists, imports match the rows (`tools/check-rules.ts`) | The map is what the boundary check reads, so a stale map fails |
+| ARCH-002 No circular imports | `rules` (`tools/checks/cycles.ts`) | Palladium's auto rule; same logic |
+| ARCH-003 UI, logic and I/O separate | `rules` boundaries, plus the eslint engine and screens blocks | The table and the purity rules are this rule made concrete for tx-dom |
+| ARCH-004 No shared mutable globals | eslint `no-restricted-syntax` (exported `let`, `declare global`, global-object writes), `no-global-assign` | Brief item 4 |
+| CONV-001 Names say what things are | guidance only | Judgement; step c docs |
+| CONV-002 Follow the language's conventions | guidance only | Judgement; the mechanical part is lint and format |
+| CONV-003 No bug-prone patterns | eslint (step a, the CONV list) | Palladium's auto rule |
+| CONV-004 Comments explain why | guidance only | Judgement |
+| DUP-001 No copied blocks | **guidance only for now (open)** | Palladium's own dup-finder is Python, and Palladium dropped jscpd as untrusted; a Node duplicate finder is a step of its own. Decision for Josh or Pallas |
+| DUP-002 Extract on the third copy | guidance only | Judgement |
+| FMT-001 Formatted by the language's formatter | prettier `format:check` (step a) | Palladium's auto rule |
+| OBJ-001 to OBJ-010 | dropped | Palladium's TypeScript technology doesn't map `coding/object-design` (it checks it for C# and Python only) |
+| PLAN-001 to PLAN-005 | guidance only | How an agent works; step c's CLAUDE.md workflow (search first, place by the map, build only what's asked, plan big changes) |
+| REV-001 Independent review at each checkpoint | dropped | HANDOFF: no review agents for John; `/code-review` by his choice |
+| REV-002 No gaming the guardrails | guidance only, backed by the checks | "Never weaken a check; fix the code or ask John" goes in CLAUDE.md; disable comments fail the check |
+| REV-003 Every push carries a review decision | dropped | Palladium's review gate |
+| STATIC-001 Files stay small (500) | eslint `max-lines` 500 (added in step b) | Step a didn't cover file length |
+| STATIC-002 to STATIC-006 | eslint (step a): 50 lines, cognitive 15, depth 4, cyclomatic 10, 5 params | Palladium's limits |
+| STATIC-007 No dead code | eslint unused variables and private members (step a) | Palladium's auto rule |
+| BRF-001, BRF-002 Briefing hooks, work from the briefing | dropped | No Palladium briefing for John |
+| CFG-001 No secrets in code | guidance only | The game has no secrets (the server reads none); Palladium's secret-scan isn't ported. Could become a small checker if one ever appears |
+| CFG-002 Configuration in one place | guidance only | Already true (`src/server/config.ts`); judgement |
+| CTX-001 to CTX-006 | dropped | Palladium's context-saving rules for its own sessions; the short CLAUDE.md replaces them |
+| EXC-001 Existing code may not get worse | dropped | No baseline: the check starts at zero |
+| EXC-002 Code you touch gets better | guidance only | Judgement |
+| EXC-003 Agents don't grant themselves exceptions | `rules` (suppression markers) and eslint `noInlineConfig`; there is no exceptions file | Brief item 4 |
+| ESLINT-001 Don't silence ESLint | as EXC-003 | The config is the project's own now; "don't weaken it" goes in CLAUDE.md |
+| MAN-001 to MAN-003 | dropped | Palladium's manifest and lock |
+| TPL-001 Standard files | guidance only | README, ARCHITECTURE.md and CLAUDE.md exist; step c |
+| TPL-002 Start from a template | dropped | Not a new project |
+| VC-001 Commit after every change | guidance only | Workflow; CLAUDE.md |
+| VC-002 Git hooks installed | `prepare` runs `tools/git-hooks.ts` (step a) | Installs `.githooks/pre-commit` |
+| VC-003 Dependencies and generated files out of git | guidance only | `.gitignore` already covers `node_modules/`, `dist/` and `data/`; no check needed at this size |
+| REQ-001 to REQ-006 | dropped | HANDOFF: no requirements log for John; his decisions go into docs/GUIDELINES.md (step c) |
+| TEST-001 Tests pass | `npm test` in `check` | Palladium's auto rule |
+| TEST-002 New logic comes with tests | partly: the test-file checker (built, not switched on: 34 modules fail) | See above; decision for Josh |
+| TEST-003 Unit tests fast and self-contained | guidance only | Judgement (the suite runs in about 25 s) |
+| E2E-001 to E2E-004 | guidance only | There is no `test/e2e/` in the repo (see below) |
+| TS-001 Strict type check | `typecheck` (step a) | Palladium's auto rule |
+| TS-002 No explicit any | eslint (step a) | Palladium's auto rule; brief item 4 |
+| TS-003 No non-null assertions | eslint (step a) | Palladium's auto rule |
+| TS-004, JS-001 No var | eslint `no-var` (step a) | Palladium's auto rule |
+| TS-005, JS-002 Strict equality | eslint `eqeqeq` smart (step a) | Palladium's auto rule |
+| JS-003 ES modules | guidance only, enforced in effect | `"type": "module"`, and the no-globals rules |
+| JS-004 No large inline scripts | dropped | The only inline script is the build's bundle in `dist/index.html`, which is generated |
+
+### tx-dom specifics a generic mode couldn't guess
+
+- **What the engine may not touch.** The engine's folders come from the table, but the list (page, network, timers,
+  clock, `Math.random`) is this project's, and it covers the bots in `src/engine/ai/` too.
+- **What "change game state" means here.** The room host applies moves (`src/host/`); the engine's state changers are
+  `apply`, `applyHost`, `newGame` and the Moon versions, also reachable through `GAMES[id]`; the client state is
+  `readonly`. A generic mode can't know these names.
+- **`app.ts` and `main.ts` sit in `src/client/` above the module folders**, and only `app.ts` may start a room host.
+- **The test layout is by feature, not one file per module**, so "has a test file" had to mean "imported by a test".
+- **Stale claim found.** ARCHITECTURE.md's `test/` row and the `e2e` script in `package.json` describe Playwright tests
+  with four phones and bot-client tests against a real server, but there is no `test/e2e/` (it was never in git).
+  The row wasn't changed (it isn't a boundary); step c or Josh should fix the text or bring the tests.
+
+### Timings (MINI_IT13, Windows 11, Node 24.19)
+
+| Step | Step a | Step b |
+|---|---|---|
+| typecheck | 3.2 / 3.5 s | 4.0 s |
+| lint | 11.6 / 11.4 s | 14.3 s |
+| rules | | 1.1 s |
+| format:check | 2.8 / 2.4 s | 2.8 s |
+| test | 26.1 / 23.9 s | 25.0 s (717 tests, 28 of them new) |
+| **check (all)** | **42.5 / 41.8 s** | **44.1 / 43.6 s** |
+
+`npm run rules:test-files` takes 1.4 s. The pre-commit hook now costs about 44 s; step a's proposal for a faster hook
+still stands.
+
+### For Josh or Pallas to decide
+
+1. **The test-file rule** fails on 34 modules. Options: write real tests for them (the screens need a DOM or the
+   missing Playwright suite), or define the rule differently. Until then it runs on its own and isn't in the check.
+2. **DUP-001** has no checker in the fork.
+3. **Tightening the boundary rows** to file paths where the brackets name files (core, tn51, moon, protocol, host).
+4. The two **map additions** (the `src/client/` row; the tools row's dependencies) are transcriptions of what the map
+   already said in words; confirm they are what you want.
