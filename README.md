@@ -22,7 +22,10 @@ installable PWA); online rooms need the server.
 npm test            # unit tests (node:test)
 npm run test:stress # the long seeded runs (random games, bot games) at their full counts
 npm run check       # type check, lint, project rules, format check and unit tests: what every commit must pass
+node --test test/unit/client/sound.test.ts   # one test file
 ```
+
+`npm run e2e` is a placeholder: there are no end-to-end tests yet (`test/e2e/` doesn't exist).
 
 The pre-commit hook runs `npm run check`, and the GitHub workflow (`.github/workflows/check.yml`) runs it on every
 push and pull request.
@@ -34,6 +37,9 @@ contents, plus the images and sounds under `dist/assets/` with content-hashed na
 through the service worker's version check.
 
 ## Deploy
+
+Where it runs today, John's hosting options (including Render, where his old relay runs) and the code changes each
+option needs are in `docs/HOSTING.md`. Read that first; this section is the generic part.
 
 The server is one Node process that serves the built page and the game's WebSocket at `/ws`, and keeps every room in
 a file on disk so a restart resumes the games.
@@ -65,4 +71,6 @@ overriding that, or phones can pair a new page with old files.
 - `ARCHITECTURE.md`: the module map (what each folder does and what it may import).
 - `docs/RULES-T42.md`, `docs/RULES-TN51.md`, `docs/RULES-MOON.md`: the game rules.
 - `docs/GUIDELINES.md`: decisions and UI rules for changes.
+- `docs/HOSTING.md`: where it's hosted and the options for moving it.
+- `REQUIREMENTS.md`: what was asked for during the rebuild, in the words used.
 - `CLAUDE.md`: notes for Claude Code.

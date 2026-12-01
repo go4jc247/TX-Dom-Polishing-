@@ -12,10 +12,13 @@ player runs the same room code in the browser). John owns the repo and decides w
 | `npm run build` | Builds the client into `dist/` |
 | `npm start` | Runs the server at http://127.0.0.1:8152 (build first) |
 | `npm test` | Unit tests (about 25 s); `npm run test:stress` plays the long seeded runs in full |
+| `node --test test/unit/client/sound.test.ts` | One test file (seconds); add `--test-name-pattern="words"` for one test |
 | `npm run check` | Everything below; must pass before every commit (about 45 s) |
 | `npm run format` | Formats the code with prettier |
 
 `npm run check` = type check (strict) + eslint + project rules (`tools/check-rules.ts`) + prettier + unit tests.
+While working, run the test file you're changing; run the full `npm run check` before committing.
+`npm run e2e` has no tests yet (`test/e2e/` doesn't exist): it proves nothing, so don't report it as a pass.
 
 ## The rules that are never bent
 
@@ -36,8 +39,8 @@ player runs the same room code in the browser). John owns the repo and decides w
 
 - **Search before reading.** Grep for the name you need, then read only those lines. Don't read whole folders or
   big docs; search `ARCHITECTURE.md` for the folder you're working in.
-- **Small changes.** One module where you can, one task per session. Run `npm test` while working and
-  `npm run check` before committing.
+- **Small changes.** One module where you can, one task per session. Run the test file you're changing while
+  working and `npm run check` before committing.
 - **A test with every fix and every rule.** Tests live under `test/unit/`, grouped by feature.
 - **Build only what was asked.** Suggest extras; don't add them. Plan with John before a change that crosses modules.
 - **Commit after each finished change**, with a message that says what changed and why.
@@ -61,6 +64,8 @@ player runs the same room code in the browser). John owns the repo and decides w
 
 - `docs/GUIDELINES.md`: read before any UI change, multiplayer change or game decision. John's decisions, the UI
   rules, the code guidance the checks can't enforce.
+- `docs/HOSTING.md`: read before any deploy or hosting change. Where the app runs today, John's old Render relay
+  (the new app doesn't use it), what the server needs, John's hosting options and the code changes each needs.
 - `README.md`: running, building and deploying.
 - `REQUIREMENTS.md`: what was asked for during the rebuild, with the words used.
 - `docs/JOHN-FEEDBACK.md`: John's feedback on the look, checked item by item against this app.

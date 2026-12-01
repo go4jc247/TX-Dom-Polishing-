@@ -48,6 +48,11 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-038** Retire the old app now: Josh has played the new Tennessee 51 and Texas Moon
   > "1 I played them and they seem fine."
+- **R-039** The handoff docs tell John's agent how the app is hosted and what his hosting options are, including the
+  relay he already has (done in `docs/HOSTING.md`)
+  > "Claude code only is fine. Close the other gaps. His agent doesn't know anything about the hosting, so make sure
+  > that's included. He already has some render relay or something, so it should know what his options are for
+  > hosting."
 
 ### Rules
 
