@@ -92,7 +92,7 @@ project so it runs on its own.
 
 ## Checklist before the handoff
 
-- [ ] Old app files removed (after TN51 and Moon are rebuilt, R-018); baseline at zero.
+- [x] Old app files removed (after TN51 and Moon are rebuilt, R-018); baseline at zero. Done 2026-11-30 (R-038).
 - [ ] `npm run check` runs every check from repo-local configs; pre-commit hook and GitHub Actions workflow in place.
 - [ ] Import-boundary, no-disable, test-file and size rules added and passing.
 - [ ] New CLAUDE.md and docs/GUIDELINES.md written; John's old CLAUDE.md replaced.

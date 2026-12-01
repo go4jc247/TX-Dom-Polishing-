@@ -3,12 +3,12 @@
 The module map. Agents read this before adding code, and put new code where it says.
 Keep it current: update it in the same change that adds, moves or removes a module.
 
-The game is being rebuilt (R-006, R-007): Texas 42 first, as a server-client app with one rules engine. The new code
-lives in `src/`, `test/` and `tools/`. The old app (`index.html`, `assets/`, `sw.js`) stays as it is, as a reference
-and for Tennessee 51 and Texas Moon, until the new app replaces it. Plan and progress: `docs/REBUILD.md`. Rules:
-`docs/RULES-T42.md`.
+The game was rebuilt (R-006, R-007) as a server-client app with one rules engine for Texas 42, Tennessee 51 and Texas
+Moon. The code lives in `src/`, `test/` and `tools/`; `assets/` holds only the images and sounds the client imports.
+The old app was retired by R-038 (its files are in git history at fa3a0a4). Plan and progress: `docs/REBUILD.md`.
+Rules: `docs/RULES-T42.md`, `docs/RULES-TN51.md`, `docs/RULES-MOON.md`.
 
-## Modules (new app)
+## Modules
 
 | Module | Its one job | May depend on |
 |---|---|---|

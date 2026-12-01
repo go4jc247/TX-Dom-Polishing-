@@ -1,3 +1,7 @@
+> Note (2026-11-30, R-038): this is John's CLAUDE.md for the old app, kept as a record. The old app's files it names
+> (`index.html`, `sw.js`, `manifest.webmanifest`, `assets/js/`, `assets/css/`) were removed from this repo; read them
+> at fa3a0a4 (`git show fa3a0a4:<path>`).
+
 # CLAUDE.md — Project Rules for TX-Dom-Dev
 # Texas 42 Dominoes — Claude Code Dev Build
 # Owner: go4jc247 | Repo: https://github.com/go4jc247/TX-Dom-Dev

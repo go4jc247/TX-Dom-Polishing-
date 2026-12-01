@@ -33,6 +33,7 @@ written from scratch with the old code as a reference. The module map is in ARCH
 - **The look stays the owners'.** The UI code is new, but the domino faces, textures, colours, sounds and table
   geometry (the upright v13 cross for T42) are carried over from the old app.
 - **Old app untouched** until the new one replaces it. TN51 and Moon move to the new engine after T42.
+  (Retired 2026-11-30, R-038.)
 
 ## Texas 42 rule decisions (from RULES-T42.md section 7)
 
@@ -161,7 +162,7 @@ environment.
    4. tsc, tests, Palladium check, commit, then one review for the whole of step 7c.
 8. Hosting: tx42.joshparrott.com on MINI (host.ps1 job on port 8152, tunnel route, DNS, gate passes WebSocket
    upgrades and the webmanifest), then Playwright end-to-end with four phones, then a real-phone test.
-9. Later: TN51 and Moon on the same engine, then retire the old app.
+9. Later: TN51 and Moon on the same engine, then retire the old app. **Done 2026-11-30 (R-038).**
 
 ## Progress
 
@@ -227,6 +228,10 @@ environment.
   navigations to `/` that carry the join code, so the gate can still add the code to a bare address, and saves a
   copy that is never marked redirected and carries no cookie. The server answers `If-None-Match` with 304 and
   caches the hashed images and sounds for good. Manifest and icons sit at fixed addresses.
+- 2026-11-30: step 9 (R-038). Josh played the new Tennessee 51 and Texas Moon, so the old app is gone: the root
+  `index.html`, `sw.js`, `manifest.webmanifest` and `cover-test.html`, `assets/js/`, `assets/css/`, and the images and
+  sounds only it used (the bgm1-3 music, `splash-bg.png`, `icon-512.png`). `assets/` keeps the images and sounds the
+  client imports. The old files stay in git history: read them at fa3a0a4 (`git show fa3a0a4:assets/js/game.js`).
 
 ## To do (Josh, 2026-11-29, after playing)
 

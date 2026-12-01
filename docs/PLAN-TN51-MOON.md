@@ -11,7 +11,7 @@ Moon on screen: offered beside the other two games on New Game and Create Game, 
 the widow at the top, `src/client/ui/layout/moon.ts`; three score boxes with the bid and tricks; the history grouped
 by winner with a strip in the winner's colour, `src/client/ui/history.ts`; the bid card with Shoot the Moon; the
 widow card, where the bid winner swipes a tile up to trade it and confirms, or keeps the hand; the three-player hand
-and game ends). Stage 8 (retire the old app) waits for Josh to play both. Moon is played
+and game ends). Stage 8 (retire the old app) is done (R-038). Moon is played
 with the table options, reading Call for the Double and Doubles Follow Me, so `moon/` has no `options.ts`; it has a
 `moves.ts` (every legal move, as `t42/` has) beyond the layout below. Rules: `docs/RULES-TN51.md`, `docs/RULES-MOON.md`.
 
@@ -136,6 +136,7 @@ Every layout gets the same tests as T42's: unit tests at 375x667, 390x844, 430x9
 7. **Moon on screen. Ships Moon.** Cross-with-widow layout both ways, grouped history, three score boxes, widow
    swap, three-player round-end and game-end cards, lobby with 3 seats. Tests as stage 4, with 2 phones and a bot.
 8. **Retire the old app** once Josh has played both (REBUILD.md step 9; the HANDOFF.md checklist's first item).
+   Done 2026-11-30 (R-038): Josh played both.
 
 ## Risks
 
