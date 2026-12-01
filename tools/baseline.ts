@@ -22,11 +22,11 @@ function botIn(loaded: unknown): Bot | null {
   return typeof choose === "function" ? (choose as Bot) : null;
 }
 
-/** Writes `src/engine` at the baseline commit into `folder`, as ES modules. */
-function extract(folder: string): void {
+/** Writes `src/engine` at `commit` into `folder`, as ES modules. */
+function extract(folder: string, commit: string): void {
   const here = fileURLToPath(new URL(".", import.meta.url));
   const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: here, encoding: "utf8" });
-  execFileSync("git", ["archive", "--format=tar", "-o", join(folder, "engine.tar"), BASELINE_COMMIT, "src/engine"], {
+  execFileSync("git", ["archive", "--format=tar", "-o", join(folder, "engine.tar"), commit, "src/engine"], {
     cwd: repo.trim(),
     stdio: "pipe",
   });
@@ -34,17 +34,28 @@ function extract(folder: string): void {
   writeFileSync(join(folder, "package.json"), '{ "type": "module" }\n');
 }
 
-/** Loads the baseline bot. Its modules stay loaded once imported, so the folder they came from is removed at once. */
-export async function loadBaseline(): Promise<Baseline> {
+/**
+ * Loads the bots as they were at `commit` (a full hash). Their modules stay loaded once imported, so the folder they
+ * came from is removed at once.
+ */
+export async function loadBotAt(commit: string): Promise<Baseline> {
   const folder = mkdtempSync(join(tmpdir(), "tx-dom-baseline-"));
   try {
-    extract(folder);
+    extract(folder, commit);
     const bot = botIn(await import(pathToFileURL(join(folder, "src", "engine", "ai", "bot.ts")).href));
-    return bot === null ? { missing: "the baseline commit has no chooseAction" } : { bot };
+    return bot === null ? { missing: `commit ${commit.slice(0, 7)} has no chooseAction` } : { bot };
   } catch (error) {
     const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    return { missing: `the baseline bots (commit ${BASELINE_COMMIT.slice(0, 7)}) can't be read from git: ${why}` };
+    return { missing: `the bots at commit ${commit.slice(0, 7)} can't be read from git: ${why}` };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
+
+/** The baseline bot (BASELINE_COMMIT). */
+export function loadBaseline(): Promise<Baseline> {
+  return loadBotAt(BASELINE_COMMIT);
+}
+
+/** The bots after R-042 stage 2 (this fork at 9399f14): Texas 42's search play with the old bidding. */
+export const STAGE2_COMMIT = "9399f141c78279d0e3cfa05bf974376031a5d028";

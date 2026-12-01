@@ -7,7 +7,7 @@ import type { Action } from "../../engine/games.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import type { Pip, Tile } from "../../engine/tiles.ts";
-import { pipSquare } from "../ui/domino.ts";
+import { suitSquare } from "../ui/domino.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
 import type { Geometry } from "../ui/layout/frame.ts";
 import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, SideLine, SitOutChoice } from "../ui/panels.ts";
@@ -17,6 +17,7 @@ import {
   contractMove,
   currentMarks,
   extraAt,
+  extraFor,
   leaderName,
   NO_MARKS,
   panelOf,
@@ -43,7 +44,7 @@ export interface PanelActions {
 type Content = Panel | { readonly kind: "layDown" };
 
 function pipButtonMarkup(pip: Pip): string {
-  return `${pipSquare(pip)}<span class="sr">${pip}</span>`;
+  return `${suitSquare(pip)}<span class="sr">${pip}</span>`;
 }
 
 export class PanelView {
@@ -178,7 +179,8 @@ export class PanelView {
 
   /**
    * Opens on the opening bid; a step under the high bid shows on a grey Bid button that can't be pressed (D2). The
-   * other bid that goes with a step (Nel-O, or Shoot the Moon) stays beside it, greyed at a step it may not go with.
+   * other bid that goes with a step (Nel-O, or Shoot the Moon) stays beside it and is never greyed while one may be
+   * bid: at a step it may not go with, it bids the nearest legal one (extraFor; R-045).
    */
   #bid(menu: BidMenu, high: string): HTMLElement[] {
     const pass = menu.pass ? [this.#move("Pass", "no", { type: "pass" })] : [];
@@ -200,7 +202,7 @@ export class PanelView {
       menu.extra === null
         ? null
         : this.#tap(menu.extra.label, menu.extra.kind, () => {
-            const declared = extraAt(menu, index);
+            const declared = extraFor(menu, index);
             if (declared !== null) this.#send(declared);
           });
     const update = (): void => {
@@ -209,7 +211,7 @@ export class PanelView {
       value.textContent = text;
       bid.textContent = `Bid ${text}`;
       bid.disabled = !canBid(menu, index);
-      if (extra !== null) extra.disabled = extraAt(menu, index) === null;
+      if (extra !== null) extra.disabled = extraFor(menu, index) === null;
       const span = Math.max(1, menu.steps.length - 1);
       slider.style.setProperty("--pct", `${(index / span) * 100}%`);
     };

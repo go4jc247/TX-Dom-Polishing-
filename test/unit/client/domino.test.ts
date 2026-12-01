@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DOUBLE_SEVEN, DOUBLE_SIX, high, low } from "../../../src/engine/tiles.ts";
-import { back, face, LOOK_VARS, pipSquare, textureCut } from "../../../src/client/ui/domino.ts";
+import { back, face, LOOK_VARS, suitSquare, textureCut } from "../../../src/client/ui/domino.ts";
 
 const PLAIN = { trump: false, dim: false };
 
@@ -54,10 +54,11 @@ test("the Original values are the tiles as measured before the picker, with no t
   assert.equal(`${LOOK_VARS["--dm-flip"]}${LOOK_VARS["--dm-spin"]}`, "00");
 });
 
-test("the Original pip colours are the ones the trump marker shows", () => {
-  for (const n of [1, 2, 3, 4, 5, 6] as const) {
-    const square = pipSquare(n).match(/<circle class="pip" [^>]*fill="([^"]+)"/)?.[1];
-    assert.equal(LOOK_VARS[`--dm-p${n}`], square, String(n));
+test("a suit's square (trump choice, TRUMP marker, LEAD box) reads its pips' colour as a tile does, in the look", () => {
+  for (const n of [1, 2, 3, 4, 5, 6, 7] as const) {
+    const square = suitSquare(n).match(/<circle class="pip" [^>]*style="fill:([^"]+)"/)?.[1];
+    const [tilePip] = pips(face(`${n}0`, PLAIN));
+    assert.equal(square, tilePip?.fill, String(n));
   }
 });
 
@@ -109,7 +110,7 @@ test("a seven is John's face: the six with one more in the middle, in his bright
   ];
   assert.deepEqual(at.map(String).sort(), john.map(String).sort());
   assert.equal(LOOK_VARS["--dm-p7"], blue);
-  const square = pipSquare(7);
+  const square = suitSquare(7);
   assert.equal(square.match(/<circle class="pip" /g)?.length, 7);
-  assert.match(square, new RegExp(`fill="${blue.replace(/[().]/g, "\\$&")}"`));
+  assert.ok(square.includes(`fill:var(--dm-p7,${blue})`));
 });

@@ -138,3 +138,55 @@ export function bestPoints(position: Position, budget: number): Solved<MovePoint
   }));
   return { moves, nodes: solved.nodes };
 }
+
+/** `ask` on a fresh search of `position`, or null when the budget ran out first. */
+function askAtStart<Answer>(
+  position: Position,
+  objective: Objective,
+  budget: number,
+  rules: CompiledRules,
+  ask: (search: Search) => Answer,
+): Answer | null {
+  try {
+    return ask(startSearch(position, objective, budget, rules));
+  } catch (error) {
+    if (error instanceof OutOfBudget) return null;
+    throw error;
+  }
+}
+
+/**
+ * Of `targets` (ascending), the highest the bidding side's points reach from `position` with best play by every seat,
+ * as its index (-1: none); null when the budget ran out first. One search and table, the targets found by halving:
+ * for judging a hand before it is played, where only the bid levels matter.
+ */
+export function highestReached(
+  position: Position,
+  targets: readonly number[],
+  budget: number,
+  rules: CompiledRules = new CompiledRules(position.tiles, position.contract),
+): number | null {
+  const sofar = position.points[position.seatRing.sideOf(position.bidder)] ?? 0;
+  return askAtStart(position, { kind: "points", target: 0 }, budget, rules, (search) => {
+    let low = -1;
+    let high = targets.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high + 1) / 2);
+      if (search.reaches((targets[mid] ?? 0) - sofar)) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  });
+}
+
+/** Whether the bidding side meets `objective` from `position` with best play by all; null when the budget ran out. */
+export function meets(
+  position: Position,
+  objective: Objective,
+  budget: number,
+  rules: CompiledRules = new CompiledRules(position.tiles, position.contract),
+): boolean | null {
+  return askAtStart(position, objective, budget, rules, (search) =>
+    search.reaches(stillNeeded(objective, position, search.tricksToPlay)),
+  );
+}

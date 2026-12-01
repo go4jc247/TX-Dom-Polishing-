@@ -1,4 +1,4 @@
-// Play by sampling and solving (R-042 stage 2, design in tx-dom-ref/scratch/r042/design.md), for Texas 42's trump
+// Play by sampling and solving (R-042 stage 2), for Texas 42's trump
 // hands (points bids and mark bids, as bidder, partner or defender): deal the tiles this seat can't see in every way
 // consistent with what it knows (deals.ts), solve each deal with every hand open (search/solver.ts) for the contract
 // (the bidding side making its bid), and play the tile that makes it, or sets it, in the most deals. Tiles equally
@@ -37,7 +37,7 @@ function objectiveOf(view: SeatView): Objective {
 }
 
 /** A seed from everything the view shows this seat: its hand and the hand's public history. */
-function seedOf(view: SeatView): Seed {
+export function seedOf(view: SeatView): Seed {
   const text = JSON.stringify([view.seat, view.handNo, view.hand, view.bids, view.tricks, view.trick, view.marks]);
   const words = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b].map((basis) => {
     let hash = basis;

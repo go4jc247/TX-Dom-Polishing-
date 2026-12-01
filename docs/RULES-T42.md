@@ -64,12 +64,12 @@ Words used below:
    - When the restriction is off, any Nello marks level is valid (game.js:3892-3904).
 3. A declared Nello is submitted as a bid of 42 (1x) or "Nx" (game.js:11888-11894). It follows the same must-beat rules as other bids.
 4. Declaring sets `_nelloWasDeclared` and `_nelloDeclaredMarks` (game.js:8848-8851).
-5. **The rebuild differs (R-031): Nello may be declared with any bid**, not only at 42.
-   - The Nel-O button goes with every step of the bid slider that may be bid: 30 Nel-O, 31 Nel-O and so on up to 42 and the mark bids.
-   - A Nello bid ranks by its points or marks alone, so a 30 Nel-O is beaten by 31, and 30 can't be bid over it.
-   - A points-bid Nello is worth 1 mark, like any points bid. A mark-bid Nello is worth its marks.
-   - "Nello restricted to 1x first" still applies: until someone bids 42, a Nello is 1 mark, so a mark-bid Nello waits for a 42 bid.
-   - Where no Nello goes with the slider's value (under the high bid, or 2x before a 42 bid with the restriction on), the button stays in place, grey.
+5. **The rebuild differs (R-046, replacing R-031's ranking): Nello has its own place on the bid ladder.**
+   - The ladder, lowest first: the points bids 30 to 42 (1 mark), then Nello for 1 mark, then 2 marks (84 or a 2-mark Nello), then 3 marks (3x or a 3-mark Nello), and so on.
+   - A Nello beats every points bid, 42 included, and no points bid beats a Nello: once a Nello stands, the only bids are 84 or a 2-mark Nello. From any mark bid the next bid is exactly one mark more, Nello or not: a 3-mark Nello beats 84, and 84 never beats a 2-mark Nello (3x does).
+   - A Nello bid has no point number: it reads "Nel-O" for 1 mark, "2x Nel-O" and so on above that, and is worth its marks.
+   - A Nello's marks are never the bidder's choice: the first Nello (the opening bid, or over a points bid) is always 1 mark, and each later one is one mark more than the bid it beats. The rebuild has no "Nello restricted to 1x first" setting (removed by R-046); a saved setting or game that still carries it loads and ignores it.
+   - So at any moment exactly one Nello may be bid. The Nel-O button bids it from every step of the slider (R-031, R-045); its label shows its marks when they are 2 or more.
 
 ### 2.5 All pass
 1. If every player passes, the hand is thrown in and redealt (game.js:8396-8410).
@@ -91,7 +91,7 @@ Words used below:
      - At 42 with no mark bids, it is allowed at up to 2 marks.
      - In multiplier mode, it is allowed at up to highMultiplier + 1. The winning bid always meets this, so it is always allowed.
    - Otherwise it is true.
-5. **The rebuild differs (R-031):** Nello is offered at trump selection after any winning bid with which it could have been declared (2.4 item 5), so after a 30 as well as a 42. "Must declare Nello" still removes it, and "Nello restricted to 1x first" still keeps it from a 2x won before anyone bid 42.
+5. **The rebuild differs (R-031, R-046):** Nello is offered at trump selection after any winning bid where a Nello for the same marks could have been bid instead (2.4 item 5), so after a 30 as well as a 42. "Must declare Nello" still removes it, and a 2x won over a points bid or as the opening bid can't be played as Nello, since a first Nello is always 1 mark.
 
 ## 3. Trump and contracts
 
@@ -253,7 +253,7 @@ All settings are in Game Settings (index.html:844-920) and are saved in localSto
 | Marks to Win | `selectedMarksToWin` (game.js:12380); handler game.js:12399; applied game.js:12476 | Short 3 / **Standard 7** / Long 15 | 5.4. **Not saved**; it resets to 7 when the app reloads. |
 | Call for the Double | `callForDoubleEnabled`, key `tn51_callForDouble` ('1'/'0') (game.js:12383, 12813-12824) | **On** / Off | 3.5, 4.3 |
 | Must declare Nello | `nelloDeclareMode`, key `tn51_nello_declare` (game.js:3236-3239, 11177-11185) | On / **Off** | 2.7: removes Nello from trump selection. A Nello declared in bidding is always allowed. |
-| Nello restricted to 1x first | `nelloRestrictFirst`, key `tn51_nello_restrict_first` (game.js:3237-3240, 11189-11198) | **On** / Off | 2.4, 2.7 |
+| Nello restricted to 1x first | `nelloRestrictFirst`, key `tn51_nello_restrict_first` (game.js:3237-3240, 11189-11198) | **On** / Off. The rebuild has no such setting: a first Nello is always 1 mark (R-046) | 2.4, 2.7 |
 | Nello Doubles | `nelloDoublesMode`, key `tn51_nelloDoublesMode` (game.js:12384, 12831-12842) | **Regular** (`regular`) / Doubles Only (`doubles_only`) / Player Picks (`player_chooses`). The rebuild (R-033): "Doubles in Nello", Regular / Doubles catch doubles / **Bidder picks** | 3.4, 4.2-4.4 |
 | Doubles Follow Me | `doublesFollowMe`, key `tn51_doublesFollowMe` (game.js:12385, 12867-12877) | **Always On** (`on`) / Always Off (`off`) / Player Picks (`player_chooses`) | 3.2, 4.3 |
 

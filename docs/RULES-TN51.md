@@ -46,8 +46,9 @@ Same structure as Texas 42 (RULES-T42.md section 2), with these numbers:
    mark than the high bid. A mark bid is recorded as 51 points for N marks.
 5. **Nello** is declared from the bid card as in Texas 42, but at the 51 level (`getNelloButtonState`,
    game.js:3969-4025, `maxBid = 51` at game.js:3970 and 12217). "Nello restricted to 1x first" applies with 51 in place
-   of 42 (game.js:3986-4007). **The rebuild differs (R-031):** Nello may be declared with any bid, 34 Nel-O up to 51
-   and the mark bids, as in Texas 42 (RULES-T42.md 2.4 item 5); a points-bid Nello is worth 1 mark.
+   of 42 (game.js:3986-4007). **The rebuild differs (R-046):** Nello has its place on the bid ladder as in Texas 42
+   (RULES-T42.md 2.4 item 5), with 51 for 42 and 102 for 84: a 1-mark Nello beats every points bid, 51 included;
+   over it only 2 marks (102 or a 2-mark Nello); from any mark bid the next is exactly one mark more. The rebuild has no "Nello restricted to 1x first" setting.
 6. All pass: the hand is thrown in and the next dealer deals (game.js:8668-8682). No forced bid.
 7. No Plunge, Splash or Sevens, as in Texas 42.
 
@@ -113,7 +114,7 @@ The same Game Settings as Texas 42, shared keys (index.html:837-839; game.js:127
 | Marks to Win | 3 / **7** / 15 |
 | Call for the Double | **On** / Off |
 | Must declare Nello | On / **Off** |
-| Nello restricted to 1x first | **On** / Off |
+| Nello restricted to 1x first | **On** / Off. The rebuild has no such setting: a first Nello is always 1 mark (R-046) |
 | Nello Doubles | **Regular** / Doubles Only / Player Picks. The rebuild (R-033): Regular / Doubles catch doubles / **Bidder picks** |
 | Doubles Follow Me | **Always On** / Always Off / Player Picks |
 

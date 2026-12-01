@@ -121,18 +121,16 @@ export function bidMenu(game: PartnershipGameId, legal: readonly Action[]): BidM
   const offered = bids.filter((b) => !b.nello).sort((a, b) => stepKey(a) - stepKey(b));
   const lowest = offered[0];
   const steps = [...(lowest === undefined ? [] : under(rulesetOf(game), lowest)), ...offered];
-  const nello = new Map(bids.filter((b) => b.nello).map((b) => [stepKey(b), b]));
-  const extras = new Map(
-    steps.flatMap((step, i) => {
-      const declared = nello.get(stepKey(step));
-      return declared === undefined ? [] : [[i, bidMove(declared)] as const];
-    }),
-  );
+  // The one Nello that may be bid (R-046) goes with the step of its marks: 42 for the first, then 2x, 3x ...
+  const declared = bids.find((b) => b.nello);
+  const at = declared === undefined ? -1 : steps.findIndex((step) => stepKey(step) === stepKey(declared));
+  const extras = new Map(declared === undefined || at === -1 ? [] : [[at, bidMove(declared)] as const]);
   return {
     steps: steps.map((bid) => ({ text: bidText(bid), bid: bidMove(bid) })),
     firstLegal: steps.length - offered.length,
     extras,
-    extra: nello.size > 0 ? { label: "Nel-O", kind: "nello" } : null,
+    // The button is named for that Nello: "Nel-O", or its marks when 2 or more.
+    extra: declared === undefined ? null : { label: bidText(declared), kind: "nello" },
     pass: legal.some((a) => a.type === "pass"),
   };
 }
@@ -166,6 +164,17 @@ export function canBid(menu: BidMenu, index: number): boolean {
 /** The other bid that goes with the step at `index` (a Nello bid, or Texas Moon's shoot), if one may be made there. */
 export function extraAt(menu: BidMenu, index: number): Action | null {
   return menu.extras.get(index) ?? null;
+}
+
+/**
+ * What the Nel-O (or Shoot the Moon) button bids with the slider at `index`. Never blocked while any may be bid
+ * (Josh, R-045): the one at that step, else the nearest legal one above it (a step under the high bid bids the lowest
+ * legal Nello), else the highest below.
+ */
+export function extraFor(menu: BidMenu, index: number): Action | null {
+  const at = [...menu.extras.keys()].sort((a, b) => a - b);
+  const pick = at.find((i) => i >= index) ?? at.at(-1);
+  return pick === undefined ? null : (menu.extras.get(pick) ?? null);
 }
 
 /** The legal step a bid move is made at (its own, or one its extra goes with), or -1 if the card has none for it. */

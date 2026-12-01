@@ -45,7 +45,7 @@ Call for the Double; the hand ends the moment it is made or set, and a set costs
 Fixed in the rebuild:
 - The engine enforces the bid rules (the old app only limited its own buttons).
 - "Nello declared" belongs to the winning bid, never to whoever declared last. An undeclared Nello is open only where
-  declaring it with that bid would have been legal, so "Nello restricted to 1x first" can't be dodged.
+  a Nello for the same marks could have been bid instead, so not declaring can't choose a Nello's marks (R-046).
 - The game's end is a typed result, not matched from text. The first dealer is drawn from the seed.
 - A lay-down is offered only when it is certain from the bidder's own view (their hand and the played tiles), so it
   can't be wrong and never leaks a hand. There is no accept or contest step.
@@ -55,7 +55,7 @@ Fixed in the rebuild:
 
 For the owners to confirm:
 - With "Must declare Nello" off, an undeclared Nello is open only where declaring it would have been legal. This
-  removes some Nello contracts the old app allowed under "Nello restricted to 1x first".
+  removes some Nello contracts the old app allowed (a 2x won before any Nello, then played as Nello).
 - In Nello the partner who sits out keeps their 7 tiles unplayed; the UI should show them face down or set aside.
 
 ## Protocol

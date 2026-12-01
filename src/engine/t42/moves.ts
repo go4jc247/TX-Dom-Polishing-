@@ -44,7 +44,7 @@ export function legalActions(state: GameState, seat: Seat): Action[] {
   switch (state.phase) {
     case "bidding": {
       const high = state.high?.bid ?? null;
-      const bids: Action[] = bidChoices(rulesetOf(state.game), high, state.options).map((bid) => ({
+      const bids: Action[] = bidChoices(rulesetOf(state.game), high).map((bid) => ({
         type: "bid",
         bid,
       }));

@@ -1,6 +1,6 @@
-// Records the games in t42-games.json: `node test/unit/engine/replays/record.ts`. Run from a checkout of commit 708c149,
-// before the engine was generalised (with this file's newGame call taking no ruleset, as it did then); running it here
-// only rewrites the file from the engine as it is now, which defeats its purpose.
+// Records the games in t42-games.json: `node test/unit/engine/replays/record.ts`. First run from a checkout of commit
+// 708c149, before the engine was generalised; run again here for R-046, whose bidding refused a move those games made
+// (a first Nello for 2 marks). Run it again only when a rule change makes a recorded move illegal.
 
 import { writeFileSync } from "node:fs";
 import type { Seed } from "../../../../src/engine/rng.ts";
@@ -20,7 +20,6 @@ const HOUSE_RULES: Options = {
   marksToWin: 3,
   callForDouble: false,
   mustDeclareNello: true,
-  nelloRestrictFirst: false,
   nelloDoubles: "bidderPicks",
   doublesFollowMe: "bidderPicks",
 };

@@ -25,7 +25,7 @@ import { games } from "../../scale.ts";
 import { actionKey, Dice, EVERY_PIP_AND_TILE, SHARED_MOVES, tilesIn } from "../random-play.ts";
 import { accepted } from "./fixtures.ts";
 
-const GAMES = games(60, 400);
+const GAMES = games(80, 400);
 
 /** Malformed moves a client could send; each must be refused, never applied or thrown on. */
 const MALFORMED: readonly unknown[] = [
@@ -89,7 +89,6 @@ function randomOptions(dice: Dice): Options {
     marksToWin: dice.pick(MARKS_TO_WIN_CHOICES),
     callForDouble: dice.below(2) === 0,
     mustDeclareNello: dice.below(2) === 0,
-    nelloRestrictFirst: dice.below(2) === 0,
     nelloDoubles: dice.pick(["regular", "ownSuit", "bidderPicks"] as const),
     doublesFollowMe: dice.pick(["on", "off", "bidderPicks"] as const),
   };

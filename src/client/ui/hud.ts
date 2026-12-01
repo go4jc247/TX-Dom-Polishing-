@@ -67,10 +67,11 @@ export interface Hud {
   readonly widow: string | null;
 }
 
-/** A bid as players say it: points, or marks ("2x"), with Nello after it. */
+/** A bid as players say it: points, or marks ("2x"); a Nello has no points, so "Nel-O", or its marks when 2 or more. */
 export function bidText(bid: Bid): string {
-  const base = bid.marks > 1 ? `${bid.marks}x` : String(bid.points);
-  return bid.nello ? `${base} Nel-O` : base;
+  const marks = bid.marks > 1 ? `${bid.marks}x` : "";
+  if (bid.nello) return marks === "" ? "Nel-O" : `${marks} Nel-O`;
+  return marks === "" ? String(bid.points) : marks;
 }
 
 /** A Texas Moon bid as players say it: the tricks bid, or Shoot. */

@@ -9,7 +9,6 @@ import type { Bid } from "../t42/bidding.ts";
 import { nelloChoices } from "../t42/bidding.ts";
 import type { Contract } from "../core/contract.ts";
 import type { ContractMove } from "../t42/moves.ts";
-import { T42 } from "../t42/ruleset.ts";
 import type { Action } from "../t42/state.ts";
 import type { SeatView } from "../t42/view.ts";
 import type { Action as AnyAction, SeatView as AnyView } from "../games.ts";
@@ -22,12 +21,15 @@ import { know } from "./knowledge.ts";
 import { moonMove } from "./moon/player.ts";
 import { nelloPlay } from "./nello.ts";
 import { searchPlay } from "./search-play.ts";
+import { auctionBid, auctionContract } from "./auction.ts";
+import type { ChanceModel } from "./chances.ts";
+import { T42_CHANCE_CALIBRATION } from "./t42/chance-calibration.ts";
+import { T42_CHANCE_CURVES } from "./t42/chance-curves.ts";
 import type { PlayStrategy } from "./play.ts";
 import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
 import { chooseOpponentOut } from "./sit-out.ts";
-import { T42_BIDDING } from "./t42/weights.ts";
 import { TN51_BIDDING } from "./tn51/weights.ts";
 
 function strategyFor(c: Contract): PlayStrategy {
@@ -89,12 +91,29 @@ function partnershipPlayer(judge: HandJudge, play: Player["play"]): Player {
   return { bid: (view) => bidAction(judge, view), contract: (view) => contractAction(judge, view), play };
 }
 
+/** Texas 42's chances of making each bid: the solved curves, corrected against real play. */
+const T42_CHANCES: ChanceModel = { curves: T42_CHANCE_CURVES, calibration: T42_CHANCE_CALIBRATION };
+
+/** Texas 42's bot: bids by expected marks (auction.ts, R-042), names the likeliest contract, plays by search. */
+const T42_PLAYER: Player = {
+  bid: (view) => {
+    const bid = auctionBid(T42_CHANCES, view);
+    return bid !== null ? { type: "bid", bid } : (view.legal.find((a) => a.type === "pass") ?? null);
+  },
+  contract: (view) => {
+    const choices = view.legal.flatMap((a) => (a.type === "contract" ? [a.contract] : []));
+    const contract = auctionContract(T42_CHANCES, view, choices);
+    return contract === null ? null : { type: "contract", contract };
+  },
+  play: t42Play,
+};
+
 /**
- * Each partnership game's bot, each judging hands by its own game's fitted weights. Texas 42 plays its trump hands by
- * search; Tennessee 51 (36 tiles, more than the solver takes) by the old play.
+ * Each partnership game's bot. Texas 42 bids by expected marks and plays its trump hands by search; Tennessee 51 (36
+ * tiles, more than the solver takes) judges hands by its fitted weights and plays by the old play.
  */
 const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
-  t42: partnershipPlayer({ rules: T42, model: T42_BIDDING }, t42Play),
+  t42: T42_PLAYER,
   tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }, playAction),
 };
 

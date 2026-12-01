@@ -128,7 +128,22 @@ export function textureId(name: string): string {
   return `dmTex-${name}`;
 }
 
-const FACE_BOX = `x=".7" y=".7" width="${W - 1.4}" height="${H - 1.4}" rx="${RADIUS}"`;
+/** A face's outline, `h` high: a tile's, or the square the trump marker and the LEAD box draw a suit on. */
+function faceBox(h: number): string {
+  return `x=".7" y=".7" width="${W - 1.4}" height="${h - 1.4}" rx="${RADIUS}"`;
+}
+
+const FACE_BOX = faceBox(H);
+
+/** What a face is drawn in: a tile, or the square of one end that shows a suit (R-048). */
+interface Shape {
+  readonly h: number;
+  readonly clip: string;
+  readonly box: string;
+}
+
+const TILE: Shape = { h: H, clip: "dmClip", box: FACE_BOX };
+const SQUARE: Shape = { h: W, clip: "dmSquareClip", box: faceBox(W) };
 
 /**
  * What the tiles share, in one hidden SVG on the page: the gradients, the face's clip, the glow, and a pattern for each
@@ -156,6 +171,7 @@ export function dominoDefs(textures: Readonly<Record<string, string>>): string {
     `<stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".08"/>`,
     `</linearGradient>`,
     `<clipPath id="dmClip"><rect ${FACE_BOX}/></clipPath>`,
+    `<clipPath id="dmSquareClip"><rect ${SQUARE.box}/></clipPath>`,
     `<filter id="dmGlow" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="${GLOW}"/>`,
     `<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`,
     ...patterns,
@@ -175,17 +191,25 @@ function pipShine(cx: number, cy: number): string {
   );
 }
 
+/** Where a pip sits, and its number. */
+interface Spot {
+  readonly n: Pip;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where `n`'s pips sit round an end's centre at height `cy`. */
+function endSpots(n: Pip, cy: number): Spot[] {
+  return LAYOUTS[n].map(([dx, dy]) => ({ n, x: W / 2 + dx * OFFSET, y: cy + dy * OFFSET }));
+}
+
 /** Where the pips of both ends sit: the top half holds the high end. */
-function spots(t: Tile): { readonly n: Pip; readonly x: number; readonly y: number }[] {
-  return [high(t), low(t)].flatMap((n, half) => {
-    const cy = H / 4 + (half * H) / 2;
-    return LAYOUTS[n].map(([dx, dy]) => ({ n, x: W / 2 + dx * OFFSET, y: cy + dy * OFFSET }));
-  });
+function spots(t: Tile): Spot[] {
+  return [high(t), low(t)].flatMap((n, half) => endSpots(n, H / 4 + (half * H) / 2));
 }
 
 /** The pips: their colours in one group, so a look's glow lights them all, then their shine. */
-function pips(t: Tile): string {
-  const at = spots(t);
+function pips(at: readonly Spot[]): string {
   const colours = at
     .map(({ n, x, y }) => {
       const fill = n === 0 ? "none" : v(pipVar(n));
@@ -229,18 +253,31 @@ export function textureCut(t: Tile): {
 }
 
 /** The face's texture, its soft top-to-bottom shading and the edge over it; hidden unless the look has a texture. */
-function texture(t: Tile, trump: boolean, edge: string): string {
+function texture(t: Tile, trump: boolean, edge: string, shape: Shape): string {
   const { x, y, flip, spin } = textureCut(t);
   const turn = `rotate(calc(${flip}deg * ${v("--dm-flip")} + ${spin}deg * ${v("--dm-spin")}))`;
   const centre = `translate(${-x - TEX_CROP / 2}px,${-y - TEX_CROP / 2}px)`;
   const on = v("--dm-tex-on");
   return (
-    `<g clip-path="url(#dmClip)" style="opacity:${on}">` +
+    `<g clip-path="url(#${shape.clip})" style="opacity:${on}">` +
     `<rect x="${x}" y="${y}" width="${TEX_CROP}" height="${TEX_CROP}" ` +
-    `style="fill:${v("--dm-tex")};transform:translate(${W / 2}px,${H / 2}px) ${turn} ${centre}"/>` +
-    `<rect ${FACE_BOX} fill="url(#dmTexShade)"/>` +
-    (trump ? `<rect class="dmTrump" ${FACE_BOX} fill="#fff" fill-opacity=".16"/>` : "") +
-    `</g><rect ${FACE_BOX} fill="none" stroke-width="1.4" style="stroke:${edge};stroke-opacity:${on}"/>`
+    `style="fill:${v("--dm-tex")};transform:translate(${W / 2}px,${shape.h / 2}px) ${turn} ${centre}"/>` +
+    `<rect ${shape.box} fill="url(#dmTexShade)"/>` +
+    (trump ? `<rect class="dmTrump" ${shape.box} fill="#fff" fill-opacity=".16"/>` : "") +
+    `</g><rect ${shape.box} fill="none" stroke-width="1.4" style="stroke:${edge};stroke-opacity:${on}"/>`
+  );
+}
+
+/** Everything under a face's marks: its fill and edge, the trump face, its shading, its texture and its bevel. */
+function ground(t: Tile, trump: boolean, shape: Shape): string {
+  const edge = v("--dm-edge");
+  return (
+    `<rect ${shape.box} stroke-width="1.4" style="fill:${v("--dm-face")};stroke:${edge}"/>` +
+    (trump ? `<rect class="dmTrump" ${shape.box} style="fill:${v("--dm-hi")}"/>` : "") +
+    `<rect ${shape.box} fill="url(#dmShade)"/>` +
+    texture(t, trump, edge, shape) +
+    `<rect x="2" y="2" width="${W - 4}" height="${shape.h - 4}" rx="${RADIUS - 1}" fill="none" ` +
+    `stroke="rgba(255,255,255,.75)" stroke-width="2" style="stroke-opacity:${v("--dm-bevel")}"/>`
   );
 }
 
@@ -249,15 +286,9 @@ function texture(t: Tile, trump: boolean, edge: string): string {
  * Highlight trumps setting hides, R-024), its pips and line faded when you can't play it.
  */
 export function face(t: Tile, options: { readonly trump: boolean; readonly dim: boolean }): string {
-  const edge = v("--dm-edge");
-  const marks = pips(t) + centreLine();
+  const marks = pips(spots(t)) + centreLine();
   return svg(
-    `<rect ${FACE_BOX} stroke-width="1.4" style="fill:${v("--dm-face")};stroke:${edge}"/>` +
-      (options.trump ? `<rect class="dmTrump" ${FACE_BOX} style="fill:${v("--dm-hi")}"/>` : "") +
-      `<rect ${FACE_BOX} fill="url(#dmShade)"/>` +
-      texture(t, options.trump, edge) +
-      `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="${RADIUS - 1}" fill="none" ` +
-      `stroke="rgba(255,255,255,.75)" stroke-width="2" style="stroke-opacity:${v("--dm-bevel")}"/>` +
+    ground(t, options.trump, TILE) +
       (options.trump ? trumpRing() : "") +
       (options.dim ? `<g opacity="${DIM}">${marks}</g>` : marks),
   );
@@ -281,19 +312,15 @@ export function back(): string {
   );
 }
 
-/** One end's pips on a white square: the trump marker and the LEAD box show a suit this way, in Original colours. */
-export function pipSquare(n: Pip): string {
-  const colour = PIP_COLOURS[n];
-  const pips = LAYOUTS[n]
-    .map(([dx, dy]) => {
-      const cx = W / 2 + dx * OFFSET;
-      const cy = W / 2 + dy * OFFSET;
-      return `<circle class="pip" cx="${cx}" cy="${cy}" r="${PIP_R}" fill="${colour}"/>${pipShine(cx, cy)}`;
-    })
-    .join("");
+/**
+ * One end of a tile, `n`'s pips on a square of its face, in the look the player picked, as every tile is (R-048): the
+ * trump choice card's buttons, the trump marker and the LEAD box show a suit this way. A texture shows the double's
+ * part of it.
+ */
+export function suitSquare(n: Pip): string {
+  const double: Tile = `${n}${n}`;
   return (
     `<svg class="pips" viewBox="0 0 ${W} ${W}" aria-hidden="true">` +
-    `<rect x="1" y="1" width="${W - 2}" height="${W - 2}" rx="${RADIUS}" fill="#fff" stroke="#d7d7d7" stroke-width="2"/>` +
-    `${pips}</svg>`
+    `${ground(double, false, SQUARE)}${pips(endSpots(n, W / 2))}</svg>`
   );
 }

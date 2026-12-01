@@ -67,9 +67,12 @@ test("a room file written in format 1 by the code before rooms named their game 
   );
   assert.equal(loaded.match?.moves.length, 60, "every saved move replays");
   assert.equal(loaded.match?.game.game, "t42");
+  // The file carries the "Nello is 1 mark until a 42 bid" setting R-046 removed: it loads, and the setting is dropped.
+  const { nelloRestrictFirst, ...options } = file.options as Json;
+  assert.equal(nelloRestrictFirst, true);
   assert.deepEqual(
     toSaved(loaded),
-    { ...file, format: 2, game: "t42", emptySince: null },
+    { ...file, options, format: 2, game: "t42", emptySince: null },
     "saved again, only the format and game change, and it says nobody was away (the old file doesn't say)",
   );
 });

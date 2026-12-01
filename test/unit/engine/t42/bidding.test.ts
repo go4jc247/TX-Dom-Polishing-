@@ -14,55 +14,74 @@ const kinds = (bid: Bid, before: Bid | null, options: Options = opts): string[] 
   contractChoices(T42, bid, before, options).map((c) => c.kind);
 
 test("bids run from 30 to 42 and must top the high bid", () => {
-  assert.equal(isLegalBid(T42, pts(30), null, opts), true);
-  assert.equal(isLegalBid(T42, pts(29), null, opts), false);
-  assert.equal(isLegalBid(T42, pts(43), null, opts), false);
-  assert.equal(isLegalBid(T42, pts(35), pts(35), opts), false);
-  assert.equal(isLegalBid(T42, pts(36), pts(35), opts), true);
+  assert.equal(isLegalBid(T42, pts(30), null), true);
+  assert.equal(isLegalBid(T42, pts(29), null), false);
+  assert.equal(isLegalBid(T42, pts(43), null), false);
+  assert.equal(isLegalBid(T42, pts(35), pts(35)), false);
+  assert.equal(isLegalBid(T42, pts(36), pts(35)), true);
 });
 
 test("the opening mark bid is at most 2x, and after that only one more mark", () => {
-  assert.equal(isLegalBid(T42, marks(2), null, opts), true);
-  assert.equal(isLegalBid(T42, marks(3), null, opts), false);
-  assert.equal(isLegalBid(T42, marks(2), pts(35), opts), true);
-  assert.equal(isLegalBid(T42, marks(3), pts(42), opts), false);
-  assert.equal(isLegalBid(T42, marks(3), marks(2), opts), true);
-  assert.equal(isLegalBid(T42, marks(4), marks(2), opts), false);
-  assert.equal(isLegalBid(T42, pts(42), marks(2), opts), false);
+  assert.equal(isLegalBid(T42, marks(2), null), true);
+  assert.equal(isLegalBid(T42, marks(3), null), false);
+  assert.equal(isLegalBid(T42, marks(2), pts(35)), true);
+  assert.equal(isLegalBid(T42, marks(3), pts(42)), false);
+  assert.equal(isLegalBid(T42, marks(3), marks(2)), true);
+  assert.equal(isLegalBid(T42, marks(4), marks(2)), false);
+  assert.equal(isLegalBid(T42, pts(42), marks(2)), false);
 });
 
-test("Nello may be declared with any bid, which ranks by its points alone", () => {
-  assert.equal(isLegalBid(T42, nelloAt(30), null, opts), true);
-  assert.equal(isLegalBid(T42, nelloAt(41), pts(35), opts), true);
-  assert.equal(isLegalBid(T42, marks(1, true), null, opts), true);
-  assert.equal(isLegalBid(T42, nelloAt(29), null, opts), false);
-  assert.equal(isLegalBid(T42, nelloAt(30), pts(30), opts), false);
-  assert.equal(isLegalBid(T42, pts(30), nelloAt(30), opts), false);
-  assert.equal(isLegalBid(T42, pts(31), nelloAt(30), opts), true);
-  assert.equal(isLegalBid(T42, { points: 41, marks: 2, nello: true }, null, opts), false);
+// R-046, Josh: "nello beats 42, 42 does not beat nello. first nelo is always 1 point. to over bid nelo with nelo, the
+// second one has to be 2 marks. 84 beats nelo. nelo 3 marks beats 84 (they always go up a mark)"
+const nello = marks(1, true);
+
+test("a Nello carries no point number: a 30 or 41 Nello is not a bid (R-046)", () => {
+  assert.equal(isLegalBid(T42, nello, null), true);
+  assert.equal(isLegalBid(T42, nelloAt(30), null), false);
+  assert.equal(isLegalBid(T42, nelloAt(41), pts(35)), false);
+  assert.equal(isLegalBid(T42, { points: 41, marks: 2, nello: true }, null), false);
 });
 
-test("with Nello restricted to 1x first, Nello is 1 mark until someone bids 42", () => {
-  assert.equal(isLegalBid(T42, marks(2, true), null, opts), false);
-  assert.equal(isLegalBid(T42, marks(2, true), pts(40), opts), false);
-  assert.equal(isLegalBid(T42, marks(2, true), pts(42), opts), true);
-  assert.equal(isLegalBid(T42, marks(2, true), nelloAt(42), opts), true);
-  assert.equal(isLegalBid(T42, nelloAt(36), pts(35), opts), true);
-  const free = { ...opts, nelloRestrictFirst: false };
-  assert.equal(isLegalBid(T42, marks(2, true), null, free), true);
+test("no points bid beats a Nello, 31 and 42 included, and a Nello beats 42 (R-046)", () => {
+  assert.equal(isLegalBid(T42, pts(31), nello), false);
+  assert.equal(isLegalBid(T42, pts(42), nello), false);
+  // A Nello saved with a point number (before R-046) still stands above every points bid.
+  assert.equal(isLegalBid(T42, pts(31), nelloAt(30)), false);
+  assert.equal(isLegalBid(T42, pts(42), nelloAt(41)), false);
+  assert.equal(isLegalBid(T42, nello, pts(42)), true);
+  assert.equal(isLegalBid(T42, nello, pts(30)), true);
 });
 
-test("bid choices list exactly the legal bids, each with and without Nello", () => {
-  const opening = bidChoices(T42, null, opts);
-  assert.equal(opening.length, 13 + 1 + 13);
-  assert.ok(opening.every((b) => isLegalBid(T42, b, null, opts)));
-  assert.deepEqual(
-    opening.filter((b) => b.nello).map((b) => b.points),
-    Array.from({ length: 13 }, (_, i) => 30 + i),
-  );
-  assert.equal(bidChoices(T42, null, { ...opts, nelloRestrictFirst: false }).length, 13 + 1 + 13 + 1);
-  assert.deepEqual(bidChoices(T42, pts(40), opts), [pts(41), pts(42), marks(2), nelloAt(41), nelloAt(42)]);
-  assert.deepEqual(bidChoices(T42, marks(3), opts), [marks(4), marks(4, true)]);
+test("over a Nello only 2 marks: 84 or a 2-mark Nello, never a second 1-mark Nello or 3x (R-046)", () => {
+  assert.deepEqual(bidChoices(T42, nello), [marks(2), marks(2, true)]);
+  assert.equal(isLegalBid(T42, nello, nello), false);
+  assert.equal(isLegalBid(T42, marks(3), nello), false);
+  assert.equal(isLegalBid(T42, marks(3, true), nello), false);
+});
+
+test("from any mark bid the next is one mark more, Nello or not: 84 then a 3-mark Nello (R-046)", () => {
+  assert.equal(isLegalBid(T42, marks(3, true), marks(2)), true);
+  assert.equal(isLegalBid(T42, marks(2, true), marks(2)), false);
+  assert.equal(isLegalBid(T42, marks(2), marks(2, true)), false);
+  assert.equal(isLegalBid(T42, marks(3), marks(2, true)), true);
+  assert.equal(isLegalBid(T42, marks(4, true), marks(3)), true);
+});
+
+test("the first Nello is always 1 mark, opening or over any points bid: its marks are never the bidder's choice (R-046)", () => {
+  assert.equal(isLegalBid(T42, marks(2, true), null), false);
+  assert.equal(isLegalBid(T42, marks(2, true), pts(40)), false);
+  assert.equal(isLegalBid(T42, marks(2, true), pts(42)), false);
+  assert.equal(isLegalBid(T42, marks(3, true), null), false);
+});
+
+test("bid choices list exactly the legal bids, then the one legal Nello", () => {
+  const opening = bidChoices(T42, null);
+  assert.equal(opening.length, 13 + 1 + 1);
+  assert.ok(opening.every((b) => isLegalBid(T42, b, null)));
+  assert.deepEqual(opening.at(-1), nello);
+  assert.deepEqual(bidChoices(T42, pts(40)), [pts(41), pts(42), marks(2), nello]);
+  assert.deepEqual(bidChoices(T42, pts(42)), [marks(2), nello]);
+  assert.deepEqual(bidChoices(T42, marks(3)), [marks(4), marks(4, true)]);
 });
 
 test("a declared Nello leaves only Nello to choose: by default Regular or Doubles catch doubles (R-033)", () => {
@@ -94,8 +113,8 @@ test("an undeclared Nello is open only where declaring it would have been legal"
   assert.ok(kinds(pts(41), pts(40)).includes("nello"));
   assert.ok(!kinds(marks(2), null).includes("nello"));
   assert.ok(!kinds(marks(2), pts(40)).includes("nello"));
-  assert.ok(kinds(marks(2), pts(42)).includes("nello"));
-  assert.ok(kinds(marks(2), null, { ...opts, nelloRestrictFirst: false }).includes("nello"));
+  assert.ok(!kinds(marks(2), pts(42)).includes("nello"));
+  assert.ok(kinds(marks(3), marks(2)).includes("nello"));
   assert.ok(!kinds(marks(1), null, { ...opts, mustDeclareNello: true }).includes("nello"));
   assert.ok(!kinds(pts(30), null, { ...opts, mustDeclareNello: true }).includes("nello"));
 });

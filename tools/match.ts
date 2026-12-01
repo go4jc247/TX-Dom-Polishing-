@@ -22,6 +22,10 @@ export interface MatchSpec {
   readonly b: Bot;
   /** The first deal's seed number; the deals are numbered on from it. */
   readonly firstDeal?: number;
+  /** Told every move's new state and events, to study the games (tools/calibrate-bidding.ts). */
+  readonly onApplied?: (state: GameState, events: readonly GameEvent[]) => void;
+  /** Each deal played once, in the first seating: for studying one bot against itself, where the seatings repeat. */
+  readonly oneSeating?: boolean;
 }
 
 /** What one bot did over a match, as counts. */
@@ -41,6 +45,12 @@ export interface BotTally {
   bigMade: number;
   nello: number;
   nelloMade: number;
+  /** Bids made, by level ("30", "2x", "30 Nello", Texas Moon's "5" or "shoot"). */
+  readonly bidsAt: { [level: string]: number };
+  /** Contracts played and made, by level and contract kind ("31 pip", "2x pip", "30 Nello nello"). */
+  readonly playedAt: { [levelAndKind: string]: [played: number, made: number] };
+  /** Marks this bot's team scored (partnership games). */
+  marks: number;
 }
 
 export interface Timing {
@@ -62,6 +72,8 @@ export interface MatchResult {
   readonly thrownIn: number;
   /** A's share of the games won, with its 95% interval (from the spread of A's share deal by deal). */
   readonly share: { readonly mean: number; readonly low: number; readonly high: number };
+  /** A's share of each deal's games, deal by deal, so matches played in parts can be joined (`joinMatches`). */
+  readonly dealShares: readonly number[];
   /** Decision times, A's then B's: the only part of a result that changes from run to run. */
   readonly time: readonly [Timing, Timing];
 }
@@ -79,6 +91,9 @@ function emptyTally(): BotTally {
     bigMade: 0,
     nello: 0,
     nelloMade: 0,
+    bidsAt: {},
+    playedAt: {},
+    marks: 0,
   };
 }
 
@@ -106,6 +121,8 @@ function countBid(table: Table, event: Event<"bid">): void {
   const tally = tallyOf(table, event.seat);
   tally.bidTurns++;
   tally.bids++;
+  const level = levelOf(event.bid);
+  tally.bidsAt[level] = (tally.bidsAt[level] ?? 0) + 1;
   const bid = event.bid;
   const plain = "tricks" in bid ? !bid.shoot : bid.marks === 1 && !bid.nello;
   if (!plain) return;
@@ -132,6 +149,13 @@ function countHand(table: Table, event: Event<"handEnded">): void {
   tally.bigMade += Number(big && made);
   tally.nello += Number(nello);
   tally.nelloMade += Number(nello && made);
+  const key = `${levelOf(event.result.bid)} ${event.result.contract.kind}`;
+  const [played, madeBefore] = tally.playedAt[key] ?? [0, 0];
+  tally.playedAt[key] = [played + 1, madeBefore + Number(made)];
+  if ("team" in event.result) {
+    // Seat 0 is on team 0 and seat 1 on team 1, in every partnership game.
+    tallyOf(table, event.result.team as Seat).marks += event.result.marks;
+  }
 }
 
 function count(table: Table, event: GameEvent): void {
@@ -184,6 +208,7 @@ function playOne(table: Table, spec: MatchSpec, deal: number): boolean {
         : rules.apply(state, state.turn, move(table, spec, rules.view(state, state.turn)));
     if (!applied.ok) throw new Error(`deal ${deal}: ${applied.message}`);
     for (const event of applied.events) count(table, event);
+    spec.onApplied?.(applied.state, applied.events);
     state = applied.state;
   }
   const winner = state.winner;
@@ -206,7 +231,8 @@ function interval(shares: readonly number[]): MatchResult["share"] {
  */
 export function playMatch(spec: MatchSpec): MatchResult {
   const ring = GAMES[spec.game].seatRing;
-  const ways = seatings(new Set(seatsOf(ring).map((seat) => ring.sideOf(seat))).size);
+  const every = seatings(new Set(seatsOf(ring).map((seat) => ring.sideOf(seat))).size);
+  const ways = spec.oneSeating === true ? every.slice(0, 1) : every;
   const deals = Math.floor(spec.games / ways.length);
   const tally = [emptyTally(), emptyTally()] as const;
   const time: [Timing, Timing] = [
@@ -235,6 +261,75 @@ export function playMatch(spec: MatchSpec): MatchResult {
     hands: hands.dealt,
     thrownIn: hands.thrownIn,
     share: interval(shares),
+    dealShares: shares,
     time,
   };
+}
+
+/**
+ * A bid's level as the tallies name it: its points, its marks ("2x") or Texas Moon's tricks, or a shoot; a Nello has
+ * no points (R-046), so "Nello", or its marks when 2 or more ("2x Nello").
+ */
+export function levelOf(bid: Event<"bid">["bid"]): string {
+  if ("tricks" in bid) return bid.shoot ? "shoot" : String(bid.tricks);
+  const marks = bid.marks > 1 ? `${bid.marks}x` : "";
+  if (bid.nello) return marks === "" ? "Nello" : `${marks} Nello`;
+  return marks === "" ? String(bid.points) : marks;
+}
+
+function addTallies(a: BotTally, b: BotTally): BotTally {
+  const bidsAt = { ...a.bidsAt };
+  for (const [level, n] of Object.entries(b.bidsAt)) bidsAt[level] = (bidsAt[level] ?? 0) + n;
+  const playedAt = { ...a.playedAt };
+  for (const [key, [played, made]] of Object.entries(b.playedAt)) {
+    const [p, m] = playedAt[key] ?? [0, 0];
+    playedAt[key] = [p + played, m + made];
+  }
+  const sum = (key: Exclude<keyof BotTally, "bidsAt" | "playedAt">): number => a[key] + b[key];
+  return {
+    wins: sum("wins"),
+    bidTurns: sum("bidTurns"),
+    bids: sum("bids"),
+    pointBids: sum("pointBids"),
+    pointBidTotal: sum("pointBidTotal"),
+    contracts: sum("contracts"),
+    made: sum("made"),
+    big: sum("big"),
+    bigMade: sum("bigMade"),
+    nello: sum("nello"),
+    nelloMade: sum("nelloMade"),
+    bidsAt,
+    playedAt,
+    marks: sum("marks"),
+  };
+}
+
+function addTimes(a: Timing, b: Timing): Timing {
+  return {
+    decisions: a.decisions + b.decisions,
+    totalMs: a.totalMs + b.totalMs,
+    maxMs: Math.max(a.maxMs, b.maxMs),
+    playMs: [...a.playMs, ...b.playMs],
+  };
+}
+
+/** One match from matches of the same two bots played on different deals (in parallel, say). */
+export function joinMatches(parts: readonly MatchResult[]): MatchResult {
+  const [first, ...rest] = parts;
+  if (first === undefined) throw new Error("joinMatches needs at least one match");
+  return rest.reduce((joined, part) => {
+    const dealShares = [...joined.dealShares, ...part.dealShares];
+    return {
+      game: joined.game,
+      deals: joined.deals + part.deals,
+      games: joined.games + part.games,
+      a: addTallies(joined.a, part.a),
+      b: addTallies(joined.b, part.b),
+      hands: joined.hands + part.hands,
+      thrownIn: joined.thrownIn + part.thrownIn,
+      share: interval(dealShares),
+      dealShares,
+      time: [addTimes(joined.time[0], part.time[0]), addTimes(joined.time[1], part.time[1])],
+    };
+  }, first);
 }

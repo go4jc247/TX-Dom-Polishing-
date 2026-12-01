@@ -27,6 +27,7 @@ import {
   canLayDown,
   currentMarks,
   extraAt,
+  extraFor,
   highLine,
   NO_MARKS,
   panelOf,
@@ -173,10 +174,14 @@ test("every bid on the card has its step, a Nello bid the step it goes with", ()
       if (action.type !== "bid") continue;
       const index = stepOf(panel.menu, action);
       const found = bidOf(panel.menu.steps[index]);
+      // A Nello goes with the step of its marks, 42 for the first, which a 42 standing leaves grey (R-046).
+      if (action.bid.nello) {
+        assert.deepEqual(extraAt(panel.menu, index), action);
+        continue;
+      }
       if (found === undefined || !canBid(panel.menu, index)) throw new Error(JSON.stringify(action));
       assert.equal(found.points, action.bid.points);
       assert.equal(found.marks, action.bid.marks);
-      if (action.bid.nello) assert.deepEqual(extraAt(panel.menu, index), action);
     }
   }
   assert.equal(stepOf(menuOver(null), { type: "bid", bid: { points: 2, marks: 1, nello: false } }), -1);
@@ -194,12 +199,12 @@ test("Next Hand and a refused lay-down hold only in the hand and phase they were
 
 /** The bid card over a high bid, from the engine's own legal bids, with pass. */
 function menuOver(high: Bid | null): BidMenu {
-  const bids: Action[] = bidChoices(T42, high, DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
+  const bids: Action[] = bidChoices(T42, high).map((bid) => ({ type: "bid", bid }));
   return bidMenu("t42", [...bids, { type: "pass" }]);
 }
 
 const one = (points: number): Bid => ({ points, marks: 1, nello: false });
-const markBid = (n: number): Bid => ({ points: 42, marks: n, nello: false });
+const markBid = (n: number, nello = false): Bid => ({ points: 42, marks: n, nello });
 
 test("the bid card opens on the opening bid, not raised to the lowest legal one (D2)", () => {
   const first = menuOver(null);
@@ -225,18 +230,32 @@ test("the bid card opens on the opening bid, not raised to the lowest legal one 
   assert.equal(extraAt(over2x, over2x.steps.length - 2), null, "no Nel-O under the high bid");
 });
 
-test("Nel-O goes with every step that may be bid, and with 2x once someone has bid 42 (R-031)", () => {
-  const nelloAt = (bid: Bid): Action => ({ type: "bid", bid: { ...bid, nello: true } });
-  const first = menuOver(null);
-  assert.deepEqual(extraAt(first, 0), nelloAt(one(30)));
-  assert.deepEqual(extraAt(first, 12), nelloAt(one(42)));
-  assert.equal(extraAt(first, 13), null, "Nello is 1 mark until a 42 bid");
-  assert.deepEqual(first.extra, { label: "Nel-O", kind: "nello" });
+const nelloOf = (marks: number): Action => ({ type: "bid", bid: markBid(marks, true) });
 
-  const over34 = menuOver(one(34));
-  assert.equal(extraAt(over34, 4), null, "no Nel-O under the high bid");
-  assert.deepEqual(extraAt(over34, 5), nelloAt(one(35)));
-  assert.deepEqual(extraAt(menuOver(one(42)), 13), nelloAt(markBid(2)));
+test("one Nello may be bid at a time, the first for 1 mark, and it goes with the step of its marks (R-046)", () => {
+  const first = menuOver(null);
+  assert.deepEqual([...first.extras.values()], [nelloOf(1)]);
+  assert.deepEqual(extraAt(first, 12), nelloOf(1), "a 1-mark Nello sits with 42, just under 2x");
+  assert.deepEqual(first.extra, { label: "Nel-O", kind: "nello" });
+  assert.deepEqual([...menuOver(one(42)).extras.values()], [nelloOf(1)], "a Nello beats 42");
+  const overNello = menuOver(markBid(1, true));
+  assert.deepEqual([...overNello.extras.values()], [nelloOf(2)], "over a Nello, a 2-mark Nello");
+  assert.deepEqual(bidOf(overNello.steps[overNello.firstLegal]), markBid(2), "or 84, and no points bid");
+  assert.deepEqual([...menuOver(markBid(2)).extras.values()], [nelloOf(3)], "over 84, a 3-mark Nello");
+});
+
+test("the Nel-O button bids the one legal Nello at every slider step, never blocked (R-031, R-045, R-046)", () => {
+  for (const high of [null, one(34), one(42), markBid(1, true), markBid(2)]) {
+    const menu = menuOver(high);
+    const legal = [...menu.extras.values()];
+    for (let i = 0; i < menu.steps.length; i++) assert.deepEqual(extraFor(menu, i), legal[0], `step ${i}`);
+  }
+});
+
+test("the Nel-O button is named for the one Nello: its marks only when 2 or more, never points (R-046)", () => {
+  assert.equal(menuOver(one(42)).extra?.label, "Nel-O");
+  assert.equal(menuOver(markBid(1, true)).extra?.label, "2x Nel-O");
+  assert.equal(menuOver(markBid(2)).extra?.label, "3x Nel-O");
 });
 
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
@@ -259,7 +278,7 @@ test("a card pins the rows of buttons at its foot and lets the parts above them 
 });
 
 test("Tennessee 51's bid card opens on 34 and runs to 51, then the mark bids", () => {
-  const legal: Action[] = bidChoices(TN51, one(40), DEFAULT_OPTIONS).map((bid) => ({ type: "bid", bid }));
+  const legal: Action[] = bidChoices(TN51, one(40)).map((bid) => ({ type: "bid", bid }));
   const menu = bidMenu("tn51", [...legal, { type: "pass" }]);
   const points = Array.from({ length: 51 - 34 + 1 }, (_, i) => String(34 + i));
   assert.deepEqual(
@@ -331,7 +350,8 @@ function afterOpening(
   const { ruleset, mustDeclareNello } = table;
   let state: GameState = newGame(ruleset, { ...DEFAULT_OPTIONS, mustDeclareNello, nelloDoubles }, [36, 1, 0, 0]).state;
   const bidder = state.turn;
-  state = accepted(apply(state, bidder, { type: "bid", bid: { points: ruleset.minBid, marks: 1, nello } })).state;
+  const points = nello ? ruleset.allPoints : ruleset.minBid;
+  state = accepted(apply(state, bidder, { type: "bid", bid: { points, marks: 1, nello } })).state;
   while (state.phase === "bidding") state = accepted(apply(state, state.turn, { type: "pass" })).state;
   const where = `${state.game}, Nello only when bidding ${mustDeclareNello}, doubles ${nelloDoubles}`;
   return { state, panel: panelOf(fromView(view(state, bidder)), null, true), where };

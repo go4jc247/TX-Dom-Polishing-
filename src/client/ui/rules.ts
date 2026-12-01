@@ -5,7 +5,6 @@
 import type { GameId, Options } from "../../engine/games.ts";
 import { GAME_IDS } from "../../engine/games.ts";
 import { DEFAULT_OPTIONS, MARKS_TO_WIN_CHOICES, parseOptions } from "../../engine/t42/options.ts";
-import { rulesetOf } from "../../engine/t42/rulesets.ts";
 
 export const GAME_NAMES: { readonly [Id in GameId]: string } = {
   t42: "Texas 42",
@@ -75,17 +74,15 @@ const DOUBLES_FOLLOW_ME: Rule = {
 };
 
 /**
- * The house rules, each named with the game's own numbers (Nello's first bid of all the points is 42 or 51). Texas
+ * The house rules of Texas 42 and Tennessee 51. Texas
  * Moon has no marks and no Nello: it plays by Call for the Double and Doubles Follow Me alone (RULES-MOON.md 7).
  */
 export function rulesFor(game: GameId): readonly Rule[] {
   if (game === "moon") return [CALL_FOR_DOUBLE, DOUBLES_FOLLOW_ME];
-  const allPoints = rulesetOf(game).allPoints;
   return [
     { key: "marksToWin", label: "Marks to win", choices: MARKS_TO_WIN_CHOICES.map((n) => [n, String(n)] as const) },
     CALL_FOR_DOUBLE,
     { key: "mustDeclareNello", label: "Nello only when bidding", choices: ON_OFF },
-    { key: "nelloRestrictFirst", label: `Nello is 1 mark until a ${allPoints} bid`, choices: ON_OFF },
     {
       key: "nelloDoubles",
       label: "Doubles in Nello",

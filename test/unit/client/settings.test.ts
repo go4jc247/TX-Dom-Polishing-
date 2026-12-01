@@ -37,7 +37,6 @@ test("a game's rules are listed by name, in the rules card's order, each with it
     { label: "Marks to win", value: "7" },
     { label: "Call for the double", value: "On" },
     { label: "Nello only when bidding", value: "Off" },
-    { label: "Nello is 1 mark until a 42 bid", value: "On" },
     { label: "Doubles in Nello", value: "Bidder picks" },
     { label: "Doubles follow me", value: "On" },
   ]);
@@ -47,7 +46,7 @@ test("a game's rules are listed by name, in the rules card's order, each with it
   assert.equal(lines.length, rulesFor("t42").length);
   assert.deepEqual(
     lines.map((l) => l.value),
-    ["15", "Off", "Off", "On", "Doubles catch doubles", "On"],
+    ["15", "Off", "Off", "Doubles catch doubles", "On"],
   );
 });
 
@@ -62,10 +61,15 @@ test("every value an option may take has a name", () => {
   }
 });
 
-test("Tennessee 51's rules are named with its own numbers: Nello is 1 mark until a 51 bid", () => {
+test("Tennessee 51's rules name no points total of Texas 42, and no rule sets a Nello's marks (R-046)", () => {
   const labels = ruleLines("tn51", DEFAULT_OPTIONS).map((l) => l.label);
-  assert.ok(labels.includes("Nello is 1 mark until a 51 bid"));
   assert.ok(!labels.some((l) => l.includes("42")));
+  assert.ok(!labels.some((l) => l.includes("mark") && l.includes("Nello")));
+});
+
+test("rules kept with R-046's removed Nello setting load, and the setting is dropped", () => {
+  const kept = JSON.stringify({ ...DEFAULT_OPTIONS, nelloRestrictFirst: false, kept: "R-033" });
+  assert.deepEqual(keptOptions(kept), DEFAULT_OPTIONS);
 });
 
 test("every game is offered, Texas 42 first", () => {

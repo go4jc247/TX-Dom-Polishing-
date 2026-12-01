@@ -10,8 +10,17 @@ import { el, reducedMotion } from "./dom.ts";
 const SEED = 7;
 /** At most this often, in milliseconds: about 30 frames a second is plenty for a slow burst. */
 const FRAME_MS = 33;
-/** Sharper than this on a dense screen costs more than it shows. */
-const MAX_DPR = 2;
+/**
+ * Painted at one canvas pixel per CSS pixel and scaled up: the glow is soft, so a denser canvas shows nothing more, and
+ * at a phone's 2-3x it kept the main thread busy painting, so the burst stuttered and taps waited (R-044).
+ */
+const MAX_DPR = 1;
+/**
+ * At most about a phone screen's worth of canvas pixels: the paint's cost grows with them, and a desktop window has
+ * several times a phone's, so there it painted for most of every frame and stuttered (R-044). Bigger screens get a
+ * smaller canvas stretched to fill, which the soft glow hides.
+ */
+const MAX_PIXELS = 390 * 844;
 
 export class BurstView {
   readonly canvas = el("canvas", "burst");
@@ -68,7 +77,7 @@ export class BurstView {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (context === null || w === 0 || h === 0) return;
-    const dpr = Math.min(devicePixelRatio || 1, MAX_DPR);
+    const dpr = Math.min(devicePixelRatio || 1, MAX_DPR, Math.sqrt(MAX_PIXELS / (w * h)));
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);

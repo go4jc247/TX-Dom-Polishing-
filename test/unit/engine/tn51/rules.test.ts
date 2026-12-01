@@ -127,38 +127,36 @@ test("2.1/2.6 one bid or pass each; when all six pass the hand is thrown in and 
 });
 
 test("2.2 point bids run 34 to 51 for one mark, each beating the high bid", () => {
-  const oneMark = bidChoices(TN51, null, DEFAULT_OPTIONS).filter((b) => b.marks === 1 && !b.nello);
+  const oneMark = bidChoices(TN51, null).filter((b) => b.marks === 1 && !b.nello);
   assert.deepEqual(
     oneMark.map((b) => b.points),
     Array.from({ length: 18 }, (_, i) => 34 + i),
   );
-  assert.equal(isLegalBid(TN51, pts(33), null, DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, pts(52), null, DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, pts(40), pts(40), DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, pts(41), pts(40), DEFAULT_OPTIONS), true);
+  assert.equal(isLegalBid(TN51, pts(33), null), false);
+  assert.equal(isLegalBid(TN51, pts(52), null), false);
+  assert.equal(isLegalBid(TN51, pts(40), pts(40)), false);
+  assert.equal(isLegalBid(TN51, pts(41), pts(40)), true);
 });
 
-test("2.3 once the high bid is 51 no point bid is left, only 2x", () => {
-  assert.deepEqual(bidChoices(TN51, pts(51), DEFAULT_OPTIONS), [marks(2), marks(2, true)]);
+test("2.3 once the high bid is 51 no point bid is left, only 2x or a 1-mark Nello", () => {
+  assert.deepEqual(bidChoices(TN51, pts(51)), [marks(2), marks(1, true)]);
 });
 
 test("2.4 mark bids: 2x may open, then only one more mark; a mark bid is 51 points", () => {
-  assert.equal(isLegalBid(TN51, marks(2), null, DEFAULT_OPTIONS), true);
-  assert.equal(isLegalBid(TN51, marks(3), null, DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, marks(3), marks(2), DEFAULT_OPTIONS), true);
-  assert.equal(isLegalBid(TN51, marks(4), marks(2), DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, { points: 42, marks: 2, nello: false }, null, DEFAULT_OPTIONS), false);
+  assert.equal(isLegalBid(TN51, marks(2), null), true);
+  assert.equal(isLegalBid(TN51, marks(3), null), false);
+  assert.equal(isLegalBid(TN51, marks(3), marks(2)), true);
+  assert.equal(isLegalBid(TN51, marks(4), marks(2)), false);
+  assert.equal(isLegalBid(TN51, { points: 42, marks: 2, nello: false }, null), false);
 });
 
-test("2.5 Nello may be declared with any bid, and is 1x only until someone bids 51 (when restricted)", () => {
-  assert.equal(isLegalBid(TN51, { points: 34, marks: 1, nello: true }, null, DEFAULT_OPTIONS), true);
-  assert.equal(isLegalBid(TN51, { points: 50, marks: 1, nello: true }, pts(49), DEFAULT_OPTIONS), true);
-  assert.equal(isLegalBid(TN51, { points: 50, marks: 1, nello: true }, pts(50), DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, marks(1, true), null, DEFAULT_OPTIONS), true);
-  assert.equal(isLegalBid(TN51, marks(2, true), pts(50), DEFAULT_OPTIONS), false);
-  assert.equal(isLegalBid(TN51, marks(2, true), pts(51), DEFAULT_OPTIONS), true);
-  const free = { ...DEFAULT_OPTIONS, nelloRestrictFirst: false };
-  assert.equal(isLegalBid(TN51, marks(2, true), null, free), true);
+test("2.5 Nello ranks over 51 and no points bid beats it; the first is 1 mark, then one more mark (R-046)", () => {
+  assert.equal(isLegalBid(TN51, { points: 34, marks: 1, nello: true }, null), false);
+  assert.equal(isLegalBid(TN51, marks(1, true), pts(51)), true);
+  assert.equal(isLegalBid(TN51, pts(51), marks(1, true)), false);
+  assert.deepEqual(bidChoices(TN51, marks(1, true)), [marks(2), marks(2, true)]);
+  assert.equal(isLegalBid(TN51, marks(2, true), pts(51)), false);
+  assert.equal(isLegalBid(TN51, marks(3, true), marks(2)), true);
 });
 
 test("3.1/3.3 the bid winner names a pip 0 to 7, doubles or no trump, or Nel-O where it could have declared it", () => {

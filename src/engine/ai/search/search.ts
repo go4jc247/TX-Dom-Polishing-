@@ -151,6 +151,11 @@ export class Search {
     return this.tryMove(t, call, need);
   }
 
+  /** Whether the measure can still gain `need` from here, with best play by every seat. */
+  reaches(need: number): boolean {
+    return this.reach(need);
+  }
+
   /** The most the measure could still gain: every trick left, with all the count when it is points. */
   most(): number {
     return this.tricksLeft + (this.measure.countsPoints ? this.countLeft : 0);

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 
 import type { GameId } from "../../../../src/engine/games.ts";
-import { loadBaseline } from "../../../../tools/baseline.ts";
+import { loadBaseline, loadBotAt, STAGE2_COMMIT } from "../../../../tools/baseline.ts";
 import type { Bot, MatchResult } from "../../../../tools/match.ts";
 import { playMatch } from "../../../../tools/match.ts";
 import { games } from "../../scale.ts";
@@ -82,6 +82,39 @@ test(
   () => {
     if (!("bot" in baseline)) return;
     const result = playMatch({ game: "t42", games: SEARCH_GAMES, a: chooseAction, b: baseline.bot });
+    assert.ok(result.share.low > 0.5, JSON.stringify(result.share));
+  },
+);
+
+const stage2 = await loadBotAt(STAGE2_COMMIT);
+/** Skips the stage 2 matches, saying why, where git or that commit is missing. */
+const skipStage2 = "missing" in stage2 ? stage2.missing : false;
+
+/**
+ * Games Texas 42's bots, bidding by expected marks (ai/auction.ts, R-042 stage 3), play against the bots before it
+ * (stage 2: the same search play with the old bidding; "beat the baseline" above covers the baseline): 2 games in
+ * `npm test`, 400 in `npm run test:stress`. 1000 games: `node tools/bot-match.ts t42 1000 today <bot> 16`.
+ */
+const BIDDING_GAMES = games(2, 400);
+
+test(
+  "t42: today's bots, bidding by expected marks, play whole games against stage 2's, the same way every time",
+  { skip: skipStage2 },
+  () => {
+    if (!("bot" in stage2)) return;
+    const spec = { game: "t42" as const, games: 2, a: chooseAction, b: stage2.bot, firstDeal: 5 };
+    const result = playMatch(spec);
+    assert.ok(result.a.bids > 0 && result.a.contracts > 0, "today's bots bid and play contracts");
+    assert.deepEqual(untimed(playMatch(spec)), untimed(result));
+  },
+);
+
+test(
+  "t42: today's bots, bidding by expected marks, beat stage 2's",
+  { skip: skipStage2 || (BIDDING_GAMES < 100 && "its full count runs in npm run test:stress") },
+  () => {
+    if (!("bot" in stage2)) return;
+    const result = playMatch({ game: "t42", games: BIDDING_GAMES, a: chooseAction, b: stage2.bot });
     assert.ok(result.share.low > 0.5, JSON.stringify(result.share));
   },
 );

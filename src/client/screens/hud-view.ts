@@ -11,7 +11,7 @@ import type { Strip } from "../ui/history.ts";
 import type { Geometry, TagSpot } from "../ui/layout/frame.ts";
 import { atPlace, TAG_H } from "../ui/layout/frame.ts";
 import { noteBox } from "../ui/layout/note.ts";
-import { pipSquare, RADIUS } from "../ui/domino.ts";
+import { RADIUS, suitSquare } from "../ui/domino.ts";
 import { el, placeAt, shown } from "./dom.ts";
 
 /** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
@@ -24,9 +24,9 @@ const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = {
   nelloDoubles: "N",
 };
 
-/** A suit's marker as markup: a pip square, or a letter on its colour. */
+/** A suit's marker as markup: an end of a tile in the player's look, or a letter on its colour. */
 export function markMarkup(mark: Mark): string {
-  if (mark.kind === "pip") return pipSquare(mark.pip);
+  if (mark.kind === "pip") return suitSquare(mark.pip);
   return `<span class="letter ${mark.kind}">${LETTERS[mark.kind]}</span>`;
 }
 

@@ -24,8 +24,16 @@ export function worthBidding(shape: Shape, kind: Kind): boolean {
   return kind === "noTrump" ? shape.sideDoubles >= 3 : shape.trumps >= 3;
 }
 
-/** Solves the least-squares fit of `ys` against `rows` (each with a leading 1) by the normal equations. */
-function leastSquares(rows: readonly number[][], ys: readonly number[]): number[] {
+/**
+ * Solves the least-squares fit of `ys` against `rows` (each with a leading 1) by the normal equations, each row
+ * counted `weights[r]` times (1 when not given), and `ridge` added to the diagonal to keep the solve steady.
+ */
+function leastSquares(
+  rows: readonly (readonly number[])[],
+  ys: readonly number[],
+  weights?: readonly number[],
+  ridge = 1e-6,
+): number[] {
   const n = rows[0]?.length ?? 0;
   // The augmented matrix [XᵀX | Xᵀy], stored flat, n rows of n + 1.
   const width = n + 1;
@@ -36,12 +44,13 @@ function leastSquares(rows: readonly number[][], ys: readonly number[]): number[
   };
   rows.forEach((row, r) => {
     const y = ys[r] ?? 0;
+    const w = weights?.[r] ?? 1;
     row.forEach((xi, i) => {
-      row.forEach((xj, j) => add(i, j, xi * xj));
-      add(i, n, xi * y);
+      row.forEach((xj, j) => add(i, j, w * xi * xj));
+      add(i, n, w * xi * y);
     });
   });
-  for (let i = 0; i < n; i++) add(i, i, 1e-6);
+  for (let i = 0; i < n; i++) add(i, i, ridge);
   for (let col = 0; col < n; col++) {
     const pivot = at(col, col);
     for (let r = 0; r < n; r++) {
@@ -113,6 +122,37 @@ export function printBands(
     const inBand = xs.flatMap((x, i) => (x >= lo && x < hi ? [ok[i] === true] : []));
     console.log(line({ lo, hi, made: inBand.filter(Boolean).length, of: inBand.length }));
   }
+}
+
+/**
+ * Fits P(success) = logistic(offsets[r] + w · row) to success rates `ys` (0 to 1), each row counted `weights[r]` times
+ * (offsets 0 when not given; the ridge then pulls a fit toward the offset alone), by Newton's
+ * method as repeated weighted least squares. A small ridge keeps a feature that alone settles the answer (seven trumps
+ * take every trick) from running off to infinity.
+ */
+export function logisticRegression(
+  rows: readonly (readonly number[])[],
+  ys: readonly number[],
+  weights: readonly number[],
+  offsets?: readonly number[],
+): number[] {
+  let w: number[] = new Array<number>(rows[0]?.length ?? 0).fill(0);
+  for (let step = 0; step < 30; step++) {
+    const z: number[] = [];
+    const v: number[] = [];
+    rows.forEach((row, r) => {
+      const offset = offsets?.[r] ?? 0;
+      const eta = offset + row.reduce((sum, x, i) => sum + x * (w[i] ?? 0), 0);
+      const p = Math.min(1 - 1e-4, Math.max(1e-4, 1 / (1 + Math.exp(-eta))));
+      z.push(eta - offset + ((ys[r] ?? 0) - p) / (p * (1 - p)));
+      v.push((weights[r] ?? 1) * p * (1 - p));
+    });
+    const next = leastSquares(rows, z, v, 1);
+    const moved = next.reduce((most, x, i) => Math.max(most, Math.abs(x - (w[i] ?? 0))), 0);
+    w = next;
+    if (moved < 1e-6) break;
+  }
+  return w;
 }
 
 /** Fits P(success) = logistic(b0 + b1·x) by Newton's method. */

@@ -73,8 +73,19 @@ const FIXED_RANDOMNESS = `(() => {
   Math.random = () => draw() / 4294967296;
 })();`;
 
-export async function openPhone(browser: Browser, name: string, size: Size): Promise<Phone> {
-  const context = await browser.newContext({ viewport: size, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+/** A desktop browser window: no mobile viewport, its CSS pixels drawn at the display's scale (Windows runs 125%...). */
+export interface Desktop {
+  readonly scale: number;
+}
+
+/** A phone, or with `desktop` a desktop window of that size (still with a touch screen, so fingerTap works). */
+export async function openPhone(browser: Browser, name: string, size: Size, desktop?: Desktop): Promise<Phone> {
+  const context = await browser.newContext({
+    viewport: size,
+    isMobile: desktop === undefined,
+    hasTouch: true,
+    deviceScaleFactor: desktop?.scale ?? 1,
+  });
   await context.addInitScript({ content: FIXED_RANDOMNESS });
   const page = await context.newPage();
   const phone: Phone = { name, page, pageErrors: [], consoleErrors: [] };

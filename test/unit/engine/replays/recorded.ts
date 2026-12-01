@@ -1,6 +1,7 @@
 // Recorded Texas 42 games: the seeds and moves of whole games, and a digest of the state, events and every seat's view
-// after every step. They were recorded from the engine before it was generalised for more games (commit 708c149,
-// docs/PLAN-TN51-MOON.md stage 1), so replaying them checks the engine still plays every game exactly as it did.
+// after every step. First recorded from the engine before it was generalised for more games (commit 708c149,
+// docs/PLAN-TN51-MOON.md stage 1), and again for R-046's bidding, so replaying them checks the engine still plays every
+// game exactly as it did.
 
 import { createHash } from "node:crypto";
 import type { Seed } from "../../../../src/engine/rng.ts";

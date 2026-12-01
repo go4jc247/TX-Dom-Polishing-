@@ -154,7 +154,7 @@ test("a declared Nello goes straight to play with the bidder's partner sitting o
 test("by default the winner of a declared Nello declares Regular or Doubles catch doubles, and every seat sees it", () => {
   const start = newGame(T42, DEFAULT_OPTIONS, testSeed(6)).state;
   const bidder = start.turn;
-  const won = bidRound(start, [{ type: "bid", bid: { points: 30, marks: 1, nello: true } }, pass, pass, pass]);
+  const won = bidRound(start, [{ type: "bid", bid: { points: 42, marks: 1, nello: true } }, pass, pass, pass]);
   assert.equal(won.phase, "contract");
   const offered = view(won, bidder).legal.flatMap((a) => (a.type === "contract" ? [a.contract] : []));
   assert.deepEqual(offered, [
@@ -187,13 +187,14 @@ test("Nello skips the partner and ends the moment the bidder takes a trick", () 
   assert.deepEqual(end.state.marks, [0, 1]);
 });
 
-test("a Nello declared with a points bid is worth 1 mark, and with a mark bid its marks", () => {
+test("a 1-mark Nello is worth 1 mark (so is one saved with a point number, before R-046), a 2-mark Nello 2", () => {
   const nello = { kind: "nello", doublesOwnSuit: false } as const;
   const start = newGame(T42, REGULAR_NELLO, testSeed(6)).state;
-  const low = bidRound(start, [{ type: "bid", bid: { points: 30, marks: 1, nello: true } }, pass, pass, pass]);
+  const low = bidRound(start, [{ type: "bid", bid: { points: 42, marks: 1, nello: true } }, pass, pass, pass]);
   assert.equal(low.phase, "play");
   assert.deepEqual(low.contract, nello);
   for (const [bid, worth] of [
+    [{ points: 42, marks: 1, nello: true }, 1],
     [{ points: 30, marks: 1, nello: true }, 1],
     [{ points: 42, marks: 2, nello: true }, 2],
   ] as const) {

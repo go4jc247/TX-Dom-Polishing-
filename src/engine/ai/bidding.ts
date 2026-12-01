@@ -103,9 +103,13 @@ function confidenceFor(judge: HandJudge, bid: Bid): number {
   return bid.nello || bid.points === judge.rules.allPoints ? ALL_POINTS_CONFIDENCE : CONFIDENCE;
 }
 
-/** A bid's size on one scale: points, then one more per mark above the first. */
+/**
+ * A bid's size on one scale, the auction's ladder (R-046): points, then one more per mark above the first; a 1-mark
+ * Nello sits between all the points and 2 marks.
+ */
 export function bidValue(b: Bid): number {
-  return b.points + b.marks - 1;
+  const nelloStep = b.nello && b.marks === 1 ? 0.5 : 0;
+  return b.points + b.marks - 1 + nelloStep;
 }
 
 /**
