@@ -1,5 +1,6 @@
 // Recorded Texas 42 games replay step by step to the same states, events and views they had when recorded, and the
-// bots, run again at the seats they played, choose the same moves, but for those changed on purpose since.
+// bots, run again at the seats they played, choose the same moves, but for those changed on purpose since (tiles
+// played in trump hands, which the bots choose by search since R-042, are left to the bot-move corpus).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -54,11 +55,21 @@ const CHANGED_ON_PURPOSE: ReadonlyMap<string, Action> = new Map([
   ["0/34", { type: "play", tile: "55" }],
 ]);
 
+/**
+ * Whether `move` is a tile played in a trump hand: since R-042 stage 2 the bots choose those by search
+ * (ai/search-play.ts), which changed many of them on purpose; the bot-move corpus (bot-moves.ts), recorded again
+ * then, holds them.
+ */
+function playedBySearch(state: GameState, move: RecordedMove): boolean {
+  if (!("seat" in move) || (move.action as Action).type !== "play") return false;
+  return state.phase === "play" && "contract" in state && state.contract?.kind !== "nello";
+}
+
 test("the bots still choose every move they made in the recorded games, but those changed on purpose", () => {
   for (const [g, game] of RECORDED.entries()) {
     let state = T42.newGame(game.options, game.seed).state;
     for (const [i, move] of game.moves.entries()) {
-      if ("seat" in move && botSeats(g).includes(move.seat)) {
+      if ("seat" in move && botSeats(g).includes(move.seat) && !playedBySearch(state, move)) {
         const expected = CHANGED_ON_PURPOSE.get(`${g}/${i}`) ?? move.action;
         assert.deepEqual(chooseAction(T42.view(state, move.seat)), expected, `game ${g} move ${i}`);
       }

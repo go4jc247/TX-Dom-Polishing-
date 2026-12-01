@@ -13,7 +13,8 @@ import type { ClientState } from "../../../src/client/state/state.ts";
 import { live, onEnd } from "../server/live.ts";
 import { FakeMemory } from "./fakes.ts";
 
-const WAIT_MS = 10_000;
+/** How long a step may take: a whole game of searching bots (R-042) takes seconds, more while other tests run. */
+const WAIT_MS = 30_000;
 
 /** A person on a phone: a client that plays its own seat with the bot as soon as it is its move. */
 class Phone {

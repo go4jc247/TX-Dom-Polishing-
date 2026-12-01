@@ -21,6 +21,7 @@ import { chooseBid, chooseContract } from "./bidding.ts";
 import { know } from "./knowledge.ts";
 import { moonMove } from "./moon/player.ts";
 import { nelloPlay } from "./nello.ts";
+import { searchPlay } from "./search-play.ts";
 import type { PlayStrategy } from "./play.ts";
 import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Player } from "./player.ts";
@@ -75,19 +76,26 @@ function playAction(view: SeatView): Action | null {
   return { type: "play", tile: strategyFor(k.contract).choose(k, tiles) };
 }
 
-/** A partnership game's bot, judging hands by `judge`; everything after the contract reads the game from the view. */
-function partnershipPlayer(judge: HandJudge): Player {
-  return {
-    bid: (view) => bidAction(judge, view),
-    contract: (view) => contractAction(judge, view),
-    play: playAction,
-  };
+/** Texas 42's play: trump hands by sampling deals and solving them (search-play.ts, R-042); Nello by the old play. */
+function t42Play(view: SeatView): Action | null {
+  return searchPlay(view) ?? playAction(view);
 }
 
-/** Each partnership game's bot: the same play, each judging hands by its own game's fitted weights. */
+/**
+ * A partnership game's bot, judging hands by `judge` and playing by `play`; everything after the contract reads the
+ * game from the view.
+ */
+function partnershipPlayer(judge: HandJudge, play: Player["play"]): Player {
+  return { bid: (view) => bidAction(judge, view), contract: (view) => contractAction(judge, view), play };
+}
+
+/**
+ * Each partnership game's bot, each judging hands by its own game's fitted weights. Texas 42 plays its trump hands by
+ * search; Tennessee 51 (36 tiles, more than the solver takes) by the old play.
+ */
 const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
-  t42: partnershipPlayer({ rules: T42, model: T42_BIDDING }),
-  tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }),
+  t42: partnershipPlayer({ rules: T42, model: T42_BIDDING }, t42Play),
+  tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }, playAction),
 };
 
 /** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */

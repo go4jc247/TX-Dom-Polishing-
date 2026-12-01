@@ -121,7 +121,9 @@ function tableInPage(): Table {
       .pop();
     const markup = shown?.innerHTML ?? "";
     const spot = { index, x: box.x + box.width / 2, y: box.y + box.height / 2, height: box.height };
-    return { ...spot, dim: markup.includes('opacity="0.35"'), face: markup.length > 0 };
+    // A face-down tile keeps the last face it showed on its front, hidden by the back (tile-layer.ts), so "down" counts.
+    const face = markup.length > 0 && !tile.classList.contains("down");
+    return { ...spot, dim: markup.includes('opacity="0.35"'), face };
   });
   return {
     head: panelOn ? (panel.querySelector(".head")?.textContent ?? "") : null,
