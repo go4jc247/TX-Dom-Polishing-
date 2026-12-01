@@ -3,6 +3,7 @@
 Three independent reviewers read the code at v14.9.0 (commit 7037c61 + Palladium adoption aa6c076).
 Starred items were confirmed by running code (9,000 simulated AI hands in Node; 2-3 headless browsers on a
 local copy of the relay protocol). Everything else is from reading the code.
+The old app it reviews was retired by R-038 (2026-11-30); its files are at fa3a0a4 (`git show fa3a0a4:<path>`).
 
 Palladium's static baseline (1,848 findings, `.palladium/baseline.json`) is separate: mostly `var`
 (953), copied blocks (298) and over-long or over-nested functions. game.js (13,040 lines) and

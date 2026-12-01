@@ -1,8 +1,9 @@
 # The old game's look (v14.9), as a reference for the rebuilt client
 
 Measured from the old files (assets/css/styles.css = CSS, assets/js/game.js = G, index.html = H) before they are
-removed. The owner prefers the original muted team colours and the bright blue pop-ups; upright Texas 42 is the v13
-cross. Keep to these unless the owner asks otherwise.
+removed (they were, by R-038; read them at fa3a0a4 with `git show fa3a0a4:<path>`). The owner prefers the
+original muted team colours and the bright blue pop-ups; upright Texas 42 is the v13 cross. Keep to these unless
+the owner asks otherwise.
 
 ## Colours and type
 

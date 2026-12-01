@@ -7,6 +7,7 @@ It does not cover UI, animation or multiplayer.
 Citations are `file:line`. Paths are relative to `assets/js/` unless they name another file.
 `game.js` is the game, `ai-engine.js` is the AI, and `index.html` is in the project root.
 The code is version v14.9.1 (game.js:6).
+These files were removed when the old app was retired (R-038); read them at fa3a0a4 (`git show fa3a0a4:<path>`).
 
 Words used below:
 - **Seat**: 0 to 3. Seats 0 and 2 are Team 1; seats 1 and 3 are Team 2.
