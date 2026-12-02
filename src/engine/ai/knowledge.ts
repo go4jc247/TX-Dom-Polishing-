@@ -7,6 +7,7 @@
 import type { PerSeat, Seat, SeatRing } from "../seats.ts";
 import { atSeat, nextSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
+import { hasPip, high } from "../tiles.ts";
 import type { Contract, Play, Suit } from "../core/contract.ts";
 import { follows, ledSuit, trickWinner } from "../core/contract.ts";
 import type { Trick } from "../core/trick.ts";
@@ -64,7 +65,14 @@ function findVoids(view: HandSeen, contract: Contract): PerSeat<ReadonlySet<Suit
     const [lead, ...rest] = plays;
     if (lead === undefined) continue;
     const suit = ledSuit(lead.tile, contract);
-    for (const p of rest) if (!follows(p.tile, suit, contract)) atSeat(voids, p.seat).add(suit);
+    for (const p of rest) {
+      if (follows(p.tile, suit, contract)) continue;
+      atSeat(voids, p.seat).add(suit);
+      // Doubles Follow Me: a seat with no double must play the led double's pip if it has one.
+      const pip = high(lead.tile);
+      if (suit === "trump" && contract.kind === "doubles" && contract.followMe && !hasPip(p.tile, pip))
+        atSeat(voids, p.seat).add(pip);
+    }
   }
   return voids;
 }

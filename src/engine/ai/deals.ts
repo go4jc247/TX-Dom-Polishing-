@@ -36,10 +36,13 @@ export interface Deals {
   readonly exact: boolean;
 }
 
-/** Whether the trump double was called on the trick in progress and `seat` played to it without it. */
+/**
+ * Whether the trump double was called on the trick in progress and `seat` followed the lead without it. The leader is
+ * not ruled out: the call is offered whether or not the bidder holds the double (t42/play.ts offersCall).
+ */
 function passedOverCalledDouble(k: Knowledge, doubleCalled: boolean, seat: Seat, tile: Tile): boolean {
   if (!doubleCalled || !isDouble(tile) || !isTrump(tile, k.contract)) return false;
-  return k.trick.some((p) => p.seat === seat);
+  return k.trick.slice(1).some((p) => p.seat === seat);
 }
 
 function dealSpace(k: Knowledge, handCounts: readonly number[], doubleCalled: boolean): DealSpace {

@@ -229,3 +229,26 @@ test("the top trump's trick is sure for its side: against 84, the 6-6 held by a 
   // Each lead is searched only to the end of its first trick: 22 nodes, against 292 without the bound.
   assert.ok(solved.nodes < 100, `${solved.nodes} nodes`);
 });
+
+/** Each move's answers at `budget` that are known, as text, to compare with the answers at the full budget. */
+function knownAt(p: Position, objective: Objective, budget: number): string[] {
+  const makes = solveMoves(p, objective, budget).moves.filter((m) => m.makes !== null);
+  const points = bestPoints(p, budget).moves.filter((m) => m.points !== null);
+  return [...makes.map((m) => `${m.tile} makes ${m.makes}`), ...points.map((m) => `${m.tile} takes ${m.points}`)];
+}
+
+test("once the budget runs out on one move, the moves after it are unknown or right, never wrong", () => {
+  const cases: [Position, Objective][] = [
+    [TOP_TRUMP_OUT, { kind: "points", target: 30 }],
+    [TOP_TRUMP_OUT, { kind: "points", target: 42 }],
+    [CALL, { kind: "points", target: 11 }],
+    [TEN_COUNT, { kind: "points", target: 32 }],
+  ];
+  for (const [p, objective] of cases) {
+    const right = new Set(knownAt(p, objective, BUDGET));
+    for (let budget = 1; budget <= 400; budget++) {
+      const wrong = knownAt(p, objective, budget).filter((answer) => !right.has(answer));
+      assert.deepEqual(wrong, [], `at budget ${budget}`);
+    }
+  }
+});

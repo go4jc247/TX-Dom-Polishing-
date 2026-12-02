@@ -292,11 +292,14 @@ export class Search {
       this.callOpen = false;
     }
     this.place(this.turn, t);
-    const reached = this.trickLength === this.inPlay ? this.takeTrick(need) : this.reach(need);
-    this.unplace();
-    this.doubleCalled = calledBefore;
-    this.callOpen = openBefore;
-    return reached;
+    // Undone in `finally`: a search that runs out of budget throws, and its caller goes on with the next move.
+    try {
+      return this.trickLength === this.inPlay ? this.takeTrick(need) : this.reach(need);
+    } finally {
+      this.unplace();
+      this.doubleCalled = calledBefore;
+      this.callOpen = openBefore;
+    }
   }
 
   /** The complete trick goes to its winner, who leads the next; the measure gains what it is worth. */
@@ -316,14 +319,16 @@ export class Search {
     this.countLeft -= count;
     const liveBefore = this.liveMask;
     for (let i = 0; i < trickLength; i++) this.liveMask &= ~bit(this.trickTile[this.base - trickLength + i] ?? 0);
-    const reached = this.reach(need - value);
-    this.leader = leader;
-    this.base -= trickLength;
-    this.trickLength = trickLength;
-    this.doubleCalled = doubleCalled;
-    this.tricksLeft += 1;
-    this.countLeft += count;
-    this.liveMask = liveBefore;
-    return reached;
+    try {
+      return this.reach(need - value);
+    } finally {
+      this.leader = leader;
+      this.base -= trickLength;
+      this.trickLength = trickLength;
+      this.doubleCalled = doubleCalled;
+      this.tricksLeft += 1;
+      this.countLeft += count;
+      this.liveMask = liveBefore;
+    }
   }
 }

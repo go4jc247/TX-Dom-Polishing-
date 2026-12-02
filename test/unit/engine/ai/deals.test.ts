@@ -56,16 +56,37 @@ test("with few consistent deals, every one is listed once", () => {
   assert.equal(deals.length, 36);
 });
 
+/** The deals `me` (holding the 6-5) sees with the 6-6 called on `trick`, one tile left in each hand. */
+function dealsWithDoubleCalled(me: Seat, trick: [Seat, Tile][], unseen: Tile[]): readonly Deal[] {
+  const k = { ...knowing(["65"], unseen), me, trick: trick.map(([seat, tile]) => ({ seat, tile })) };
+  return consistentDeals(k, { handCounts: [1, 1, 1, 1], doubleCalled: true }, 100, seedRng([1, 1, 1, 1])).deals;
+}
+
 test("a seat that played to a trick with the trump double called is dealt no double", () => {
-  const k = {
-    ...knowing(["65"], ["66", "40", "30"]),
-    trick: [
-      { seat: 0 as Seat, tile: "64" as Tile },
-      { seat: 1 as Seat, tile: "50" as Tile },
+  const deals = dealsWithDoubleCalled(
+    0,
+    [
+      [0, "64"],
+      [1, "50"],
     ],
-  };
-  const { deals } = consistentDeals(k, { handCounts: [1, 1, 1, 1], doubleCalled: true }, 100, seedRng([1, 1, 1, 1]));
+    ["66", "40", "30"],
+  );
   assert.ok(deals.length > 0 && deals.every((d) => !(d[1] ?? []).includes("66")));
+});
+
+test("the bidder who called for the double may still hold it", () => {
+  // The call is offered whether or not the bidder holds the double, so only the seats after the lead are ruled out.
+  // Seats 1 and 2 played round it, so here seat 0, who led and called, must hold it.
+  const deals = dealsWithDoubleCalled(
+    3,
+    [
+      [0, "64"],
+      [1, "50"],
+      [2, "40"],
+    ],
+    ["66", "30", "20"],
+  );
+  assert.ok(deals.length > 0 && deals.every((d) => (d[0] ?? []).includes("66")));
 });
 
 test("sampled deals are consistent, repeat for the same seed, and are even across the deals however tight", () => {

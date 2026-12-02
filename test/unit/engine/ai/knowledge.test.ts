@@ -14,21 +14,35 @@ import { couldHold, know, onMyTeam, seatsAfterMe, weBid } from "../../../../src/
 import { TN51 } from "../../../../src/engine/tn51/ruleset.ts";
 import { inPlay, playAll } from "../t42/fixtures.ts";
 
-test("doubles trump, following doubles: a seat that plays an off on a double lead holds no doubles", () => {
-  const hands: PerSeat<readonly Tile[]> = [
+// Doubles trump with Doubles Follow Me; seat 0 holds every double.
+const DOUBLES_FOLLOW: Contract = { kind: "doubles", followMe: true };
+const DOUBLES_START = inPlay({
+  hands: [
     ["66", "55", "44", "33", "22", "11", "00"],
     ["65", "64", "63", "62", "61", "60", "54"],
     ["53", "52", "51", "50", "43", "42", "41"],
     ["40", "32", "31", "30", "21", "20", "10"],
-  ];
-  const doubles: Contract = { kind: "doubles", followMe: true };
-  const start = inPlay({ hands, bidder: 0, bid: { points: 30, marks: 1, nello: false }, contract: doubles });
-  const state = playAll(start, ["66", "65"]).state;
+  ],
+  bidder: 0,
+  bid: { points: 30, marks: 1, nello: false },
+  contract: DOUBLES_FOLLOW,
+});
+
+test("doubles trump, following doubles: a seat that plays an off on a double lead holds no doubles", () => {
+  const state = playAll(DOUBLES_START, ["66", "65"]).state;
   const k = know(view(state, 2));
-  assert.ok(atSeat(k.voids, 1).has(ledSuit("66", doubles)));
+  assert.ok(atSeat(k.voids, 1).has(ledSuit("66", DOUBLES_FOLLOW)));
   assert.equal(couldHold(k, 1, "11"), false);
   assert.equal(couldHold(k, 3, "53"), false, "nobody else holds a tile seat 2 holds");
   assert.equal(couldHold(k, 3, "11"), true);
+});
+
+test("doubles trump, following doubles: a seat that plays neither a double nor the led pip holds none of that pip", () => {
+  const state = playAll(DOUBLES_START, ["55", "65", "53", "40"]).state;
+  const k = know(view(state, 0));
+  assert.equal(couldHold(k, 3, "52"), false, "seat 3 played the 4-0 on the 5-5, so it has no five");
+  assert.equal(couldHold(k, 3, "30"), true);
+  assert.equal(couldHold(k, 2, "52"), true, "seat 2 followed with a five");
 });
 
 // Nello with doubles a suit of their own; seat 2 sits out holding every double but the 0-0.
