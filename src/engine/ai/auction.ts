@@ -6,7 +6,8 @@
 // are averaged over the deals (marks count up to what a side still needs to win the game), and the bot takes the bid,
 // or the pass, worth most to its team. So it opens and competes when the hand is worth it, raises when the higher
 // level is nearly as safe and shuts out the other side, bids 84 on a hand that takes every trick, and Nello on a hand
-// that loses them all. Seeded from the view: no clock, no Math.random.
+// that loses them all. Its partner's bid it counts on making at least half the time, and it bids over it only on a
+// hand that makes its own bid with confidence (R-050). Seeded from the view: no clock, no Math.random.
 
 import type { Contract } from "../core/contract.ts";
 import { trumpContracts } from "../core/contract.ts";
@@ -28,6 +29,11 @@ import { seedOf } from "./search-play.ts";
 export const AUCTION_DEALS = 96;
 /** A seat bids when its hand makes the bid at least this often: an even chance is worth a mark either way. */
 const EVEN = 0.5;
+/**
+ * A bot bids over its partner's standing bid only when its own hand makes the new bid at least this often (R-050): the
+ * partner's bid is the team's, and taking it away on a gamble costs the team more than letting the partner play.
+ */
+const CONFIDENT = 0.7;
 
 /** A hand's chance of making each points level (index 0 = 30, last = 42 and every trick), and a Nello. */
 export interface Outlook {
@@ -119,6 +125,18 @@ function worth(view: SeatView, ourTeam: boolean, marks: number): number {
   return Math.min(marks, Math.max(1, needed));
 }
 
+/**
+ * The chance the seat holding the bid at the end of the auction makes it in `deal`. A partner holding it bid it on
+ * their own hand, so it makes at least an even chance, however rarely the deals dealt them a hand for it (R-050: a
+ * partner's 84 had been read as a random hand's chance of every trick).
+ */
+function holderChance(weighing: Weighing, deal: Deal, high: Standing): number {
+  const { view, mine } = weighing;
+  const holder = high.seat === view.seat ? mine : deal.get(high.seat);
+  const dealt = holder === undefined ? 0 : chanceOf(holder, high.bid);
+  return high.seat === partnerOf(view.seat) ? Math.max(dealt, EVEN) : dealt;
+}
+
 /** The marks this seat's team expects in `deal` when the auction stands at `standing` after its move. */
 function marksAfter(weighing: Weighing, deal: Deal, standing: Standing | null): number {
   let high = standing;
@@ -128,9 +146,8 @@ function marksAfter(weighing: Weighing, deal: Deal, standing: Standing | null): 
     if (outlook !== undefined && chanceOf(outlook, bid) >= EVEN) high = { seat, bid };
   }
   if (high === null) return 0;
-  const { view, mine } = weighing;
-  const holder = high.seat === view.seat ? mine : deal.get(high.seat);
-  const chance = holder === undefined ? 0 : chanceOf(holder, high.bid);
+  const { view } = weighing;
+  const chance = holderChance(weighing, deal, high);
   const ours = T42.seatRing.sideOf(high.seat) === T42.seatRing.sideOf(view.seat);
   const made = worth(view, ours, high.bid.marks);
   const set = worth(view, !ours, high.bid.marks);
@@ -160,9 +177,13 @@ function dealsOf(view: SeatView, model: ChanceModel, choices: Choices): Deal[] {
   return deals;
 }
 
+function partnerOf(seat: Seat): Seat {
+  return ((seat + 2) % 4) as Seat;
+}
+
 /** What this seat's partner has done in the auction so far. */
 export function partnerSaid(view: SeatView): PartnerSaid {
-  const partner = ((view.seat + 2) % 4) as Seat;
+  const partner = partnerOf(view.seat);
   const entry = view.bids.find((b) => b.seat === partner);
   if (entry === undefined) return "nothing";
   return entry.bid === null ? "passed" : "bid";
@@ -185,8 +206,10 @@ export function auctionBid(model: ChanceModel, view: SeatView): Bid | null {
   let chosen: Bid | null = null;
   const standing = view.high?.bid ? { seat: view.high.seat, bid: view.high.bid } : null;
   let most = expectedMarks(weighing, standing);
+  const overPartner = standing?.seat === partnerOf(view.seat);
   for (const action of view.legal) {
     if (action.type !== "bid") continue;
+    if (overPartner && chanceOf(weighing.mine, action.bid) < CONFIDENT) continue;
     const marks = expectedMarks(weighing, { seat: view.seat, bid: action.bid });
     if (marks > most + 1e-9) {
       chosen = action.bid;

@@ -31,8 +31,13 @@ import { must, pass, points, testSeed } from "../t42/fixtures.ts";
 const MODEL: ChanceModel = { curves: T42_CHANCE_CURVES, calibration: T42_CHANCE_CALIBRATION };
 
 /** The view of the seat that bids after `before`, holding `hand`; the other tiles dealt in order to the others. */
-function biddingView(hand: readonly Tile[], before: readonly Action[], options: Partial<Options> = {}): SeatView {
-  const start = newGame(T42, { ...DEFAULT_OPTIONS, ...options }, testSeed(1)).state;
+function biddingView(
+  hand: readonly Tile[],
+  before: readonly Action[],
+  options: Partial<Options> = {},
+  marks: [number, number] = [0, 0],
+): SeatView {
+  const start = { ...newGame(T42, { ...DEFAULT_OPTIONS, ...options }, testSeed(1)).state, marks };
   const seat = seatAt(T42.seatRing, start.turn + before.length);
   const rest = T42.tiles.filter((t) => !hand.includes(t));
   const others = [0, 1, 2].map((n) => rest.slice(7 * n, 7 * n + 7));
@@ -79,6 +84,23 @@ test("84 is bid with the double to the off, not with a bare straight off", () =>
 const LOW: readonly Tile[] = ["10", "20", "21", "30", "31", "40", "50"];
 /** The five low doubles: safe as a suit of their own (below the 5-5 and 6-6), caught as the top of their suits. */
 const LOW_DOUBLES: readonly Tile[] = ["00", "11", "22", "33", "44", "50", "10"];
+
+/** Josh's partner's hand (R-050): two doubles, three blanks and three losers. It takes every trick only with luck. */
+const WEAK: readonly Tile[] = ["22", "65", "30", "20", "43", "64", "00"];
+/** The scores tried, as marks per team: at 5 each, being set on 3 marks costs no more than partner set on 84. */
+const SCORES: readonly [number, number][] = [
+  [0, 0],
+  [5, 5],
+  [5, 3],
+  [3, 5],
+];
+
+test("a bot bids over its partner's bid only with confidence: not over 84 on a weak hand, still on a lay-down", () => {
+  const b84: Action = { type: "bid", bid: bid(42, 2) };
+  for (const marks of SCORES)
+    assert.equal(bidOf(biddingView(WEAK, [b84, pass], {}, marks)), null, `marks ${JSON.stringify(marks)}`);
+  assert.deepEqual(bidOf(biddingView(COVERED_OFF, [points(30), pass])), bid(42, 2));
+});
 
 test("Nello is bid on a hand that loses every trick, regular and with doubles as their own suit", () => {
   const regular = bidOf(biddingView(LOW, [], { nelloDoubles: "regular" }));
