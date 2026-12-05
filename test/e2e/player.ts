@@ -10,7 +10,7 @@ const TAP_MS = 2_000;
 
 /** How this player differs from the plain one: which special bids it makes and where it puts the bid slider. */
 export interface Script {
-  /** Declares Nel-O at its first bid where the card offers it (at the slider's highest bid that does). */
+  /** Declares Low at its first bid where the card offers it (at the slider's highest bid that does). */
   readonly nelloFirst?: boolean;
   /** Shoots the moon at its first bid once this many hands are over. */
   readonly shootAfterHands?: number;
@@ -41,7 +41,7 @@ const ANSWERS: readonly (readonly [string, Answer])[] = [
   ["Choose trump", (player) => player.chooseTrump()],
   ["Call for the double", tapText("No")],
   ["Lay down", tapText("No Thanks")],
-  ["Doubles in Nel-O?", tapText("Regular")],
+  ["Doubles in Low?", tapText("Regular")],
   ["Doubles", tapText("Yes")],
 ];
 
@@ -50,7 +50,7 @@ export class Player {
   readonly #script: Script;
   /** How many times each card was answered, by its head (hand ends as "Next Hand"). */
   readonly answered = new Map<string, number>();
-  /** How many times each move was made, by what step gave: "Nel-O", "Shoot the Moon", "Confirm", "play" and so on. */
+  /** How many times each move was made, by what step gave: "Low", "Shoot the Moon", "Confirm", "play" and so on. */
   readonly moves = new Map<string, number>();
   handsDone = 0;
   plays = 0;
@@ -96,13 +96,13 @@ export class Player {
     return entry[1](this, table);
   }
 
-  /** The bid card: Nel-O or a shoot when the script calls for one, else a bid if the card allows it, else a pass. */
+  /** The bid card: Low or a shoot when the script calls for one, else a bid if the card allows it, else a pass. */
   async bid(table: Table): Promise<string> {
     const page = this.phone.page;
     if (this.#script.nelloFirst === true && !this.#declaredNello && (await this.#offerNello())) {
       this.#declaredNello = true;
       await fingerTap(page, page.locator(".panel button.nello:enabled").first());
-      return "Nel-O";
+      return "Low";
     }
     const enabled = (text: string): boolean =>
       table.buttons.some((button) => button.enabled && button.text.startsWith(text));
@@ -121,7 +121,7 @@ export class Player {
     return "Bid";
   }
 
-  /** Puts the bid slider on its highest step that offers Nel-O; false when none does. */
+  /** Puts the bid slider on its highest step that offers Low; false when none does. */
   async #offerNello(): Promise<boolean> {
     return this.phone.page.evaluate(() => {
       const slider = document.querySelector<HTMLInputElement>(".panel .slider");
@@ -160,14 +160,14 @@ export class Player {
     return "Confirm";
   }
 
-  /** The trump card: Nel-O when the script calls for one and the card offers it, else the first pip. */
+  /** The trump card: Low when the script calls for one and the card offers it, else the first pip. */
   async chooseTrump(): Promise<string> {
     const page = this.phone.page;
     const nello = page.locator(".panel button.nello:enabled");
     if (this.#script.nelloFirst === true && !this.#declaredNello && (await nello.count()) > 0) {
       this.#declaredNello = true;
       await fingerTap(page, nello.first());
-      return "Nel-O";
+      return "Low";
     }
     await fingerTap(page, page.locator(".panel button.pip").first());
     return "pip";

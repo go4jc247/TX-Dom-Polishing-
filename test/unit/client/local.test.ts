@@ -147,7 +147,7 @@ test("a single player plays a whole Tennessee 51 game against five bots, the tab
   assert.equal(view?.game, "tn51");
   assert.equal(view?.handCounts.length, 6, "six seats");
   assert.equal(page.client.state.room?.seats.length, 6);
-  assert.ok(kinds.has("bid") && kinds.has("handEnd") && kinds.has("gameEnd"), [...kinds].join(","));
+  assert.ok(kinds.has("bid") && kinds.has("teamEnd") && kinds.has("gameEnd"), [...kinds].join(","));
   assert.equal(page.client.state.problem, null);
 });
 

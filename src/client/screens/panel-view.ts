@@ -10,7 +10,7 @@ import type { Pip, Tile } from "../../engine/tiles.ts";
 import { suitSquare } from "../ui/domino.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
 import type { Geometry } from "../ui/layout/frame.ts";
-import type { BidMenu, ContractMenu, HandEnd, Marks, Panel, SideLine, SitOutChoice } from "../ui/panels.ts";
+import type { BidMenu, ContractMenu, Marks, Panel, SitOutChoice } from "../ui/panels.ts";
 import {
   canBid,
   canLayDown,
@@ -24,8 +24,10 @@ import {
   stepOf,
 } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
+import type { CardSpot } from "./card.ts";
 import { Card } from "./card.ts";
 import { button, el } from "./dom.ts";
+import { handEndParts, teamEndParts } from "./hand-end.ts";
 import type { Sounds } from "./sound.ts";
 
 /** What the card's buttons do. */
@@ -43,6 +45,12 @@ export interface PanelActions {
 
 type Content = Panel | { readonly kind: "layDown" };
 
+/** Where a card goes: a bid beside the bid labels, a hand's end clear of the hands (R-051), the rest in the middle. */
+function spotOf(kind: Content["kind"]): CardSpot {
+  if (kind === "bid") return "bid";
+  return kind === "teamEnd" || kind === "handEnd" ? "end" : "open";
+}
+
 function pipButtonMarkup(pip: Pip): string {
   return `${suitSquare(pip)}<span class="sr">${pip}</span>`;
 }
@@ -51,8 +59,8 @@ export class PanelView {
   readonly #card: Card;
   readonly #actions: PanelActions;
   readonly #sounds: Sounds;
-  /** The card shows a bid, so it keeps to the bid rooms. */
-  #bidding = false;
+  /** Where the card may go: a bid keeps to the bid rooms, a hand's end clear of the hands. */
+  #spot: CardSpot = "open";
   /** What the card was last built from: rebuilt only when this changes, so a slider keeps its place. */
   #key = "";
   #latest = false;
@@ -77,8 +85,9 @@ export class PanelView {
     this.#card = new Card(root);
   }
 
-  place(geo: Geometry): void {
-    this.#card.place(geo);
+  /** `tricks`: a full hand's tiles, for the room clear of the hands. */
+  place(geo: Geometry, tricks: number): void {
+    this.#card.place(geo, tricks);
   }
 
   /** fresh: a new frame is being shown, not a redraw of the one showing. */
@@ -153,7 +162,7 @@ export class PanelView {
   }
 
   #build(content: Content, table: Table, room: RoomInfo | null, latest: boolean): HTMLElement[] {
-    this.#bidding = content.kind === "bid";
+    this.#spot = spotOf(content.kind);
     this.#hints.clear();
     this.#bidHint = null;
     this.#confirm = null;
@@ -170,8 +179,10 @@ export class PanelView {
         return this.#call();
       case "layDown":
         return this.#layDown(table.handNo);
+      case "teamEnd":
+        return this.#handEnd(teamEndParts(content.end), table.handNo, latest);
       case "handEnd":
-        return this.#handEnd(content.end, table.handNo, latest);
+        return this.#handEnd(handEndParts(content.end), table.handNo, latest);
       case "gameEnd":
         return this.#gameEnd(content, table, room, latest);
     }
@@ -179,7 +190,7 @@ export class PanelView {
 
   /**
    * Opens on the opening bid; a step under the high bid shows on a grey Bid button that can't be pressed (D2). The
-   * other bid that goes with a step (Nel-O, or Shoot the Moon) stays beside it and is never greyed while one may be
+   * other bid that goes with a step (Low, or Shoot the Moon) stays beside it and is never greyed while one may be
    * bid: at a step it may not go with, it bids the nearest legal one (extraFor; R-045).
    */
   #bid(menu: BidMenu, high: string): HTMLElement[] {
@@ -237,7 +248,7 @@ export class PanelView {
     const others: HTMLElement[] = [];
     if (menu.doubles.length > 0) others.push(this.#variants("Doubles", "go", menu.doubles, []));
     if (menu.noTrump !== null) others.push(this.#move("No Trump", "go", contractMove(menu.noTrump, null)));
-    if (menu.nello.length > 0) others.push(this.#variants("Nel-O", "nello", menu.nello, menu.sitOut));
+    if (menu.nello.length > 0) others.push(this.#variants("Low", "nello", menu.nello, menu.sitOut));
     return [el("div", "head", "Choose trump"), withChildren(el("div", "pips"), pips), row(others)];
   }
 
@@ -271,7 +282,7 @@ export class PanelView {
         ? this.#move(label(c), "go", contractMove(c, null))
         : this.#asks(label(c), "go", [c], sitOut, () => this.#sitOut(c, sitOut, true)),
     );
-    const head = el("div", "head", nello ? "Doubles in Nel-O?" : "Doubles follow me?");
+    const head = el("div", "head", nello ? "Doubles in Low?" : "Doubles follow me?");
     return back ? [head, row(moves), row([this.#back()])] : [head, row(moves)];
   }
 
@@ -349,8 +360,8 @@ export class PanelView {
     return [el("div", "head", "Lay down your hand?"), row([this.#move("Lay Down", "go", { type: "layDown" }), no])];
   }
 
-  #handEnd(end: HandEnd, handNo: number, latest: boolean): HTMLElement[] {
-    const nodes = [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), handEndScores(end)];
+  /** The hand's end (hand-end.ts draws it), with Next Hand under it on the latest frame. */
+  #handEnd(nodes: HTMLElement[], handNo: number, latest: boolean): HTMLElement[] {
     if (!latest) return nodes;
     const waiting = this.#marks.ready === handNo;
     const next = this.#tap(waiting ? "Waiting for the others…" : "Next Hand", "go", () => {
@@ -414,7 +425,7 @@ export class PanelView {
   }
 
   #fill(nodes: readonly HTMLElement[]): void {
-    this.#card.fill(nodes, this.#bidding);
+    this.#card.fill(nodes, this.#spot);
     this.#enable();
   }
 
@@ -422,36 +433,6 @@ export class PanelView {
   #enable(): void {
     this.#card.lock(!this.#latest || this.#busy);
   }
-}
-
-/** Items with a divider between each two. */
-function between(items: readonly HTMLElement[], divider: () => HTMLElement): HTMLElement[] {
-  return items.flatMap((item, i) => (i === 0 ? [item] : [divider(), item]));
-}
-
-/**
- * John's round-end scores (R-011): the hand's points, each side's side by side with a line between them, then under a
- * rule the totals (the marks, or Texas Moon's scores), in the same order with a dash between them.
- */
-function handEndScores(end: HandEnd): HTMLElement {
-  const column = (side: SideLine): HTMLElement =>
-    withChildren(el("div", "endTeam"), [el("div", "endLabel", side.name), el("div", "endPoints", side.points)]);
-  const points = withChildren(
-    el("div", end.sides.length > 2 ? "endSplit three" : "endSplit"),
-    between(end.sides.map(column), () => el("div", "endDivider")),
-  );
-  const totals = withChildren(
-    el("div", "endMarksRow"),
-    between(
-      end.sides.map((side) => el("span", "endMarks", String(side.total))),
-      () => el("span", "endDash", "-"),
-    ),
-  );
-  return withChildren(el("div", "endScores"), [
-    el("div", "endLabel", "Points"),
-    points,
-    withChildren(el("div", "endMarksBox"), [el("div", "endLabel", end.totals), totals]),
-  ]);
 }
 
 function row(nodes: readonly HTMLElement[]): HTMLElement {

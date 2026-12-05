@@ -1,6 +1,6 @@
 // Texas 42 single player at six screen sizes, phones upright and sideways and a tablet. At each size the bid card, the
 // BONES drawer and two moments of play are checked: every key control on the screen, none overlapping another and
-// none covered. At each moment of play the page is reloaded and resumed, and the table must come back the same.
+// none covered, and the drawer's trumps marked. At each moment of play the page is reloaded and resumed, and the table must come back the same.
 
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
@@ -62,6 +62,9 @@ async function checkBidAndBones(phone: Phone): Promise<void> {
 /** The layout now, and again after a reload and Resume, with every tile back where it was. */
 async function checkPlayAndResume(phone: Phone, moment: string): Promise<void> {
   await assertLayout(phone, moment);
+  // This deal's hand is played with a suit as trump: its seven tiles carry the trump mark in the drawer too (R-061).
+  const marked = await phone.page.locator(".bones-drawer .bone:has(.dmTrump)").count();
+  assert.equal(marked, 7, `the BONES drawer's trumps marked at ${moment}`);
   const before = await readTable(phone.page);
   await phone.page.reload();
   await tapOnHome(phone.page.getByRole("button", { name: "Resume" }));

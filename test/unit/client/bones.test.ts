@@ -1,5 +1,6 @@
-// The BONES drawer through every view of real games: all the set's tiles (28, or 36 in Tennessee 51) once each, in
-// their row and column, played tiles marked as they fall, your own tiles as yours, and nobody else's hand given away.
+// The BONES drawer through every view of real games: all the set's tiles (28, or 36 in Tennessee 51) once each, laid
+// out as in John's game (R-061), played tiles marked as they fall, your own tiles as yours, trumps as trumps, and
+// nobody else's hand given away.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,9 +9,11 @@ import type { Ruleset } from "../../../src/engine/t42/ruleset.ts";
 import { T42 } from "../../../src/engine/t42/ruleset.ts";
 import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import type { Tile } from "../../../src/engine/tiles.ts";
-import { DOUBLE_SEVEN, DOUBLE_SIX, high, low, MOON_SET } from "../../../src/engine/tiles.ts";
+import { DOUBLE_SEVEN, DOUBLE_SIX, high, MOON_SET } from "../../../src/engine/tiles.ts";
 import { view } from "../../../src/engine/t42/view.ts";
-import { bones, bonesRows, drawerHeight, drawerIn, playedTiles } from "../../../src/client/ui/bones.ts";
+import type { Contract } from "../../../src/engine/core/contract.ts";
+import { isTrump, trickWinner } from "../../../src/engine/core/contract.ts";
+import { bonePlace, bones, bonesRows, drawerHeight, drawerIn, playedTiles } from "../../../src/client/ui/bones.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
@@ -24,18 +27,18 @@ function* tables(ruleset: Ruleset): Generator<Table> {
   }
 }
 
-/** The game's set in its triangle: a row per high end, 7 rows of double-six or 8 of double-seven. */
+/** The game's set in John's triangle: the doubles on top, then each suit's row one shorter (7 or 8 rows in all). */
 function checkGrid(table: Table, set: readonly Tile[]): void {
   const grid = bones(table);
   const rows = set === DOUBLE_SEVEN ? 8 : 7;
   assert.deepEqual(
     grid.map((row) => row.length),
-    Array.from({ length: rows }, (_, i) => i + 1),
+    Array.from({ length: rows }, (_, i) => (i === 0 ? rows : rows - i)),
   );
-  const places = grid.flatMap((row, hi) => row.map((b, lo) => [high(b.tile) - hi, low(b.tile) - lo]));
+  const contract = table.contract;
   assert.ok(
-    places.every(([dh, dl]) => dh === 0 && dl === 0),
-    "a tile sits outside its row and column",
+    grid.flat().every((b) => b.trump === (contract !== null && isTrump(b.tile, contract))),
+    "trumps marked once trump is named, and only trumps",
   );
   assert.deepEqual(
     grid
@@ -101,18 +104,44 @@ test("the biggest drawer in a room fills its height where it is wide enough, or 
   assert.ok(wide.w === 1248 && wide.x === 16 && wide.h < 742, JSON.stringify(wide));
 });
 
-test("each set's rows: a row per high end, low ends in order, every tile once", () => {
+test("each set's rows as in John's game: the doubles on top, highest first, then each suit's row (R-061)", () => {
+  const rows = bonesRows(DOUBLE_SIX);
+  assert.deepEqual(rows[0], ["66", "55", "44", "33", "22", "11", "00"]);
+  assert.deepEqual(rows[1], ["65", "64", "63", "62", "61", "60"]);
+  assert.deepEqual(rows[6], ["10"]);
   const lengths = (set: readonly Tile[]): number[] => bonesRows(set).map((row) => row.length);
-  assert.deepEqual(lengths(DOUBLE_SIX), [1, 2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(lengths(DOUBLE_SEVEN), [1, 2, 3, 4, 5, 6, 7, 8]);
-  // Texas Moon: no blanks but the double blank, so every row from the ones up is one shorter.
-  assert.deepEqual(lengths(MOON_SET), [1, 1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(bonesRows(MOON_SET)[0], ["00"]);
+  assert.deepEqual(lengths(DOUBLE_SEVEN), [8, 7, 6, 5, 4, 3, 2, 1]);
+  // Texas Moon: no blanks but the double blank, so every suit's row is one shorter and the last is empty.
+  assert.deepEqual(lengths(MOON_SET), [7, 5, 4, 3, 2, 1, 0]);
   for (const set of [DOUBLE_SIX, DOUBLE_SEVEN, MOON_SET]) {
-    const rows = bonesRows(set);
-    assert.deepEqual(rows.flat(), [...set]);
-    assert.ok(rows.every((row, hi) => row.every((t) => high(t) === hi)));
-    assert.ok(rows.every((row) => row.every((t, i) => i === 0 || low(t) > low(row[i - 1] ?? t))));
+    const top = Math.max(...set.map(high));
+    assert.deepEqual(bonesRows(set).flat().sort(), [...set].sort());
+    const places = new Set(set.map((t) => JSON.stringify(bonePlace(t, top))));
+    assert.equal(places.size, set.length, "every tile in a place of its own");
+  }
+});
+
+test("each suit reads highest to lowest as an L: its double, down its column, then right along its row (R-061)", () => {
+  for (const pip of T42.pips) {
+    const c: Contract = { kind: "pip", pip };
+    const suit = DOUBLE_SIX.filter((t) => isTrump(t, c));
+    const beats = (a: Tile, b: Tile): boolean =>
+      trickWinner(
+        [
+          { seat: 1, tile: b },
+          { seat: 0, tile: a },
+        ],
+        c,
+      ).seat === 0;
+    const byRank = [...suit].sort((a, b) => (beats(a, b) ? -1 : 1));
+    const at = (t: Tile): { row: number; col: number } => bonePlace(t, 6);
+    const down = suit.filter((t) => at(t).col === 6 - pip).sort((a, b) => at(a).row - at(b).row);
+    const right = suit.filter((t) => at(t).col !== 6 - pip).sort((a, b) => at(a).col - at(b).col);
+    assert.deepEqual([...down, ...right], byRank, `${pip}s as trump`);
+    assert.ok(
+      right.every((t) => at(t).row === 7 - pip),
+      `the rest of the ${pip}s along one row`,
+    );
   }
 });
 

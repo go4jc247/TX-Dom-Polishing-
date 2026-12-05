@@ -1,11 +1,12 @@
-// The BONES drawer, as plain data: every tile of the game's set in a triangle (a row per high end, a column per low
-// end), each marked as played, in your hand, or still out. It reads only what the seat may see, so it never gives away
-// a hand. Also the drawer's size: its height at a width, and the biggest drawer a room holds (layout/frame.ts gives the
-// room).
+// The BONES drawer, as plain data: every tile of the game's set in John's triangle (the doubles across the top, each
+// suit an L under its double in trump order, R-061), each marked as played, in your hand, or still out, and as trump.
+// It reads only what the seat may see, so it never gives away a hand. Also the drawer's size: its height at a width,
+// and the biggest drawer a room holds (layout/frame.ts gives the room).
 
+import { isTrump } from "../../engine/core/contract.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
-import { high } from "../../engine/tiles.ts";
+import { high, low } from "../../engine/tiles.ts";
 import type { Table } from "./table.ts";
 
 export type BoneState = "played" | "yours" | "out";
@@ -13,6 +14,8 @@ export type BoneState = "played" | "yours" | "out";
 export interface Bone {
   readonly tile: Tile;
   readonly state: BoneState;
+  /** Trump in the hand being played: drawn with the trump mark, which the Highlight trumps setting hides (R-024). */
+  readonly trump: boolean;
 }
 
 /** A place on the screen, in CSS pixels. */
@@ -64,18 +67,35 @@ export function playedTiles(table: Table): ReadonlySet<Tile> {
 }
 
 /**
- * A set in the drawer's rows: row `hi` holds its tiles whose high end is hi, low end up, from the blank row to the
- * highest. Each set lists its tiles in that order (engine/tiles.ts).
+ * Where a tile lies in the drawer, as in John's game (R-061): the doubles across the top row, highest first, and each
+ * tile in the column under the double of its low end (so `top - low`). Below the doubles, row r holds the tiles of
+ * the suit top + 1 - r under its own double, highest first, starting one column right of that double. So a suit reads
+ * in trump order as an L: its double, down its column through the tiles with a higher other end, then right along its
+ * row through those with a lower one. `top` is the set's highest pip.
  */
-export function bonesRows(set: readonly Tile[]): readonly (readonly Tile[])[] {
-  const rows = Math.max(...set.map(high)) + 1;
-  return Array.from({ length: rows }, (_, hi) => set.filter((t) => high(t) === hi));
+export function bonePlace(t: Tile, top: number): { readonly row: number; readonly col: number } {
+  return { row: high(t) === low(t) ? 0 : top + 1 - high(t), col: top - low(t) };
 }
 
-/** The game's set in its rows, each tile marked. */
+/** A set in the drawer's rows (bonePlace), each row left to right. */
+export function bonesRows(set: readonly Tile[]): readonly (readonly Tile[])[] {
+  const top = Math.max(...set.map(high));
+  const placed = set.map((t) => ({ t, ...bonePlace(t, top) }));
+  return Array.from({ length: top + 1 }, (_, row) =>
+    placed
+      .filter((p) => p.row === row)
+      .sort((a, b) => a.col - b.col)
+      .map((p) => p.t),
+  );
+}
+
+/** The game's set in its rows, each tile marked, and marked trump once trump is named (R-061). */
 export function bones(table: Table): readonly (readonly Bone[])[] {
   const played = playedTiles(table);
   const mine = new Set(table.hand);
   const stateOf = (t: Tile): BoneState => (played.has(t) ? "played" : mine.has(t) ? "yours" : "out");
-  return bonesRows(GAMES[table.game].tiles).map((row) => row.map((t) => ({ tile: t, state: stateOf(t) })));
+  const contract = table.contract;
+  return bonesRows(GAMES[table.game].tiles).map((row) =>
+    row.map((t) => ({ tile: t, state: stateOf(t), trump: contract !== null && isTrump(t, contract) })),
+  );
 }

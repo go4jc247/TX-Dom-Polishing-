@@ -5,6 +5,22 @@
   /* The full-screen layers' height (I5). */
   --screen-h: 100%;
   color-scheme: dark;
+  /* Each team's colour, the one place it is set: the score boxes, seat tags, tally marks, the hand's end and the
+     lobby's seats all read it (R-052). Texas Moon's third player has John's green. */
+  --team0: #3b82f6;
+  --team1: #ef4444;
+  --team2: #4a7a35;
+}
+
+/* Anything in a side's class, and everything inside it, has that side's colour as --team (R-052). */
+.team0 {
+  --team: var(--team0);
+}
+.team1 {
+  --team: var(--team1);
+}
+.team2 {
+  --team: var(--team2);
 }
 
 html,
