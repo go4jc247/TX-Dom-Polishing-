@@ -1,6 +1,7 @@
 // Choosing the game on the home screen (John, 2026-12-04): the Texas Dominoes logo spreads into the three games'
 // logos side by side (ui/game-pick.ts says where), with "Pick a game" under them, and Back folds them into it again.
-// The chosen game's logo glows; the others are slightly muted. It lies over the home screen's logo, which hides while
+// The chosen game's logo is full size and glows; the others are 10% smaller and slightly muted, and choosing another
+// grows it while they make room. It lies over the home screen's logo, which hides while
 // it shows.
 
 import logoHome from "../../../assets/images/home-logo.png";
@@ -30,6 +31,8 @@ export class GamePick {
   readonly #logos = new Map<GameId, HTMLButtonElement>();
   readonly #label = el("div", "pickLabel", "Pick a game");
   #from: Place = { left: 0, top: 0, width: 0, height: 0 };
+  #width = 0;
+  #chosen: GameId | null = null;
   #settled: ReturnType<typeof setTimeout> | undefined;
 
   constructor(choose: (game: GameId) => void) {
@@ -41,33 +44,33 @@ export class GamePick {
     this.node.append(this.#home, this.#logo("t42", choose), this.#label);
   }
 
-  /** Marks the chosen game: in full colour, the others muted. */
+  /** Marks the chosen game: full size and glowing, the others smaller and muted; once spread, they make room. */
   paint(game: GameId): void {
+    this.#chosen = game;
     for (const [id, logo] of this.#logos) {
       logo.classList.toggle("chosen", id === game);
       logo.setAttribute("aria-pressed", String(id === game));
     }
+    if (this.node.classList.contains("off")) return;
+    // The logos slide and resize into their new places (game-pick.css: transitions once spread).
+    this.#layOut(slotsFor(this.#from, this.#width, this.#chosen));
   }
 
   /** Spreads the logos out of the home logo, whose box (in the layer, `width` wide) is `from`. */
   spread(from: Place, width: number): void {
     this.#from = from;
-    const slots = slotsFor(from, width);
-    PICK_ORDER.forEach((game, i) => {
-      const slot = slots[i];
-      if (slot !== undefined) this.#place(game, slot);
-    });
+    this.#width = width;
+    this.node.classList.remove("spread");
+    const slots = slotsFor(from, width, this.#chosen);
+    this.#layOut(slots);
     place(this.#home, from);
-    const label = labelAt(slots, from);
-    this.#label.style.top = `${label.top}px`;
-    this.#label.style.left = `${label.middle}px`;
-    this.node.classList.remove("off", "spread");
+    this.node.classList.remove("off");
     clearTimeout(this.#settled);
     if (reducedMotion()) {
       this.node.classList.add("spread");
       return;
     }
-    // Once spread, Tennessee 51 lies in front of its neighbours' overlapping edges.
+    // Once spread, choosing another logo slides and resizes them (game-pick.css).
     this.#settled = setTimeout(() => this.node.classList.add("spread"), SPREAD_MS + 150);
     const left = homeOver(slots[0] ?? from);
     this.#home.animate(
@@ -134,9 +137,16 @@ export class GamePick {
     return logo;
   }
 
-  #place(game: GameId, slot: Place): void {
-    const logo = this.#logos.get(game);
-    if (logo !== undefined) place(logo, slot);
+  /** Puts each logo in its place, and the label under them. */
+  #layOut(slots: readonly Place[]): void {
+    PICK_ORDER.forEach((game, i) => {
+      const logo = this.#logos.get(game);
+      const slot = slots[i];
+      if (logo !== undefined && slot !== undefined) place(logo, slot);
+    });
+    const label = labelAt(slots, this.#from);
+    this.#label.style.top = `${label.top}px`;
+    this.#label.style.left = `${label.middle}px`;
   }
 
   #box(game: GameId): Place | undefined {

@@ -1,9 +1,10 @@
 // Choosing the game on the home screen (John, 2026-12-04): New Game and Create Game spread the Texas Dominoes logo
 // into the three games' logos side by side. The Texas Dominoes logo slides to the left and becomes Texas 42 on the way,
 // Texas Moon slides out from behind it to the right, and Tennessee 51 comes up to the front in the middle. The logos
-// are as big as the screen's width allows (John: bigger), each at its own shape, Tennessee 51 a little bigger in the
-// middle, with clear space between them and at the screen's sides (John: no overlapping). This works out where each
-// logo goes and where it starts; screens/game-pick.ts moves them.
+// are as big as the screen's width allows (John: bigger), each at its own shape, with clear space between them and at
+// the screen's sides (John: no overlapping). The chosen one is full size and the others 10% smaller; choosing another
+// grows it and the rest make room. This works out where each logo goes and where it starts; screens/game-pick.ts moves
+// them.
 
 import type { GameId } from "../../engine/games.ts";
 import type { Box } from "./splash.ts";
@@ -22,36 +23,45 @@ export interface Place extends Box {
 /** Kept clear at the screen's sides, and between neighbouring logos, in pixels. */
 const MARGIN = 10;
 const GAP = 8;
-/** The middle logo is this much taller than the others. */
-const MIDDLE = 1.08;
-/** A side logo is at most this share of the Texas Dominoes logo's width tall (on wide screens). */
+/** The logos not chosen are this share of the chosen one's size. */
+const OTHER = 0.9;
+/** The chosen logo is at most this share of the Texas Dominoes logo's width tall (on wide screens). */
 const MOST = 0.45;
 /** Where the Texas Dominoes logo's drawing lies in its square image, as shares of its width (its image is 512 wide). */
 const DRAWN = { left: 74 / 512, top: 94 / 512, width: 338 / 512 };
 
-function heights(count: number): number[] {
-  return Array.from({ length: count }, (_, i) => (count === 3 && i === 1 ? MIDDLE : 1));
+/** Each logo's height as a share of the chosen one's: 1 for the chosen (or every logo, with none chosen). */
+function heights(games: readonly GameId[], chosen: GameId | null): number[] {
+  return games.map((game) => (chosen === null || game === chosen ? 1 : OTHER));
 }
 
-/** How wide the logos are together, for side logos 1 px tall (the gaps aside). */
-function rowPerPixel(games: readonly GameId[]): number {
-  const tall = heights(games.length);
+/** How wide the logos are together, for a chosen logo 1 px tall (the gaps aside). */
+function rowPerPixel(games: readonly GameId[], chosen: GameId | null): number {
+  const tall = heights(games, chosen);
   return games.reduce((sum, game, i) => sum + ASPECT[game] * (tall[i] ?? 1), 0);
 }
 
-/** The logos' places, for `games` left to right: as big as fit across the screen, centred on the logo's box. */
-export function slotsFor(logo: Place, screenWidth: number, games: readonly GameId[] = PICK_ORDER): Place[] {
+/**
+ * The logos' places, for `games` left to right with `chosen` full size and the others 10% smaller: as big as fit
+ * across the screen, apart, centred on the logo's box.
+ */
+export function slotsFor(
+  logo: Place,
+  screenWidth: number,
+  chosen: GameId | null = null,
+  games: readonly GameId[] = PICK_ORDER,
+): Place[] {
   if (games.length === 0) return [];
-  const per = rowPerPixel(games);
+  const per = rowPerPixel(games, chosen);
   const gaps = GAP * (games.length - 1);
-  const side = Math.max(0, Math.min((screenWidth - 2 * MARGIN - gaps) / per, logo.width * MOST));
-  const tall = heights(games.length);
+  const full = Math.max(0, Math.min((screenWidth - 2 * MARGIN - gaps) / per, logo.width * MOST));
+  const tall = heights(games, chosen);
   const middleX = logo.left + logo.width / 2;
   const middleY = logo.top + logo.height / 2;
   const places: Place[] = [];
-  let left = middleX - (per * side + gaps) / 2;
+  let left = middleX - (per * full + gaps) / 2;
   games.forEach((game, i) => {
-    const height = side * (tall[i] ?? 1);
+    const height = full * (tall[i] ?? 1);
     const width = ASPECT[game] * height;
     places.push({ left, top: middleY - height / 2, width, height });
     left += width + GAP;
