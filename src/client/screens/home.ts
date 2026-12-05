@@ -134,7 +134,8 @@ export class HomeScreen {
       el("span", "dot", "·"),
       updateButton("link", () => this.#actions.checkForUpdate(), this.#sounds),
     );
-    this.#main.append(newGame, this.#resume, multiplayer, links);
+    // Resume on top (John): with no game to resume, its hidden box leaves the space above the buttons, not between.
+    this.#main.append(this.#resume, newGame, multiplayer, links);
   }
 
   #buildOnline(): void {
