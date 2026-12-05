@@ -23,13 +23,17 @@ function trumpRanks(tiles: readonly Tile[], c: Contract): number[] {
     .sort((a, b) => b - a);
 }
 
-/** Whether the bidder's trumps draw every hidden trump, each lead winning its trick. */
+/**
+ * Whether the bidder's trumps draw every hidden trump, each lead winning its trick. One seat might hold every hidden
+ * trump, but never more tiles than the bidder has left (on lead, every seat holds as many), so the leads needed are
+ * the hidden trumps or the bidder's tiles, whichever is fewer (R-068).
+ */
 function drawsTrumps(hand: readonly Tile[], hidden: readonly Tile[], c: Contract): boolean {
   const theirs = trumpRanks(hidden, c);
   const [theirBest] = theirs;
   if (theirBest === undefined) return true;
   const ours = trumpRanks(hand, c);
-  const lastNeeded = ours[theirs.length - 1];
+  const lastNeeded = ours[Math.min(theirs.length, hand.length) - 1];
   return lastNeeded !== undefined && lastNeeded > theirBest;
 }
 

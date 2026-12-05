@@ -20,8 +20,13 @@ test("top trumps that outnumber the hidden trumps are certain", () => {
 });
 
 test("too few trumps to draw the hidden ones are not certain", () => {
-  assert.equal(certain(["66", "65", "64"]), false);
+  assert.equal(certain(["66", "65", "64", "11"]), false);
   assert.equal(certain(["66", "65", "64", "55"]), false);
+});
+
+test("no seat holds more tiles than the claimant, so top trumps for every trick left are certain (R-068)", () => {
+  // Four trumps are hidden, but with three tricks left no seat can hold more than three of them.
+  assert.equal(certain(["66", "65", "64"]), true);
 });
 
 test("after drawing trumps, each other tile must top its suit", () => {
@@ -79,6 +84,29 @@ test("doubles alone, with no trump left, are a lay-down on lead but not when ano
   assert.equal(mayLayDown(led.hand, 1, DOUBLE_SIX, led.shown), false, "a 1 led can't be followed or trumped");
   const leading = midHand(["55", "44", "33", "22"], others, 1);
   assert.equal(mayLayDown(leading.hand, 1, DOUBLE_SIX, leading.shown), true);
+});
+
+test("the top trump and the next trump with two tricks left are a lay-down before the lead (R-068, game KVPQZ)", () => {
+  // Seat 2 holds 6-6 and 6-4; 6-3 and 6-1 are still out, but each seat holds two tiles, so 6-4 leads the last trick
+  // against one tile per seat. It was offered only once seat 1 had trumped in with 6-1.
+  const hands: PerSeat<readonly Tile[]> = [
+    ["41", "31"],
+    ["63", "61"],
+    ["66", "64"],
+    ["43", "33"],
+  ];
+  const hand: HandInPlay = {
+    phase: "play",
+    turn: 0,
+    hands,
+    contract: SIXES,
+    trick: [],
+    tricks: [],
+    callPending: false,
+    doubleCalled: false,
+  };
+  const shown = DOUBLE_SIX.filter((t) => !hands.flat().includes(t));
+  assert.equal(mayLayDown(hand, 2, DOUBLE_SIX, shown), true);
 });
 
 test("no lay-down with one trick left, or while a call for the double is pending", () => {
