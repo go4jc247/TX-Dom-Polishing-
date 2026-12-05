@@ -1,8 +1,9 @@
-// R-067: Game Settings copies a single-player game's log, the record that replays it: its game, rules, players' names
-// and the match (first seed and every move so far), with no seat tokens. Texas 42 single player on one phone, a few
-// moves in.
+// R-067: Game Settings copies a single-player game's log, or downloads it as a JSON file: the record that replays it,
+// its game, rules, players' names and the match (first seed and every move so far), with no seat tokens. Texas 42
+// single player on one phone, a few moves in.
 
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { TestContext } from "node:test";
 import { test } from "node:test";
 import type { Phone } from "./phone.ts";
@@ -27,11 +28,19 @@ async function checkLog(phones: Phone[]): Promise<void> {
 
   await fingerTap(page, page.locator(".menuBtn"));
   await fingerTap(page, page.getByRole("button", { name: "Game Settings" }));
-  await fingerTap(page, page.getByRole("button", { name: "Copy game log" }));
+  await fingerTap(page, page.getByRole("button", { name: "Copy", exact: true }));
   await waitUntil("the button to say Copied", WAIT_MS, async () => {
     return (await page.getByRole("button", { name: "Copied" }).count()) === 1;
   });
   const text = await page.evaluate(() => navigator.clipboard.readText());
+  const downloading = page.waitForEvent("download");
+  await fingerTap(page, page.getByRole("button", { name: "Download JSON" }));
+  const download = await downloading;
+  assert.match(download.suggestedFilename(), /\.json$/);
+  const saved = await download.path();
+  // Parsed, since a Windows clipboard turns the copy's line breaks into CRLF.
+  const file = JSON.parse(await readFile(saved, "utf8")) as unknown;
+  assert.deepEqual(file, JSON.parse(text), "the download is the same log as the copy");
   const stored = await page.evaluate(() => localStorage.getItem("tx42.solo.room") ?? "");
   const log = JSON.parse(text) as Log;
   assert.equal(log.game, "t42");
@@ -44,7 +53,7 @@ async function checkLog(phones: Phone[]): Promise<void> {
   await page.context().close();
 }
 
-test("Game Settings copies a single-player game's log, with no seat tokens (R-067)", async (t: TestContext) => {
+test("Game Settings copies or downloads a single-player game's log, with no seat tokens (R-067)", async (t: TestContext) => {
   const phones: Phone[] = [];
   await shotsOnFailure(
     t.name,

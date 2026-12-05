@@ -811,6 +811,14 @@
   flex-direction: column;
   gap: 6px;
 }
+/* The game log's Copy and Download side by side, one width each, so a label changing on a press moves nothing. */
+.logButtons {
+  display: flex;
+  gap: 8px;
+}
+.logButtons > .btn {
+  flex: 1 1 0;
+}
 .ruleName {
   font-size: 14px;
   font-weight: 600;
