@@ -1,0 +1,102 @@
+// Defending a bid of every trick (84 and up), John's way (2026-12-05). One trick sets it, so count plays no part. The
+// bidder hasn't laid down, so he has an off: a tile that can lose. Defenders look for it and keep two of its suit.
+//
+// Which bidder hands are likely: none that would lay down (he would have); an off usually lies under the bidder's own
+// double of its suit, its high end (a straight off, with no double, is a risky bid and less likely); and a double he
+// led early is seldom his off's suit, since he saves that double for just before the off. search-play.ts weighs each
+// sampled deal by this, and asks guardChoice to break ties between tiles that set the bid equally often.
+
+import type { Contract } from "../core/contract.ts";
+import { follows, isTrump, ledSuit, rankIn } from "../core/contract.ts";
+import { layDownIsCertain } from "../core/laydown.ts";
+import type { Pip, Tile } from "../tiles.ts";
+import { isDouble } from "../tiles.ts";
+
+/** How likely a hand with a straight off is, against one whose off lies under its double. */
+export const STRAIGHT_OFF = 0.35;
+/** How likely an off is in a suit whose double the bidder has already led. */
+export const EARLY_DOUBLE = 0.5;
+
+/** The bidder's offs: his tiles that are neither trumps nor doubles. */
+export function offsOf(hand: readonly Tile[], c: Contract): Tile[] {
+  return hand.filter((t) => !isTrump(t, c) && !isDouble(t));
+}
+
+/** The suit an off is led as (its high end in a trump hand), or null for a trump. */
+export function offSuit(off: Tile, c: Contract): Pip | null {
+  const suit = ledSuit(off, c);
+  return typeof suit === "number" ? suit : null;
+}
+
+const doubleOf = (suit: Pip): Tile => `${suit}${suit}`;
+
+/**
+ * How likely the bidder is to hold `hand` (his tiles left), given that he bid every trick and hasn't laid down:
+ * 0 if he could lay it down against `hidden` (every tile he can't see), else lower for each straight off and each off
+ * in a suit whose double is among the tiles he `led`.
+ */
+export function bidderHandWeight(
+  hand: readonly Tile[],
+  hidden: readonly Tile[],
+  c: Contract,
+  led: readonly Tile[],
+): number {
+  if (layDownIsCertain(hand, hidden, c)) return 0;
+  let weight = 1;
+  for (const off of offsOf(hand, c)) {
+    const suit = offSuit(off, c);
+    if (suit === null) continue;
+    const double = doubleOf(suit);
+    if (led.includes(double)) weight *= EARLY_DOUBLE;
+    else if (!hand.includes(double)) weight *= STRAIGHT_OFF;
+  }
+  return weight;
+}
+
+/** How likely each suit is to hold the bidder's off: each sampled hand's offs, by the hand's weight. */
+export function suspectSuits(
+  hands: readonly { hand: readonly Tile[]; weight: number }[],
+  c: Contract,
+): Map<Pip, number> {
+  const suspect = new Map<Pip, number>();
+  for (const { hand, weight } of hands) {
+    for (const off of offsOf(hand, c)) {
+      const suit = offSuit(off, c);
+      if (suit !== null) suspect.set(suit, (suspect.get(suit) ?? 0) + weight);
+    }
+  }
+  return suspect;
+}
+
+const pipsOf = (t: Tile): number[] => [Number(t[0]), Number(t[1])];
+const pipSum = (t: Tile): number => Number(t[0]) + Number(t[1]);
+
+/**
+ * Of `options` (tiles that set the bid equally often), the one to play: in the suit most likely to hold the off,
+ * among those this hand can follow, it keeps its two best tiles, and the tiles that share a number with them (so a
+ * double led in another suit can be followed without giving up a guard); trumps it keeps too. Then the lowest.
+ */
+export function guardChoice(
+  hand: readonly Tile[],
+  options: readonly Tile[],
+  suspect: ReadonlyMap<Pip, number>,
+  c: Contract,
+): Tile {
+  const canGuard = [...suspect].filter(([suit]) => hand.some((t) => follows(t, suit, c))).sort((a, b) => b[1] - a[1]);
+  const suit = canGuard[0]?.[0];
+  const guards =
+    suit === undefined
+      ? []
+      : hand
+          .filter((t) => follows(t, suit, c))
+          .sort((a, b) => rankIn(b, suit, c) - rankIn(a, suit, c))
+          .slice(0, 2);
+  const ends = new Set(guards.flatMap(pipsOf));
+  const keep = (t: Tile): number => {
+    if (isTrump(t, c)) return 20;
+    if (guards.includes(t)) return 10;
+    return pipsOf(t).some((p) => ends.has(p)) ? 3 : 0;
+  };
+  const sorted = [...options].sort((a, b) => keep(a) - keep(b) || pipSum(a) - pipSum(b));
+  return sorted[0] ?? options[0] ?? "00";
+}
