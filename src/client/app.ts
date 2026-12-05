@@ -43,6 +43,8 @@ const SOLO_NAME = "You";
 /** What the page gives the app from outside it: its version stamp, and the check for a newer one. */
 export interface Site {
   readonly version: string;
+  /** The version number people read, for About ("" when the build couldn't count it). */
+  readonly label: string;
   checkForUpdate(): Promise<UpdateResult>;
 }
 
@@ -85,6 +87,7 @@ export class App {
         cancel: () => this.#show("home"),
         checkForUpdate: () => site.checkForUpdate(),
         version: site.version,
+        label: site.label,
       },
       storage,
       this.#sounds,

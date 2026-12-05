@@ -158,21 +158,25 @@
   }
 }
 
-/* The loading screen hands over to home (splash-view.ts, home.ts intro): until it does, the logo, sunburst and
-   buttons wait; then the sunburst fades in and the buttons rise from below the screen into place, one by one. */
+/* The loading screen hands over to home (splash-view.ts, home.ts intro): until it does, the logo, sunburst, buttons
+   and links wait; then the sunburst bursts out and fades in, the buttons rise from below the screen into place one by
+   one, and once they are in place the links fade in (John, 2026-12-04). */
 .home.intro .logo {
   visibility: hidden;
 }
 .home.intro .burst {
   opacity: 0;
 }
-.home.intro .view > * {
+.home.intro .view > .btn {
   transform: translateY(100vh);
+}
+.home.intro .homeLinks {
+  opacity: 0;
 }
 .home.landing .burst {
   transition: opacity var(--burst-in) ease-out;
 }
-.home.landing .view > * {
+.home.landing .view > .btn {
   transition: transform var(--rise) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .home.landing .view > :nth-child(2) {
@@ -181,8 +185,8 @@
 .home.landing .view > :nth-child(3) {
   transition-delay: calc(var(--stagger) * 2);
 }
-.home.landing .view > :nth-child(4) {
-  transition-delay: calc(var(--stagger) * 3);
+.home.landing .homeLinks {
+  transition: opacity var(--links-in) ease-out var(--links-at);
 }
 
 /* The quiet links under the buttons (E7), as John's v14.13.3 has them: small, plain, a dot between. */
@@ -242,9 +246,16 @@
   font-size: 18px;
   font-weight: 700;
 }
+/* Big enough to read out at a glance (John, 2026-12-04). */
 .aboutVersion {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.aboutBuild {
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.6;
 }
 
 /* The lobby. */

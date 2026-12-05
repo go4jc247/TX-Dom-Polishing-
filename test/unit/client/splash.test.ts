@@ -5,7 +5,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { glideTransform, LANDING, landAt, landingMs, SPLASH, splashEnd } from "../../../src/client/ui/splash.ts";
+import {
+  glideTransform,
+  LANDING,
+  landAt,
+  landingMs,
+  linksAt,
+  SPLASH,
+  splashEnd,
+} from "../../../src/client/ui/splash.ts";
 
 const css = readFileSync(new URL("../../../src/client/screens/splash.css", import.meta.url), "utf8");
 
@@ -22,11 +30,14 @@ test("the bar is full before LOADING fades and the logo glides, and the logo lan
   assert.ok(landAt(SPLASH) - SPLASH.leaveAtMs <= 600, "the logo lands within 0.6 s of leaving");
 });
 
-test("home's part lasts as long as its slowest piece: the sunburst, or the last button's rise", () => {
-  assert.equal(landingMs({ burstMs: 900, riseMs: 600, staggerMs: 80 }, 4), 900);
-  assert.equal(landingMs({ burstMs: 500, riseMs: 600, staggerMs: 100 }, 4), 900);
-  assert.equal(landingMs({ burstMs: 500, riseMs: 600, staggerMs: 100 }, 0), 600);
-  assert.ok(landingMs(LANDING, 4) <= 1200);
+test("the links fade in once the last button is in place; home's part ends with that or the burst", () => {
+  const timing = { burstMs: 400, riseMs: 600, staggerMs: 80, linksMs: 400 };
+  assert.equal(linksAt(timing, 3), 760);
+  assert.equal(linksAt(timing, 1), 600);
+  assert.equal(linksAt(timing, 0), 600);
+  assert.equal(landingMs(timing, 3), 1160);
+  assert.equal(landingMs({ ...timing, burstMs: 2000 }, 3), 2000);
+  assert.ok(landingMs(LANDING, 3) <= 1500);
 });
 
 test("the glide moves the logo onto home's logo, scaling it to the same width", () => {

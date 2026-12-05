@@ -63,6 +63,11 @@ const BREATH_SHARE = 0.3;
 const BREATH_LEAST = 0.8;
 const BREATH_MOST = 0.9;
 
+/** Bursting out as home takes over from the loading screen: each slice grows from the centre over this long... */
+const BURST_IN_SECONDS = 1.1;
+/** ...starting up to this much later than the first, by the slice, so they burst out unevenly. */
+const BURST_IN_SPREAD = 0.35;
+
 /** The slices for a seed: the same seed always gives the same burst (John's home screen uses 7). */
 export function slicesFor(seed: number): Slice[] {
   let state = seed;
@@ -134,6 +139,16 @@ export function breathAt(slice: Slice, seconds: number): number {
   return 1 - (1 - least) * (0.5 - 0.5 * Math.cos((TURN * into) / length));
 }
 
+/**
+ * How far out a slice has grown `since` seconds after the burst starts coming in: from nothing at the centre to its
+ * full reach, fast at first and settling, each slice starting a little apart (John, 2026-12-04). Infinity: grown.
+ */
+export function grownAt(slice: Slice, since: number): number {
+  const start = BURST_IN_SPREAD * (slice.growPhase / TURN);
+  const t = Math.min(1, Math.max(0, (since - start) / BURST_IN_SECONDS));
+  return 1 - (1 - t) ** 3;
+}
+
 /** How far it is from the centre to the box's edge, going in a direction (degrees clockwise from 12 o'clock). */
 function toEdge(centre: Point, size: Point, degrees: number): number {
   const dir = (degrees - 90) * RADIANS;
@@ -151,13 +166,14 @@ function toEdge(centre: Point, size: Point, degrees: number): number {
 }
 
 /** A slice's wedges at `seconds`, for a burst centred at `centre` in a box of `size`. */
-function sliceWedges(slice: Slice, seconds: number, centre: Point, size: Point): Wedge[] {
+function sliceWedges(slice: Slice, seconds: number, centre: Point, size: Point, since: number): Wedge[] {
   const spin = ((seconds * 360) / SPIN_SECONDS) % 360;
   const middle = slice.start + slice.width / 2 + spin;
   const fade = downFade(middle);
   if (fade < 0.02) return [];
   const dip = dipAt(slice, seconds);
-  const reach = toEdge(centre, size, middle) * FULL_REACH * (1 - (1 - DIP_REACH) * dip);
+  const reach = toEdge(centre, size, middle) * FULL_REACH * (1 - (1 - DIP_REACH) * dip) * grownAt(slice, since);
+  if (reach < 1) return [];
   const alpha = slice.alpha * breathAt(slice, seconds) * (1 - (1 - DIP_ALPHA) * dip) * fade;
   const wedges: Wedge[] = [];
   for (let k = 0; k < STRIPS; k += 1) {
@@ -172,7 +188,13 @@ function sliceWedges(slice: Slice, seconds: number, centre: Point, size: Point):
   return wedges;
 }
 
-/** Every wedge to paint at `seconds` after the burst started. */
-export function wedgesAt(slices: readonly Slice[], seconds: number, centre: Point, size: Point): Wedge[] {
-  return slices.flatMap((slice) => sliceWedges(slice, seconds, centre, size));
+/** Every wedge to paint at `seconds` after the burst started, `since` seconds after it began bursting out (grownAt). */
+export function wedgesAt(
+  slices: readonly Slice[],
+  seconds: number,
+  centre: Point,
+  size: Point,
+  since = Infinity,
+): Wedge[] {
+  return slices.flatMap((slice) => sliceWedges(slice, seconds, centre, size, since));
 }

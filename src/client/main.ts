@@ -2,8 +2,9 @@
 
 import "./web/style.css";
 import { App } from "./app.ts";
-import { checkForUpdate, linkWorker, pageVersion } from "./web/worker-link.ts";
+import { checkForUpdate, linkWorker, pageLabel, pageVersion } from "./web/worker-link.ts";
 
 const root = document.getElementById("app");
-if (root !== null) new App(root, localStorage, { version: pageVersion(document), checkForUpdate }).start();
+const site = { version: pageVersion(document), label: pageLabel(document), checkForUpdate };
+if (root !== null) new App(root, localStorage, site).start();
 linkWorker(() => undefined);

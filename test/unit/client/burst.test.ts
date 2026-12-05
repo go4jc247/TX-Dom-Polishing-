@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breathAt, dipAt, dipSeconds, downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
+import { breathAt, dipAt, dipSeconds, downFade, grownAt, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
 
 const SIZE = { x: 390, y: 844 };
 const CENTRE = { x: 195, y: 260 };
@@ -111,4 +111,24 @@ test("about 30% of the slices breathe at a time, slowly and slightly: never belo
       assert.ok(Math.abs(breathAt(slice, seconds + 0.1) - breathAt(slice, seconds)) < 0.005);
     }
   }
+});
+
+test("bursting out: every slice grows from nothing at the centre to full reach within a second and a half", () => {
+  const slices = slicesFor(7);
+  for (const slice of slices) {
+    assert.equal(grownAt(slice, 0) <= grownAt(slice, 0.5), true);
+    assert.ok(grownAt(slice, 0.5) <= grownAt(slice, 1));
+    assert.equal(grownAt(slice, 1.5), 1);
+    assert.equal(grownAt(slice, Infinity), 1);
+  }
+  assert.ok(
+    slices.some((slice) => grownAt(slice, 0) === 0),
+    "some start at the centre",
+  );
+  // Just after it starts, the burst is small; by a second and a half it is the whole burst.
+  const early = wedgesAt(slices, 0, CENTRE, SIZE, 0.1);
+  const grown = wedgesAt(slices, 0, CENTRE, SIZE);
+  const longest = (wedges: { reach: number }[]): number => Math.max(0, ...wedges.map((wedge) => wedge.reach));
+  assert.ok(longest(early) < longest(grown) / 2);
+  assert.deepEqual(wedgesAt(slices, 0, CENTRE, SIZE, 1.5), grown);
 });

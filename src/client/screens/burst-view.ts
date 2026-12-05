@@ -33,6 +33,8 @@ export class BurstView {
   #last = 0;
   #frame: number | null = null;
   #running = false;
+  /** When it began bursting out from the centre (burstIn), or null for a burst already grown. */
+  #burstFrom: number | null = null;
 
   constructor(centre: (canvas: DOMRect) => Point) {
     this.#context = this.canvas.getContext("2d");
@@ -51,6 +53,11 @@ export class BurstView {
     this.#frame = requestAnimationFrame((now) => this.#tick(now));
   }
 
+  /** Grows the burst out from the centre from now (ui/burst.ts grownAt): as home takes over from the loading screen. */
+  burstIn(): void {
+    this.#burstFrom = reducedMotion() ? null : performance.now();
+  }
+
   stop(): void {
     this.#running = false;
     removeEventListener("resize", this.#resized);
@@ -63,15 +70,15 @@ export class BurstView {
     this.#frame = requestAnimationFrame((next) => this.#tick(next));
     if (now - this.#last < FRAME_MS) return;
     this.#last = now;
-    this.#paint((now - this.#started) / 1000);
+    this.#paint((now - this.#started) / 1000, this.#burstFrom === null ? Infinity : (now - this.#burstFrom) / 1000);
   }
 
   /** The burst as it stands at its start, for reduced motion. */
   #still(): void {
-    if (this.#running) this.#paint(0);
+    if (this.#running) this.#paint(0, Infinity);
   }
 
-  #paint(seconds: number): void {
+  #paint(seconds: number, since: number): void {
     const context = this.#context;
     const canvas = this.canvas;
     const w = canvas.clientWidth;
@@ -85,7 +92,7 @@ export class BurstView {
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, w, h);
     const centre = this.#centre();
-    for (const wedge of wedgesAt(this.#slices, seconds, centre, { x: w, y: h })) {
+    for (const wedge of wedgesAt(this.#slices, seconds, centre, { x: w, y: h }, since)) {
       const glow = context.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, wedge.reach);
       glow.addColorStop(0, `rgba(255,255,255,${wedge.alpha.toFixed(3)})`);
       glow.addColorStop(0.65, `rgba(255,255,255,${(wedge.alpha * 0.85).toFixed(3)})`);

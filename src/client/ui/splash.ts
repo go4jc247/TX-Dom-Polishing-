@@ -19,14 +19,23 @@ export interface SplashTiming {
 
 export const SPLASH: SplashTiming = { fillMs: 1450, leaveAtMs: 1500, textOutMs: 200, glideMs: 550, fadeMs: 250 };
 
-/** Home's part once the logo lands: the sunburst's fade in, and the buttons' rise, each starting a little later. */
+/**
+ * Home's part once the logo lands: the sunburst bursts out from behind the logo (ui/burst.ts grownAt) while it fades
+ * in; the buttons rise, each starting a little after the last; once they are in place, the links under them fade in.
+ */
 export interface LandingTiming {
   readonly burstMs: number;
   readonly riseMs: number;
   readonly staggerMs: number;
+  readonly linksMs: number;
 }
 
-export const LANDING: LandingTiming = { burstMs: 900, riseMs: 600, staggerMs: 80 };
+export const LANDING: LandingTiming = { burstMs: 400, riseMs: 600, staggerMs: 80, linksMs: 400 };
+
+/** When the links under the buttons start to fade in, in ms from the landing: once the last button is in place. */
+export function linksAt(timing: LandingTiming, buttons: number): number {
+  return timing.riseMs + timing.staggerMs * Math.max(0, buttons - 1);
+}
 
 /** When the loading screen is gone if it opens somewhere other than home, in ms from the start. */
 export function splashEnd(timing: SplashTiming): number {
@@ -38,9 +47,9 @@ export function landAt(timing: SplashTiming): number {
   return timing.leaveAtMs + timing.glideMs;
 }
 
-/** How long home's part takes, in ms from the landing, for `items` buttons rising one after another. */
-export function landingMs(timing: LandingTiming, items: number): number {
-  return Math.max(timing.burstMs, timing.riseMs + timing.staggerMs * Math.max(0, items - 1));
+/** How long home's part takes, in ms from the landing, with `buttons` rising one after another. */
+export function landingMs(timing: LandingTiming, buttons: number): number {
+  return Math.max(timing.burstMs, linksAt(timing, buttons) + timing.linksMs);
 }
 
 /** The CSS transform that takes a box at `from` onto `to` (both page boxes), scaling about its top-left corner. */

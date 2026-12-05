@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemblePage, stamp } from "../../../tools/page.ts";
+import { assemblePage, stamp, versionLabel } from "../../../tools/page.ts";
 
 const TEMPLATE = `<meta name="tx42-version" content="{{version}}"><style>{{style}}</style><script>{{script}}</script>`;
 
@@ -39,4 +39,21 @@ test("a template missing a mark, or holding one twice, is refused", () => {
 
 test("the stamp is the first 16 hex digits of the SHA-256", () => {
   assert.equal(stamp(""), "e3b0c44298fc1c14");
+});
+
+test("the version number people read counts the changes since the handover, as 15.N", () => {
+  assert.equal(versionLabel(0), "15.0");
+  assert.equal(versionLabel(12), "15.12");
+  assert.equal(versionLabel(null), "");
+  assert.equal(versionLabel(-1), "");
+  assert.equal(versionLabel(Number.NaN), "");
+});
+
+test("the label goes where the template asks for it and changes the stamp; templates without it are fine", () => {
+  const labelled = `<meta name="tx42-label" content="{{label}}">${TEMPLATE}`;
+  const page = assemblePage(labelled, "go()", "b{}", "15.3");
+  assert.ok(page.html.startsWith('<meta name="tx42-label" content="15.3">'));
+  assert.notEqual(assemblePage(labelled, "go()", "b{}", "15.4").version, page.version);
+  assert.equal(assemblePage(TEMPLATE, "go()", "b{}", "15.3").version, assemblePage(TEMPLATE, "go()", "b{}").version);
+  assert.throws(() => assemblePage(labelled, "go()", "b{}", '1"><script>'), /digits and dots/);
 });

@@ -8,7 +8,7 @@ import type { GameId, Options } from "../../engine/games.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/parse.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
-import { LANDING, landingMs } from "../ui/splash.ts";
+import { LANDING, landingMs, linksAt } from "../ui/splash.ts";
 import { AboutCard } from "./about-card.ts";
 import { BurstView } from "./burst-view.ts";
 import { button, el, shown } from "./dom.ts";
@@ -27,8 +27,9 @@ export interface HomeActions {
   join(code: string, name: string): void;
   cancel(): void; // gives up a create or join still waiting
   checkForUpdate(): Promise<UpdateResult>;
-  /** The build's version stamp, for About. */
+  /** The build's version stamp, and the version number people read, for About. */
   readonly version: string;
+  readonly label: string;
 }
 
 const NAME_KEY = "tx42.name";
@@ -83,7 +84,7 @@ export class HomeScreen {
     this.#create = button("Create Game", "go", () => this.#openRules("online"));
     this.#join = button("Join", "blue", () => this.#joinTapped());
     this.#rules = new RulesCard(storage, sounds, { go: (game, options) => this.#go(game, options) }, layers);
-    this.#about = new AboutCard(actions.version, layers);
+    this.#about = new AboutCard(actions.label, actions.version, layers);
     this.#logo.src = logo;
     this.#logo.alt = "Texas Dominoes";
     const stage = el("div", "stage");
@@ -130,14 +131,19 @@ export class HomeScreen {
   }
 
   #land(): void {
+    // Resume, New Game and Multiplayer rise; the links after them fade in.
+    const buttons = this.#main.children.length - 1;
     const style = this.#layer.style;
     style.setProperty("--burst-in", `${LANDING.burstMs}ms`);
     style.setProperty("--rise", `${LANDING.riseMs}ms`);
     style.setProperty("--stagger", `${LANDING.staggerMs}ms`);
+    style.setProperty("--links-in", `${LANDING.linksMs}ms`);
+    style.setProperty("--links-at", `${linksAt(LANDING, buttons)}ms`);
     // Settle the waiting places first, so the change below runs as transitions.
     void this.#layer.offsetHeight;
     this.#layer.classList.replace("intro", "landing");
-    setTimeout(() => this.#layer.classList.remove("landing"), landingMs(LANDING, this.#main.children.length) + 100);
+    this.#burst.burstIn();
+    setTimeout(() => this.#layer.classList.remove("landing"), landingMs(LANDING, buttons) + 100);
   }
 
   /** Re-enables the buttons after a failed create/join (the app calls it when an error arrives). */

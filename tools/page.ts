@@ -4,8 +4,8 @@
 
 import { createHash } from "node:crypto";
 
-/** The marks in the template that the build fills; each must appear exactly once. */
-const MARKS = { version: "{{version}}", style: "{{style}}", script: "{{script}}" } as const;
+/** The marks in the template that the build fills; each must appear exactly once (the label at most once). */
+const MARKS = { version: "{{version}}", style: "{{style}}", script: "{{script}}", label: "{{label}}" } as const;
 
 export interface Page {
   readonly html: string;
@@ -31,12 +31,22 @@ export function stamp(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
 
-/** The page with `script` and `style` inline, stamped with a version made from everything else in it. */
-export function assemblePage(template: string, script: string, style: string): Page {
+/** The version number people read (About), as a build makes it: "15.12" for the 12th change to the rebuilt app. */
+export function versionLabel(changes: number | null): string {
+  return changes === null || !Number.isInteger(changes) || changes < 0 ? "" : `15.${changes}`;
+}
+
+/**
+ * The page with `script` and `style` inline, stamped with a version made from everything else in it, and `label`
+ * (the version number people read) where the template asks for it.
+ */
+export function assemblePage(template: string, script: string, style: string, label = ""): Page {
   check(script, "script", [/<\/script/i, /<!--/]);
   check(style, "style", [/<\/style/i]);
+  if (!/^[0-9.]*$/.test(label)) throw new Error(`the version label must be digits and dots, not ${label}`);
+  const labelled = template.includes(MARKS.label) ? fill(template, MARKS.label, label) : template;
   // The version mark is filled last, so the stamp covers the template, the styles and the script.
-  const body = fill(fill(template, MARKS.style, style), MARKS.script, script);
+  const body = fill(fill(labelled, MARKS.style, style), MARKS.script, script);
   const version = stamp(body);
   return { html: fill(body, MARKS.version, version), version };
 }

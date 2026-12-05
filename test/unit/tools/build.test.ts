@@ -24,6 +24,8 @@ test("the page has its script, styles and version inline, with no marks left", (
   const html = readFileSync(join(out, "index.html"), "utf8");
   assert.equal(html.includes("{{"), false);
   assert.equal(versionOf(html), built.version);
+  // The version number people read: 15.N in a full clone, empty where git can't count the changes (a shallow one).
+  assert.match(html, /<meta name="tx42-label" content="(15\.\d+)?" \/>/);
   assert.match(html, /<style>.+<\/style>/s);
   assert.match(html, /<script>.+<\/script>\s*<\/body>/s);
 });
