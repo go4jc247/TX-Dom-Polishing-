@@ -14,7 +14,7 @@ export interface Slice {
   readonly alpha: number;
   /** Where across its width it is brightest, as a share of the width. */
   readonly rise: number;
-  /** How fast its dips come round, and how fast it gently glows and fades, in radians a second; and their phases. */
+  /** How often its dips come round, and how fast it gently glows and fades, in radians a second; and their phases. */
   readonly growSpeed: number;
   readonly growPhase: number;
   readonly glowSpeed: number;
@@ -47,8 +47,11 @@ const FULL_REACH = 1.15;
 /** At the bottom of a dip a slice reaches this share of its full stretch, and keeps this share of its brightness. */
 const DIP_REACH = 0.75;
 const DIP_ALPHA = 0.65;
-/** The higher this is, the shorter and rarer each slice's dips: it sharpens the dip's wave into a brief bump. */
-const DIP_SHARPNESS = 8;
+/** A dip, from leaving full stretch to being back, takes between these many seconds (John: slow, 5 to 8 s). */
+const DIP_SHORTEST = 5;
+const DIP_LONGEST = 8;
+/** Each slice dips once every this many of its old grow-and-shrink waves, so only a few dip at a time. */
+const DIP_SPACING = 4;
 
 /** The slices for a seed: the same seed always gives the same burst (John's home screen uses 7). */
 export function slicesFor(seed: number): Slice[] {
@@ -89,13 +92,21 @@ export function downFade(degrees: number): number {
   return 0.08 + 0.92 * (0.5 - 0.5 * Math.cos(Math.PI * off));
 }
 
+/** How long a slice's dips take, in seconds: from 5 to 8, set by the slice's own phase so each has its own pace. */
+export function dipSeconds(slice: Slice): number {
+  return DIP_SHORTEST + (DIP_LONGEST - DIP_SHORTEST) * (slice.glowPhase / TURN);
+}
+
 /**
- * How far into a dip a slice is at `seconds`: 0 at full stretch (most of the time), 1 at the bottom of a dip. Each
- * slice's wave runs at its own speed and phase, so the dips come at different moments and only a few overlap.
+ * How far into a dip a slice is at `seconds`: 0 at full stretch (most of the time), 1 at the bottom of a dip. Once a
+ * cycle of its own length, each slice eases smoothly back and returns over dipSeconds; the cycles have different
+ * lengths and starts, so the dips come at different moments and only a few overlap.
  */
 export function dipAt(slice: Slice, seconds: number): number {
-  const wave = Math.sin(seconds * slice.growSpeed + slice.growPhase);
-  return wave <= 0 ? 0 : wave ** DIP_SHARPNESS;
+  const cycle = (DIP_SPACING * TURN) / slice.growSpeed;
+  const into = (((seconds + (slice.growPhase / TURN) * cycle) % cycle) + cycle) % cycle;
+  const length = dipSeconds(slice);
+  return into >= length ? 0 : 0.5 - 0.5 * Math.cos((TURN * into) / length);
 }
 
 /** How far it is from the centre to the box's edge, going in a direction (degrees clockwise from 12 o'clock). */

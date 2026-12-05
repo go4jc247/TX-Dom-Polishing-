@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dipAt, downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
+import { dipAt, dipSeconds, downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
 
 const SIZE = { x: 390, y: 844 };
 const CENTRE = { x: 195, y: 260 };
@@ -75,7 +75,20 @@ test("most slices are at full stretch at any moment; only a few dip, and none sh
 test("every slice dips now and then, so the burst keeps a little life", () => {
   for (const slice of slicesFor(7)) {
     let deepest = 0;
-    for (let seconds = 0; seconds < 120; seconds += 0.25) deepest = Math.max(deepest, dipAt(slice, seconds));
+    for (let seconds = 0; seconds < 180; seconds += 0.25) deepest = Math.max(deepest, dipAt(slice, seconds));
     assert.ok(deepest > 0.9, "a slice that never dips");
+  }
+});
+
+test("each dip is slow: from leaving full stretch to being back takes 5 to 8 seconds", () => {
+  for (const slice of slicesFor(7)) {
+    const length = dipSeconds(slice);
+    assert.ok(length >= 5 && length <= 8, `a dip of ${length} s`);
+    // Measure one dip: find where it starts, then how long the slice stays out of full stretch.
+    let start = 0;
+    while (dipAt(slice, start) === 0 || dipAt(slice, start - 0.01) > 0) start += 0.01;
+    let end = start;
+    while (dipAt(slice, end) > 0) end += 0.01;
+    assert.ok(Math.abs(end - start - length) < 0.05, `measured ${end - start} s against ${length} s`);
   }
 });
