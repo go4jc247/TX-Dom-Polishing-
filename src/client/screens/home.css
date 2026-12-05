@@ -201,6 +201,64 @@
   transition: visibility 0s linear var(--turn-ms, 300ms);
 }
 
+/* Game Settings on the same screen (home.ts #openSettings; John, 2026-12-05): the logos slide up, and the sunburst
+   with them (it is centred on the hidden home logo, which moves the same way); the rules lie under them. */
+.home .logo,
+.home .gamePick {
+  transition: transform var(--lift-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+.home.lifted .logo,
+.home.lifted .gamePick {
+  transform: translateY(var(--lift, 0px));
+}
+/* Save and Cancel at the bottom of the screen; "Pick a game" gives way to the rules. */
+.home .stage {
+  transition: transform var(--lift-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+.home.lifted .stage {
+  transform: translateY(var(--drop, 0px));
+}
+.home .pickLabel {
+  transition: opacity 200ms var(--ease);
+}
+.home.lifted .pickLabel {
+  opacity: 0;
+}
+.homeRules {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  width: min(calc(100% - 24px), 420px);
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 2px 8px;
+  box-sizing: border-box;
+  transition:
+    opacity 260ms var(--ease) 120ms,
+    transform 260ms var(--ease) 120ms;
+}
+.homeRules.off {
+  transform: translateY(16px);
+  transition:
+    opacity 150ms var(--ease),
+    transform 150ms var(--ease),
+    visibility 0s linear 150ms;
+}
+/* Each rule floats on its own soft panel over the sunburst. */
+.homeRules .rule {
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: rgba(1, 0, 30, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
 /* The quiet links under the buttons (E7), as John's v14.13.3 has them: small, plain, a dot between. */
 .homeLinks {
   display: flex;

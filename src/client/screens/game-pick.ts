@@ -32,6 +32,7 @@ export class GamePick {
   #from: Place = { left: 0, top: 0, width: 0, height: 0 };
   #width = 0;
   #chosen: GameId | null = null;
+  #slots: readonly Place[] = [];
   #settled: ReturnType<typeof setTimeout> | undefined;
 
   constructor(choose: (game: GameId) => void) {
@@ -136,8 +137,18 @@ export class GamePick {
     return logo;
   }
 
+  /** Where the row of logos lies in the layer, top to bottom (the label not counted). */
+  rowSpan(): { readonly top: number; readonly bottom: number } {
+    if (this.#slots.length === 0) return { top: this.#from.top, bottom: this.#from.top + this.#from.height };
+    return {
+      top: Math.min(...this.#slots.map((slot) => slot.top)),
+      bottom: Math.max(...this.#slots.map((slot) => slot.top + slot.height)),
+    };
+  }
+
   /** Puts each logo in its place, and the label under them. */
   #layOut(slots: readonly Place[]): void {
+    this.#slots = slots;
     PICK_ORDER.forEach((game, i) => {
       const logo = this.#logos.get(game);
       const slot = slots[i];
