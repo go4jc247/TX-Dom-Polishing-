@@ -254,15 +254,12 @@
   color: #fff;
   border: 2px solid rgba(255, 255, 255, 0.85);
   border-radius: 14px;
-  background: var(--team0);
+  background: var(--team);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;
   transition: filter 200ms var(--ease);
-}
-.seat.team1 {
-  background: var(--team1);
 }
 /* Texas Moon's three players, each for themselves: one under another, or side by side on a screen too short for that. */
 .seats.three {

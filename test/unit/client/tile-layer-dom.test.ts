@@ -168,6 +168,13 @@ function changes(): Change[] {
 }
 
 /** The first change whose cues include `sound`. */
+/** The first change that takes a trick: a click for each of its tiles as it drops into the trick history (R-037). */
+function trickTaken(): Change {
+  const found = changes().find((c) => c.cues.length > 1 && c.cues.every((q) => q.sound === "landed"));
+  if (found === undefined) throw new Error("no trick taken in the game");
+  return found;
+}
+
 function withCue(sound: CueSound): Change {
   const found = changes().find((c) => c.cues.some((q) => q.sound === sound));
   if (found === undefined) throw new Error(`no ${sound} cue in the game`);
@@ -333,16 +340,18 @@ function landsAt(tile: FakeElement): number {
 test("a run's cues are booked once its animations start, each at its first tile's landing on the clock", async () => {
   const { layer, tiles, clock } = page();
   const list = changes();
-  const runs = [1, FAST_PACE].flatMap((speed) => (["landed", "collect"] as const).map((sound) => ({ sound, speed })));
-  for (const { sound, speed } of runs) {
-    const change = withCue(sound);
+  const runs = [1, FAST_PACE].flatMap((speed) =>
+    [withCue("landed"), trickTaken()].map((change) => ({ change, speed })),
+  );
+  for (const { change, speed } of runs) {
+    const sound = change.cues.length > 1 ? "trick" : "play";
     layer.place(list[0]?.cast ?? change.cast);
     layer.run(change.steps, speed, false, change.cues);
     assert.equal(clock.booked.length, 0, `${sound}: nothing is booked before the animations start`);
     await startAll(tiles, 5);
     const times = cueTimes(change.steps, change.cues, speed, false);
     const booked = clock.booked.splice(0);
-    assert.ok(booked.some((b) => b.sound === sound));
+    assert.ok(booked.length > 0, `${sound}: booked`);
     assert.deepEqual(
       booked.map((b) => b.sound),
       times.map((t) => t.sound),
@@ -361,7 +370,7 @@ test("a run's cues are booked once its animations start, each at its first tile'
 
 test("a run cut short takes back its cues not yet due, and keeps one due within a frame", async () => {
   const { layer, tiles, clock } = page();
-  const change = withCue("collect");
+  const change = trickTaken();
   layer.run(change.steps, 1, false, change.cues);
   await startAll(tiles, 0);
   const [first] = clock.booked;
@@ -404,17 +413,17 @@ test("with reduced motion the cues play at once; at a faster speed they are book
 test("the next frame cutting into a trick on its route settles each tile from where it is drawn on that route", () => {
   const { layer, tiles } = page();
   const list = changes();
-  const i = list.findIndex((c) => c.cues.some((q) => q.sound === "collect"));
+  const i = list.findIndex((c) => c.cues.length > 1);
   const before = list[i - 1];
   const collect = list[i];
   const after = list[i + 1];
-  const cue = collect?.cues.find((q) => q.sound === "collect");
-  if (before === undefined || collect === undefined || after === undefined || cue === undefined) {
+  const ids = collect?.cues.flatMap((q) => q.ids);
+  if (before === undefined || collect === undefined || after === undefined || ids === undefined) {
     throw new Error("no trick taken");
   }
   layer.place(before.cast);
   layer.run(collect.steps, 1, false, []);
-  const drawn = cue.ids.map((id) => {
+  const drawn = ids.map((id) => {
     const m = collect.steps[0]?.[id];
     const a = tiles[id]?.anims.at(-1);
     if (m?.route === undefined || a === undefined) throw new Error(`element ${id} is not on a route`);
@@ -425,7 +434,7 @@ test("the next frame cutting into a trick on its route settles each tile from wh
     return transform(placeAt(track(collect.steps, id, placeOf(m.from), ""), 250));
   });
   layer.run(after.steps, 1, false, []);
-  cue.ids.forEach((id, k) => {
+  ids.forEach((id, k) => {
     const frames = tiles[id]?.anims.at(-1)?.frames;
     assert.equal(frames?.[0]?.transform, drawn[k], `element ${id} starts where it was drawn`);
     const end = after.cast.poses[id];

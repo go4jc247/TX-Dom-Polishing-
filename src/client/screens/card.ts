@@ -2,9 +2,13 @@
 // table and shrunk until it fits there; a bid card keeps beside the bid labels. Its rows of buttons at the foot stay
 // pinned in view while the parts above them scroll, when it is taller than its room (D5).
 
-import { type Box, type Geometry, tagBox } from "../ui/layout/frame.ts";
+import { type Box, GAP, type Geometry, tagBox } from "../ui/layout/frame.ts";
+import { clearOfRows } from "../ui/layout/polygons.ts";
 import { pinnedFrom } from "../ui/panels.ts";
 import { el, shown } from "./dom.ts";
+
+/** Where the card may go: a bid keeps to the bid rooms, a hand's end clear of the hands (R-051), the rest anywhere open. */
+export type CardSpot = "bid" | "end" | "open";
 
 /** The card is CARD_W wide at scale 1; the scale follows the screen's short side, within [MIN_K, MAX_K]. */
 const CARD_W = 300;
@@ -40,8 +44,9 @@ export class Card {
   #open: Box | null = null;
   /** Where the bid card may go, clear of the bid labels. */
   #bidRooms: readonly Box[] = [];
-  /** The card shows a bid, so it keeps to the bid rooms. */
-  #bidding = false;
+  /** Where a hand's end may go: the open middle clear of the other seats' hands. */
+  #endRoom: Box | null = null;
+  #spot: CardSpot = "open";
   /** The seats' tags at their shortest: a bid card keeps off them where it can (R-026). */
   #tags: readonly Box[] = [];
   #k = 1;
@@ -50,17 +55,19 @@ export class Card {
     root.append(this.node);
   }
 
-  place(geo: Geometry): void {
+  /** `tricks`: a full hand's tiles, for the room clear of the hands. */
+  place(geo: Geometry, tricks: number): void {
     this.#open = geo.open;
     this.#bidRooms = geo.bidRooms;
+    this.#endRoom = clearOfRows(geo.open, geo.rows, tricks, GAP);
     this.#tags = geo.tags.map((spot) => tagBox(spot, spot.minW));
     this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
     this.#fit();
   }
 
   /** The card's parts: its rows of buttons at the foot stay pinned, the parts above them go in a body that scrolls. */
-  fill(nodes: readonly HTMLElement[], bidding: boolean): void {
-    this.#bidding = bidding;
+  fill(nodes: readonly HTMLElement[], spot: CardSpot): void {
+    this.#spot = spot;
     const start = pinnedFrom(nodes.map((node) => node.classList.contains("row")));
     const body = withChildren(el("div", "body"), nodes.slice(0, start));
     this.node.replaceChildren(body, ...nodes.slice(start));
@@ -86,7 +93,7 @@ export class Card {
   #fit(): void {
     const open = this.#open;
     if (open === null) return;
-    const rooms = this.#bidding ? this.#bidRooms : [];
+    const rooms = this.#roomsFor(this.#spot);
     const fitted = rooms.flatMap((room) => {
       const k = this.#shrink(room);
       if (k === null) return [];
@@ -104,6 +111,12 @@ export class Card {
     card.style.maxHeight = `${Math.floor(room.h)}px`;
     card.style.left = `${Math.round(at.x)}px`;
     card.style.top = `${Math.round(at.y)}px`;
+  }
+
+  /** The rooms the card tries, best first; none means the open middle. */
+  #roomsFor(spot: CardSpot): readonly Box[] {
+    if (spot === "bid") return this.#bidRooms;
+    return spot === "end" && this.#endRoom !== null ? [this.#endRoom] : [];
   }
 
   /** The card's box as sized now: centred across the room, and down it where it is shorter. */

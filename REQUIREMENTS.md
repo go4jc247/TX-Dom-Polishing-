@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (45)
+## Active (61)
 
 ### Architecture
 
@@ -145,6 +145,54 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
+
+- **R-051** The hand-end card's tally marks lean only slightly (the slant on a phone was too drastic), and nothing on the team tabs and boxes is clipped at the left, right or bottom. _(clarified 2026-12-02)_
+  > "A few issues. Slant of tally's looks too drastic on phone. We have clipping o the left right and bottom of the team objects"
+
+- **R-052** Each team's colour is defined in one place and every part of the UI that shows a team's colour uses it, so changing it there changes it everywhere
+  > "Team colors need to be reusable (change it one place to change everywhere)"
+
+- **R-053** After R-051 and R-052, the remaining one-off UI pieces are made reusable: colours typed in by hand become shared colour definitions, and pieces built separately in each place (score boxes, seat tags, buttons' styles and the like) become shared components
+  > "okay go ahead and note that we will need to handle the other one offs afterwards"
+
+- **R-054** Once trump is named the hand sorts itself, slowly enough to follow: trumps first, highest to lowest, then each other suit together with its double leading, and each tile turned so the suit it is sorted under is at the top. The player can also drag a tile sideways to move it in the hand; the others slide over, a tap still plays and a swipe up still trades. A drag after trump is named keeps that order until the next hand. Played tiles still leave their spot empty. _(clarified 2026-12-02)_
+  > "the auto sort is a little too fast, and it should put the sorting suit at the top (flip the domino). also before you build that I want your perspective on how we could allow flipping the dominoes manu..."
+
+- **R-055** A long press on one of your tiles, without moving it, lifts it up off the table and turns it end over end (the other end on top) right away, while it is still held. Once raised it can be moved along the hand like a drag; letting go puts it back down. A press that starts by moving is a drag and never turns the tile. _(changed 2026-12-02)_
+  > "make the spin happen before I release instead. allow me to change the position of the domino once it is raised, just don't let me spin if I start by moving it"
+
+- **R-056** When you drag one of your tiles along the hand and another tile slides out of its way, the shuffle sound plays.
+  > "When moving a domino and a domino moves out of the way play the Shuffle."
+
+- **R-057** On desktop a right click on one of your tiles turns it end over end (the other end on top) in place, one click per turn, with no lift.
+  > "on desktop I want right click to rotate as well (just one click)."
+
+- **R-058** Custom's dot colours to pick from include the Original dominoes' pip colours (one to seven), shown first
+  > "Add the original domino colors in with the optional dots colors"
+
+- **R-059** Texas 42 bots get a larger search budget for every play in the first two tricks of a hand (the opening lead and trick 2), enough to fully solve all of the deals they sample; fewer than a minimum number of solved deals never overrules the old play; afterwards the bidding correction is re-run against the stronger play _(clarified 2026-12-03)_
+  > "Also I assume it's extra budget for turns 1 and 2"
+
+- **R-060** Texas 42 bot bidding, tried and not shipped: a bot reading a bot partner's bids with the bots' own bidding (would I have bid this in my partner's seat?), with or without the 70% rule between bot partners, tied the old bots in matches of two new bots against two old (best variant 50.1% of 4000 games, 95% interval 49.2-51.0%) and costs about 0.2 s a bid, so the bots keep today's reading and the 70% rule for every partner. The variants stay in git history (81448ba, c5c114e, 7b2e579) to match again _(changed 2026-12-03)_
+  > "update the requirement"
+
+- **R-061** The BONES drawer lays out the set as in John's game: the doubles across the top row, highest first, and under each double that suit's tiles in trump order, down the column and then right along its row (an L), so each suit reads highest to lowest. Once trump is named, trump tiles in the drawer are highlighted like trumps in the hand (following the Highlight trumps option, R-024)
+  > "then do the bones drawer fix [relayed from his brother: "The idea was the top row was all of the doubles, and then you follow the top row down until it gets to an elbow and then to the right, so it's ..."
+
+- **R-062** Find a way to make the bots much better through thorough exploration and testing (prompted by a Texas 42 hand where the bot partner led into a suit nobody had shown instead of toward the suit its partner had thrown count from); a change ships only if bot matches show it plays better
+  > "Do thorough exploration and testing to find a way to make the bots much better"
+
+- **R-063** When a seat bids or passes, its bid space, the white outline together with the bid in it, animates to catch the player's attention: a pass makes it vibrate, at a pace that matches the bid's wiggle (fewer, slower shakes than the first version); a bid pops up off the table and does a cute 'look at me' wiggle, lively but not frantic, above everything near it (the LEAD box's outline never shows through it). The next bid is not shown until the animation has finished. Josh approved the look of the bid (2026-12-04). The mock-up recreates the game's real table components. Mock-up first for Josh to see. _(clarified 2026-12-04)_
+  > "it looks good. now a few additional things: 1. the pass is now a little too fast compared to the wobble (maybe it does one too many shakes 2. next bid should not start until the animation has complete..."
+
+- **R-064** When trump is named, the trump marker animates to show the trump that was selected: it pops up big in the middle of the table, wiggles to catch the eye like a bid, then glides down to its usual corner. Only the marker's square wiggles; the caption under it (TRUMP, Regular, Doubles catch doubles) rises and glides with it but stays level. Not on a game reopened or caught up; the first lead waits for it. Mock-up first for Josh to see. _(clarified 2026-12-04)_
+  > "it doesn't look right. there is too much line spacing between the words. also when it comes up and wobbles, the text should not wobble"
+
+- **R-065** The game calls the Nello contract 'Low' everywhere a player sees it: the bid ('Low', '2x Low'), the bid card's button, the doubles question and the rules settings. In a Low hand the trump marker says 'Low', and the caption under it says 'Regular' or 'Doubles catch doubles' instead of TRUMP, stacked and centred, the lines set close together. When the Low marker is shown as trump is named, that caption is hidden until the marker has settled in its corner, then fades in. Nel-O and Nello no longer appear. _(clarified 2026-12-04)_
+  > "hide the regular/dcd text until it falls in place, then fade it in"
+
+- **R-066** The win or lose music fades out when the player starts a new game or leaves to the menu
+  > "deploy these changes along with fading the win/lose music out on new game or leave to menu"
 
 ## Josh's feedback, in order
 

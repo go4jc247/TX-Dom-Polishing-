@@ -1,10 +1,11 @@
 // What the table shows around the tiles, as plain data: the score boxes, each seat's tag, the bids lying in the
 // seats' cutouts (the bid that won stays through the hand), the trump marker, the LEAD box, a note, and Texas Moon's
 // widow caption. The screen draws it (hud-view.ts); this module only decides what it says, from the table and the
-// room's seats.
+// room's seats, and which frames move it as they land (R-063, R-064).
 
 import type { Seat, Team } from "../../engine/seats.ts";
 import { atSeat, seatAt, seatsOf } from "../../engine/seats.ts";
+import type { GameEvent } from "../../engine/games.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
@@ -67,10 +68,10 @@ export interface Hud {
   readonly widow: string | null;
 }
 
-/** A bid as players say it: points, or marks ("2x"); a Nello has no points, so "Nel-O", or its marks when 2 or more. */
+/** A bid as players say it: points, or marks ("2x"); a Nello has no points, so "Low" (its name at the table, R-065), with its marks when 2 or more. */
 export function bidText(bid: Bid): string {
   const marks = bid.marks > 1 ? `${bid.marks}x` : "";
-  if (bid.nello) return marks === "" ? "Nel-O" : `${marks} Nel-O`;
+  if (bid.nello) return marks === "" ? "Low" : `${marks} Low`;
   return marks === "" ? String(bid.points) : marks;
 }
 
@@ -203,33 +204,13 @@ export function hud(table: Table, room: RoomInfo | null): Hud {
   };
 }
 
-/** Marks in a row of the tally; more start a second row, each row half as tall. */
-const TALLY_ROW = 10;
-/** John's spacing (game.js _drawTallyRow): strokes 5px apart, groups 23px apart. */
-const STROKE_GAP = 5;
-const GROUP_GAP = 23;
+/** The events whose bid, pass or trump the HUD shows moving as it lands (R-063, R-064). */
+const LANDING: ReadonlySet<GameEvent["type"]> = new Set(["bid", "passed", "contractSet"]);
 
 /**
- * A score box's tally marks as SVG markup: fives of four strokes and one across, as tall as the box they sit in (A4).
- * Across, the SVG works in pixels, so the strokes stay 2px wide; down, in shares of its height. The team's colour
- * comes from the CSS.
+ * The speed the bid, pass or trump that a frame brings moves at, and the next frame waits for it; null for any other
+ * frame, and when catching up (quiet), so what is already on the table never moves again.
  */
-export function tally(count: number): string {
-  const rows = Math.max(1, Math.ceil(count / TALLY_ROW));
-  const strokes: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const top = (100 * Math.floor(i / TALLY_ROW)) / rows;
-    const share = (p: number): number => Math.round((top + (p * 100) / rows) * 100) / 100;
-    const inRow = i % TALLY_ROW;
-    const x0 = 3 + Math.floor(inRow / 5) * GROUP_GAP;
-    const n = inRow % 5;
-    const x = x0 + n * STROKE_GAP;
-    strokes.push(n < 4 ? line(x, share(0.07), x, share(0.93)) : line(x0 - 1, share(0.82), x0 + 16, share(0.18)));
-  }
-  const width = 6 + Math.ceil(Math.min(Math.max(count, 1), TALLY_ROW) / 5) * GROUP_GAP;
-  return `<svg class="tally" width="${width}" aria-hidden="true">${strokes.join("")}</svg>`;
-}
-
-function line(x1: number, y1: number, x2: number, y2: number): string {
-  return `<line x1="${x1}" y1="${y1}%" x2="${x2}" y2="${y2}%" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+export function motionOf(event: GameEvent | null, speed: number, quiet: boolean): number | null {
+  return event !== null && LANDING.has(event.type) && !quiet ? speed : null;
 }

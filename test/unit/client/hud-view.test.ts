@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Pip } from "../../../src/engine/tiles.ts";
-import { markMarkup } from "../../../src/client/screens/hud-view.ts";
+import { markMarkup, trumpCaption } from "../../../src/client/screens/hud-view.ts";
 import { dominoDefs, face, LOOK_VARS } from "../../../src/client/ui/domino.ts";
 
 const SUITS: readonly Pip[] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -54,4 +54,14 @@ test("a suit's marker is a square: the face's outline is as high as it is wide",
 test("a letter marker keeps its letter on its colour", () => {
   assert.equal(markMarkup({ kind: "doubles" }), `<span class="letter doubles">D</span>`);
   assert.equal(markMarkup({ kind: "noTrump" }), `<span class="letter noTrump">NT</span>`);
+  // A Nello is called Low at the table (R-065), both ways it is played.
+  assert.equal(markMarkup({ kind: "nello" }), `<span class="letter nello">Low</span>`);
+  assert.equal(markMarkup({ kind: "nelloDoubles" }), `<span class="letter nelloDoubles">Low</span>`);
+});
+
+test("the trump marker's caption says TRUMP, or in a Low hand which way doubles go (R-065)", () => {
+  assert.equal(trumpCaption({ kind: "pip", pip: 5 }), "TRUMP");
+  assert.equal(trumpCaption({ kind: "doubles" }), "TRUMP");
+  assert.equal(trumpCaption({ kind: "nello" }), "Regular");
+  assert.equal(trumpCaption({ kind: "nelloDoubles" }), "Doubles catch doubles");
 });

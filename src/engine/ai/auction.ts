@@ -14,6 +14,7 @@ import { trumpContracts } from "../core/contract.ts";
 import type { RngState } from "../rng.ts";
 import { seedRng, shuffle } from "../rng.ts";
 import type { Seat } from "../seats.ts";
+import type { Tile } from "../tiles.ts";
 import { nextSeat } from "../seats.ts";
 import type { Bid } from "../t42/bidding.ts";
 import { nelloChoices } from "../t42/bidding.ts";
@@ -23,7 +24,7 @@ import type { SeatView } from "../t42/view.ts";
 import type { ChanceModel, PartnerSaid } from "./chances.ts";
 import { bestChances, chancesWith } from "./chances.ts";
 import { maskOf } from "./hand-features.ts";
-import { seedOf } from "./search-play.ts";
+import { seedOf } from "./view-seed.ts";
 
 /** Deals of the unseen tiles each bid decision weighs. */
 export const AUCTION_DEALS = 96;
@@ -92,6 +93,37 @@ function fitOf(view: SeatView, deal: Deal): number {
     if (outlook !== undefined) {
       weight *= entry.bid === null ? 1 - chanceOf(outlook, nextBid(high)) : chanceOf(outlook, entry.bid);
     }
+    if (entry.bid !== null) high = entry.bid;
+  }
+  return weight;
+}
+
+/** How well one seat's dealt `hand` fits its auction entry, the bid standing before it being `high`. */
+function entryFit(
+  model: ChanceModel,
+  view: SeatView,
+  entry: { readonly seat: Seat; readonly bid: Bid | null },
+  high: Bid | null,
+  hand: readonly Tile[],
+): number {
+  const choices = choicesOf(view);
+  if (entry.bid === null) return 1 - chanceOf(outlookOf(model, maskOf(hand), choices, "nothing"), nextBid(high));
+  if (entry.seat === view.high?.seat && view.contract !== null && !entry.bid.nello) {
+    const level = Math.min(entry.bid.points, T42.allPoints) - T42.minBid;
+    return chancesWith(model, hand, view.contract, "nothing")[level] ?? 0;
+  }
+  return chanceOf(outlookOf(model, maskOf(hand), choices, "nothing"), entry.bid);
+}
+
+/**
+ * How well the seats' dealt `hands` fit the finished auction, for the searching bot's deals in play (R-062): fitOf's
+ * weight, with the winning bidder judged on the contract it named. `view`'s own seat is not judged.
+ */
+export function auctionFitOf(model: ChanceModel, view: SeatView, hands: readonly (readonly Tile[])[]): number {
+  let high: Bid | null = null;
+  let weight = 1;
+  for (const entry of view.bids) {
+    if (entry.seat !== view.seat) weight *= entryFit(model, view, entry, high, hands[entry.seat] ?? []);
     if (entry.bid !== null) high = entry.bid;
   }
   return weight;

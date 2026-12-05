@@ -2,9 +2,9 @@
 // create, join and resume to the registry, and everything else to the room it is in. The server runs one Rooms for
 // all its WebSockets; single player runs one in the page with a local connection.
 //
-// Every call into a room, from a message or from one of its timers, runs guarded. An error there is a bug: that room
-// closes (its players are told, and its saved file goes, so a restart can't hit the same bug again) and every other
-// room carries on.
+// Every call into a room, from a message, one of its timers or a bot's answer, runs guarded. An error there is a bug:
+// that room closes (its players are told, and its saved file goes, so a restart can't hit the same bug again) and every
+// other room carries on.
 
 import type { GameId, Options } from "../engine/games.ts";
 import type { ClientMessage } from "../protocol/messages.ts";
@@ -13,7 +13,7 @@ import type { Connection, HostDeps } from "./room.ts";
 import { refuse, Room } from "./room.ts";
 import type { RoomRecord } from "./room-record.ts";
 import { hasPlayers, newRoom } from "./room-record.ts";
-import type { Timers } from "./sources.ts";
+import type { Thinker, Timers } from "./sources.ts";
 
 /** What a transport calls for its connection: each message as parsed JSON, and when the connection closes. */
 export interface Session {
@@ -137,7 +137,10 @@ export class Rooms {
       after: (ms, run) => this.#deps.timers.after(ms, () => guarded(room, run, undefined)),
       now: () => this.#deps.timers.now(),
     };
-    const room = new Room(rec, { ...this.#deps, timers }, () => {
+    const thinker: Thinker = {
+      think: (view, done) => this.#deps.thinker.think(view, (action) => guarded(room, () => done(action), undefined)),
+    };
+    const room = new Room(rec, { ...this.#deps, timers, thinker }, () => {
       if (this.#rooms.get(code) === room) this.#rooms.delete(code);
     });
     this.#rooms.set(code, room);

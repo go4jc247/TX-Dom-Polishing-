@@ -19,7 +19,7 @@ import type { GameState } from "../../../src/engine/t42/state.ts";
 import type { Action } from "../../../src/engine/games.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
-import type { BidMenu, BidStep, ContractMenu, Panel } from "../../../src/client/ui/panels.ts";
+import type { BidMenu, BidStep, ContractMenu, Panel, TeamEnd } from "../../../src/client/ui/panels.ts";
 import {
   bidMenu,
   contractMove,
@@ -34,6 +34,7 @@ import {
   pinnedFrom,
   stepOf,
 } from "../../../src/client/ui/panels.ts";
+import { bidText } from "../../../src/client/ui/hud.ts";
 import type { PartnershipTable as Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
@@ -119,14 +120,14 @@ test("every view of real games: a panel offers exactly the seat's moves, apart f
       table.legal.some((a) => a.type === "layDown"),
     );
   }
-  for (const kind of ["bid", "contract", "nelloOnly", "call", "handEnd", "gameEnd"])
+  for (const kind of ["bid", "contract", "nelloOnly", "call", "teamEnd", "gameEnd"])
     assert.ok(seen.has(kind), `never ${kind}`);
 });
 
 test("an earlier frame offers no move, but still shows how a hand or game ended", () => {
   for (const table of tables()) {
     const panel = panelOf(table, null, false);
-    if (table.phase === "handOver") assert.equal(panel?.kind, "handEnd");
+    if (table.phase === "handOver") assert.equal(panel?.kind, "teamEnd");
     else if (table.phase === "gameOver") assert.equal(panel?.kind, "gameEnd");
     else assert.equal(panel, null);
   }
@@ -134,37 +135,44 @@ test("an earlier frame offers no move, but still shows how a hand or game ended"
 
 test("a hand's and a game's end read the right way round for each team", () => {
   let thrown = 0;
+  const outcomes = new Set<string>();
   for (const table of tables()) {
     const panel = panelOf(table, null, true);
     if (panel?.kind === "gameEnd") assert.equal(panel.won, table.winner === teamOf(table.seat));
-    if (panel?.kind !== "handEnd") continue;
-    // John's round-end layout (R-011): Team 1 then Team 2, each with its points this hand and its marks.
+    if (panel?.kind !== "teamEnd") continue;
+    const { end } = panel;
+    // R-051: each team's marks in the game, Team 1's first.
     assert.deepEqual(
-      panel.end.sides.map((t) => t.name),
-      ["Team 1", "Team 2"],
-    );
-    assert.equal(panel.end.totals, "Marks");
-    assert.deepEqual(
-      panel.end.sides.map((t) => t.total),
-      [...table.marks],
+      end.teams.map((t) => [t.team, t.name, t.marks]),
+      [
+        [0, "Team 1", table.marks[0]],
+        [1, "Team 2", table.marks[1]],
+      ],
     );
     if (table.result === null) {
       thrown += 1;
-      assert.equal(panel.end.title, "Everyone passed");
-      assert.deepEqual(
-        panel.end.sides.map((t) => t.points),
-        ["0", "0"],
-      );
-      continue;
-    }
-    assert.equal(panel.end.good, table.result.team === teamOf(table.seat));
-    assert.deepEqual(
-      panel.end.sides.map((t) => t.points),
-      table.result.points.map(String),
-    );
+      assert.deepEqual([end.title, end.won, end.bid], ["Everyone passed", null, null]);
+    } else outcomes.add(checkBidLine(table, end));
   }
   assert.ok(thrown > 0, "no hand was thrown in");
+  assert.ok(outcomes.has("made") && outcomes.has("set"), [...outcomes].join());
 });
+
+/** A played hand's end: won or lost for your team, and the bidding team's bid and how it went; returns that word. */
+function checkBidLine(table: Table, end: TeamEnd): string {
+  const result = table.result;
+  if (result === null) throw new Error("no result");
+  const won = result.team === teamOf(table.seat);
+  assert.equal(end.won, won);
+  assert.equal(end.title, won ? "You won the hand" : "You lost the hand");
+  const bidder = teamOf(result.bidder);
+  assert.deepEqual([end.bid?.team, end.bid?.name], [bidder, `Team ${bidder + 1}`]);
+  const said = { made: "made", set: "set", nelloMade: "made", nelloCaught: "caught" }[result.outcome];
+  // A Nello played on a 42 bid is said as the Nello it was.
+  const nello = result.contract.kind === "nello";
+  assert.equal(end.bid?.text, `bid ${bidText({ ...result.bid, nello })} · ${said}`);
+  return said;
+}
 
 test("every bid on the card has its step, a Nello bid the step it goes with", () => {
   for (const table of tables()) {
@@ -227,7 +235,7 @@ test("the bid card opens on the opening bid, not raised to the lowest legal one 
   assert.deepEqual(bidOf(over2x.steps.at(-2)), markBid(2), "2x shows, under the high bid");
   assert.deepEqual(bidOf(over2x.steps.at(-1)), markBid(3));
   assert.equal(over2x.firstLegal, over2x.steps.length - 1, "only 3x may be bid over 2x");
-  assert.equal(extraAt(over2x, over2x.steps.length - 2), null, "no Nel-O under the high bid");
+  assert.equal(extraAt(over2x, over2x.steps.length - 2), null, "no Low under the high bid");
 });
 
 const nelloOf = (marks: number): Action => ({ type: "bid", bid: markBid(marks, true) });
@@ -236,7 +244,7 @@ test("one Nello may be bid at a time, the first for 1 mark, and it goes with the
   const first = menuOver(null);
   assert.deepEqual([...first.extras.values()], [nelloOf(1)]);
   assert.deepEqual(extraAt(first, 12), nelloOf(1), "a 1-mark Nello sits with 42, just under 2x");
-  assert.deepEqual(first.extra, { label: "Nel-O", kind: "nello" });
+  assert.deepEqual(first.extra, { label: "Low", kind: "nello" });
   assert.deepEqual([...menuOver(one(42)).extras.values()], [nelloOf(1)], "a Nello beats 42");
   const overNello = menuOver(markBid(1, true));
   assert.deepEqual([...overNello.extras.values()], [nelloOf(2)], "over a Nello, a 2-mark Nello");
@@ -244,7 +252,7 @@ test("one Nello may be bid at a time, the first for 1 mark, and it goes with the
   assert.deepEqual([...menuOver(markBid(2)).extras.values()], [nelloOf(3)], "over 84, a 3-mark Nello");
 });
 
-test("the Nel-O button bids the one legal Nello at every slider step, never blocked (R-031, R-045, R-046)", () => {
+test("the Low button bids the one legal Nello at every slider step, never blocked (R-031, R-045, R-046)", () => {
   for (const high of [null, one(34), one(42), markBid(1, true), markBid(2)]) {
     const menu = menuOver(high);
     const legal = [...menu.extras.values()];
@@ -252,10 +260,10 @@ test("the Nel-O button bids the one legal Nello at every slider step, never bloc
   }
 });
 
-test("the Nel-O button is named for the one Nello: its marks only when 2 or more, never points (R-046)", () => {
-  assert.equal(menuOver(one(42)).extra?.label, "Nel-O");
-  assert.equal(menuOver(markBid(1, true)).extra?.label, "2x Nel-O");
-  assert.equal(menuOver(markBid(2)).extra?.label, "3x Nel-O");
+test("the Low button is named for the one Nello: its marks only when 2 or more, never points (R-046)", () => {
+  assert.equal(menuOver(one(42)).extra?.label, "Low");
+  assert.equal(menuOver(markBid(1, true)).extra?.label, "2x Low");
+  assert.equal(menuOver(markBid(2)).extra?.label, "3x Low");
 });
 
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
@@ -357,7 +365,7 @@ function afterOpening(
   return { state, panel: panelOf(fromView(view(state, bidder)), null, true), where };
 }
 
-test("a Nello declared with the bid shows no Choose trump card with a lone Nel-O: the doubles question comes first (R-036)", () => {
+test("a Nello declared with the bid shows no Choose trump card with a lone Low: the doubles question comes first (R-036)", () => {
   for (const table of NELLO_TABLES) {
     const { state, panel, where } = afterOpening(table, "bidderPicks", true);
     assert.equal(state.phase, "contract", `${where}: the bidder picks how the doubles play`);
@@ -379,12 +387,12 @@ test("a Nello declared with the bid, its doubles fixed: Texas 42 starts play, Te
   }
 });
 
-test("a plain bid's trump card offers the trumps, and Nel-O among them unless Nello is only declared with a bid", () => {
+test("a plain bid's trump card offers the trumps, and Low among them unless Nello is only declared with a bid", () => {
   for (const table of NELLO_TABLES) {
     const { panel, where } = afterOpening(table, "bidderPicks", false);
     assert.equal(panel?.kind, "contract", where);
     if (panel?.kind !== "contract") continue;
     assert.ok(panel.menu.pips.length > 0, `${where}: the trumps`);
-    assert.equal(panel.menu.nello.length > 0, !table.mustDeclareNello, `${where}: Nel-O`);
+    assert.equal(panel.menu.nello.length > 0, !table.mustDeclareNello, `${where}: Low`);
   }
 });

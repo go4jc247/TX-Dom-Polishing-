@@ -2,28 +2,33 @@
 // hands it one frame at a time (ui/playback.ts); it moves the tiles to the frame, with the frame's sound cues, and
 // redraws what is around them. Tapping one of your tiles plays it when that is a legal move; while Texas Moon's bid
 // winner chooses, swiping one of their tiles up trades it for the widow on the table, until the card sends the trade.
+// Dragging one of your tiles sideways moves it in your hand, and the others slide over (R-054). A long press on one
+// lifts it off the table and turns it end for end; it may then be moved, and letting go sets it down (R-055).
 
-import type { GameEvent, GameId } from "../../engine/games.ts";
+import type { Action, GameEvent, GameId } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { boardOf } from "../ui/boards.ts";
 import { cuesFor } from "../ui/cues.ts";
 import { dominoDefs } from "../ui/domino.ts";
-import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
+import type { Thinker } from "../ui/hint.ts";
+import { askHint, canHint, HINT_MS } from "../ui/hint.ts";
 import { historyStrips } from "../ui/history.ts";
-import { hud } from "../ui/hud.ts";
+import { SORT_PACE, SORT_PAUSE_MS } from "../ui/hand-order.ts";
+import { hud, motionOf } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout/frame.ts";
 import { layout } from "../ui/layout/frame.ts";
 import type { Frame } from "../ui/plan.ts";
 import type { Screen } from "../ui/playback.ts";
-import type { Cast } from "../ui/stage.ts";
+import type { Cast, Step } from "../ui/stage.ts";
 import { cast, pile, transition } from "../ui/stage.ts";
-import type { Table } from "../ui/table.ts";
-import { swipeTrade, withTrade } from "../ui/table.ts";
+import type { Arrangement, Table } from "../ui/table.ts";
+import { swipeTrade, withArranged, withTrade } from "../ui/table.ts";
 import { TileLayer } from "../ui/tile-layer.ts";
 import type { Reading } from "../ui/viewport.ts";
 import { ScreenWatch } from "../ui/viewport.ts";
 import { BonesView } from "./bones-view.ts";
+import { HandPress, keyOf } from "./hand-press.ts";
 import { el, reducedMotion, shown } from "./dom.ts";
 import { HudView } from "./hud-view.ts";
 import type { Layers } from "./layers.ts";
@@ -39,8 +44,11 @@ import "./screens.css";
 
 export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
 
-/** A press that ends this far above where it started, and more up than across, is a swipe up. */
-const SWIPE_PX = 24;
+/** How you arranged your tiles, with the hand it is for and whether trump was named when you chose it. */
+interface Arranged extends Arrangement {
+  readonly handNo: number;
+  readonly trumped: boolean;
+}
 
 export class GameScreen implements Screen {
   readonly #root = el("div", "game off");
@@ -52,6 +60,10 @@ export class GameScreen implements Screen {
   readonly #bones: BonesView;
   readonly #menu: Menu;
   readonly #settings: SettingsSheet;
+  /** Where the Hint's bot thinks. */
+  readonly #thinker: Thinker;
+  /** A Hint is being thought out. */
+  #hinting = false;
   #hintTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #probe = el("div", "insetProbe");
   readonly #watch = new ScreenWatch();
@@ -71,12 +83,17 @@ export class GameScreen implements Screen {
   #speed = 1;
   /** Texas Moon: the tile swiped up to trade for the widow, shown traded until the trade is sent or the frame moves on. */
   #trade: Tile | null = null;
-  /** Where a press on a tile started: the tile's element and the point. */
-  #press: { readonly id: number; readonly x: number; readonly y: number } | null = null;
+  readonly #hand: HandPress;
+  /**
+   * Your tiles' order as you dragged it (R-054) and the tiles you turned (R-055). Trump being named sorts and turns
+   * the hand afresh, so what you chose in the bidding goes then; what you chose after holds to the end of the hand.
+   */
+  #arranged: Arranged | null = null;
 
-  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
+  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers, thinker: Thinker) {
     this.#actions = actions;
     this.#sounds = sounds;
+    this.#thinker = thinker;
     const hudLayer = el("div", "hud");
     const tileLayer = el("div", "tiles");
     const defs = el("div");
@@ -85,6 +102,19 @@ export class GameScreen implements Screen {
     parent.append(this.#root);
     this.#hud = new HudView(hudLayer);
     this.#tiles = new TileLayer(tileLayer, sounds);
+    this.#hand = new HandPress(
+      {
+        shown: () => (this.#table === null ? null : this.#shown()),
+        cast: () => this.#cast,
+        geo: () => this.#geo,
+        arranged: () => this.#arranged,
+        arrange: (change) => this.#arrange(change),
+        slide: () => this.#slide(),
+        unmark: () => this.#unmark(),
+        shuffled: () => this.#sounds.play("shuffle"),
+      },
+      this.#tiles,
+    );
     this.#panel = new PanelView(this.#root, actions, sounds);
     this.#bones = new BonesView(this.#root, layers);
     const items = { hint: () => this.#hint(), settings: () => this.#settings.open(this.#room) };
@@ -92,9 +122,14 @@ export class GameScreen implements Screen {
     this.#settings = new SettingsSheet(this.#root, actions, sounds, layers);
     this.#geo = this.#layOut(this.#read());
     tileLayer.addEventListener("click", (e) => this.#tapped(e.target));
-    tileLayer.addEventListener("pointerdown", (e) => this.#pressed(e));
-    // A swipe ends wherever the finger leaves the screen: a mouse is over the felt by then, a finger still on the tile.
+    tileLayer.addEventListener("pointerdown", (e) => this.#hand.pressed(e));
+    // A long press or a right click turns a tile: no menu or callout over it.
+    tileLayer.addEventListener("contextmenu", (e) => e.preventDefault());
+    // A swipe or a drag ends wherever the finger leaves the screen: a mouse is over the felt by then, a finger still on
+    // the tile.
+    this.#root.addEventListener("pointermove", (e) => this.#hand.moved(e));
     this.#root.addEventListener("pointerup", (e) => this.#released(e));
+    this.#root.addEventListener("pointercancel", () => this.#hand.cancelled());
     this.#place();
     this.#watchScreen();
   }
@@ -117,6 +152,8 @@ export class GameScreen implements Screen {
     this.#cast = null;
     this.#table = null;
     this.#trade = null;
+    this.#arranged = null;
+    this.#hand.reset();
     this.#panel.reset();
     this.#bones.close();
     this.#unmark();
@@ -136,6 +173,8 @@ export class GameScreen implements Screen {
 
   show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number {
     const table = frame.table;
+    const was = this.#table;
+    const sorting = was !== null && was.handNo === table.handNo && was.contract === null && table.contract !== null;
     if (table.game !== this.#game) {
       this.#game = table.game;
       this.#cast = null;
@@ -146,10 +185,13 @@ export class GameScreen implements Screen {
     this.#latest = latest;
     this.#speed = speed;
     this.#keepTrade(table);
+    this.#keepArranged(table);
     this.#unmark();
-    const ms = this.#move(withTrade(table, this.#trade), frame.event, speed, quiet);
-    this.#redraw(true);
-    return ms;
+    // Trump named: the hand sorts itself slowly enough to follow, after a moment to see the trump (R-054).
+    const pace = sorting ? speed * SORT_PACE : speed;
+    const ms = this.#move(this.#shown(), frame.event, pace, quiet, sorting ? SORT_PAUSE_MS * pace : 0);
+    this.#hand.holdAgain();
+    return Math.max(ms, this.#redraw(true, motionOf(frame.event, speed, quiet)));
   }
 
   outdated(): void {
@@ -159,10 +201,22 @@ export class GameScreen implements Screen {
     this.#hintable();
   }
 
-  /** The menu's Hint: marks the tile the bot would play for you, or the bid, trump or answer on the card. */
+  /**
+   * The menu's Hint: marks the tile the bot would play for you, or the bid, trump or answer on the card, once it has
+   * thought, if the table is still the one it was asked for.
+   */
   #hint(): void {
-    const action = hintOf(this.#table, this.#latest);
-    if (action === null) return;
+    // One at a time: each is a long think in a hand's first tricks, ahead of the bots' own on the one worker.
+    if (this.#hinting) return;
+    this.#hinting = true;
+    const table = this.#table;
+    askHint(table, this.#latest, this.#thinker, (action) => {
+      this.#hinting = false;
+      if (action !== null && this.#table === table && this.#latest) this.#mark(action);
+    });
+  }
+
+  #mark(action: Action): void {
     if (action.type !== "play" && action.type !== "swap") {
       this.#panel.hint(action);
       return;
@@ -186,9 +240,9 @@ export class GameScreen implements Screen {
 
   /**
    * Moves the tiles to the table: from the pile when the first frame shown is a deal, else from what is drawn. Quiet:
-   * with no sound cues.
+   * with no sound cues. Pause: how long (at `speed`) the moves wait before they start.
    */
-  #move(table: Table, event: GameEvent | null, speed: number, quiet: boolean): number {
+  #move(table: Table, event: GameEvent | null, speed: number, quiet: boolean, pause: number): number {
     if (this.#cast === null) {
       if (event?.type !== "dealt") {
         this.#cast = cast(table, this.#geo);
@@ -200,25 +254,30 @@ export class GameScreen implements Screen {
     }
     const next = transition(this.#cast, table, this.#geo);
     this.#cast = next.cast;
-    const cues = quiet ? [] : cuesFor(event, table, next.cast, next.steps);
-    return this.#tiles.run(next.steps, speed, reducedMotion(), cues);
+    const steps = pause === 0 ? next.steps : paused(next.steps, pause);
+    const cues = quiet ? [] : cuesFor(event, table, next.cast, steps);
+    return this.#tiles.run(steps, speed, reducedMotion(), cues);
   }
 
-  /** fresh: a new frame is showing. */
-  #redraw(fresh = false): void {
+  /**
+   * fresh: a new frame is showing. motion: the speed to move a bid that just landed (HudView.draw). Answers how long the
+   * HUD moves, in milliseconds.
+   */
+  #redraw(fresh = false, motion: number | null = null): number {
     const table = this.#table;
-    if (table === null) return;
-    this.#hud.draw(hud(table, this.#room), historyStrips(table, this.#geo.history));
+    if (table === null) return 0;
+    const moving = this.#hud.draw(hud(table, this.#room), historyStrips(table, this.#geo.history), motion);
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
     this.#hintable();
+    return moving;
   }
 
   #tapped(target: EventTarget | null): void {
+    if (this.#hand.justLetGo) return;
     const table = this.#table;
-    const id = this.#tiles.idOf(target);
-    if (table === null || id === null || this.#cast === null) return;
-    const key = [...this.#cast.ids].find(([, i]) => i === id)?.[0];
+    const key = keyOf(this.#cast, this.#tiles.idOf(target));
+    if (table === null || key === null) return;
     const mine = table.hand.find((t) => t === key);
     if (mine === undefined) return;
     const legal = this.#latest && table.legal.some((a) => a.type === "play" && a.tile === mine);
@@ -231,14 +290,38 @@ export class GameScreen implements Screen {
     if (table.phase === "play") this.#sounds.play("invalid");
   }
 
+  /** Your tiles arranged with `change`, for the hand showing. */
+  #arrange(change: Partial<Arrangement>): void {
+    const table = this.#table;
+    if (table === null) return;
+    const was: Arrangement = this.#arranged ?? { order: null, turned: [] };
+    this.#arranged = { ...was, ...change, handNo: table.handNo, trumped: table.contract !== null };
+  }
+
+  /** The tiles slide to the table as drawn now, with no sound: a drag or a trade being chosen moved them. */
+  #slide(): void {
+    if (this.#cast === null) return;
+    const next = transition(this.#cast, this.#shown(), this.#geo);
+    this.#cast = next.cast;
+    this.#tiles.run(next.steps, this.#speed, reducedMotion(), []);
+  }
+
   /** A new frame keeps the trade being chosen only while it still offers that trade. */
   #keepTrade(table: Table): void {
     if (this.#trade !== null && withTrade(table, this.#trade) === table) this.#chooseTrade(null);
-    // While you may trade, a press on a tile is the start of a swipe, not of a scroll or zoom.
-    this.#root.classList.toggle(
-      "trading",
-      table.legal.some((a) => a.type === "swap"),
-    );
+  }
+
+  /** A new frame keeps the order you chose only for its hand, and one chosen in the bidding only until trump. */
+  #keepArranged(table: Table): void {
+    const kept = this.#arranged;
+    if (kept === null) return;
+    if (kept.handNo !== table.handNo || kept.trumped !== (table.contract !== null)) this.#arranged = null;
+  }
+
+  /** The table as drawn: the frame, with the trade being chosen and your tiles in the order you chose. */
+  #shown(): Table {
+    if (this.#table === null) throw new Error("no table showing");
+    return withArranged(withTrade(this.#table, this.#trade), this.#arranged);
   }
 
   #chooseTrade(tile: Tile | null): void {
@@ -246,36 +329,19 @@ export class GameScreen implements Screen {
     this.#panel.trade(tile);
   }
 
-  #pressed(e: PointerEvent): void {
-    const id = this.#tiles.idOf(e.target);
-    this.#press = id === null ? null : { id, x: e.clientX, y: e.clientY };
-  }
-
-  /** The key of the tile a press ending here swiped up, or null when it was no swipe up on a tile. */
-  #swipedUp(e: PointerEvent): string | null {
-    const press = this.#press;
-    this.#press = null;
-    if (press === null || this.#cast === null) return null;
-    const up = press.y - e.clientY;
-    if (up < SWIPE_PX || up < Math.abs(e.clientX - press.x)) return null;
-    return [...this.#cast.ids].find(([, i]) => i === press.id)?.[0] ?? null;
-  }
-
   /**
    * A swipe up on one of your tiles while you may trade for the widow: that tile trades places with the widow, or
    * swiping the widow's tile back takes the trade back.
    */
   #released(e: PointerEvent): void {
-    const key = this.#swipedUp(e);
+    const key = this.#hand.released(e);
     const table = this.#table;
     if (key === null || table === null || this.#cast === null || !this.#latest) return;
     const tile = swipeTrade(table, key);
     if (tile === undefined) return;
     this.#sounds.play("click");
     this.#chooseTrade(tile);
-    const next = transition(this.#cast, withTrade(table, tile), this.#geo);
-    this.#cast = next.cast;
-    this.#tiles.run(next.steps, this.#speed, reducedMotion(), []);
+    this.#slide();
   }
 
   /**
@@ -340,16 +406,22 @@ export class GameScreen implements Screen {
     this.#geo = layout(reading.w, reading.h, reading.insets, boardOf(this.#game));
     this.#place();
     if (this.#table !== null && this.#cast !== null) {
-      this.#cast = cast(withTrade(this.#table, this.#trade), this.#geo);
+      this.#cast = cast(this.#shown(), this.#geo);
       this.#tiles.place(this.#cast);
+      this.#hand.holdAgain();
     }
     this.#redraw();
   }
 
   #place(): void {
     this.#hud.place(this.#geo);
-    this.#panel.place(this.#geo);
+    this.#panel.place(this.#geo, boardOf(this.#game).tricks);
     this.#bones.place(this.#geo);
     this.#menu.place(this.#geo);
   }
+}
+
+/** The steps with the first one's moves each waiting `pause` longer before they start. */
+function paused(steps: readonly Step[], pause: number): Step[] {
+  return steps.map((step, i) => (i === 0 ? step.map((m) => ({ ...m, delay: m.delay + pause })) : step));
 }

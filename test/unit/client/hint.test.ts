@@ -7,10 +7,23 @@ import { chooseAction } from "../../../src/engine/ai/bot.ts";
 import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
-import { canHint, hintOf, moveKey } from "../../../src/client/ui/hint.ts";
+import type { Action } from "../../../src/engine/games.ts";
+import { inlineThinker } from "../../../src/host/sources.ts";
+import { askHint, canHint, moveKey } from "../../../src/client/ui/hint.ts";
 import { contractMove } from "../../../src/client/ui/panels.ts";
+import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
+
+/** The hint, thought through at once. */
+function hintOf(table: Table | null, latest: boolean): Action | null {
+  let hint: Action | null | undefined;
+  askHint(table, latest, inlineThinker, (action) => {
+    hint = action;
+  });
+  if (hint === undefined) throw new Error("the hint never came");
+  return hint;
+}
 
 test("on your move the hint is the bot's move from your view; otherwise there is none", () => {
   let hints = 0;

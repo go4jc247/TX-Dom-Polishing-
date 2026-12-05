@@ -5,7 +5,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { auctionBid, auctionContract, chanceOf, choicesOf, outlookOf } from "../../../../src/engine/ai/auction.ts";
+import {
+  auctionBid,
+  auctionContract,
+  auctionFitOf,
+  chanceOf,
+  choicesOf,
+  outlookOf,
+} from "../../../../src/engine/ai/auction.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump } from "../../../../src/engine/core/contract.ts";
 import { nelloExposure } from "../../../../src/engine/ai/shape.ts";
@@ -13,9 +20,8 @@ import { seedRng, shuffle } from "../../../../src/engine/rng.ts";
 import { nelloChoices } from "../../../../src/engine/t42/bidding.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { featuresOf, maskOf } from "../../../../src/engine/ai/hand-features.ts";
-import { T42_CHANCE_CALIBRATION } from "../../../../src/engine/ai/t42/chance-calibration.ts";
-import { T42_CHANCE_CURVES } from "../../../../src/engine/ai/t42/chance-curves.ts";
-import type { ChanceModel } from "../../../../src/engine/ai/chances.ts";
+import { T42_CHANCES } from "../../../../src/engine/ai/t42/chance-model.ts";
+import { chancesWith } from "../../../../src/engine/ai/chances.ts";
 import { seatAt } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import type { Bid } from "../../../../src/engine/t42/bidding.ts";
@@ -26,9 +32,10 @@ import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import type { Action } from "../../../../src/engine/t42/state.ts";
 import type { SeatView } from "../../../../src/engine/t42/view.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
-import { must, pass, points, testSeed } from "../t42/fixtures.ts";
+import { inPlay, must, pass, points, testSeed } from "../t42/fixtures.ts";
+import { SIX_TRUMPS, SIXES } from "./hands.ts";
 
-const MODEL: ChanceModel = { curves: T42_CHANCE_CURVES, calibration: T42_CHANCE_CALIBRATION };
+const MODEL = T42_CHANCES;
 
 /** The view of the seat that bids after `before`, holding `hand`; the other tiles dealt in order to the others. */
 function biddingView(
@@ -66,10 +73,11 @@ const BARE_OFF: readonly Tile[] = ["66", "65", "64", "63", "62", "61", "54"];
 
 test("32 can't lose a ten-count trick, and 33 is about as easy as 32", () => {
   // Losing the bare 5-4 to the double-five gives the other side 11 (the trick and the five-five's ten): 31 survives
-  // that, 32 doesn't; 33 fails on almost the same losses.
+  // that, 32 doesn't; 33 fails on almost the same losses. (Most of what 33 is below 32 is the calibration's step a
+  // level, about 0.035 here: in real play each higher bid is made a little less often.)
   const at = (n: number): number => chance(BARE_OFF, bid(n));
   assert.ok(at(31) - at(32) > 0.08, `31 ${at(31)}, 32 ${at(32)}`);
-  assert.ok(Math.abs(at(32) - at(33)) < 0.03, `32 ${at(32)}, 33 ${at(33)}`);
+  assert.ok(Math.abs(at(32) - at(33)) < 0.05, `32 ${at(32)}, 33 ${at(33)}`);
   const opening = bidOf(biddingView(BARE_OFF, []));
   assert.ok(opening !== null && opening.marks === 1 && !opening.nello, JSON.stringify(opening));
 });
@@ -144,4 +152,35 @@ test("the hand features match their plain definitions: trumps held, and Nello's 
     for (const c of nelloChoices({ ...DEFAULT_OPTIONS, nelloDoubles: "bidderPicks" }))
       assert.equal(Math.round((featuresOf(hand, c)[2] ?? 0) * 10), nelloExposure(T42, hand, c));
   }
+});
+
+// The searching bot's deal weights from the auction (auctionFitOf, R-062): seats 1 and 2 passed, seat 0 bid 30 and
+// named sixes; seen from seat 2. Six trumps with the double are a strong hand, seat 3's tiles a weak one.
+const [SIX_STRONG = [], , SIX_THIRD = [], SIX_WEAK = []] = SIX_TRUMPS;
+
+/** The fit seat 2 gives the dealt `hands` after seat 1's and seat 2's passes and seat 0's 30 in sixes. */
+function fitAfter30(hands: readonly (readonly Tile[])[]): number {
+  const start = inPlay({ hands: SIX_TRUMPS, bidder: 0, bid: bid(30), contract: SIXES });
+  const bids = [
+    { seat: 1 as const, bid: null },
+    { seat: 2 as const, bid: null },
+    { seat: 0 as const, bid: bid(30) },
+  ];
+  return auctionFitOf(MODEL, view({ ...start, bids }, 2), hands);
+}
+
+test("the auction fit weighs a passer by its chance of missing a bid, the winner by the contract it named", () => {
+  const fit = fitAfter30([SIX_STRONG, SIX_WEAK, SIX_THIRD, SIX_WEAK]);
+  const named = chancesWith(MODEL, SIX_STRONG, SIXES, "nothing")[0] ?? 0;
+  assert.ok(Math.abs(fit - (1 - chance(SIX_WEAK, bid(30))) * named) < 1e-12);
+});
+
+test("the auction fit makes a strong hand for a seat that passed less likely than a weak one", () => {
+  const weak = fitAfter30([SIX_STRONG, SIX_WEAK, SIX_THIRD, SIX_WEAK]);
+  assert.ok(fitAfter30([SIX_STRONG, SIX_STRONG, SIX_THIRD, SIX_WEAK]) < weak);
+});
+
+test("the auction fit doesn't judge the viewing seat's own hand, though it passed", () => {
+  const strong = fitAfter30([SIX_STRONG, SIX_WEAK, SIX_STRONG, SIX_WEAK]);
+  assert.equal(fitAfter30([SIX_STRONG, SIX_WEAK, SIX_WEAK, SIX_WEAK]), strong);
 });

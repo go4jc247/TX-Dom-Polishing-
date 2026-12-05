@@ -2,10 +2,7 @@
 
 :root {
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --team0: #2b749d;
-  --team1: #9e5e42;
-  /* Texas Moon's third player: John's green (MOON_SEAT_COLORS), muted as the team colours are. */
-  --team2: #4a7a35;
+  /* The teams' colours are set once, in web/style.css (R-052). */
   --pop-top: #3b82f6;
   --pop-bottom: #1d4ed8;
   /* John's gloss buttons (A3, his styles.css .glossBtn): a light top edge, a soft drop shadow and a faint text shadow.
@@ -137,12 +134,9 @@
   padding: 4px 10px;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.45);
-  border-left: 4px solid var(--team0);
+  border-left: 4px solid var(--team);
   font-size: 14px;
   overflow: hidden;
-}
-.score.team1 {
-  border-left-color: var(--team1);
 }
 .score .name {
   white-space: nowrap;
@@ -152,24 +146,22 @@
   font-size: 18px;
   min-width: 2ch;
 }
-/* The marks fill the rest of the box, its full height (A4); team-coloured as John's (his game.js drawTallyMarks). The
-   tally lies over its box, so the box's size comes from the score box alone. */
+/* The marks fill the rest of the box. */
 .score .marks {
-  position: relative;
   flex: 1;
-  align-self: stretch;
+  display: flex;
+  align-items: center;
   min-width: 0;
-  min-height: 0;
-  color: rgba(59, 130, 246, 0.9);
+  overflow: hidden;
 }
-.score.team1 .marks {
-  color: rgba(239, 68, 68, 0.9);
-}
+/* The tally marks (ui/tally.ts), one drawing wherever they show, the score boxes and the hand's end (R-051): their
+   size is the SVG's own, shrunk to fit a narrower place; their colour is the side's they sit in. */
 .tally {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
+  display: block;
+  flex: none;
+  max-width: 100%;
+  height: auto;
+  color: var(--team);
 }
 /* Sideways the boxes are taller: name and points on the first line, the marks under them (B7, R-010). */
 .scores.stacked .score {
@@ -198,13 +190,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: var(--team0);
+  background: var(--team);
   transition:
     box-shadow 250ms var(--ease),
     opacity 250ms var(--ease);
-}
-.tag.team1 {
-  background: var(--team1);
 }
 .tag.turn {
   box-shadow:
@@ -288,13 +277,21 @@
   background: var(--dm-face);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
+/* In a Low hand the caption says which way doubles go, a word a line, centred under the marker (R-065). */
 .trump .caption {
+  width: min-content;
+  text-align: center;
   font-size: calc(10px * var(--k, 1));
-  line-height: 1.2;
+  line-height: 0.9;
 }
 .trump .letter {
   font-size: calc(16px * var(--k, 1));
   border-radius: calc(6px * var(--k, 1));
+}
+/* "Low" is three letters where the others are one or two: smaller, so it fits the square. */
+.trump .letter.nello,
+.trump .letter.nelloDoubles {
+  font-size: calc(12px * var(--k, 1));
 }
 .caption {
   font-size: 10px;
@@ -349,24 +346,13 @@
   text-overflow: ellipsis;
 }
 
-/* Texas Moon (docs/PLAN-TN51-MOON.md): the third player's colour, the widow's caption, the strip along each winner's
-   tricks in the history, and three score boxes: side by side upright, each its name and points over its bid and
-   tricks line; stacked down the side panel sideways, each its name, points and line one under another. */
-.tag.team2,
-.seat.team2,
-.strip.team2 {
-  background: var(--team2);
-}
-.score.team2 {
-  border-left-color: var(--team2);
-}
+/* Texas Moon (docs/PLAN-TN51-MOON.md): the widow's caption, the strip along each winner's tricks in the history, and
+   three score boxes: side by side upright, each its name and points over its bid and tricks line; stacked down the
+   side panel sideways, each its name, points and line one under another. */
 .strip {
   position: absolute;
   border-radius: 2px;
-  background: var(--team0);
-}
-.strip.team1 {
-  background: var(--team1);
+  background: var(--team);
 }
 .widowCaption {
   font-size: 10px;
@@ -414,11 +400,16 @@
 .scores.three.stacked .line {
   grid-column: auto;
 }
-.game.trading .tile {
+/*
+ * A press on a tile may be a drag across your hand (R-054), a swipe up to trade, or a long press to turn it (R-055):
+ * never a scroll, a zoom or iOS's long-press callout.
+ */
+.game .tile {
   touch-action: none;
+  -webkit-touch-callout: none;
 }
-/* A mouse swipe drags over the table's names and captions: it selects none of them. */
-.game.trading {
+/* A mouse drag or swipe passes over the table's names and captions: it selects none of them. */
+.game {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -497,7 +488,7 @@
   gap: calc(8px * var(--k, 1));
 }
 /* Wide enough for any bid ("Bid 30", "Bid 2x"), so the row doesn't shift as the slider moves. Grey while the value
-   is under the high bid (D2); Nel-O greys the same way where no Nello goes with the value, rather than vanishing. */
+   is under the high bid (D2); Low greys the same way where no Nello goes with the value, rather than vanishing. */
 .panel .btn.bid {
   min-width: calc(92px * var(--k, 1));
 }

@@ -40,6 +40,18 @@ test("Original is the default and sets every property to the tiles' own value (F
   assert.deepEqual(lookFrom(null), DEFAULT_LOOK);
 });
 
+test("Custom offers Original's pip colours for one to seven first, in order (R-058)", () => {
+  const hex = (rgba: string): string =>
+    "#" +
+    (/\d+,\d+,\d+/.exec(rgba)?.[0] ?? "")
+      .split(",")
+      .map((c) => Number(c).toString(16).padStart(2, "0"))
+      .join("");
+  const original = PICKED_PIPS.map((n) => hex(LOOK_VARS[`--dm-p${n}`] ?? ""));
+  assert.deepEqual(SWATCHES.slice(0, 7), original);
+  assert.equal(new Set(SWATCHES).size, SWATCHES.length);
+});
+
 test("no tweak of another style or of Custom leaks into Original", () => {
   let look = withPreset(DEFAULT_LOOK, "neon");
   look = withPattern(withFace(look, "wood"), "same");

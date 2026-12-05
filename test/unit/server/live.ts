@@ -1,5 +1,6 @@
 // A real server on a free port, with a temporary rooms folder and client folder, and WebSocket clients that record
-// what they receive and can play their seat with the bot. Pacing is fast, so a whole game takes a moment.
+// what they receive and can play their seat with the bot's bidding and the first legal tile. Pacing is fast, so a
+// whole game takes a moment.
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -168,7 +169,9 @@ export class WsClient extends Inbox {
       return;
     }
     const at = update.n + update.events.length;
-    const action = chooseAction(view);
+    // The bot bids and names trump (quick); in play it takes the first legal move, as the bot's search for the first
+    // tricks (R-059) runs here on the server's own thread and would hold up the server under test.
+    const action = view.phase === "play" ? (view.legal[0] ?? null) : chooseAction(view);
     if (action === null || at === this.#actedAt) return;
     this.#actedAt = at;
     this.say({ t: "act", action });

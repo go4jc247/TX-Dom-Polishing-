@@ -1,15 +1,15 @@
-// The BONES button and its drawer: every tile of the game's set lying flat in the triangle ui/bones.ts gives (a row per
-// high end, a column per low end), faded once played and outlined when in your hand. The tiles are made once a game;
-// draw() only changes their classes. The drawer covers the trick history and what lies under it (sideways, the table
-// too), tiles included (it is on the card layer, above the tiles); it never pushes anything. It is a layer (layers.ts):
-// a tap outside it closes it.
+// The BONES button and its drawer: every tile of the game's set lying flat in the triangle ui/bones.ts gives (the
+// doubles across the top, each suit an L in trump order, R-061), faded once played, outlined when in your hand, and
+// marked once trump. The tiles are made once a game; draw() changes their classes, and a face only when it turns
+// trump or back. The drawer covers the trick history and what lies under it (sideways, the table too), tiles included
+// (it is on the card layer, above the tiles); it never pushes anything. It is a layer (layers.ts): a tap outside it
+// closes it.
 
 import "./bits.css";
 import type { GameId } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
-import { high, low } from "../../engine/tiles.ts";
 import type { Bone, BoneState } from "../ui/bones.ts";
-import { bones } from "../ui/bones.ts";
+import { bonePlace, bones } from "../ui/bones.ts";
 import { face } from "../ui/domino.ts";
 import type { Geometry } from "../ui/layout/frame.ts";
 import type { Table } from "../ui/table.ts";
@@ -24,6 +24,8 @@ export class BonesView {
   readonly #button: HTMLButtonElement;
   readonly #drawer = el("div", "bones-drawer off");
   readonly #tiles = new Map<Tile, HTMLElement>();
+  /** The tiles whose faces are drawn as trump now. */
+  readonly #trumps = new Set<Tile>();
   readonly #layer: Layer;
   /** The game whose set the drawer holds. */
   #game: GameId | null = null;
@@ -57,6 +59,11 @@ export class BonesView {
       const cell = this.#tiles.get(bone.tile);
       if (cell === undefined) continue;
       for (const state of STATES) cell.classList.toggle(state, state === bone.state);
+      if (this.#trumps.has(bone.tile) !== bone.trump) {
+        if (bone.trump) this.#trumps.add(bone.tile);
+        else this.#trumps.delete(bone.tile);
+        cell.innerHTML = face(bone.tile, { trump: bone.trump, dim: false });
+      }
     }
   }
 
@@ -70,18 +77,20 @@ export class BonesView {
   }
 
   /**
-   * The game's set in its rows: row hi holds hi-0 … hi-hi, at row hi and column lo, with as many columns as rows. Each
-   * tile's face is set once: a tile never changes which tile it is.
+   * The game's set in its rows, each tile at its place (ui/bones.ts bonePlace), with as many columns as rows. A tile's
+   * face is drawn again only when it becomes trump or stops being trump.
    */
   #build(game: GameId, rows: readonly (readonly Bone[])[]): void {
     this.#game = game;
     for (const cell of this.#tiles.values()) cell.remove();
     this.#tiles.clear();
+    this.#trumps.clear();
     this.#drawer.style.setProperty("--rows", String(rows.length));
     for (const { tile: t } of rows.flat()) {
       const cell = el("div", "bone out");
-      cell.style.gridRow = String(high(t) + 1);
-      cell.style.gridColumn = String(low(t) + 1);
+      const { row, col } = bonePlace(t, rows.length - 1);
+      cell.style.gridRow = String(row + 1);
+      cell.style.gridColumn = String(col + 1);
       cell.innerHTML = face(t, { trump: false, dim: false });
       this.#tiles.set(t, cell);
       this.#drawer.append(cell);
