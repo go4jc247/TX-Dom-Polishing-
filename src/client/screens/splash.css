@@ -1,0 +1,56 @@
+/* John's loading screen (splash-view.ts), as his classic app has it: over everything while the app starts, on the
+   home gradient, then it fades away. Placed and sized like the home layer (home.css), not position:fixed (I5). */
+
+.splash {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--screen-h);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(#0178ff, #01001e);
+}
+
+.splashLogo {
+  width: min(70vw, 300px);
+  height: auto;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.5));
+}
+
+.splashText {
+  margin-top: 30px;
+  margin-bottom: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.splashBar {
+  width: 200px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.splashFill {
+  width: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #60a5fa, #93c5fd, #bfdbfe);
+}
+
+@keyframes splashFill {
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes splashOut {
+  to {
+    opacity: 0;
+  }
+}
