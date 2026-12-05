@@ -3,6 +3,8 @@
 // consistent with what it knows (deals.ts), solve each deal with every hand open (search/solver.ts) for the contract
 // (the bidding side making its bid), and play the tile that makes it, or sets it, in the most deals. Tiles equally
 // good on the deals are told apart by the old play (play.ts), which keeps cheap tiles and feeds count to partner.
+// Defending a bid of every trick (84 and up), the deals are weighed by how likely the bidder is to hold his hand in
+// each (off-guard.ts: never one he could lay down), and ties go to guarding his likely off, not to count.
 //
 // The deals are seeded from the view, so the same view always gets the same move. The work per decision is one budget
 // of search nodes: deals are solved in turn until it runs out, and a deal it cuts short is left out, never guessed.
@@ -18,6 +20,7 @@ import type { Deal } from "./deals.ts";
 import { consistentDeals } from "./deals.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { know, onMyTeam, weBid } from "./knowledge.ts";
+import { bidderHandWeight, guardChoice, suspectSuits } from "./off-guard.ts";
 import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Objective } from "./search/objective.ts";
 import type { Position } from "./search/position.ts";
@@ -111,21 +114,52 @@ export interface SearchedTile {
   readonly deals: number;
 }
 
-/** The legal tile that makes the contract (or, defending, sets it) in the most deals. */
+/** The tiles the bidder led this hand. */
+function bidderLeads(view: SeatView, k: Knowledge): Tile[] {
+  const leads = view.tricks.map((t) => t.plays[0]);
+  const now = view.trick[0];
+  return [...leads, ...(now === undefined ? [] : [now])].flatMap((p) => (p?.seat === k.bidder ? [p.tile] : []));
+}
+
+/**
+ * How much a deal counts: 1, except defending a bid of every trick, where it is how likely the bidder is to hold his
+ * hand in it (off-guard.ts).
+ */
+function weigherFor(view: SeatView, k: Knowledge, solving: Solving): (deal: Deal) => number {
+  if (weBid(k) || solving.objective.kind !== "allTricks") return () => 1;
+  const led = bidderLeads(view, k);
+  return (deal) => {
+    const hidden = deal.flatMap((hand, seat) => (seat === k.bidder ? [] : hand));
+    return bidderHandWeight(deal[k.bidder] ?? [], hidden, k.contract, led);
+  };
+}
+
+/** The legal tile that makes the contract (or, defending, sets it) in the most deals, each deal by its weight. */
 export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[]): SearchedTile {
   const solving = solvingFor(view);
+  const weigh = weigherFor(view, k, solving);
+  const guarding = !weBid(k) && solving.objective.kind === "allTricks";
   const made = new Map<Tile, number>(legal.map((t) => [t, 0]));
+  const bidderHands: { hand: readonly Tile[]; weight: number }[] = [];
+  let counted = 0;
   const solved = eachDeal(dealsFor(view, k), (deal, budget) => {
+    const weight = weigh(deal);
+    // a deal that can't be (the bidder would have laid down) costs no search
+    if (weight === 0) return 0;
     const answer = solveDeal(solving, deal, view.doubleCalled, budget);
     if (answer.moves.some((m) => m.makes === null)) return null;
-    for (const m of answer.moves) if (m.makes === true) made.set(m.tile, (made.get(m.tile) ?? 0) + 1);
+    for (const m of answer.moves) if (m.makes === true) made.set(m.tile, (made.get(m.tile) ?? 0) + weight);
+    bidderHands.push({ hand: deal[k.bidder] ?? [], weight });
+    counted++;
     return answer.nodes;
   });
-  if (solved === 0) return { tile: trumpPlay.choose(k, legal), deals: 0 };
+  if (counted === 0) return { tile: trumpPlay.choose(k, legal), deals: 0 };
   const score = (t: Tile): number => (weBid(k) ? 1 : -1) * (made.get(t) ?? 0);
   const top = Math.max(...legal.map(score));
-  const best = legal.filter((t) => score(t) === top);
-  return { tile: best.length === 1 ? (best[0] ?? legal[0] ?? "00") : trumpPlay.choose(k, best), deals: solved };
+  const best = legal.filter((t) => Math.abs(score(t) - top) < 1e-9);
+  if (best.length === 1) return { tile: best[0] ?? legal[0] ?? "00", deals: solved };
+  const tie = guarding ? guardChoice(k.hand, best, suspectSuits(bidderHands, k.contract), k.contract) : null;
+  return { tile: tie ?? trumpPlay.choose(k, best), deals: solved };
 }
 
 /** Whether the bidding side makes its bid in a deal after the lead, with the double called or not. */

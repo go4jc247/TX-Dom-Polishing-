@@ -1,0 +1,75 @@
+// Defending a bid of every trick: which bidder hands are likely (none that would lay down; an off under its double
+// more than a straight off; an off whose double was led early less), the suits likely to hold his off, and keeping
+// two of that suit (and tiles sharing their numbers) when tiles set the bid equally often.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
+import type { Tile } from "../../../../src/engine/tiles.ts";
+import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
+import {
+  bidderHandWeight,
+  EARLY_DOUBLE,
+  guardChoice,
+  offsOf,
+  offSuit,
+  STRAIGHT_OFF,
+  suspectSuits,
+} from "../../../../src/engine/ai/off-guard.ts";
+
+const BLANKS: Contract = { kind: "pip", pip: 0 };
+const hiddenFrom = (hand: readonly Tile[]): Tile[] => DOUBLE_SIX.filter((t) => !hand.includes(t));
+
+test("an off is a tile neither trump nor double, led as its high end", () => {
+  assert.deepEqual(offsOf(["00", "60", "66", "44", "41", "53"], BLANKS), ["41", "53"]);
+  assert.equal(offSuit("41", BLANKS), 4);
+  assert.equal(offSuit("53", BLANKS), 5);
+  assert.equal(offSuit("40", BLANKS), null);
+});
+
+test("a hand the bidder could lay down counts for nothing: he would have", () => {
+  const sure: Tile[] = ["00", "10", "20", "30", "40", "50", "60"];
+  assert.equal(bidderHandWeight(sure, hiddenFrom(sure), BLANKS, []), 0);
+});
+
+test("an off under the bidder's double is likelier than a straight off", () => {
+  const covered: Tile[] = ["00", "60", "40", "66", "44", "33", "41"];
+  const straight: Tile[] = ["00", "60", "40", "66", "55", "33", "41"];
+  assert.equal(bidderHandWeight(covered, hiddenFrom(covered), BLANKS, []), 1);
+  assert.equal(bidderHandWeight(straight, hiddenFrom(straight), BLANKS, []), STRAIGHT_OFF);
+});
+
+test("an off in a suit whose double he already led is less likely", () => {
+  const left: Tile[] = ["33", "41"];
+  const hidden = hiddenFrom([...left, "00", "60", "40", "66", "44"]);
+  assert.equal(bidderHandWeight(left, hidden, BLANKS, ["00", "60", "40", "66", "44"]), EARLY_DOUBLE);
+  assert.equal(bidderHandWeight(["44", "41"], hidden, BLANKS, ["00", "60", "40", "66", "33"]), 1);
+});
+
+test("the suits likely to hold the off add up each hand's offs by its weight", () => {
+  const suspect = suspectSuits(
+    [
+      { hand: ["44", "41", "00"], weight: 1 },
+      { hand: ["66", "62", "41"], weight: 0.5 },
+    ],
+    BLANKS,
+  );
+  assert.equal(suspect.get(4), 1.5);
+  assert.equal(suspect.get(6), 0.5);
+});
+
+test("guarding keeps two of the likely off's suit, then tiles sharing their numbers, then trumps; throws the rest", () => {
+  const hand: Tile[] = ["64", "42", "62", "31", "10"];
+  const fours = new Map([[4, 3]] as const);
+  // the 3-1 shares no number with the guards (6-4, 4-2): it goes first
+  assert.equal(guardChoice(hand, hand, fours, BLANKS), "31");
+  // between a guard and a tile sharing its six, the guard stays
+  assert.equal(guardChoice(hand, ["64", "62"], fours, BLANKS), "62");
+  // with no suit to guard, the lowest goes
+  assert.equal(guardChoice(["53", "21"], ["53", "21"], new Map(), BLANKS), "21");
+});
+
+test("only the two best of the suit are guards; a third may go", () => {
+  const hand: Tile[] = ["64", "54", "41"];
+  assert.equal(guardChoice(hand, hand, new Map([[4, 1]] as const), BLANKS), "41");
+});

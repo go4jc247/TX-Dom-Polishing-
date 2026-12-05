@@ -1,7 +1,8 @@
 // Records the bot moves in t42-bot-moves.json: `node test/unit/engine/replays/record-bot-moves.ts`. Recorded from the
 // bots as they were after the engine was generalised, which played every one of 23,106 views of seeded games exactly as
 // the bots before it did, and recorded again when R-042 had the bots play Texas 42's trump hands by search and bid by
-// expected marks. Record again only when a change to the bots is meant to change their moves.
+// expected marks, and again when defenders of a bid of every trick began guarding the bidder's off (off-guard.ts,
+// John 2026-12-05). Record again only when a change to the bots is meant to change their moves.
 
 import { writeFileSync } from "node:fs";
 import type { RecordedBotGame } from "./bot-moves.ts";
