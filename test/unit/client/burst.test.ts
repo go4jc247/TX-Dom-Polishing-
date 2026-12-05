@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dipAt, dipSeconds, downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
+import { breathAt, dipAt, dipSeconds, downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
 
 const SIZE = { x: 390, y: 844 };
 const CENTRE = { x: 195, y: 260 };
@@ -90,5 +90,25 @@ test("each dip is slow: from leaving full stretch to being back takes 5 to 8 sec
     let end = start;
     while (dipAt(slice, end) > 0) end += 0.01;
     assert.ok(Math.abs(end - start - length) < 0.05, `measured ${end - start} s against ${length} s`);
+  }
+});
+
+test("about 30% of the slices breathe at a time, slowly and slightly: never below 80% of their brightness", () => {
+  const slices = slicesFor(7);
+  let total = 0;
+  let moments = 0;
+  for (let seconds = 0; seconds < 600; seconds += 0.5) {
+    const breaths = slices.map((slice) => breathAt(slice, seconds));
+    for (const breath of breaths) assert.ok(breath >= 0.8 - 1e-9 && breath <= 1);
+    total += breaths.filter((breath) => breath < 1).length / slices.length;
+    moments += 1;
+  }
+  const share = total / moments;
+  assert.ok(share > 0.2 && share < 0.4, `${Math.round(share * 100)}% breathing on average`);
+  for (const slice of slices) {
+    // Slow: a tenth of a second never changes its brightness by more than half a percent.
+    for (let seconds = 0; seconds < 60; seconds += 0.1) {
+      assert.ok(Math.abs(breathAt(slice, seconds + 0.1) - breathAt(slice, seconds)) < 0.005);
+    }
   }
 });

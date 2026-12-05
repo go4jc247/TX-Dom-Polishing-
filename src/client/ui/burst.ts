@@ -2,9 +2,11 @@
 // full circle of soft white slices of different widths, the whole burst turning once every two minutes. John's calmer
 // version: every slice mostly reaches out past the screen's edge at full strength; now and then one, at its own random
 // pace, eases back to about three quarters of the way and fades a little, then returns, so at any moment only a few
-// are pulled back and none ever shrinks away. Slices pointing down (about 4 to 8 o'clock) fade out, so the buttons
-// under the logo stay clean. Each slice lights up quickly on one side and fades across its width, like the older conic
-// burst. This works out the wedges for a moment; screens/burst-view.ts paints them.
+// are pulled back and none ever shrinks away. About a third at a time also breathe very slowly, dimming slightly and
+// brightening again, so the whole burst feels alive without visibly moving. Slices pointing down (about 4 to 8
+// o'clock) fade out, so the buttons under the logo stay clean. Each slice lights up quickly on one side and fades
+// across its width, like the older conic burst. This works out the wedges for a moment; screens/burst-view.ts paints
+// them.
 
 export interface Slice {
   /** Where it starts and how wide it is, in degrees clockwise from 12 o'clock. */
@@ -14,7 +16,7 @@ export interface Slice {
   readonly alpha: number;
   /** Where across its width it is brightest, as a share of the width. */
   readonly rise: number;
-  /** How often its dips come round, and how fast it gently glows and fades, in radians a second; and their phases. */
+  /** How often its dips come round, and how long its slow breaths take, in radians a second; and their phases. */
   readonly growSpeed: number;
   readonly growPhase: number;
   readonly glowSpeed: number;
@@ -52,6 +54,14 @@ const DIP_SHORTEST = 5;
 const DIP_LONGEST = 8;
 /** Each slice dips once every this many of its old grow-and-shrink waves, so only a few dip at a time. */
 const DIP_SPACING = 4;
+
+/** A slice's slow breathing: a fade down and back up takes from 10 to 16 s, about 30% of the time. */
+const BREATH_SHORTEST = 10;
+const BREATH_LONGEST = 16;
+const BREATH_SHARE = 0.3;
+/** At the bottom of a breath a slice keeps from 90% down to 80% of its brightness, by the slice. */
+const BREATH_LEAST = 0.8;
+const BREATH_MOST = 0.9;
 
 /** The slices for a seed: the same seed always gives the same burst (John's home screen uses 7). */
 export function slicesFor(seed: number): Slice[] {
@@ -109,6 +119,21 @@ export function dipAt(slice: Slice, seconds: number): number {
   return into >= length ? 0 : 0.5 - 0.5 * Math.cos((TURN * into) / length);
 }
 
+/**
+ * How bright a slice is from its slow breathing at `seconds`, as a share of its full brightness: 1 most of the time,
+ * and about 30% of the time easing down to between 90% and 80% (by the slice) and back up, over 10 to 16 s. Slow
+ * and slight, so the burst feels alive and large rather than busy.
+ */
+export function breathAt(slice: Slice, seconds: number): number {
+  const glowPeriod = TURN / slice.glowSpeed; // 5 to 14 s, from the slice's seed
+  const length = BREATH_SHORTEST + ((BREATH_LONGEST - BREATH_SHORTEST) * (glowPeriod - 5)) / 9;
+  const cycle = length / BREATH_SHARE;
+  const into = (((seconds + (slice.start / 360) * cycle) % cycle) + cycle) % cycle;
+  if (into >= length) return 1;
+  const least = BREATH_MOST - ((BREATH_MOST - BREATH_LEAST) * (slice.rise - 0.08)) / 0.22;
+  return 1 - (1 - least) * (0.5 - 0.5 * Math.cos((TURN * into) / length));
+}
+
 /** How far it is from the centre to the box's edge, going in a direction (degrees clockwise from 12 o'clock). */
 function toEdge(centre: Point, size: Point, degrees: number): number {
   const dir = (degrees - 90) * RADIANS;
@@ -133,8 +158,7 @@ function sliceWedges(slice: Slice, seconds: number, centre: Point, size: Point):
   if (fade < 0.02) return [];
   const dip = dipAt(slice, seconds);
   const reach = toEdge(centre, size, middle) * FULL_REACH * (1 - (1 - DIP_REACH) * dip);
-  const glow = 0.92 + 0.08 * Math.sin(seconds * slice.glowSpeed + slice.glowPhase);
-  const alpha = slice.alpha * glow * (1 - (1 - DIP_ALPHA) * dip) * fade;
+  const alpha = slice.alpha * breathAt(slice, seconds) * (1 - (1 - DIP_ALPHA) * dip) * fade;
   const wedges: Wedge[] = [];
   for (let k = 0; k < STRIPS; k += 1) {
     const mid = (k + 0.5) / STRIPS;
