@@ -4,7 +4,16 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breathAt, dipAt, dipSeconds, downFade, grownAt, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
+import {
+  breathAt,
+  dipAt,
+  dipSeconds,
+  downFade,
+  grownAt,
+  profileAt,
+  slicesFor,
+  wedgesAt,
+} from "../../../src/client/ui/burst.ts";
 
 const SIZE = { x: 390, y: 844 };
 const CENTRE = { x: 195, y: 260 };
@@ -131,4 +140,26 @@ test("bursting out: every slice grows from nothing at the centre to full reach w
   const longest = (wedges: { reach: number }[]): number => Math.max(0, ...wedges.map((wedge) => wedge.reach));
   assert.ok(longest(early) < longest(grown) / 2);
   assert.deepEqual(wedgesAt(slices, 0, CENTRE, SIZE, 1.5), grown);
+});
+
+test("a slice shades smoothly across its width: nothing at its edges, brightest at its rise, and no steps", () => {
+  for (const rise of [0.08, 0.2, 0.3]) {
+    assert.equal(profileAt(rise, 0), 0);
+    assert.equal(profileAt(rise, 1), 0);
+    assert.ok(Math.abs(profileAt(rise, rise) - 1) < 1e-9);
+    let last = 0;
+    for (let share = 0.001; share < 1; share += 0.001) {
+      const now = profileAt(rise, share);
+      assert.ok(now >= 0 && now <= 1);
+      assert.ok(Math.abs(now - last) < 0.03, `a step of ${Math.abs(now - last)} at ${share}`);
+      last = now;
+    }
+  }
+});
+
+test("each slice is one wedge, carrying where it is brightest", () => {
+  const slices = slicesFor(7);
+  const wedges = wedgesAt(slices, 0, CENTRE, SIZE);
+  assert.ok(wedges.length <= slices.length);
+  for (const wedge of wedges) assert.ok(wedge.rise > 0 && wedge.rise < 1);
 });

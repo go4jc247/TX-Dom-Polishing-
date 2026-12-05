@@ -4,9 +4,9 @@
 // pace, eases back to about three quarters of the way and fades a little, then returns, so at any moment only a few
 // are pulled back and none ever shrinks away. About a third at a time also breathe very slowly, dimming slightly and
 // brightening again, so the whole burst feels alive without visibly moving. Slices pointing down (about 4 to 8
-// o'clock) fade out, so the buttons under the logo stay clean. Each slice lights up quickly on one side and fades
-// across its width, like the older conic burst. This works out the wedges for a moment; screens/burst-view.ts paints
-// them.
+// o'clock) fade out, so the buttons under the logo stay clean. Each slice brightens smoothly from one edge to its
+// brightest and fades smoothly to the other, with no steps (John: like a true sunburst, blending, not stairs), and
+// softens toward its tip. This works out the wedges for a moment; screens/burst-view.ts paints them.
 
 export interface Slice {
   /** Where it starts and how wide it is, in degrees clockwise from 12 o'clock. */
@@ -23,12 +23,17 @@ export interface Slice {
   readonly glowPhase: number;
 }
 
-/** One painted wedge: from the centre out to `reach` pixels, between two angles in radians (canvas angles). */
+/**
+ * One painted wedge, a whole slice: from the centre out to `reach` pixels, between two angles in radians (canvas
+ * angles), at its brightest `alpha` where `rise` (a share of the way across) says, shading smoothly to nothing at both
+ * edges (profileAt).
+ */
 export interface Wedge {
   readonly from: number;
   readonly to: number;
   readonly reach: number;
   readonly alpha: number;
+  readonly rise: number;
 }
 
 export interface Point {
@@ -39,8 +44,6 @@ export interface Point {
 const TURN = Math.PI * 2;
 /** One full turn of the burst, in seconds. */
 const SPIN_SECONDS = 120;
-/** Each slice is painted as this many wedges across its width, so its brightness can change across it. */
-const STRIPS = 7;
 /** Fainter wedges than this aren't painted. */
 const FAINTEST = 0.004;
 const RADIANS = Math.PI / 180;
@@ -149,6 +152,16 @@ export function grownAt(slice: Slice, since: number): number {
   return 1 - (1 - t) ** 3;
 }
 
+/**
+ * How bright a slice is across its width, as a share of its brightest: 0 at both edges, 1 at `rise` (a share of the
+ * way across), easing in and out smoothly on both sides so neighbouring shades blend with no visible step.
+ */
+export function profileAt(rise: number, share: number): number {
+  if (share <= 0 || share >= 1) return 0;
+  const t = share < rise ? share / rise : (1 - share) / (1 - rise);
+  return 0.5 - 0.5 * Math.cos(Math.PI * t);
+}
+
 /** How far it is from the centre to the box's edge, going in a direction (degrees clockwise from 12 o'clock). */
 function toEdge(centre: Point, size: Point, degrees: number): number {
   const dir = (degrees - 90) * RADIANS;
@@ -175,17 +188,9 @@ function sliceWedges(slice: Slice, seconds: number, centre: Point, size: Point, 
   const reach = toEdge(centre, size, middle) * FULL_REACH * (1 - (1 - DIP_REACH) * dip) * grownAt(slice, since);
   if (reach < 1) return [];
   const alpha = slice.alpha * breathAt(slice, seconds) * (1 - (1 - DIP_ALPHA) * dip) * fade;
-  const wedges: Wedge[] = [];
-  for (let k = 0; k < STRIPS; k += 1) {
-    const mid = (k + 0.5) / STRIPS;
-    const profile = mid < slice.rise ? mid / slice.rise : 1 - (mid - slice.rise) / (1 - slice.rise);
-    const strip = alpha * Math.max(0, profile);
-    if (strip < FAINTEST) continue;
-    const at = (share: number): number => (slice.start + spin + slice.width * share - 90) * RADIANS;
-    // The tiny overlap closes the hairline gap antialiasing leaves between neighbouring wedges.
-    wedges.push({ from: at(k / STRIPS), to: at((k + 1) / STRIPS) + 0.002, reach, alpha: strip });
-  }
-  return wedges;
+  if (alpha < FAINTEST) return [];
+  const from = (slice.start + spin - 90) * RADIANS;
+  return [{ from, to: from + slice.width * RADIANS, reach, alpha, rise: slice.rise }];
 }
 
 /** Every wedge to paint at `seconds` after the burst started, `since` seconds after it began bursting out (grownAt). */
