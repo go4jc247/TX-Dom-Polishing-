@@ -44,8 +44,10 @@ type Mode = "solo" | "online";
 /** The buttons showing: the main ones, the online form, the game choice's, or Game Settings' (Save, Cancel). */
 type View = "main" | "online" | "pick" | "settings";
 
-/** How long the logos take to slide up for Game Settings, and back, in ms. */
-const LIFT_MS = 380;
+/** How long the logos take to slide up for Game Settings, and back, in ms: slow and gentle (John: no dizziness). */
+const LIFT_MS = 700;
+/** The logos slide up this share of the way to the top of the screen, not all of it (John, 2026-12-05). */
+const LIFT_SHARE = 0.55;
 
 /** The name trimmed, or null when it is empty or too long. */
 function cleanName(text: string): string | null {
@@ -69,7 +71,8 @@ export class HomeScreen {
   readonly #main = el("div", "view");
   readonly #online = el("div", "view off");
   readonly #pick = el("div", "view off");
-  readonly #settingsView = el("div", "view off");
+  /** Game Settings' buttons: Cancel and Save on one line (John, 2026-12-05). */
+  readonly #settingsView = el("div", "view sideBySide off");
   /** Game Settings' rules, laid out under the lifted logos. */
   readonly #rulesPanel = el("div", "homeRules off");
   readonly #games = new GamePick((game) => this.#choose(game));
@@ -243,7 +246,7 @@ export class HomeScreen {
     this.#pick.append(settings, this.#pickGo, back);
     const save = button("Save", "go", () => this.#tap(() => this.#closeSettings(true)));
     const cancel = button("Cancel", "plain", () => this.#tap(() => this.#closeSettings(false)));
-    this.#settingsView.append(save, cancel);
+    this.#settingsView.append(cancel, save);
   }
 
   /** Game Settings: the logos and sunburst slide up, the rules lie under them, the buttons turn into Save and Cancel. */
@@ -254,18 +257,18 @@ export class HomeScreen {
     // As high as the home screen's own padding allows (under the clock it keeps clear of it).
     const body = this.#logo.parentElement;
     const top = (body === null ? 16 : Number.parseFloat(getComputedStyle(body).paddingTop) || 16) + 6;
-    const lift = top - row.top;
+    const lift = (top - row.top) * LIFT_SHARE;
     // Save and Cancel go to the bottom of the screen, leaving the rules the room between (measured before moving).
     const bottomPad = body === null ? 16 : Number.parseFloat(getComputedStyle(body).paddingBottom) || 16;
     const buttons = this.#settingsView.getBoundingClientRect();
-    const drop = Math.max(0, layer.bottom - bottomPad - 8 - buttons.bottom);
+    const drop = Math.max(0, layer.bottom - bottomPad - buttons.bottom);
     this.#layer.style.setProperty("--lift", `${lift}px`);
     this.#layer.style.setProperty("--drop", `${drop}px`);
     this.#layer.style.setProperty("--lift-ms", `${LIFT_MS}ms`);
     this.#layer.classList.add("lifted");
     // The row's place is in the layer's terms, as the panel's is.
     this.#rulesPanel.style.top = `${row.bottom + lift + 12}px`;
-    this.#rulesPanel.style.bottom = `${layer.bottom - (buttons.top + drop) + 14}px`;
+    this.#rulesPanel.style.bottom = `${layer.bottom - (buttons.top + drop) + 10}px`;
     this.#fillRules();
     this.#rulesPanel.scrollTop = 0;
     shown(this.#rulesPanel, true);
