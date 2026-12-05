@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LocalStore } from "../../../src/client/net/local-store.ts";
+import { gameLog, LocalStore } from "../../../src/client/net/local-store.ts";
 import { storedSeat } from "../../../src/client/state/memory.ts";
 import type { RoomRecord } from "../../../src/host/room-record.ts";
 import { host, table } from "../host/harness.ts";
@@ -31,6 +31,36 @@ test("the stored room loads back as it was saved", () => {
   const loaded = store.load();
   assert.equal(loaded.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(loaded[0])), JSON.parse(JSON.stringify(rec)));
+});
+
+test("the game log (R-067) has the game, rules, names and match that replay it, and no seat tokens", () => {
+  const storage = new MapStorage();
+  const rec = record("BCDFG");
+  assert.notEqual(rec.match, null, "the host started a game");
+  new LocalStore(storage, KEY).save(rec);
+  const stored = storage.map.get(KEY) ?? null;
+  const text = gameLog(stored, "v1");
+  if (text === null) throw new Error("no game log for a started game");
+  assert.equal(text.includes(TOKEN), false, "no token");
+  for (const player of rec.players) if (player !== null) assert.equal(text.includes(player.token), false, "no token");
+  const log = JSON.parse(text) as Record<string, unknown>;
+  const saved = JSON.parse(stored ?? "") as Record<string, unknown>;
+  assert.equal(log.version, "v1");
+  for (const key of ["format", "code", "game", "options", "match"]) assert.deepEqual(log[key], saved[key], key);
+  assert.deepEqual(
+    log.players,
+    rec.players.map((player) => player?.name ?? null),
+  );
+});
+
+test("there is no game log with nothing stored, a room that doesn't load, or no game started", () => {
+  const storage = new MapStorage();
+  const rec = record("BCDFG");
+  new LocalStore(storage, KEY).save({ ...rec, match: null });
+  assert.equal(gameLog(storage.map.get(KEY) ?? null, "v1"), null, "no game started");
+  assert.equal(gameLog(null, "v1"), null, "nothing stored");
+  assert.equal(gameLog("{", "v1"), null, "not JSON");
+  assert.equal(gameLog("{}", "v1"), null, "not a room");
 });
 
 test("nothing stored loads as no room", () => {

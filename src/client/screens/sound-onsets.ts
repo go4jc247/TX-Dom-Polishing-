@@ -7,11 +7,6 @@ export const ONSETS: Readonly<Record<string, { file: string; onset: number; seal
     onset: 0.0739,
     seal: "470c77a8bb4ebd1d7d7c924a640f74ca849616d5d05f0b2c3749749ac96e89f6",
   },
-  collect: {
-    file: "sfx-collect.mp3",
-    onset: 0.5637,
-    seal: "99f8d30b70945ae318cf0f29b8627cdd4fed85007535260005ae885c976cd4d4",
-  },
   invalid: {
     file: "sfx-invalid.mp3",
     onset: 0.0468,

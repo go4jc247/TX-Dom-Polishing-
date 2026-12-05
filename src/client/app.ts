@@ -7,13 +7,14 @@ import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
-import { LocalStore } from "./net/local-store.ts";
+import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
 import { LocalTransport } from "./net/local-transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
 import { Banners } from "./screens/banners.ts";
 import type { GameActions } from "./screens/game-screen.ts";
 import { GameScreen } from "./screens/game-screen.ts";
+import type { HomeActions } from "./screens/home.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
@@ -77,22 +78,7 @@ export class App {
     this.#sounds = new Sounds(storage, FILES, pageOutput(window, ONSET_BY_URL));
     const layers = new Layers(document);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers);
-    this.#home = new HomeScreen(
-      root,
-      {
-        newGame: (game, options) => this.#newGame(game, options, this.#home.startBox()),
-        resume: () => this.#show("solo"),
-        create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
-        join: (code, name) => this.#enter((c) => c.join(code, name)),
-        cancel: () => this.#show("home"),
-        checkForUpdate: () => site.checkForUpdate(),
-        version: site.version,
-        label: site.label,
-      },
-      storage,
-      this.#sounds,
-      layers,
-    );
+    this.#home = new HomeScreen(root, this.#homeActions(site), storage, this.#sounds, layers);
     this.#lobby = new LobbyScreen(
       root,
       {
@@ -121,6 +107,20 @@ export class App {
       layers,
     );
     document.addEventListener("visibilitychange", () => this.#woke());
+  }
+
+  /** What the home screen's buttons do, and the page's version for its About card. */
+  #homeActions(site: Site): HomeActions {
+    return {
+      newGame: (game, options) => this.#newGame(game, options, this.#home.startBox()),
+      resume: () => this.#show("solo"),
+      create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
+      join: (code, name) => this.#enter((c) => c.join(code, name)),
+      cancel: () => this.#show("home"),
+      checkForUpdate: () => site.checkForUpdate(),
+      version: site.version,
+      label: site.label,
+    };
   }
 
   /** What the game screen's card, menu and settings do. */
@@ -153,7 +153,16 @@ export class App {
         this.#prefs.trumps = on;
       },
       openPicker: () => this.#picker.open(),
+      gameLog: () => this.#gameLog(site),
     };
+  }
+
+  /** The single-player game's log for Game Settings to export (R-067); online games keep theirs on the server. */
+  #gameLog(site: Site): { text: string; fileName: string } | null {
+    const room = this.#solo?.client.state.room ?? null;
+    if (this.#mode !== "solo" || room === null) return null;
+    const text = gameLog(readKey(this.#storage, SOLO_ROOM), site.version);
+    return text === null ? null : { text, fileName: `${room.game}-${room.code}.json` };
   }
 
   /** Opens where the player left off: an online seat first, else home; John's loading screen shows over it first. */
@@ -262,8 +271,9 @@ export class App {
     online.playback.clear();
   }
 
-  /** Brings a mode to the front, drawing its client's current view fresh. */
+  /** Brings a mode to the front, drawing its client's current view fresh; the last game's song fades out (R-066). */
   #show(mode: Mode): void {
+    this.#sounds.fadeSongs();
     const left = this.#front();
     this.#mode = mode;
     if (mode !== "online") this.#dropOnline();

@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (45)
+## Active (48)
 
 ### Architecture
 
@@ -76,8 +76,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Yes mark it down as needing fixing"
 - **R-011** The hand-end pop-up uses John's round-end layout, with our text size
   > "Use his round end pop up layout, but use our text size"
-- **R-012** Sounds are timed exactly: each animation move carries its sound cue (start, landing, and the trick's pour as its first tile lands in the trick history, R-037), scheduled on the Web Audio clock for the moment the tile lands, each sound started at its first audible sample, re-checked if the animation is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap; no audio library _(clarified 2026-11-30)_
-  > "the pour dominoes sound effect that happens when the dominoes go to their log area is way off (like maybe 400-500 ms late)."
+- **R-012** Sounds are timed exactly: each animation move carries its sound cue (start, landing, and each trick tile's clack as it drops into its cell in the trick history, R-037), scheduled on the Web Audio clock for the moment the tile lands, each sound started at its first audible sample, re-checked if the animation is cancelled or skipped; sounds preloaded and decoded through Web Audio, unlocked on the first tap; no audio library _(clarified 2026-12-02)_
+  > "replace the trick taken with these tile sounds that lineup with Nguyen the dominoes come down individually into each of their correct spaces. Make sure you use the proper sound framework."
 - **R-013** Menu, BONES and every pop-up like them close on a tap or click outside, through one shared object model for such layers, not one-off handlers
   > "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
 - **R-014** Changing screen orientation always lays the table out fully for the new shape; fixed by correct design, not patches
@@ -114,8 +114,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "desktop bones is too big. also too big on horizontal (porbably needs to just be 75% its current size)"
 - **R-036** A declared Nel-O doesn't show a Choose trump screen with a lone Nel-O button; it goes straight to the doubles question
   > "playing nel-o has an initial screen that says "choose trump" with a button that says Nel-O. clicking that takes me to the doubles question. the choose trump and nelo button make no sense"
-- **R-037** The pour sound plays when the dominoes land in the trick history, not 400-500 ms late
-  > "the pour dominoes sound effect that happens when the dominoes go to their log area is way off (like maybe 400-500 ms late)."
+- **R-037** When a trick goes to the trick history, each of its tiles plays a landing clack (the two clacks taking turns) at the moment it drops into its own cell, instead of the one trick-collected sound. _(changed 2026-12-02)_
+  > "replace the trick taken with these tile sounds that lineup with Nguyen the dominoes come down individually into each of their correct spaces. Make sure you use the proper sound framework."
 
 ### Added in tx-dom after the handoff
 
@@ -145,6 +145,16 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
+
+- **R-058** Custom's dot colours to pick from include the Original dominoes' pip colours (one to seven), shown first
+  > "Add the original domino colors in with the optional dots colors"
+
+- **R-066** The win or lose music fades out when the player starts a new game or leaves to the menu
+  > "deploy these changes along with fading the win/lose music out on new game or leave to menu"
+
+- **R-067** Game settings has an export of the current game's log (the full record that replays it: seed and every move) with two buttons: copy it to the clipboard, and download it as a JSON file, so a hand can be sent off and analysed exactly. _(clarified 2026-12-05)_
+  > "Okay build the log export. It can go in game settings. Copy to clipboard or download the json or whatever it is"
+  > "The copy game option was supposed to have a json export, that was my requirement"
 
 ## Josh's feedback, in order
 
