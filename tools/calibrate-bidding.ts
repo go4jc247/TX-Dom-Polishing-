@@ -13,6 +13,7 @@ import { calibrated, kindOf, logit, rawChances } from "../src/engine/ai/chances.
 import { featuresOf, laysDown, maskOf } from "../src/engine/ai/hand-features.ts";
 import type { Tile } from "../src/engine/tiles.ts";
 import { T42_CHANCE_CURVES } from "../src/engine/ai/t42/chance-curves.ts";
+import { T42_CHANCE_CALIBRATION } from "../src/engine/ai/t42/chance-calibration.ts";
 import type { GameEvent, GameState } from "../src/engine/games.ts";
 import type { GameState as PartnershipState } from "../src/engine/t42/state.ts";
 import type { Contract } from "../src/engine/core/contract.ts";
@@ -168,19 +169,26 @@ function source(calibration: ChanceModel["calibration"], contracts: number): str
   ].join("\n");
 }
 
+/**
+ * Fewer contracts of a kind than this and its correction is kept as it is: a fit to a handful says nothing (today's
+ * bidder bids every trick almost only on hands that lay down, which need no correction).
+ */
+const MIN_CONTRACTS = 200;
+
 function fit(files: readonly string[], write: boolean): void {
   const played = files.flatMap((file) => JSON.parse(readFileSync(file, "utf8")) as Played[]).flatMap(scored);
+  const ofKind = (kind: BidKind): Scored[] => played.filter((p) => p.kind === kind);
   const calibration = Object.fromEntries(
-    BID_KINDS.map((kind) => [kind, fitKind(played.filter((p) => p.kind === kind))]),
+    BID_KINDS.map((kind) => {
+      const these = ofKind(kind);
+      return [kind, these.length < MIN_CONTRACTS ? T42_CHANCE_CALIBRATION[kind] : fitKind(these)];
+    }),
   ) as unknown as ChanceModel["calibration"];
-  for (const kind of BID_KINDS)
-    console.log(
-      report(
-        kind,
-        played.filter((p) => p.kind === kind),
-        calibration[kind],
-      ),
-    );
+  for (const kind of BID_KINDS) {
+    const these = ofKind(kind);
+    const kept = these.length < MIN_CONTRACTS ? ` (fewer than ${MIN_CONTRACTS}: kept as it was)` : "";
+    console.log(report(kind, these, calibration[kind]) + kept);
+  }
   if (!write) return;
   const out = new URL("../src/engine/ai/t42/chance-calibration.ts", import.meta.url);
   writeFileSync(out, source(calibration, played.length));

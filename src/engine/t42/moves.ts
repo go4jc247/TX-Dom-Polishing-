@@ -5,7 +5,7 @@
 import type { Seat } from "../seats.ts";
 import { bidChoices, contractChoices } from "./bidding.ts";
 import type { Contract } from "../core/contract.ts";
-import { findListed, playMoves } from "../core/moves.ts";
+import { findListed, outOfTurnMoves, playMoves } from "../core/moves.ts";
 import { canLayDown, playableTiles } from "./play.ts";
 import { opponentsOf } from "./ruleset.ts";
 import { rulesetOf } from "./rulesets.ts";
@@ -40,7 +40,8 @@ function playActions(state: GameState, seat: Seat): Action[] {
 
 /** Every move `seat` may make now, each one accepted by `apply`. */
 export function legalActions(state: GameState, seat: Seat): Action[] {
-  if (seat !== state.turn) return [];
+  // Out of turn, a seat may only lay down (R-068).
+  if (seat !== state.turn) return outOfTurnMoves(state.phase, () => canLayDown(state, seat));
   switch (state.phase) {
     case "bidding": {
       const high = state.high?.bid ?? null;

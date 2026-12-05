@@ -12,6 +12,7 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { countPoints } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
+import { canLayDown } from "../../../../src/engine/t42/play.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import type { Ruleset } from "../../../../src/engine/t42/ruleset.ts";
 import { opponentsOf, T42, teamMatesOf } from "../../../../src/engine/t42/ruleset.ts";
@@ -109,9 +110,9 @@ function checkTiles({ rules }: Run, state: GameState): void {
   const trickPoints = state.tricks.reduce((sum, t) => sum + t.points, 0);
   const total = state.points[0] + state.points[1];
   assert.ok(total <= rules.allPoints, `never more than ${rules.allPoints} points`);
-  if (state.result?.laidDown === true) assert.equal(total, rules.allPoints, "a lay-down takes every point");
+  if ((state.result?.laidDown ?? null) !== null) assert.equal(total, rules.allPoints, "a lay-down takes every point");
   else assert.equal(total, trickPoints, "points come from tricks");
-  if (state.result?.laidDown === true) return;
+  if ((state.result?.laidDown ?? null) !== null) return;
   const left = [...state.hands.flat(), ...state.trick.map((p) => p.tile)].reduce((sum, t) => sum + countPoints(t), 0);
   const tricksLeft = rules.handSize - state.tricks.length;
   assert.equal(total + left + tricksLeft, rules.allPoints, `${rules.allPoints} points in a hand, won or still to win`);
@@ -218,7 +219,7 @@ function checkPadding(state: GameState, dice: Dice): void {
   assert.ok(!JSON.stringify(result.state).includes("ignored"), "a client's extra field is never stored");
 }
 
-/** The bidder's next lead under the lay-down plan: the highest trump left, then anything. */
+/** The claimant's next lead under the lay-down plan: the highest trump left, then anything. */
 function layDownLead(state: GameState, legal: readonly Action[]): Action {
   const { contract } = state;
   const plays = legal.flatMap((a) => (a.type === "play" ? [a.tile] : []));
@@ -226,28 +227,66 @@ function layDownLead(state: GameState, legal: readonly Action[]): Action {
   const rank = (t: Tile): number => (contract === null ? 0 : rankIn(t, "trump", contract));
   const [best] = trumps.sort((a, b) => rank(b) - rank(a));
   const tile = best ?? plays[0];
-  if (tile === undefined) throw new Error("the bidder has nothing to lead");
+  if (tile === undefined) throw new Error("the claimant has nothing to lead");
   return { type: "play", tile };
 }
 
 /**
- * When a lay-down is offered, playing the hand out instead (the bidder leading trumps from the top, then the rest;
- * everyone else playing anything legal) must give the bidder's team every trick, so the claim was certain.
+ * Whether `seat`'s play (`applied`) to a trick led by another keeps its claim standing: its team takes any trick it
+ * ends, and while two tricks or more are left to it, it may still lay down.
  */
-function checkLayDownSound(start: GameState, dice: Dice): void {
-  if (!legalActions(start, start.turn).some((a) => a.type === "layDown")) return;
-  const bidder = start.turn;
+function keepsClaim(
+  applied: { readonly state: GameState; readonly events: readonly GameEvent[] },
+  seat: Seat,
+): boolean {
+  const { state, events } = applied;
+  if (events.some((e) => e.type === "trickWon" && teamOf(e.seat) !== teamOf(seat))) return false;
+  const inHand = atSeat(state.hands, seat).length + (state.trick.some((p) => p.seat === seat) ? 1 : 0);
+  return state.phase !== "play" || inHand < 2 || canLayDown(state, seat);
+}
+
+/**
+ * The claimant's move: on lead, the lay-down plan; to a trick led by another, any tile that keeps its claim standing
+ * (one always does when the claim was certain).
+ */
+function claimantMove(state: GameState, legal: readonly Action[], dice: Dice): Action {
+  const plays = legal.filter((a) => a.type === "play");
+  if (plays.length === 0) return dice.pick(legal);
+  if (state.trick.length === 0) return layDownLead(state, plays);
+  const keeping = plays.filter((a) => keepsClaim(accepted(apply(state, state.turn, a)), state.turn));
+  assert.ok(keeping.length > 0, "a certain lay-down always has a play that keeps it certain");
+  return dice.pick(keeping);
+}
+
+/**
+ * When a lay-down is offered to any seat (R-068: on lead or not, their turn or not), playing the hand out instead
+ * (that seat keeping its claim standing, everyone else playing anything legal) must give its team every trick, and the
+ * hand the outcome the lay-down gives it: made when that seat's team bid, else set.
+ */
+function checkLayDownSound(rules: Ruleset, start: GameState, dice: Dice): void {
+  const seats = seatsOf(rules.seatRing);
+  const claimant = seats.find((s) => legalActions(start, s).some((a) => a.type === "layDown"));
+  if (claimant === undefined) return;
+  const laid = accepted(apply(start, claimant, { type: "layDown" }), "a lay-down").state.result;
+  const bidder = start.high?.seat ?? claimant;
+  assert.equal(laid?.outcome, teamOf(claimant) === teamOf(bidder) ? "made" : "set");
+  const end = playedOut(start, claimant, dice);
+  assert.equal(end.result?.outcome, laid?.outcome, "playing it out ends the hand as the lay-down did");
+}
+
+/** The hand played out from `start`, the claimant keeping its claim standing; its team must take every trick. */
+function playedOut(start: GameState, claimant: Seat, dice: Dice): GameState {
   let state = start;
   while (state.phase === "play") {
     const legal = legalActions(state, state.turn).filter((a) => a.type !== "layDown");
-    const leading = state.turn === bidder && state.trick.length === 0 && !state.callPending;
-    const result = accepted(apply(state, state.turn, leading ? layDownLead(state, legal) : dice.pick(legal)));
+    const move = state.turn === claimant ? claimantMove(state, legal, dice) : dice.pick(legal);
+    const result = accepted(apply(state, state.turn, move));
     for (const e of result.events) {
-      if (e.type === "trickWon") assert.equal(teamOf(e.seat), teamOf(bidder), "a certain lay-down loses no trick");
+      if (e.type === "trickWon") assert.equal(teamOf(e.seat), teamOf(claimant), "a certain lay-down loses no trick");
     }
     state = result.state;
   }
-  assert.equal(state.result?.outcome, "made", "a certain lay-down makes the bid");
+  return state;
 }
 
 type Move = { readonly seat: Seat; readonly action: Action } | { readonly seat: "host"; readonly action: HostAction };
@@ -280,20 +319,25 @@ function step(run: Run, state: GameState, dice: Dice): [GameState, Move] {
     const dealt = accepted(applyHost(state, action), "dealing the next hand");
     return [dealt.state, { seat: "host", action }];
   }
-  for (const seat of seatsOf(run.rules.seatRing)) {
-    if (seat !== state.turn) assert.deepEqual(legalActions(state, seat), []);
+  const others = seatsOf(run.rules.seatRing).filter((s) => s !== state.turn);
+  const outOfTurn = others.filter((s) => legalActions(state, s).length > 0);
+  for (const seat of outOfTurn) {
+    assert.deepEqual(legalActions(state, seat), [{ type: "layDown" }], "out of turn, only a lay-down (R-068)");
   }
-  const legal = legalActions(state, state.turn);
-  assert.ok(legal.length > 0, `seat ${state.turn} has no move in ${state.phase}`);
-  checkLayDownSound(state, dice);
-  const action = randomMove(state, legal, dice);
-  const result = accepted(apply(state, state.turn, action), `legal ${actionKey(action)}`);
+  assert.ok(legalActions(state, state.turn).length > 0, `seat ${state.turn} has no move in ${state.phase}`);
+  checkLayDownSound(run.rules, state, dice);
+  // Half the time a seat may lay down out of turn, it does.
+  const [early] = outOfTurn;
+  const seat = early !== undefined && dice.below(2) === 0 ? early : state.turn;
+  const action = randomMove(state, legalActions(state, seat), dice);
+  const result = accepted(apply(state, seat, action), `legal ${actionKey(action)}`);
   checkHandEnd(state, result.events, result.state);
   checkDecided(run, result.events, result.state);
   checkEventTiles(result.events, result.state);
   checkSatOutStill(state, result.events);
   for (const e of result.events) run.seen.add(e.type === "handEnded" ? e.result.outcome : e.type);
-  return [result.state, { seat: state.turn, action }];
+  if (seat !== state.turn) run.seen.add("laidDownOutOfTurn");
+  return [result.state, { seat, action }];
 }
 
 function replay(rules: Ruleset, options: Options, first: Seed, moves: readonly Move[]): GameState {
@@ -330,7 +374,17 @@ for (const rules of [T42, TN51]) {
   test(`${GAMES} random ${rules.game} games keep every rule of the engine`, () => {
     const run: Run = { rules, universe: universe(rules), seen: new Set() };
     for (let seed = 0; seed < GAMES; seed++) playGame(run, seed);
-    const expected = ["thrownIn", "doubleCall", "laidDown", "made", "set", "nelloMade", "nelloCaught", "gameEnded"];
+    const expected = [
+      "thrownIn",
+      "doubleCall",
+      "laidDown",
+      "laidDownOutOfTurn",
+      "made",
+      "set",
+      "nelloMade",
+      "nelloCaught",
+      "gameEnded",
+    ];
     assert.deepEqual(
       expected.filter((what) => !run.seen.has(what)),
       [],

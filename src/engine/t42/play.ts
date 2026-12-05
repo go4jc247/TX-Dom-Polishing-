@@ -37,7 +37,7 @@ export function playableTiles(state: GameState, seat: Seat): Tile[] {
   return legalPlays(hand, lead, bidding(state).contract, { forceTrumpDouble: state.doubleCalled });
 }
 
-/** Whether `seat` may lay down now: the bidder, about to lead, with a claim that is certain. */
+/** Whether `seat` may lay down now (any seat, their turn or not, R-068) with a claim that is certain. */
 export function canLayDown(state: GameState, seat: Seat): boolean {
   return mayLayDown(state, seat, rulesetOf(state.game).tiles);
 }
@@ -111,7 +111,7 @@ function takeTrick(state: GameState, events: GameEvent[]): ApplyResult {
   };
   const withTrick: GameEvent[] = [...events, { type: "trickWon", seat: winner, points }];
   const outcome = decided(rulesetOf(state.game), after);
-  return outcome === null ? ok(after, withTrick) : endHand(after, outcome, false, withTrick);
+  return outcome === null ? ok(after, withTrick) : endHand(after, outcome, null, withTrick);
 }
 
 /** The hand's result once nothing left to play can change it, else null. */
@@ -129,13 +129,17 @@ function decided(rules: Ruleset, state: GameState): HandOutcome | null {
 
 export function layDown(state: GameState, seat: Seat): ApplyResult {
   if (!canLayDown(state, seat)) return fail("illegal", "A lay-down isn't certain to win every trick");
-  const tricksLeft = rulesetOf(state.game).handSize - state.tricks.length;
-  const points = addPoints(state.points, seat, tricksLeft + countOf(state.hands.flat()));
+  const rules = rulesetOf(state.game);
+  // Every trick left goes to the seat's team (R-068: any seat may lay down), the one being played included.
+  const tricksLeft = rules.handSize - state.tricks.length;
+  const onTable = state.trick.map((p) => p.tile);
+  const points = addPoints(state.points, seat, tricksLeft + countOf([...state.hands.flat(), ...onTable]));
   const events: GameEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat) }];
-  return endHand({ ...state, points }, "made", true, events);
+  const after = { ...state, points };
+  return endHand(after, decided(rules, after) ?? "made", seat, events);
 }
 
-function endHand(state: GameState, outcome: HandOutcome, laidDown: boolean, events: GameEvent[]): ApplyResult {
+function endHand(state: GameState, outcome: HandOutcome, laidDown: Seat | null, events: GameEvent[]): ApplyResult {
   const { bidder, bid, contract } = bidding(state);
   const bidderWon = outcome === "made" || outcome === "nelloMade";
   const team = bidderWon ? teamOf(bidder) : teamOf(nextSeat(rulesetOf(state.game).seatRing, bidder));

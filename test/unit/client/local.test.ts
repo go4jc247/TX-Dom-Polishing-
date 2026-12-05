@@ -9,6 +9,7 @@ import type { GameEvent, GameId, SeatView } from "../../../src/engine/games.ts";
 
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
+import { inlineThinker } from "../../../src/host/sources.ts";
 import { LocalStore } from "../../../src/client/net/local-store.ts";
 import { LocalTransport } from "../../../src/client/net/local-transport.ts";
 import { GameClient } from "../../../src/client/state/client.ts";
@@ -50,7 +51,8 @@ class Page {
     const clock = new FakeClock(startAt);
     this.clock = clock;
     const store = new LocalStore(storage, ROOM_KEY);
-    this.rooms = new Rooms({ timers: clock, random: new CountingRandomness(), pacing: PACING, store, log: () => {} });
+    const deps = { timers: clock, random: new CountingRandomness(), pacing: PACING, store, log: () => {} };
+    this.rooms = new Rooms({ ...deps, thinker: inlineThinker });
     this.rooms.restore(store.load());
     this.client = new GameClient(new LocalTransport(this.rooms, this.queue.defer), storedSeat(storage, SEAT_KEY));
     this.queue.drain();

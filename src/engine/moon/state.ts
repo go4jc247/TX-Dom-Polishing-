@@ -51,7 +51,8 @@ export interface MoonHandResult {
   readonly tricks: PerSeat<number>;
   /** What each seat scored for the hand (a failed shoot is -21 to the bidder). */
   readonly scored: PerSeat<number>;
-  readonly laidDown: boolean;
+  /** The seat that laid its hand down to end the hand (R-068), or null. */
+  readonly laidDown: Seat | null;
   /** Every seat's unplayed tiles when the hand ended. */
   readonly unplayed: PerSeat<readonly Tile[]>;
 }

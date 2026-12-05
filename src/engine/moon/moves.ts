@@ -2,7 +2,7 @@
 // then uses the listed copy (core/moves.ts).
 
 import type { Seat } from "../seats.ts";
-import { findListed, playMoves } from "../core/moves.ts";
+import { findListed, outOfTurnMoves, playMoves } from "../core/moves.ts";
 import { moonBidChoices, moonContractChoices } from "./bidding.ts";
 import { canLayDown, playableTiles } from "./play.ts";
 import type { MoonAction, MoonState } from "./state.ts";
@@ -15,7 +15,8 @@ function playActions(state: MoonState, seat: Seat): MoonAction[] {
 
 /** Every move `seat` may make now, each one accepted by `apply`. */
 export function legalMoonActions(state: MoonState, seat: Seat): MoonAction[] {
-  if (seat !== state.turn) return [];
+  // Out of turn, a seat may only lay down (R-068).
+  if (seat !== state.turn) return outOfTurnMoves(state.phase, () => canLayDown(state, seat));
   switch (state.phase) {
     case "bidding": {
       const bids: MoonAction[] = moonBidChoices(state.high?.bid ?? null).map((bid) => ({ type: "bid", bid }));

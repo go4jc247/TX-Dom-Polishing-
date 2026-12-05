@@ -1,9 +1,10 @@
-// The server put together: the rooms folder, the room registry opened with the rooms saved there, and the HTTP and
-// WebSocket server. main.ts starts it from the environment; the tests start the same thing on a free port.
+// The server put together: the rooms folder, the bot threads, the room registry opened with the rooms saved there, and
+// the HTTP and WebSocket server. main.ts starts it from the environment; the tests start the same thing on a free port.
 
 import { Rooms } from "../host/rooms.ts";
 import type { Log } from "../host/sources.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
+import { botThreads } from "./bot-threads.ts";
 import type { ServerConfig } from "./config.ts";
 import { DiskStore } from "./disk-store.ts";
 import { startServer } from "./server.ts";
@@ -20,7 +21,8 @@ export interface App {
 
 export async function startApp(config: ServerConfig, log: Log): Promise<App> {
   const store = new DiskStore(config.dataDir, config.saveDelayMs, realTimers, log);
-  const rooms = new Rooms({ timers: realTimers, random: cryptoRandomness, pacing: config.pacing, store, log });
+  const thinker = botThreads(log);
+  const rooms = new Rooms({ timers: realTimers, random: cryptoRandomness, pacing: config.pacing, store, log, thinker });
   const records = store.loadAll();
   rooms.restore(records);
   const server = await startServer(config, { rooms, now: () => performance.now(), log });
@@ -29,6 +31,7 @@ export async function startApp(config: ServerConfig, log: Log): Promise<App> {
   const shutDown = async (): Promise<void> => {
     await server.close();
     rooms.stop();
+    thinker.stop();
     store.flush();
   };
   return {

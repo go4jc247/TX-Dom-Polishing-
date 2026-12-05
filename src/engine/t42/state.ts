@@ -31,7 +31,8 @@ export interface HandResult {
   readonly team: Team;
   readonly marks: number;
   readonly points: PerTeam<number>;
-  readonly laidDown: boolean;
+  /** The seat that laid its hand down to end the hand (R-068), or null. */
+  readonly laidDown: Seat | null;
   /** Every seat's unplayed tiles when the hand ended. */
   readonly unplayed: PerSeat<readonly Tile[]>;
 }

@@ -13,6 +13,7 @@ import { Rooms } from "../../src/host/rooms.ts";
 import type { Randomness } from "../../src/host/sources.ts";
 import { realTimers } from "../../src/host/sources.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from "../../src/protocol/parse.ts";
+import { botThreads } from "../../src/server/bot-threads.ts";
 import { loadConfig } from "../../src/server/config.ts";
 import { DiskStore } from "../../src/server/disk-store.ts";
 import { startServer } from "../../src/server/server.ts";
@@ -59,7 +60,9 @@ export async function startE2eServer(seed: Seed): Promise<E2eServer> {
   };
   const config = { ...loadConfig({ PORT: "0" }, ROOT), dataDir, distDir };
   const store = new DiskStore(dataDir, config.saveDelayMs, realTimers, log);
-  const rooms = new Rooms({ timers: realTimers, random: seededRandomness(seed), pacing: config.pacing, store, log });
+  const deps = { timers: realTimers, random: seededRandomness(seed), pacing: config.pacing, store, log };
+  const thinker = botThreads(log);
+  const rooms = new Rooms({ ...deps, thinker });
   const server = await startServer(config, { rooms, now: () => performance.now(), log });
   return {
     url: `http://127.0.0.1:${server.port}/`,
@@ -67,6 +70,7 @@ export async function startE2eServer(seed: Seed): Promise<E2eServer> {
     async stop() {
       await server.close();
       rooms.stop();
+      thinker.stop();
       store.flush();
       rmSync(distDir, { recursive: true, force: true });
       rmSync(dataDir, { recursive: true, force: true });

@@ -1,8 +1,8 @@
 // Prints a match between two bots (match.ts): games won by each with a 95% interval, how each bids and how its
 // contracts fare (by level and contract), marks a hand, and how long each takes to decide a move. A long match can be
 // played in parts at once, each part a process of its own on its own deals, joined at the end.
-// Run: node tools/bot-match.ts <t42|tn51|moon> [games] [bot A] [bot B] [parts]   (bots: today, search, stage2,
-// baseline; `today` by default; parts: processes, 1 by default)
+// Run: node tools/bot-match.ts <t42|tn51|moon> [games] [bot A] [bot B] [parts]   (bots: today, search, stage2, prer059,
+// baseline, or the bots at any commit as @<full hash>; `today` by default; parts: processes, 1 by default)
 
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -10,26 +10,36 @@ import { promisify } from "node:util";
 import { chooseAction } from "../src/engine/ai/bot.ts";
 import type { GameId } from "../src/engine/games.ts";
 import { isGameId } from "../src/engine/games.ts";
-import { BASELINE_COMMIT, loadBotAt, STAGE2_COMMIT } from "./baseline.ts";
+import { BASELINE_COMMIT, loadBotAt, PRE_R059_COMMIT, STAGE2_COMMIT } from "./baseline.ts";
 import type { Bot, BotTally, MatchResult, Timing } from "./match.ts";
 import { joinMatches, playMatch } from "./match.ts";
 
 /**
  * The bots a match can name: today's; `search`, kept as a name for today's since R-042 wired its search play into
- * Texas 42's trump hands; and, where git has them, `baseline` (the bots as of 2026-12-01, before R-042) and `stage2`
- * (R-042 stage 2: search play with the old bidding).
+ * Texas 42's trump hands; and, where git has them, `baseline` (the bots as of 2026-12-01, before R-042), `stage2`
+ * (R-042 stage 2: search play with the old bidding) and `prer059` (before R-059's larger budget for tricks 1 and 2).
  */
 async function namedBots(): Promise<{ readonly [name: string]: Bot }> {
   const bots: { [name: string]: Bot } = { today: chooseAction, search: chooseAction };
   for (const [name, commit] of [
     ["baseline", BASELINE_COMMIT],
     ["stage2", STAGE2_COMMIT],
+    ["prer059", PRE_R059_COMMIT],
   ] as const) {
     const loaded = await loadBotAt(commit);
     if ("bot" in loaded) bots[name] = loaded.bot;
     else console.error(loaded.missing);
   }
   return bots;
+}
+
+/** A bot by name: one of `bots`, or the bots at any commit as `@<full hash>` (two versions of a change, say). */
+async function botNamed(bots: { readonly [name: string]: Bot }, name: string): Promise<Bot | undefined> {
+  if (bots[name] !== undefined || !/^@[0-9a-f]{40}$/.test(name)) return bots[name];
+  const loaded = await loadBotAt(name.slice(1));
+  if ("bot" in loaded) return loaded.bot;
+  console.error(loaded.missing);
+  return undefined;
 }
 
 const BIG_NAME = { t42: "84", tn51: "102", moon: "shoot" } as const;
@@ -131,8 +141,8 @@ interface Named {
 async function namedMatch(args: readonly string[]): Promise<Named | null> {
   const [game, games = "1000", a = "today", b = "today", parts = "1"] = args;
   const bots = await namedBots();
-  const botA = bots[a];
-  const botB = bots[b];
+  const botA = await botNamed(bots, a);
+  const botB = await botNamed(bots, b);
   if (isGameId(game) && botA !== undefined && botB !== undefined && Number(games) > 0)
     return { game, games: Number(games), names: [a, b], bots: [botA, botB], parts: Number(parts) };
   console.error(

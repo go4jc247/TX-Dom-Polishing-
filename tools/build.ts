@@ -1,6 +1,7 @@
 // Builds the client into dist/ (or the folder given): `node tools/build.ts [outDir]`.
 //
-// - index.html: the template with the bundled script and styles inline and a version stamp (tools/page.ts).
+// - index.html: the template with the bundled script and styles inline and a version stamp (tools/page.ts). The script
+//   carries the bot worker's own bundle as a string, which it starts as a Web Worker (src/client/web/bot-thread.ts).
 // - assets/<name>-<hash>.<ext>: images and sounds the client imports, named by content and cached for good. Files
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
 // - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
@@ -64,10 +65,23 @@ function only(outputs: readonly OutputFile[], outDir: string, path: string): str
   return found?.text ?? "";
 }
 
+/** Bundles the page's bot thread (R-043), which the page carries as BOT_WORKER_SOURCE and starts from a Blob. */
+async function bundleBotWorker(outDir: string): Promise<string> {
+  const { outputFiles = [] } = await bundle({
+    ...COMMON,
+    entryPoints: [join(WEB, "bot-worker.ts")],
+    outfile: join(outDir, "bot-worker.js"),
+  });
+  const code = outputFiles[0]?.text ?? "";
+  if (code === "") throw new Error("the bot worker's bundle came out empty");
+  return code;
+}
+
 /** Bundles the page's script and styles, and names each file they import by its content. */
 async function bundlePage(outDir: string): Promise<{ script: string; style: string; assets: readonly OutputFile[] }> {
   const { outputFiles = [] } = await bundle({
     ...COMMON,
+    define: { BOT_WORKER_SOURCE: JSON.stringify(await bundleBotWorker(outDir)) },
     entryPoints: [join(ROOT, "src/client/main.ts")],
     outdir: outDir,
     entryNames: "[name]",

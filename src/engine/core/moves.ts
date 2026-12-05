@@ -27,6 +27,11 @@ export function playMoves(seat: {
   return seat.canLayDown ? [...plays, { type: "layDown" }] : plays;
 }
 
+/** The moves of a seat whose turn it isn't: only a lay-down, in the play, when `mayLayDown` says so (R-068). */
+export function outOfTurnMoves(phase: string, mayLayDown: () => boolean): PlayMove[] {
+  return phase === "play" && mayLayDown() ? [{ type: "layDown" }] : [];
+}
+
 /** The move's type when it is one of `types` (an object keyed by every action type); null for junk. */
 function sentType<Type extends string>(action: unknown, types: { readonly [K in Type]: unknown }): Type | null {
   if (typeof action !== "object" || action === null || !("type" in action)) return null;
@@ -64,7 +69,8 @@ export interface Turn<Phase extends string> {
 
 /**
  * The listed move `seat`'s sent `action` asks for, or why it is refused: it is no move at all, not one for this phase
- * (`phaseOf` gives each action type's phase), not this seat's turn, or not one of the moves `find` lists for it now.
+ * (`phaseOf` gives each action type's phase), or not one of the moves `find` lists for it now (refused as not this
+ * seat's turn when it is another's).
  */
 export function checkMove<Phase extends string, Move extends { readonly type: string }>(
   table: Turn<Phase>,
@@ -77,7 +83,9 @@ export function checkMove<Phase extends string, Move extends { readonly type: st
   if (type === null) return { ok: false, code: "illegal", message: "That isn't a move" };
   if (table.phase !== phaseOf[type])
     return { ok: false, code: "wrongPhase", message: `Can't ${type} during ${table.phase}` };
-  if (seat !== table.turn) return { ok: false, code: "notYourTurn", message: "It isn't your turn" };
+  // A seat may have a move out of turn (a lay-down, R-068), so the listed moves are asked first.
   const move = find(action);
-  return move === null ? { ok: false, code: "illegal", message: "That move isn't allowed now" } : { move };
+  if (move !== null) return { move };
+  if (seat !== table.turn) return { ok: false, code: "notYourTurn", message: "It isn't your turn" };
+  return { ok: false, code: "illegal", message: "That move isn't allowed now" };
 }
