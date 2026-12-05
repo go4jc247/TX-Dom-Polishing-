@@ -1,5 +1,6 @@
 // The in-game Game Settings sheet (R-019): what a player may change during play (sound, game speed, trump tiles
-// marked or not, and the dominoes' look, in the domino picker), and this game's rules, read-only. A layer with a
+// marked or not, and the dominoes' look, in the domino picker), a single-player game's log to copy out (R-067), and
+// this game's rules, read-only. A layer with a
 // scrim (layers.ts): a press outside, or a swipe down on it, closes it.
 
 import type { RoomInfo } from "../../protocol/messages.ts";
@@ -19,6 +20,8 @@ export interface SettingsActions {
   setTrumps(on: boolean): void;
   /** Opens the domino picker (R-017). */
   openPicker(): void;
+  /** This game's log to export (R-067), or null when there is none to give (an online game, or none started). */
+  gameLog(): { readonly text: string; readonly fileName: string } | null;
 }
 
 const ON_OFF = ["On", "Off"] as const;
@@ -28,8 +31,15 @@ export class SettingsSheet {
   readonly #sheet = el("div", "sheet off");
   readonly #rules = el("div", "ruleLines");
   readonly #layer: Layer;
+  readonly #actions: SettingsActions;
+  readonly #log: HTMLButtonElement;
 
   constructor(root: HTMLElement, actions: SettingsActions, sounds: Sounds, layers: Layers) {
+    this.#actions = actions;
+    this.#log = button(COPY_LOG, "plain", () => {
+      sounds.play("click");
+      void this.#exportLog();
+    });
     const sound = chipGroup(ON_OFF, (i) => {
       sounds.on = i === 0;
       sound.paint(i);
@@ -63,6 +73,7 @@ export class SettingsSheet {
       setting("Game speed", speed.node),
       setting("Highlight trumps", trumps.node),
       dominoes,
+      this.#log,
       el("div", "ruleName", "Rules"),
       this.#rules,
     );
@@ -81,12 +92,39 @@ export class SettingsSheet {
         return node;
       }),
     );
+    this.#log.textContent = COPY_LOG;
+    this.#log.hidden = this.#actions.gameLog() === null;
     this.#layer.open();
   }
 
   close(): void {
     this.#layer.close();
   }
+
+  /** Copies the game log to the clipboard; where the page may not write there, downloads it as a JSON file instead. */
+  async #exportLog(): Promise<void> {
+    const log = this.#actions.gameLog();
+    if (log === null) return;
+    try {
+      await navigator.clipboard.writeText(log.text);
+      this.#log.textContent = "Copied";
+    } catch {
+      download(log.text, log.fileName);
+      this.#log.textContent = "Downloaded";
+    }
+  }
+}
+
+const COPY_LOG = "Copy game log";
+
+function download(text: string, fileName: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = el("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Some browsers start the download after click() returns, so the file's address is given up a little later.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function setting(label: string, control: HTMLElement): HTMLElement {

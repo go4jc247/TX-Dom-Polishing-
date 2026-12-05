@@ -7,7 +7,7 @@ import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
-import { LocalStore } from "./net/local-store.ts";
+import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
 import { LocalTransport } from "./net/local-transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
@@ -156,7 +156,16 @@ export class App {
         this.#prefs.trumps = on;
       },
       openPicker: () => this.#picker.open(),
+      gameLog: () => this.#gameLog(site),
     };
+  }
+
+  /** The single-player game's log for Game Settings to export (R-067); online games keep theirs on the server. */
+  #gameLog(site: Site): { text: string; fileName: string } | null {
+    const room = this.#solo?.client.state.room ?? null;
+    if (this.#mode !== "solo" || room === null) return null;
+    const text = gameLog(readKey(this.#storage, SOLO_ROOM), site.version);
+    return text === null ? null : { text, fileName: `${room.game}-${room.code}.json` };
   }
 
   /** Opens where the player left off: an online seat first, else home; John's loading screen shows over it first. */
