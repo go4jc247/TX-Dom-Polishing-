@@ -80,7 +80,7 @@ export class App {
     this.#home = new HomeScreen(
       root,
       {
-        newGame: (game, options) => this.#newGame(game, options),
+        newGame: (game, options) => this.#newGame(game, options, this.#home.startBox()),
         resume: () => this.#show("solo"),
         create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
         join: (code, name) => this.#enter((c) => c.join(code, name)),
@@ -221,11 +221,13 @@ export class App {
     play.client.start();
   }
 
-  #newGame(game: GameId, options: Options): void {
+  /** A new single-player game; from the home screen, `from` is the chosen logo's box, which flies to the table. */
+  #newGame(game: GameId, options: Options, from: DOMRect | null = null): void {
     const play = this.#soloPlay();
     if (play.client.state.seating !== null) play.client.leave();
     play.client.create(SOLO_NAME, game, options);
     this.#show("solo");
+    if (from !== null) this.#game.enter(game, from);
   }
 
   /** The menu's New Game: a new single-player game of the game being played, with its rules. */

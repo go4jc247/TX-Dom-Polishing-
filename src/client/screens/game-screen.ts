@@ -34,6 +34,7 @@ import { PanelView } from "./panel-view.ts";
 import type { SettingsActions } from "./settings-view.ts";
 import { SettingsSheet } from "./settings-view.ts";
 import type { Sounds } from "./sound.ts";
+import { TableMark } from "./table-entrance.ts";
 import { TEXTURES } from "./texture-files.ts";
 import "./screens.css";
 
@@ -59,6 +60,8 @@ export class GameScreen implements Screen {
   #watching = false;
   /** The game the table is laid out for: Texas 42 until a frame of another game it can draw comes. */
   #game: GameId = "t42";
+  /** The game's logo, faint in the middle of the felt, and the table's coming in as a new game starts. */
+  readonly #mark: TableMark;
   #geo: Geometry;
   #cast: Cast | null = null;
   #table: Table | null = null;
@@ -81,7 +84,8 @@ export class GameScreen implements Screen {
     const tileLayer = el("div", "tiles");
     const defs = el("div");
     defs.innerHTML = dominoDefs(TEXTURES);
-    this.#root.append(defs, el("div", "felt"), hudLayer, tileLayer, this.#probe);
+    this.#mark = new TableMark(this.#root);
+    this.#root.append(defs, el("div", "felt"), this.#mark.node, hudLayer, tileLayer, this.#probe);
     parent.append(this.#root);
     this.#hud = new HudView(hudLayer);
     this.#tiles = new TileLayer(tileLayer, sounds);
@@ -122,6 +126,11 @@ export class GameScreen implements Screen {
     this.#unmark();
   }
 
+  /** A new game started from the home screen: the table comes in, the chosen logo flying from `from` to the felt. */
+  enter(game: GameId, from: DOMRect | null): void {
+    this.#mark.enter(game, from);
+  }
+
   setRoom(room: RoomInfo | null): void {
     this.#room = room;
     this.#redraw();
@@ -136,6 +145,7 @@ export class GameScreen implements Screen {
 
   show(frame: Frame, speed: number, latest: boolean, quiet: boolean): number {
     const table = frame.table;
+    this.#mark.setGame(table.game);
     if (table.game !== this.#game) {
       this.#game = table.game;
       this.#cast = null;
@@ -347,6 +357,7 @@ export class GameScreen implements Screen {
   }
 
   #place(): void {
+    this.#mark.place(this.#geo);
     this.#hud.place(this.#geo);
     this.#panel.place(this.#geo);
     this.#bones.place(this.#geo);

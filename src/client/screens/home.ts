@@ -171,6 +171,11 @@ export class HomeScreen {
     setTimeout(() => this.#layer.classList.remove("landing"), landingMs(LANDING, buttons) + 100);
   }
 
+  /** The chosen game's logo box while the game choice shows, for the new game's table to fly it in (or null). */
+  startBox(): DOMRect | null {
+    return this.#at === "pick" || this.#at === "settings" ? this.#games.chosenBox() : null;
+  }
+
   /** Re-enables the buttons after a failed create/join (the app calls it when an error arrives). */
   reset(): void {
     this.#busy = false;

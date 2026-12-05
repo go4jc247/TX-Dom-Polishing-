@@ -15,7 +15,8 @@ import { glideTransform } from "../ui/splash.ts";
 import { el, reducedMotion } from "./dom.ts";
 import "./game-pick.css";
 
-const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
+/** Each game's logo (the table's watermark uses them too, table-entrance.ts). */
+export const GAME_LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
 /** The spread's length, and each logo's start after Texas 42's, in ms (the shared entry and exit curves). */
 const SPREAD_MS = 420;
 const FOLD_MS = 300;
@@ -129,12 +130,18 @@ export class GamePick {
     logo.type = "button";
     logo.dataset.game = game;
     const image = el("img");
-    image.src = LOGOS[game];
+    image.src = GAME_LOGOS[game];
     image.alt = GAME_NAMES[game];
     logo.append(image);
     logo.addEventListener("click", () => choose(game));
     this.#logos.set(game, logo);
     return logo;
+  }
+
+  /** The chosen logo's box on the page, while the logos show (or null). */
+  chosenBox(): DOMRect | null {
+    if (this.#chosen === null || this.node.classList.contains("off")) return null;
+    return this.#logos.get(this.#chosen)?.querySelector("img")?.getBoundingClientRect() ?? null;
   }
 
   /** Where the row of logos lies in the layer, top to bottom (the label not counted). */

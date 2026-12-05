@@ -699,6 +699,57 @@
 }
 
 /* The game screen (game-screen.ts). */
+/* The game's logo, faint in the middle of the felt (table-entrance.ts; John, 2026-12-05): which game is played. */
+.tableMark {
+  position: absolute;
+  z-index: 0;
+  object-fit: contain;
+  opacity: 0.12;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.flyingLogo {
+  position: absolute;
+  z-index: 50;
+  transform-origin: 0 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+/* The table coming in as a new game starts from home: the felt fades in, then each part comes into focus in turn. */
+.game.entering .felt {
+  animation: tableFade 500ms ease-out both;
+}
+.game.entering .menuBtn {
+  animation: tablePart 450ms var(--ease) 650ms both;
+}
+.game.entering .bones-btn {
+  animation: tablePart 450ms var(--ease) 730ms both;
+}
+.game.entering .hud .history {
+  animation: tablePart 450ms var(--ease) 810ms both;
+}
+.game.entering .hud .scores {
+  animation: tablePart 450ms var(--ease) 890ms both;
+}
+.game.entering .hud > :not(.history):not(.scores) {
+  animation: tablePart 450ms var(--ease) 970ms both;
+}
+.game.entering .tiles,
+.game.entering .panel {
+  animation: tablePart 450ms var(--ease) 1050ms both;
+}
+@keyframes tableFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tablePart {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
 .game {
   position: absolute;
   inset: 0 0 auto;
