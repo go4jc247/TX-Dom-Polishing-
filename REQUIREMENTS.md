@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (45)
+## Active (51)
 
 ### Architecture
 
@@ -145,6 +145,27 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
+
+- **R-051** The hand-end card's tally marks lean only slightly (the slant on a phone was too drastic), and nothing on the card (its headline, the bid line, the team tabs and boxes) is clipped at the left, right or bottom, in every game: where the open middle between the side hands is too narrow for the card at a readable size (Tennessee 51's six seats), the card goes over the side hands instead. _(clarified 2026-12-05)_
+  > "This is messed up on tn51"
+
+- **R-052** Each team's colour is defined in one place and every part of the UI that shows a team's colour uses it, so changing it there changes it everywhere
+  > "Team colors need to be reusable (change it one place to change everywhere)"
+
+- **R-053** After R-051 and R-052, the remaining one-off UI pieces are made reusable: colours typed in by hand become shared colour definitions, and pieces built separately in each place (score boxes, seat tags, buttons' styles and the like) become shared components
+  > "okay go ahead and note that we will need to handle the other one offs afterwards"
+
+- **R-061** The BONES drawer lays out the set as in John's game: the doubles across the top row, highest first, and under each double that suit's tiles in trump order, down the column and then right along its row (an L), so each suit reads highest to lowest. Once trump is named, trump tiles in the drawer are highlighted like trumps in the hand (following the Highlight trumps option, R-024)
+  > "then do the bones drawer fix [relayed from his brother: "The idea was the top row was all of the doubles, and then you follow the top row down until it gets to an elbow and then to the right, so it's ..."
+
+- **R-063** When a seat bids or passes, its bid space, the white outline together with the bid in it, animates to catch the player's attention: a pass makes it vibrate, at a pace that matches the bid's wiggle (fewer, slower shakes than the first version); a bid pops up off the table and does a cute 'look at me' wiggle, lively but not frantic, above everything near it (the LEAD box's outline never shows through it). The next bid is not shown until the animation has finished. Josh approved the look of the bid (2026-12-04). The mock-up recreates the game's real table components. Mock-up first for Josh to see. _(clarified 2026-12-04)_
+  > "it looks good. now a few additional things: 1. the pass is now a little too fast compared to the wobble (maybe it does one too many shakes 2. next bid should not start until the animation has complete..."
+
+- **R-064** When trump is named, the trump marker animates to show the trump that was selected: it pops up big in the middle of the table, wiggles to catch the eye like a bid, then glides down to its usual corner. Only the marker's square moves; the caption under it (TRUMP, Regular, Doubles catch doubles) is hidden while the marker pops, wiggles and glides, and fades in once the marker has settled in its corner. Not on a game reopened or caught up; the first lead waits for it. Mock-up first for Josh to see. _(changed 2026-12-04)_
+  > "the trump word should also be hidden and fade into place"
+
+- **R-065** The game calls the Nello contract 'Low' everywhere a player sees it: the bid ('Low', '2x Low'), the bid card's button, the doubles question and the rules settings. In a Low hand the trump marker says 'Low', and the caption under it says 'Regular' or 'Doubles catch doubles' instead of TRUMP, stacked and centred, the lines set close together. When the Low marker is shown as trump is named, that caption is hidden until the marker has settled in its corner, then fades in. Nel-O and Nello no longer appear. _(clarified 2026-12-04)_
+  > "hide the regular/dcd text until it falls in place, then fade it in"
 
 ## Josh's feedback, in order
 

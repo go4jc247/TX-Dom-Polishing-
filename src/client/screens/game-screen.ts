@@ -11,7 +11,7 @@ import { cuesFor } from "../ui/cues.ts";
 import { dominoDefs } from "../ui/domino.ts";
 import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
 import { historyStrips } from "../ui/history.ts";
-import { hud } from "../ui/hud.ts";
+import { hud, motionOf } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout/frame.ts";
 import { layout } from "../ui/layout/frame.ts";
 import type { Frame } from "../ui/plan.ts";
@@ -158,8 +158,7 @@ export class GameScreen implements Screen {
     this.#keepTrade(table);
     this.#unmark();
     const ms = this.#move(withTrade(table, this.#trade), frame.event, speed, quiet);
-    this.#redraw(true);
-    return ms;
+    return Math.max(ms, this.#redraw(true, motionOf(frame.event, speed, quiet)));
   }
 
   outdated(): void {
@@ -214,14 +213,18 @@ export class GameScreen implements Screen {
     return this.#tiles.run(next.steps, speed, reducedMotion(), cues);
   }
 
-  /** fresh: a new frame is showing. */
-  #redraw(fresh = false): void {
+  /**
+   * fresh: a new frame is showing. motion: the speed to move a bid that just landed (HudView.draw). Answers how long the
+   * HUD moves, in milliseconds.
+   */
+  #redraw(fresh = false, motion: number | null = null): number {
     const table = this.#table;
-    if (table === null) return;
-    this.#hud.draw(hud(table, this.#room), historyStrips(table, this.#geo.history));
+    if (table === null) return 0;
+    const moving = this.#hud.draw(hud(table, this.#room), historyStrips(table, this.#geo.history), motion);
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
     this.#hintable();
+    return moving;
   }
 
   #tapped(target: EventTarget | null): void {
@@ -359,7 +362,7 @@ export class GameScreen implements Screen {
   #place(): void {
     this.#mark.place(this.#geo);
     this.#hud.place(this.#geo);
-    this.#panel.place(this.#geo);
+    this.#panel.place(this.#geo, boardOf(this.#game).tricks);
     this.#bones.place(this.#geo);
     this.#menu.place(this.#geo);
   }

@@ -43,6 +43,25 @@ export function bounds(shape: Polygon): Box {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
+/**
+ * The open middle cut back a gap clear of the other seats' rows of a full hand of `tricks` tiles (place 0, yours, is
+ * below it already): a row left of the middle moves its left side in, one right of it its right side, one across it
+ * its top down. Where the hand's end sits, so the tiles left in the hands stay in view (R-051).
+ */
+export function clearOfRows(open: Box, rows: readonly Row[], tricks: number, gap: number): Box {
+  const mid = open.x + open.w / 2;
+  let left = open.x;
+  let right = open.x + open.w;
+  let top = open.y;
+  for (const row of rows.slice(1)) {
+    const b = bounds(rowShape(row, tricks));
+    if (b.x + b.w < mid) left = Math.max(left, b.x + b.w + gap);
+    else if (b.x > mid) right = Math.min(right, b.x - gap);
+    else top = Math.max(top, b.y + b.h + gap);
+  }
+  return { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, open.y + open.h - top) };
+}
+
 /** The normals of a shape's edges: the directions its shadow is taken along. */
 function normals(shape: Polygon): Point[] {
   return shape.map((p, i) => {

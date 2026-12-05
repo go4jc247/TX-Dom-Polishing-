@@ -8,6 +8,7 @@ import type { Seat, Team } from "../../engine/seats.ts";
 import { atSeat, seatsOf, teamOf } from "../../engine/seats.ts";
 import type { Pip } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
+import type { HandOutcome } from "../../engine/t42/state.ts";
 import type { PartnershipGameId, Ruleset } from "../../engine/t42/ruleset.ts";
 import { rulesetOf } from "../../engine/t42/rulesets.ts";
 import type { MoonBid } from "../../engine/moon/state.ts";
@@ -24,7 +25,7 @@ export interface BidStep {
   readonly bid: Action;
 }
 
-/** The button offered beside the Bid button: Nel-O, or Texas Moon's Shoot the Moon. */
+/** The button offered beside the Bid button: Low (a Nello), or Texas Moon's Shoot the Moon. */
 export interface ExtraBid {
   readonly label: string;
   readonly kind: string;
@@ -68,9 +69,30 @@ export interface SideLine {
   readonly total: number;
 }
 
+/** A team's marks in the game, under its name, on a partnership hand's end. */
+export interface TeamMarks {
+  readonly team: Team;
+  readonly name: string;
+  readonly marks: number;
+}
+
 /**
- * The hand's end in John's round-end layout (R-011): the outcome, then each side's points this hand side by side, then
- * the totals (the teams' marks, or Texas Moon's scores), in the same order.
+ * A partnership hand's end (R-051): whether your team won the hand, which team bid what and how it went, and each
+ * team's marks in the game, Team 1's first. It sits clear of the hands, so the tiles left in them stay in view.
+ */
+export interface TeamEnd {
+  /** The headline: you won or lost the hand, or everyone passed. */
+  readonly title: string;
+  /** Whether your team won the hand; null when everyone passed. */
+  readonly won: boolean | null;
+  /** The team that bid and what became of it ("bid 31 · set"); null when everyone passed. */
+  readonly bid: { readonly team: Team; readonly name: string; readonly text: string } | null;
+  readonly teams: readonly TeamMarks[];
+}
+
+/**
+ * Texas Moon's hand end in John's round-end layout (R-011): the outcome, then each player's points this hand side by
+ * side, then their scores in the game, in the same order.
  */
 export interface HandEnd {
   /** The headline: what became of the bid. */
@@ -93,6 +115,7 @@ export type Panel =
   /** Texas Moon's bid winner, looking at the widow: trade a tile for it, or keep the hand. */
   | { readonly kind: "widow" }
   | { readonly kind: "call" }
+  | { readonly kind: "teamEnd"; readonly end: TeamEnd }
   | { readonly kind: "handEnd"; readonly end: HandEnd }
   | { readonly kind: "gameEnd"; readonly won: boolean; readonly line: string };
 
@@ -129,7 +152,7 @@ export function bidMenu(game: PartnershipGameId, legal: readonly Action[]): BidM
     steps: steps.map((bid) => ({ text: bidText(bid), bid: bidMove(bid) })),
     firstLegal: steps.length - offered.length,
     extras,
-    // The button is named for that Nello: "Nel-O", or its marks when 2 or more.
+    // The button is named for that Nello: "Low" (R-065), with its marks when 2 or more.
     extra: declared === undefined ? null : { label: bidText(declared), kind: "nello" },
     pass: legal.some((a) => a.type === "pass"),
   };
@@ -167,7 +190,7 @@ export function extraAt(menu: BidMenu, index: number): Action | null {
 }
 
 /**
- * What the Nel-O (or Shoot the Moon) button bids with the slider at `index`. Never blocked while any may be bid
+ * What the Low (or Shoot the Moon) button bids with the slider at `index`. Never blocked while any may be bid
  * (Josh, R-045): the one at that step, else the nearest legal one above it (a step under the high bid bids the lowest
  * legal Nello), else the highest below.
  */
@@ -252,25 +275,27 @@ function contractPanel(table: Table, room: RoomInfo | null): Panel {
   return { kind: onlyNello ? "nelloOnly" : "contract", menu };
 }
 
-function teamLines(points: readonly number[], marks: readonly number[]): SideLine[] {
-  return ([0, 1] as const).map((team: Team) => ({
-    name: teamName(team),
-    points: String(points[team] ?? 0),
-    total: marks[team] ?? 0,
-  }));
-}
+/** What became of a bid, as the hand's end says it: a Nello that takes a trick is caught. */
+const OUTCOME_WORD: Readonly<Record<HandOutcome, string>> = {
+  made: "made",
+  set: "set",
+  nelloMade: "made",
+  nelloCaught: "caught",
+};
 
-function handEnd(table: PartnershipTable): HandEnd {
+function teamEnd(table: PartnershipTable): TeamEnd {
+  const teams = ([0, 1] as const).map((team: Team) => ({ team, name: teamName(team), marks: table.marks[team] ?? 0 }));
   const result = table.result;
-  if (result === null)
-    return { title: "Everyone passed", good: true, sides: teamLines([0, 0], table.marks), totals: "Marks" };
-  const nello = result.contract.kind === "nello";
-  const made = result.outcome === "made" || result.outcome === "nelloMade";
+  if (result === null) return { title: "Everyone passed", won: null, bid: null, teams };
+  const won = result.team === teamOf(table.seat);
+  const team = teamOf(result.bidder);
+  // A Nello played on a 42 bid is said as the Nello it was.
+  const bid = bidText({ ...result.bid, nello: result.contract.kind === "nello" });
   return {
-    title: nello ? (made ? "Nel-O made!" : "Nel-O caught!") : made ? "Bid made!" : "Set!",
-    good: result.team === teamOf(table.seat),
-    sides: teamLines(result.points, table.marks),
-    totals: "Marks",
+    title: won ? "You won the hand" : "You lost the hand",
+    won,
+    bid: { team, name: teamName(team), text: `bid ${bid} · ${OUTCOME_WORD[result.outcome]}` },
+    teams,
   };
 }
 
@@ -319,7 +344,9 @@ function gameEnd(table: Table, room: RoomInfo | null, winner: Seat): Panel {
 /** How the hand, or the game, ended: shown on every frame of it, the latest or not. */
 function endPanel(table: Table, room: RoomInfo | null): Panel | null {
   if (table.phase === "handOver") {
-    return { kind: "handEnd", end: table.game === "moon" ? moonHandEnd(table, room) : handEnd(table) };
+    return table.game === "moon"
+      ? { kind: "handEnd", end: moonHandEnd(table, room) }
+      : { kind: "teamEnd", end: teamEnd(table) };
   }
   return table.winner === null ? null : gameEnd(table, room, table.winner);
 }

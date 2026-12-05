@@ -82,10 +82,10 @@ export function rulesFor(game: GameId): readonly Rule[] {
   return [
     { key: "marksToWin", label: "Marks to win", choices: MARKS_TO_WIN_CHOICES.map((n) => [n, String(n)] as const) },
     CALL_FOR_DOUBLE,
-    { key: "mustDeclareNello", label: "Nello only when bidding", choices: ON_OFF },
+    { key: "mustDeclareNello", label: "Low only when bidding", choices: ON_OFF },
     {
       key: "nelloDoubles",
-      label: "Doubles in Nello",
+      label: "Doubles in Low",
       choices: [
         ["regular", "Regular"],
         ["ownSuit", "Doubles catch doubles"],

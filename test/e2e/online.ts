@@ -8,7 +8,7 @@ import type { Phone, Size } from "./phone.ts";
 import type { TestContext } from "node:test";
 import { test } from "node:test";
 import type { Seed } from "../../src/engine/rng.ts";
-import { WAIT_MS, fingerTap, openPhone, shotsOnFailure, tapOnHome, waitUntil } from "./phone.ts";
+import { WAIT_MS, fingerTap, openPhone, pickGame, shotsOnFailure, tapOnHome, waitUntil } from "./phone.ts";
 import { rigFor } from "./rig.ts";
 import type { Player } from "./player.ts";
 
@@ -27,8 +27,11 @@ export function lobbySeats(phone: Phone): Promise<string[]> {
   return phone.page.locator(".seats .seat").allTextContents();
 }
 
+/** The games by `gameIndex`, as the game choice's logos name them. */
+const ONLINE_GAMES = ["t42", "tn51", "moon"] as const;
+
 /**
- * Two phones in one room of the game at `gameIndex` on the create sheet (0 Texas 42, 1 Tennessee 51, 2 Texas Moon),
+ * Two phones in one room of the game at `gameIndex` (0 Texas 42, 1 Tennessee 51, 2 Texas Moon),
  * started once Ben's seat shows on Ann's lobby. Each phone joins `opened` as soon as it exists.
  */
 export async function startOnline(
@@ -43,8 +46,7 @@ export async function startOnline(
   opened.push(ann, ben);
   await enterMultiplayer(ann, url, "Ann");
   await tapOnHome(ann.page.getByRole("button", { name: "Create Game" }));
-  await tapOnHome(ann.page.locator(".sheet:not(.off) .games .btn").nth(gameIndex));
-  await tapOnHome(ann.page.locator(".sheet:not(.off) button", { hasText: "Create" }));
+  await pickGame(ann.page, "Create", ONLINE_GAMES[gameIndex] ?? assert.fail(`no game at ${gameIndex}`));
   const bigCode = ann.page.locator(".bigCode");
   await waitUntil("the room's join code", WAIT_MS, async () =>
     /^[A-Z]{5}$/.test(((await bigCode.textContent()) ?? "").trim()),
@@ -75,7 +77,7 @@ export async function playUntil(players: readonly Player[], done: () => boolean)
   }
 }
 
-/** An online game's test: its seed, the phones' size and the game on the create sheet (see startOnline). */
+/** An online game's test: its seed, the phones' size and the game it is played in (see startOnline). */
 export interface OnlineSetup {
   readonly seed: Seed;
   readonly size: Size;

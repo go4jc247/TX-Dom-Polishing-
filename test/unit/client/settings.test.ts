@@ -36,8 +36,8 @@ test("a game's rules are listed by name, in the rules card's order, each with it
   assert.deepEqual(ruleLines("t42", DEFAULT_OPTIONS), [
     { label: "Marks to win", value: "7" },
     { label: "Call for the double", value: "On" },
-    { label: "Nello only when bidding", value: "Off" },
-    { label: "Doubles in Nello", value: "Bidder picks" },
+    { label: "Low only when bidding", value: "Off" },
+    { label: "Doubles in Low", value: "Bidder picks" },
     { label: "Doubles follow me", value: "On" },
   ]);
   const other = parseOptions({ marksToWin: 15, callForDouble: false, nelloDoubles: "ownSuit" });

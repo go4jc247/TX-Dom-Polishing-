@@ -6,13 +6,13 @@
 // played into a cutout covers the bid there until its trick is taken.
 
 import type { BidLabel, Hud, Mark, Score, Tag } from "../ui/hud.ts";
-import { tally } from "../ui/hud.ts";
+import { tally } from "../ui/tally.ts";
 import type { Strip } from "../ui/history.ts";
 import type { Geometry, TagSpot } from "../ui/layout/frame.ts";
 import { atPlace, TAG_H } from "../ui/layout/frame.ts";
 import { noteBox } from "../ui/layout/note.ts";
 import { RADIUS, suitSquare } from "../ui/domino.ts";
-import { el, placeAt, shown } from "./dom.ts";
+import { el, placeAt, reducedMotion, shown } from "./dom.ts";
 
 /** How far a tag is moved back from its anchor, as a share of its own width, so the right part sits there. */
 const SHIFT: { readonly [A in TagSpot["align"]]: string } = { start: "0", middle: "-50%", end: "-100%" };
@@ -20,9 +20,16 @@ const SHIFT: { readonly [A in TagSpot["align"]]: string } = { start: "0", middle
 const LETTERS: { readonly [K in Exclude<Mark["kind"], "pip">]: string } = {
   doubles: "D",
   noTrump: "NT",
-  nello: "N",
-  nelloDoubles: "N",
+  nello: "Low",
+  nelloDoubles: "Low",
 };
+
+/** What the trump marker's caption says: TRUMP, or in a Low hand which way doubles go, a word a line (R-065). */
+export function trumpCaption(mark: Mark): string {
+  if (mark.kind === "nello") return "Regular";
+  if (mark.kind === "nelloDoubles") return "Doubles catch doubles";
+  return "TRUMP";
+}
 
 /** A suit's marker as markup: an end of a tile in the player's look, or a letter on its colour. */
 export function markMarkup(mark: Mark): string {
@@ -93,17 +100,94 @@ function drawTag(node: HTMLElement, tag: Tag): void {
   node.classList.toggle("away", tag.away);
 }
 
-/** A bid in its cutout. One going off keeps its writing and colour while it fades. */
-function drawLabel(node: HTMLElement, label: BidLabel | null, cutout: HTMLElement): void {
+/**
+ * A bid in its cutout. One going off keeps its writing and colour while it fades. Answers whether a bid has just been
+ * made there (it was off, or said something else), so its cutout can move.
+ */
+function drawLabel(node: HTMLElement, label: BidLabel | null, cutout: HTMLElement): boolean {
   if (label === null) {
     node.classList.add("off");
-    return;
+    return false;
   }
+  const fresh = node.classList.contains("off") || node.textContent !== label.text;
   node.className = `bidLabel ${label.kind}`;
-  if (node.textContent === label.text) return;
+  if (node.textContent === label.text) return fresh;
   node.textContent = label.text;
   fitText(node, cutout);
+  return fresh;
 }
+
+/** A pass buzzes side to side in place, dying out: four shakes, at about the pace of a bid's wiggle (R-063). */
+// A moving cutout sits above the HUD's other boxes (the LEAD box comes after the cutouts on the page), so no outline
+// shows through it.
+const BUZZ: Keyframe[] = [0, -4, 4, -4, 4, -3, 2, -1, 0].map((x) => ({ translate: `${x}px 0`, zIndex: "1" }));
+export const BUZZ_MS = 600;
+
+/**
+ * A bid pops up off the table, bigger with a shadow under it (a springy rise that overshoots a touch), wiggles "look at
+ * me" while up, and settles back (R-063). Each swing eases in and out on its own, about 135 ms apiece.
+ */
+const UP = { scale: "1.22", translate: "0 -8px", boxShadow: "0 12px 16px rgba(0, 0, 0, 0.45)", zIndex: "1" };
+const DOWN = { scale: "1", translate: "0 0", rotate: "0deg", boxShadow: "0 0 0 rgba(0, 0, 0, 0)", zIndex: "1" };
+const SWING = "ease-in-out";
+/** A springy rise that overshoots a touch. */
+const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+const LIFT: Keyframe[] = [
+  { ...DOWN, offset: 0, easing: POP },
+  { ...UP, rotate: "0deg", offset: 0.14, easing: SWING },
+  { ...UP, rotate: "-6deg", offset: 0.23, easing: SWING },
+  { ...UP, rotate: "6deg", offset: 0.32, easing: SWING },
+  { ...UP, rotate: "-5deg", offset: 0.41, easing: SWING },
+  { ...UP, rotate: "4deg", offset: 0.5, easing: SWING },
+  { ...UP, rotate: "-2deg", offset: 0.59, easing: SWING },
+  { ...UP, rotate: "0deg", offset: 0.66 },
+  { ...UP, rotate: "0deg", offset: 0.82, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+  { ...DOWN, offset: 1 },
+];
+export const LIFT_MS = 1500;
+
+/**
+ * Moves a cutout, the outline and the bid in it together, as a bid or a pass lands there, at `speed` times the usual
+ * pace. Answers how long it moves, in milliseconds.
+ */
+function bump(cutout: HTMLElement, kind: BidLabel["kind"], speed: number): number {
+  if (reducedMotion()) return 0;
+  for (const a of cutout.getAnimations()) a.cancel();
+  const ms = (kind === "pass" ? BUZZ_MS : LIFT_MS) / speed;
+  cutout.animate(kind === "pass" ? BUZZ : LIFT, ms);
+  return ms;
+}
+
+/**
+ * The trump just named pops up big in the middle of the table (from `from`, the move there from its corner), wiggles
+ * "look at me" as a bid does, holds a moment, then glides down to its corner (R-064). It sits above the HUD's other
+ * boxes while it moves. This is the whole marker's rise and glide, caption and all; WIGGLE turns its square alone, so
+ * the caption stays level.
+ */
+function announce(from: { x: number; y: number }): Keyframe[] {
+  const mid = `${from.x}px ${from.y}px`;
+  const big = { translate: mid, scale: "2.2", opacity: "1", zIndex: "2" };
+  return [
+    { translate: mid, scale: "0.4", opacity: "0", zIndex: "2", offset: 0, easing: POP },
+    { ...big, offset: 0.12 },
+    { ...big, offset: 0.64, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+    { translate: "0 0", scale: "1", opacity: "1", zIndex: "2", offset: 1 },
+  ];
+}
+/** The trump marker's square wiggling while the marker is up, in step with `announce`. */
+const WIGGLE: Keyframe[] = [
+  { rotate: "0deg", offset: 0 },
+  { rotate: "0deg", offset: 0.12, easing: SWING },
+  { rotate: "-6deg", offset: 0.19, easing: SWING },
+  { rotate: "6deg", offset: 0.26, easing: SWING },
+  { rotate: "-5deg", offset: 0.33, easing: SWING },
+  { rotate: "3deg", offset: 0.4, easing: SWING },
+  { rotate: "0deg", offset: 0.47 },
+  { rotate: "0deg", offset: 1 },
+];
+export const ANNOUNCE_MS = 2000;
+/** How long the trump marker's caption takes to fade in once the marker has settled (R-064, R-065). */
+export const CAPTION_FADE_MS = 400;
 
 export class HudView {
   readonly #history = el("div", "history");
@@ -122,14 +206,17 @@ export class HudView {
   #labels: HTMLElement[] = [];
   readonly #trump = el("div", "trump off");
   readonly #trumpMark = el("div", "mark");
+  readonly #trumpCaption = el("span", "caption", "TRUMP");
   readonly #lead = el("div", "lead");
   readonly #leadMark = el("div", "mark");
   readonly #note = el("div", "note off");
   /** What each marker shows now, so it is only redrawn when it changes. */
   #shown = { trump: "", lead: "" };
+  /** From the trump marker's corner to the middle of the table (the LEAD box's centre), where it first shows. */
+  #trumpFrom = { x: 0, y: 0 };
 
   constructor(root: HTMLElement) {
-    this.#trump.append(this.#trumpMark, el("span", "caption", "TRUMP"));
+    this.#trump.append(this.#trumpMark, this.#trumpCaption);
     this.#lead.append(el("span", "caption", "LEAD"), this.#leadMark);
     root.append(this.#history, this.#scores, this.#lead, this.#trump, this.#note, this.#widow, this.#strips);
   }
@@ -142,6 +229,10 @@ export class HudView {
     if (geo.widow !== null) placeAt(this.#widow, geo.widow.caption);
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));
+    this.#trumpFrom = {
+      x: geo.lead.x + geo.lead.w / 2 - (geo.trump.x + geo.trump.w / 2),
+      y: geo.lead.y + geo.lead.h / 2 - (geo.trump.y + geo.trump.h / 2),
+    };
     placeAt(this.#lead, geo.lead);
     placeAt(this.#note, noteBox(geo));
     this.#seat(geo.tags.length);
@@ -156,8 +247,13 @@ export class HudView {
     });
   }
 
-  /** Draws the HUD, with the strips along the history's groups where the game has them. */
-  draw(hud: Hud, strips: readonly Strip[]): void {
+  /**
+   * Draws the HUD, with the strips along the history's groups where the game has them. Motion: the speed to move a bid
+   * that just landed, when the frame brings one, else null (a bid already on the table doesn't move again). Answers how
+   * long the bid moves, in milliseconds.
+   */
+  draw(hud: Hud, strips: readonly Strip[], motion: number | null = null): number {
+    let moving = 0;
     this.#makeBoxes(hud.scores);
     hud.scores.forEach((score, side) => this.#score(atPlace(this.#boxes, side), score));
     shown(this.#widow, hud.widow !== null);
@@ -170,11 +266,20 @@ export class HudView {
       }),
     );
     hud.tags.forEach((tag, place) => drawTag(atPlace(this.#tags, place), tag));
-    hud.labels.forEach((label, place) => drawLabel(atPlace(this.#labels, place), label, atPlace(this.#cutouts, place)));
+    hud.labels.forEach((label, place) => {
+      const cutout = atPlace(this.#cutouts, place);
+      const fresh = drawLabel(atPlace(this.#labels, place), label, cutout);
+      if (fresh && label !== null && motion !== null) moving = Math.max(moving, bump(cutout, label.kind, motion));
+    });
+    const trumpWas = this.#shown.trump;
     this.#marker("trump", this.#trump, this.#trumpMark, hud.trump);
+    // Kept as it was while the marker fades out at the hand's end.
+    if (hud.trump !== null) this.#trumpCaption.textContent = trumpCaption(hud.trump);
+    if (motion !== null && trumpWas === "" && hud.trump !== null) moving = Math.max(moving, this.#announce(motion));
     this.#marker("lead", this.#lead, this.#leadMark, hud.lead, true);
     shown(this.#note, hud.note !== null);
     if (hud.note !== null) this.#note.textContent = hud.note;
+    return moving;
   }
 
   /**
@@ -212,6 +317,23 @@ export class HudView {
     if (score.marks === null || box.count === score.marks) return;
     box.count = score.marks;
     box.under.innerHTML = tally(score.marks);
+  }
+
+  /**
+   * Shows the trump just named (R-064), at `speed` times the usual pace. Its caption (TRUMP, or in a Low hand Regular
+   * or Doubles catch doubles) is hidden until the marker has settled, then fades in (R-064, R-065). Answers how long
+   * it moves, in milliseconds.
+   */
+  #announce(speed: number): number {
+    if (reducedMotion()) return 0;
+    for (const a of this.#trump.getAnimations({ subtree: true })) a.cancel();
+    const ms = ANNOUNCE_MS / speed;
+    this.#trump.animate(announce(this.#trumpFrom), ms);
+    this.#trumpMark.animate(WIGGLE, ms);
+    const fade = CAPTION_FADE_MS / speed;
+    const settled = ms / (ms + fade);
+    this.#trumpCaption.animate([{ opacity: 0 }, { opacity: 0, offset: settled }, { opacity: 1 }], ms + fade);
+    return ms;
   }
 
   /** The LEAD box stays in view, empty, between tricks; the trump marker shows only once there is trump. */

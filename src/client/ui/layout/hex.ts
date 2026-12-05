@@ -36,7 +36,7 @@ const READABLE = 0.4;
 const WIDE_TAG = 140;
 const SEAT_TAG = 56;
 /**
- * A bid lies in its seat's cutout, the tile's box; one too long for it at its smallest writing ("2x Nel-O") widens past
+ * A bid lies in its seat's cutout, the tile's box; one too long for it at its smallest writing ("2x Low") widens past
  * it. The middle keeps room for a bid this wide, centred on its spot, and no wider than LABEL_W.
  */
 const LABEL_MIN = 48;
