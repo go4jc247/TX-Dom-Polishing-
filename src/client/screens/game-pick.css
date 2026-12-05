@@ -1,6 +1,6 @@
 /* Choosing the game on the home screen (game-pick.ts): the three logos over the home logo's place, above the home
-   screen's content so they take taps, with "Pick a game" under them. The chosen one glows softly and gently pulses;
-   the others are only slightly muted (John, 2026-12-04). */
+   screen's content so they take taps, with "Pick a game" under them. The chosen one is bigger and glows softly,
+   gently pulsing; the others keep their full colours (John, 2026-12-05: not darkened). */
 
 .gamePick {
   position: absolute;
@@ -51,7 +51,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: saturate(0.7) brightness(0.9);
   transition: filter 200ms var(--ease);
 }
 .pickLogo.chosen > img {
