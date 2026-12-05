@@ -32,6 +32,12 @@ import { solveMoves } from "./search/solver.ts";
 export const NODE_BUDGET = 40_000;
 /** The most deals a decision samples; when no more deals are consistent, it solves each of them once. */
 export const MOST_DEALS = 32;
+/**
+ * Defending a bid of every trick, a decision gets four times both (John, 2026-12-05): it guards the bidder's off
+ * better (on John's 2x hand the bidder swept 54.5% of 600 deals, against 58.2% at the usual size), and such bids are
+ * rare, so the extra time is spent seldom.
+ */
+export const GUARDING_SCALE = 4;
 
 /** What the bidding side plays for: its bid's points, or every trick for a mark bid on all the points (84). */
 function objectiveOf(view: SeatView): Objective {
@@ -87,17 +93,17 @@ function solveDeal(solving: Solving, deal: Deal, doubleCalled: boolean, budget: 
   return solveMoves(positionFor(solving.view, deal, doubleCalled), solving.objective, budget, solving.rules);
 }
 
-/** The deals a decision looks at. */
-function dealsFor(view: SeatView, k: Knowledge): readonly Deal[] {
-  return consistentDeals(k, view, MOST_DEALS, seedRng(seedOf(view))).deals;
+/** The deals a decision looks at (`scale` times the usual number at most). */
+function dealsFor(view: SeatView, k: Knowledge, scale = 1): readonly Deal[] {
+  return consistentDeals(k, view, MOST_DEALS * scale, seedRng(seedOf(view))).deals;
 }
 
 /**
- * Runs `solve` on each deal in turn while the node budget lasts (it gets what is left and answers the nodes it used,
- * or null when that was not enough); returns how many deals it solved.
+ * Runs `solve` on each deal in turn while the node budget (`scale` times the usual) lasts (it gets what is left and
+ * answers the nodes it used, or null when that was not enough); returns how many deals it solved.
  */
-function eachDeal(deals: readonly Deal[], solve: (deal: Deal, budget: number) => number | null): number {
-  let budget = NODE_BUDGET;
+function eachDeal(deals: readonly Deal[], solve: (deal: Deal, budget: number) => number | null, scale = 1): number {
+  let budget = NODE_BUDGET * scale;
   let solved = 0;
   for (const deal of deals) {
     const used = solve(deal, budget);
@@ -142,17 +148,22 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   const made = new Map<Tile, number>(legal.map((t) => [t, 0]));
   const bidderHands: { hand: readonly Tile[]; weight: number }[] = [];
   let counted = 0;
-  const solved = eachDeal(dealsFor(view, k), (deal, budget) => {
-    const weight = weigh(deal);
-    // a deal that can't be (the bidder would have laid down) costs no search
-    if (weight === 0) return 0;
-    const answer = solveDeal(solving, deal, view.doubleCalled, budget);
-    if (answer.moves.some((m) => m.makes === null)) return null;
-    for (const m of answer.moves) if (m.makes === true) made.set(m.tile, (made.get(m.tile) ?? 0) + weight);
-    bidderHands.push({ hand: deal[k.bidder] ?? [], weight });
-    counted++;
-    return answer.nodes;
-  });
+  const scale = guarding ? GUARDING_SCALE : 1;
+  const solved = eachDeal(
+    dealsFor(view, k, scale),
+    (deal, budget) => {
+      const weight = weigh(deal);
+      // a deal that can't be (the bidder would have laid down) costs no search
+      if (weight === 0) return 0;
+      const answer = solveDeal(solving, deal, view.doubleCalled, budget);
+      if (answer.moves.some((m) => m.makes === null)) return null;
+      for (const m of answer.moves) if (m.makes === true) made.set(m.tile, (made.get(m.tile) ?? 0) + weight);
+      bidderHands.push({ hand: deal[k.bidder] ?? [], weight });
+      counted++;
+      return answer.nodes;
+    },
+    scale,
+  );
   if (counted === 0) return { tile: trumpPlay.choose(k, legal), deals: 0 };
   const score = (t: Tile): number => (weBid(k) ? 1 : -1) * (made.get(t) ?? 0);
   const top = Math.max(...legal.map(score));
