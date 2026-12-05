@@ -1,16 +1,18 @@
-// Lay-down: the bidder shows their hand and takes every remaining trick. It is allowed only when it is certain from
-// what the bidder can see (their own hand and the tiles already played), whatever the hidden tiles are and however
-// the others play, so offering it never leaks anyone's hand and a claim can't be wrong (RULES-T42.md 7.14).
+// Lay-down: a player shows their hand and takes every remaining trick for their team (RULES-T42.md 7.14). Any player
+// may, at any point in the play, their turn or not (R-068). It is allowed only when it is certain from what that player
+// can see (their own hand and the tiles already played), whatever the hidden tiles are and however the others play, so
+// offering it never leaks anyone's hand and a claim can't be wrong.
 //
-// The bidder leads trumps from the top until nobody else can hold one, then the rest. Each holder must follow trump,
+// On lead, they lead trumps from the top until nobody else can hold one, then the rest. Each holder must follow trump,
 // so after as many trump leads as there are hidden trumps, none are left: those leads must each beat every hidden
-// trump. After that a lead wins when no hidden tile of its suit outranks it.
+// trump. After that a lead wins when no hidden tile of its suit outranks it. Not on lead, they must first be sure to
+// win the trick being played, whatever is led and played to it, with a tile that leaves a hand certain on lead.
 
 import type { PerSeat, Seat } from "../seats.ts";
 import { atSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import type { Contract, Play } from "./contract.ts";
-import { follows, isTrump, ledSuit, rankIn } from "./contract.ts";
+import { follows, isTrump, ledSuit, legalPlays, rankIn, trickWinner } from "./contract.ts";
 import type { Trick } from "./trick.ts";
 import { playedTiles } from "./trick.ts";
 
@@ -49,27 +51,72 @@ export interface HandInPlay {
   readonly phase: string;
   readonly turn: Seat;
   readonly hands: PerSeat<readonly Tile[]>;
-  readonly high: { readonly seat: Seat } | null;
   readonly contract: Contract | null;
   readonly trick: readonly Play[];
   readonly tricks: readonly Trick[];
   readonly callPending: boolean;
+  /** Call for the Double is in force this trick (contract.ts FollowRules). */
+  readonly doubleCalled: boolean;
+}
+
+/** Whether `seat` wins the trick `plays`, whatever hidden tile anyone still to play adds to it. */
+function surelyWinning(plays: readonly Play[], seat: Seat, hidden: readonly Tile[], c: Contract): boolean {
+  if (trickWinner(plays, c).seat !== seat) return false;
+  const other: Seat = seat === 0 ? 1 : 0;
+  return hidden.every((tile) => trickWinner([...plays, { seat: other, tile }], c).seat === seat);
+}
+
+/** A player thinking of laying down, and what they know: their tiles, the tiles hidden from them, the contract. */
+interface Claimant {
+  readonly seat: Seat;
+  readonly tiles: readonly Tile[];
+  readonly hidden: readonly Tile[];
+  readonly contract: Contract;
 }
 
 /**
- * Whether `seat` may lay down now: the bidder, about to lead, holding two tiles or more, with a claim that is certain
- * whatever the hidden tiles are. Hidden is every tile of the game's `set` but the bidder's hand, the tiles played and
- * any tile `shown` face up out of play.
+ * Whether the claimant has a tile to play to `trick` (led, not yet played to by them) that surely wins it and leaves
+ * a hand certain on lead. `forces`: the Call for the Double rules to be sure under (both, for a lead not yet made).
+ */
+function answers(trick: readonly Play[], who: Claimant, forces: readonly boolean[]): boolean {
+  const { seat, tiles, contract: c } = who;
+  const lead = trick[0]?.tile ?? null;
+  const unseen = who.hidden.filter((h) => !trick.some((p) => p.tile === h));
+  return forces.every((forceTrumpDouble) =>
+    legalPlays(tiles, lead, c, { forceTrumpDouble }).some(
+      (t) =>
+        surelyWinning([...trick, { seat, tile: t }], seat, unseen, c) &&
+        layDownIsCertain(
+          tiles.filter((x) => x !== t),
+          unseen,
+          c,
+        ),
+    ),
+  );
+}
+
+/** Whether the claimant, not on lead, surely takes the trick being played (led or not) and every trick after it. */
+function takesThisTrick(hand: HandInPlay, who: Claimant): boolean {
+  const { seat, tiles, hidden, contract: c } = who;
+  if (hand.trick.some((p) => p.seat === seat))
+    return surelyWinning(hand.trick, seat, hidden, c) && layDownIsCertain(tiles, hidden, c);
+  if (hand.trick.length > 0) return answers(hand.trick, who, [hand.doubleCalled]);
+  return hidden.every((tile) => answers([{ seat: hand.turn, tile }], who, [false, true]));
+}
+
+/**
+ * Whether `seat` may lay down now (R-068): any player, in the play, their turn or not, with two tricks or more left
+ * and a claim that is certain whatever the hidden tiles are. Hidden is every tile of the game's `set` but their hand,
+ * the tiles played and any tile `shown` face up out of play. Never in a Nello, where the bidder must lose every trick.
  */
 export function mayLayDown(hand: HandInPlay, seat: Seat, set: readonly Tile[], shown: readonly Tile[] = []): boolean {
-  if (hand.phase !== "play" || hand.trick.length > 0 || hand.callPending || seat !== hand.turn) return false;
   const { contract } = hand;
+  if (hand.phase !== "play" || hand.callPending || contract === null || contract.kind === "nello") return false;
   const tiles = atSeat(hand.hands, seat);
-  if (hand.high?.seat !== seat || contract === null || tiles.length < 2) return false;
+  const playedToThis = hand.trick.some((p) => p.seat === seat);
+  if (tiles.length + (playedToThis ? 1 : 0) < 2) return false;
   const seen = new Set([...tiles, ...playedTiles(hand.tricks, hand.trick), ...shown]);
-  return layDownIsCertain(
-    tiles,
-    set.filter((t) => !seen.has(t)),
-    contract,
-  );
+  const hidden = set.filter((t) => !seen.has(t));
+  if (hand.trick.length === 0 && seat === hand.turn) return layDownIsCertain(tiles, hidden, contract);
+  return takesThisTrick(hand, { seat, tiles, hidden, contract });
 }

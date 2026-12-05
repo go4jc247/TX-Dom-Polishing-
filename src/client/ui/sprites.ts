@@ -84,7 +84,7 @@ function faceDown(seat: Seat, row: Row, n: number): Sprite[] {
 
 /** The seat that laid its hand down, while that is shown. */
 function laidDown(table: Table, seat: Seat): boolean {
-  if (table.result !== null) return table.result.laidDown && table.result.bidder === seat;
+  if (table.result !== null) return table.result.laidDown === seat;
   return table.shown[seat] !== null;
 }
 

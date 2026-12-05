@@ -35,8 +35,9 @@ test("on your move the hint is the bot's move from your view; otherwise there is
         assert.equal(hintOf(table, false), null, "an earlier frame gets no hint");
         assert.equal(canHint(table, false), false);
         const hint = hintOf(table, true);
-        assert.equal(canHint(table, true), own.legal.length > 0);
-        if (own.legal.length === 0) {
+        const yourMove = own.legal.some((a) => a.type !== "layDown");
+        assert.equal(canHint(table, true), yourMove, "a hint on your move; not for a lay-down out of turn (R-068)");
+        if (!yourMove) {
           assert.equal(hint, null);
           continue;
         }

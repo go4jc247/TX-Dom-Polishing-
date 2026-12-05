@@ -39,8 +39,8 @@ export function playableTiles(state: MoonState, seat: Seat): Tile[] {
 }
 
 /**
- * Whether `seat` may lay down now: the bidder, about to lead, with a claim that is certain. The face-up widow tile is
- * out of play, so it is known to all, as the played tiles are.
+ * Whether `seat` may lay down now (any seat, their turn or not, R-068) with a claim that is certain. The face-up widow
+ * tile is out of play, so it is known to all, as the played tiles are.
  */
 export function canLayDown(state: MoonState, seat: Seat): boolean {
   return mayLayDown(state, seat, MOON_SET, [state.widow]);
@@ -70,7 +70,7 @@ function takeTrick(state: MoonState, events: readonly MoonEvent[]): MoonApplied 
   const tricks = [...state.tricks, taken];
   const after: MoonState = { ...state, tricks, trick: [], doubleCalled: false, turn: taken.winner };
   const withTrick: MoonEvent[] = [...events, { type: "trickWon", seat: taken.winner, points: taken.points }];
-  return tricks.length < MOON_HAND_SIZE ? ok(after, withTrick) : endHand(after, tricksTaken(tricks), false, withTrick);
+  return tricks.length < MOON_HAND_SIZE ? ok(after, withTrick) : endHand(after, tricksTaken(tricks), null, withTrick);
 }
 
 /** How many of `tricks` each seat took. */
@@ -78,12 +78,12 @@ export function tricksTaken(tricks: readonly Trick[]): PerSeat<number> {
   return seatsOf(MOON_SEAT_RING).map((seat) => tricks.filter((t) => t.winner === seat).length);
 }
 
-/** The lay-down: the bidder shows their hand and takes every trick left. */
+/** The lay-down: a player (any seat, R-068) shows their hand and takes every trick left, the one being played included. */
 export function layDown(state: MoonState, seat: Seat): MoonApplied {
   const taken = tricksTaken(state.tricks);
   taken[seat] = atSeat(taken, seat) + MOON_HAND_SIZE - state.tricks.length;
   const events: MoonEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat) }];
-  return endHand(state, taken, true, events);
+  return endHand(state, taken, seat, events);
 }
 
 /**
@@ -111,7 +111,7 @@ export function gameWinner(scores: PerSeat<number>): Seat | null {
   return top >= GAME_POINTS && leaders.length === 1 && leader !== undefined ? leader : null;
 }
 
-function endHand(state: MoonState, tricks: PerSeat<number>, laidDown: boolean, events: MoonEvent[]): MoonApplied {
+function endHand(state: MoonState, tricks: PerSeat<number>, laidDown: Seat | null, events: MoonEvent[]): MoonApplied {
   const { bidder, bid, contract } = bidding(state);
   const { made, scored } = handScores(bid, bidder, tricks);
   const result: MoonHandResult = { bidder, bid, contract, made, tricks, scored, laidDown, unplayed: state.hands };

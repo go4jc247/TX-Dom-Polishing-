@@ -233,9 +233,10 @@ function searchCall(view: SeatView, k: Knowledge): boolean {
 export function searchPlay(view: SeatView): Action | null {
   if (view.game !== "t42" || view.phase !== "play" || view.contract === null || view.contract.kind === "nello")
     return null;
+  // A lay-down may be offered out of turn (R-068), where there is nothing to search.
+  if (view.legal.some((a) => a.type === "layDown")) return { type: "layDown" };
   const k = know(view);
   if (view.legal.some((a) => a.type === "callDouble")) return { type: "callDouble", call: searchCall(view, k) };
-  if (view.legal.some((a) => a.type === "layDown")) return { type: "layDown" };
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (tiles.length === 0) return null;
   if (tiles.length === 1) return { type: "play", tile: tiles[0] ?? "00" };

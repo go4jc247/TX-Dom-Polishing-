@@ -17,9 +17,12 @@ export function moveKey(action: Action): string {
   return JSON.stringify(action);
 }
 
-/** Whether a hint may be asked for: the frame showing is the latest and it is your move. */
+/**
+ * Whether a hint may be asked for: the frame showing is the latest and it is your move (a lay-down offered out of
+ * turn, R-068, isn't: its own card offers it).
+ */
 export function canHint(table: Table | null, latest: boolean): table is Table {
-  return table !== null && latest && table.legal.length > 0;
+  return table !== null && latest && table.legal.some((a) => a.type !== "layDown");
 }
 
 /**

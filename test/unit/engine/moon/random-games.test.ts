@@ -102,13 +102,11 @@ function checkHandEnd(before: MoonState, events: readonly MoonEvent[], after: Mo
     7,
     "all 7 tricks are taken",
   );
-  if (!result.laidDown) assert.equal(after.tricks.length, 7, "all 7 are played unless the bidder lays down");
+  if (result.laidDown === null) assert.equal(after.tricks.length, 7, "all 7 are played unless someone lays down");
   assert.deepEqual(
     result.tricks,
     SEATS.map(
-      (s) =>
-        after.tricks.filter((t) => t.winner === s).length +
-        (result.laidDown && s === result.bidder ? 7 - after.tricks.length : 0),
+      (s) => after.tricks.filter((t) => t.winner === s).length + (result.laidDown === s ? 7 - after.tricks.length : 0),
     ),
   );
   assert.deepEqual(result.bid, before.high?.bid, "the hand is played as the winning bid, shoot and all");
@@ -158,15 +156,20 @@ function step(state: MoonState, dice: Dice, seen: Set<string>): [MoonState, Move
     const action: MoonHostAction = { type: "nextHand", seed: dice.seed() };
     return [acceptedMoon(applyMoonHost(state, action), "dealing").state, { seat: "host", action }];
   }
-  for (const seat of SEATS) if (seat !== state.turn) assert.deepEqual(legalMoonActions(state, seat), []);
-  const legal = legalMoonActions(state, state.turn);
-  assert.ok(legal.length > 0, `seat ${state.turn} has no move in ${state.phase}`);
-  const action = randomMove(state, legal, dice);
-  const result = acceptedMoon(applyMoon(state, state.turn, action), `legal ${actionKey(action)}`);
+  const outOfTurn = SEATS.filter((s) => s !== state.turn && legalMoonActions(state, s).length > 0);
+  for (const seat of outOfTurn) {
+    assert.deepEqual(legalMoonActions(state, seat), [{ type: "layDown" }], "out of turn, only a lay-down (R-068)");
+  }
+  assert.ok(legalMoonActions(state, state.turn).length > 0, `seat ${state.turn} has no move in ${state.phase}`);
+  // A seat that may lay down out of turn does, as the turn's seat does when it may.
+  const seat = outOfTurn[0] ?? state.turn;
+  const action = randomMove(state, legalMoonActions(state, seat), dice);
+  const result = acceptedMoon(applyMoon(state, seat, action), `legal ${actionKey(action)}`);
   checkHandEnd(state, result.events, result.state);
   checkEventTiles(result.events, result.state);
   for (const e of result.events) seen.add(seenAs(e));
-  return [result.state, { seat: state.turn, action }];
+  if (seat !== state.turn) seen.add("laidDownOutOfTurn");
+  return [result.state, { seat, action }];
 }
 
 /** What kind of thing an event shows, for proving the games reached every path. */
@@ -208,7 +211,17 @@ function playGame(seed: number, seen: Set<string>): void {
 test(`${GAMES} random Texas Moon games keep every rule of the engine`, () => {
   const seen = new Set<string>();
   for (let seed = 0; seed < GAMES; seed++) playGame(seed, seen);
-  const expected = ["thrownIn", "swapped", "kept", "doubleCall", "laidDown", "bid made", "bid failed", "shoot failed"];
+  const expected = [
+    "thrownIn",
+    "swapped",
+    "kept",
+    "doubleCall",
+    "laidDown",
+    "laidDownOutOfTurn",
+    "bid made",
+    "bid failed",
+    "shoot failed",
+  ];
   assert.deepEqual(
     expected.filter((what) => !seen.has(what)),
     [],

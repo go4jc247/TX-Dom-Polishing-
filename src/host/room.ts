@@ -267,8 +267,8 @@ export class Room {
       if (readyToDeal(this.#rec, this.#presence.connectedSeats())) this.#deal(match);
       return;
     }
-    const seat = match.game.turn;
-    if (!botPlays(this.#rec, seat)) return this.#stopThinking();
+    const seat = this.#botToMove(match);
+    if (seat === null) return this.#stopThinking();
     this.#think(match, seat);
     const { botMs, afterTrickMs } = this.#deps.pacing;
     const ms = match.log.at(-1)?.event.type === "trickWon" ? afterTrickMs : botMs;
@@ -277,6 +277,19 @@ export class Room {
       this.#due = true;
       this.#botMove();
     });
+  }
+
+  /**
+   * The bot seat to move next: one that may lay down out of turn (R-068; bots lay down whenever they may), else the
+   * seat whose turn it is when a bot plays it, else none.
+   */
+  #botToMove(match: Match): Seat | null {
+    const turn = match.game.turn;
+    const laysDown = seatsOfRoom(this.#rec).find(
+      (s) => s !== turn && botPlays(this.#rec, s) && viewOf(match, s).legal.some((a) => a.type === "layDown"),
+    );
+    if (laysDown !== undefined) return laysDown;
+    return botPlays(this.#rec, turn) ? turn : null;
   }
 
   #deal(match: Match): void {

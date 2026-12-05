@@ -271,7 +271,25 @@ test("a certain lay-down takes every remaining trick and all the count", () => {
   assert.ok(legalActions(state, 0).some((a) => a.type === "layDown"));
   const end = must(state, 0, { type: "layDown" });
   assert.deepEqual(end.state.points, [42, 0]);
-  assert.equal(end.state.result?.laidDown, true);
+  assert.equal(end.state.result?.laidDown, 0);
+});
+
+test("a defender holding every trump lays down out of turn, takes every trick and sets the bid (R-068)", () => {
+  const hands: PerSeat<readonly Tile[]> = [
+    ["66", "65", "64", "63", "62", "61", "55"],
+    ["00", "10", "20", "30", "40", "50", "60"],
+    ["54", "53", "52", "51", "44", "43", "42"],
+    ["41", "33", "32", "31", "22", "21", "11"],
+  ];
+  const state = inPlay({ hands, bidder: 0, bid: BID_30, contract: { kind: "pip", pip: 0 } });
+  assert.deepEqual(legalActions(state, 1), [{ type: "layDown" }]);
+  assert.deepEqual(legalActions(state, 2), []);
+  const end = must(state, 1, { type: "layDown" });
+  assert.deepEqual(end.state.points, [0, 42]);
+  assert.equal(end.state.result?.outcome, "set");
+  assert.equal(end.state.result?.team, 1);
+  assert.equal(end.state.result?.laidDown, 1);
+  assert.deepEqual(end.state.marks, [0, 1]);
 });
 
 test("reaching the marks to win ends the game; nothing more can be played", () => {

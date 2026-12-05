@@ -9,7 +9,7 @@
 
 import type { Seat } from "../../engine/seats.ts";
 import type { Action, GameId, Options } from "../../engine/games.ts";
-import type { ClientMessage, ServerMessage } from "../../protocol/messages.ts";
+import type { ClientMessage, Reason, ServerMessage } from "../../protocol/messages.ts";
 import type { Later, Transport } from "../net/transport.ts";
 import { timerLater } from "../net/transport.ts";
 import type { Change, ClientState, Seating } from "./state.ts";
@@ -28,6 +28,9 @@ export const RESUME_RETRY_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
 
 type Entry = Extract<ClientMessage, { t: "create" | "join" }>;
 
+/** The refusals of a move the game itself makes (core/moves.ts ErrorCode). */
+const MOVE_REFUSALS: ReadonlySet<Reason> = new Set<Reason>(["wrongPhase", "notYourTurn", "illegal"]);
+
 /** Messages the player sends from inside a room. */
 type InRoom = Exclude<ClientMessage, { t: "create" | "join" | "resume" }>;
 
@@ -42,6 +45,8 @@ export class GameClient {
   /** The pending resume after a refusal, and how many refusals in a row there have been. */
   #retry: (() => void) | null = null;
   #refusals = 0;
+  /** The event number the game was at when this client last made a move; null before any. */
+  #actedAt: number | null = null;
 
   constructor(transport: Transport, memory: SeatMemory, later: Later = timerLater) {
     this.#transport = transport;
@@ -88,6 +93,7 @@ export class GameClient {
 
   /** Makes a move; the UI offers only the moves in the view's legal list. */
   act(action: Action): boolean {
+    this.#actedAt = this.#state.next;
     return this.#send({ t: "act", action });
   }
 
@@ -178,12 +184,23 @@ export class GameClient {
   }
 
   #received(message: ServerMessage): void {
+    if (this.#overtaken(message)) return;
     const before = this.#state.seating;
     const { state, change } = received(this.#state, message);
     if (state.seating !== before) this.#memory.save(state.seating);
     this.#set(state, change);
     if (message.t === "joined") this.#refusals = 0;
     if (message.t === "error" && state.waiting === "resume") this.#resumeLater();
+  }
+
+  /**
+   * Whether `message` refuses a move the game had already moved past: another player's move (a lay-down out of turn,
+   * R-068) landed between this client's move and the host reading it. The update that moved it on came first, so the
+   * table already shows why; it isn't a problem to show.
+   */
+  #overtaken(message: ServerMessage): boolean {
+    if (message.t !== "error" || !MOVE_REFUSALS.has(message.reason)) return false;
+    return this.#actedAt !== null && this.#actedAt !== this.#state.next;
   }
 
   /** The host refused the resume, or lost the seat: asks again after a pause, on this connection if it lasts. */

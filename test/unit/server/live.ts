@@ -168,6 +168,9 @@ export class WsClient extends Inbox {
       this.#readyHand = view.handNo;
       return;
     }
+    // Only on its turn: a lay-down out of turn (R-068) may race the turn's move and be refused, which these tests of
+    // the server's events don't want; the host's tests cover it.
+    if (view.turn !== view.seat) return;
     const at = update.n + update.events.length;
     // The bot bids and names trump (quick); in play it takes the first legal move, as the bot's search for the first
     // tricks (R-059) runs here on the server's own thread and would hold up the server under test.
