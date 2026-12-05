@@ -42,9 +42,10 @@ test("all 28 tiles are on the table, each under its own key", () => {
   });
 });
 
-test("your tiles stay where they were dealt while the hand is played", () => {
+test("your tiles stay put while the hand is played; they move only to sort when trump is named (R-054)", () => {
   each((before, after, label) => {
     if (before.handNo !== after.handNo || before.hand.length === 0) return;
+    if (before.contract === null && after.contract !== null) return;
     const was = byKey(sprites(before, G));
     for (const s of sprites(after, G)) {
       const old = was.get(s.key);
