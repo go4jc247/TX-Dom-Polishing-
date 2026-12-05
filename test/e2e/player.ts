@@ -63,10 +63,13 @@ export class Player {
     this.#script = script;
   }
 
-  /** One look at the table and the move it calls for; gives what was done, or null when there was nothing to do. */
-  async step(): Promise<string | null> {
+  /**
+   * One look at the table (or the look given, so a caller that checked it acts on what it checked) and the move it
+   * calls for; gives what was done, or null when there was nothing to do.
+   */
+  async step(seen?: Table): Promise<string | null> {
     if (this.gameOver) return null;
-    const table = await readTable(this.phone.page);
+    const table = seen ?? (await readTable(this.phone.page));
     let move: string | null = null;
     if (table.head !== null && !table.locked) move = await this.#answer(table);
     else if (table.head === null && table.myTurn) move = await this.#play(table);

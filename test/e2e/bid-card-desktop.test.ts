@@ -8,7 +8,7 @@ import type { TestContext } from "node:test";
 import { test } from "node:test";
 import type { Browser } from "playwright";
 import type { Desktop, Phone, Size } from "./phone.ts";
-import { openPhone, readTable, shotsOnFailure, tapOnHome, waitUntil, WAIT_MS } from "./phone.ts";
+import { openPhone, pickGame, readTable, shotsOnFailure, tapOnHome, waitUntil, WAIT_MS } from "./phone.ts";
 import { rigFor } from "./rig.ts";
 
 const rig = rigFor([42, 0, 0, 1]);
@@ -40,7 +40,7 @@ async function bidCardBody(browser: Browser, window: Size & Desktop, phones: Pho
   await page.goto(rig().server.url);
   await page.addStyleTag({ content: CONTENT_BOX_THUMB });
   await tapOnHome(page.getByRole("button", { name: "New Game" }));
-  await tapOnHome(page.locator(".sheet button", { hasText: "Start" }));
+  await pickGame(page, "Start");
   // The bots bid until it is our turn; nothing else asks us anything before that.
   await waitUntil("our bid card", WAIT_MS, async () => (await readTable(page)).head === "Your bid");
   assert.deepEqual(phone.pageErrors, [], "page errors");
