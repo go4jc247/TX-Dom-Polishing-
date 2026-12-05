@@ -48,6 +48,10 @@ html.standalone {
   html.standalone #statusTint {
     display: block;
   }
+  /* The home screen reaches up under the clock instead (John's v14.4.8; ui/status-bar.ts underClock). */
+  html.standalone.underClock #statusTint {
+    display: none;
+  }
 }
 
 #app {

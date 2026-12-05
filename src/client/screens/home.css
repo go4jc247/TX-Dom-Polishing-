@@ -152,6 +152,10 @@
   html.standalone .home::before {
     display: block;
   }
+  /* With no strip on the home screen, its gradient and sunburst reach up under the clock: nothing to fade from. */
+  html.standalone.underClock .home::before {
+    display: none;
+  }
 }
 
 /* The quiet links under the buttons (E7), as John's v14.13.3 has them: small, plain, a dot between. */
