@@ -57,5 +57,8 @@ export function loadBaseline(): Promise<Baseline> {
   return loadBotAt(BASELINE_COMMIT);
 }
 
+/** The bots before R-059 (this fork at be1d19d): one 40k-node search budget for every decision. */
+export const PRE_R059_COMMIT = "be1d19da2343e90413fdec00c1c8d7ba36ed2f5d";
+
 /** The bots after R-042 stage 2 (this fork at 9399f14): Texas 42's search play with the old bidding. */
 export const STAGE2_COMMIT = "9399f141c78279d0e3cfa05bf974376031a5d028";

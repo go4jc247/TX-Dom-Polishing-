@@ -22,9 +22,7 @@ import { moonMove } from "./moon/player.ts";
 import { nelloPlay } from "./nello.ts";
 import { searchPlay } from "./search-play.ts";
 import { auctionBid, auctionContract } from "./auction.ts";
-import type { ChanceModel } from "./chances.ts";
-import { T42_CHANCE_CALIBRATION } from "./t42/chance-calibration.ts";
-import { T42_CHANCE_CURVES } from "./t42/chance-curves.ts";
+import { T42_CHANCES } from "./t42/chance-model.ts";
 import type { PlayStrategy } from "./play.ts";
 import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Player } from "./player.ts";
@@ -90,9 +88,6 @@ function t42Play(view: SeatView): Action | null {
 function partnershipPlayer(judge: HandJudge, play: Player["play"]): Player {
   return { bid: (view) => bidAction(judge, view), contract: (view) => contractAction(judge, view), play };
 }
-
-/** Texas 42's chances of making each bid: the solved curves, corrected against real play. */
-const T42_CHANCES: ChanceModel = { curves: T42_CHANCE_CURVES, calibration: T42_CHANCE_CALIBRATION };
 
 /** Texas 42's bot: bids by expected marks (auction.ts, R-042), names the likeliest contract, plays by search. */
 const T42_PLAYER: Player = {

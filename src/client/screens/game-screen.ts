@@ -3,13 +3,14 @@
 // redraws what is around them. Tapping one of your tiles plays it when that is a legal move; while Texas Moon's bid
 // winner chooses, swiping one of their tiles up trades it for the widow on the table, until the card sends the trade.
 
-import type { GameEvent, GameId } from "../../engine/games.ts";
+import type { Action, GameEvent, GameId } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { boardOf } from "../ui/boards.ts";
 import { cuesFor } from "../ui/cues.ts";
 import { dominoDefs } from "../ui/domino.ts";
-import { canHint, HINT_MS, hintOf } from "../ui/hint.ts";
+import type { Thinker } from "../ui/hint.ts";
+import { askHint, canHint, HINT_MS } from "../ui/hint.ts";
 import { historyStrips } from "../ui/history.ts";
 import { hud } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout/frame.ts";
@@ -53,6 +54,10 @@ export class GameScreen implements Screen {
   readonly #bones: BonesView;
   readonly #menu: Menu;
   readonly #settings: SettingsSheet;
+  /** Where the Hint's bot thinks. */
+  readonly #thinker: Thinker;
+  /** A Hint is being thought out. */
+  #hinting = false;
   #hintTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #probe = el("div", "insetProbe");
   readonly #watch = new ScreenWatch();
@@ -77,9 +82,10 @@ export class GameScreen implements Screen {
   /** Where a press on a tile started: the tile's element and the point. */
   #press: { readonly id: number; readonly x: number; readonly y: number } | null = null;
 
-  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers) {
+  constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers, thinker: Thinker) {
     this.#actions = actions;
     this.#sounds = sounds;
+    this.#thinker = thinker;
     const hudLayer = el("div", "hud");
     const tileLayer = el("div", "tiles");
     const defs = el("div");
@@ -169,10 +175,22 @@ export class GameScreen implements Screen {
     this.#hintable();
   }
 
-  /** The menu's Hint: marks the tile the bot would play for you, or the bid, trump or answer on the card. */
+  /**
+   * The menu's Hint: marks the tile the bot would play for you, or the bid, trump or answer on the card, once it has
+   * thought, if the table is still the one it was asked for.
+   */
   #hint(): void {
-    const action = hintOf(this.#table, this.#latest);
-    if (action === null) return;
+    // One at a time: each is a long think in a hand's first tricks, ahead of the bots' own on the one worker.
+    if (this.#hinting) return;
+    this.#hinting = true;
+    const table = this.#table;
+    askHint(table, this.#latest, this.#thinker, (action) => {
+      this.#hinting = false;
+      if (action !== null && this.#table === table && this.#latest) this.#markHint(action);
+    });
+  }
+
+  #markHint(action: Action): void {
     if (action.type !== "play" && action.type !== "swap") {
       this.#panel.hint(action);
       return;

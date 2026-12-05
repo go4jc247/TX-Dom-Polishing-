@@ -1,11 +1,12 @@
 // One room's live side: who hears what, when bots move, and what happens when players drop, come back or leave.
 // The room's data lives in a RoomRecord and its game in a Match; this class decides when they change, saves each change
 // to the store and tells the players. Who is connected, and the grace and idle timers, live in Presence. Every player
-// gets only their own seat's view. Bots move on a timer, and the room waits while nobody is connected.
+// gets only their own seat's view. Bots move on a timer, and the room waits while nobody is connected. A bot starts
+// thinking when its turn starts, on the thinker's thread (R-043), and moves once both the pause and its answer are in.
 
-import { chooseAction } from "../engine/ai/bot.ts";
 import type { Seat } from "../engine/seats.ts";
 import { isSeatAt } from "../engine/seats.ts";
+import type { Action } from "../engine/games.ts";
 import { GAMES } from "../engine/games.ts";
 import type { ClientMessage, Reason, ServerMessage } from "../protocol/messages.ts";
 import type { LoggedEvent, Match, Step } from "./match.ts";
@@ -29,7 +30,7 @@ import {
   withoutCovered,
   withPlayer,
 } from "./room-record.ts";
-import type { Cancel, Log, Randomness, RoomStore, Timers } from "./sources.ts";
+import type { Cancel, Log, Randomness, RoomStore, Thinker, Timers } from "./sources.ts";
 
 /**
  * One client's link, whatever carries it (a WebSocket, or a function call in single player).
@@ -48,6 +49,16 @@ export interface HostDeps {
   readonly store: RoomStore;
   /** Where a room that closed after an error says what went wrong. */
   readonly log: Log;
+  /** Where the room's bots work out their moves. */
+  readonly thinker: Thinker;
+}
+
+/** A bot's move being worked out: for which match and seat, its answer once in, and how to stop it. */
+interface Thinking {
+  readonly match: Match;
+  readonly seat: Seat;
+  answer: Action | null | undefined;
+  cancel: Cancel;
 }
 
 /** The messages a client sends once it has a seat. */
@@ -79,8 +90,12 @@ export class Room {
   /** Called once, when the room closes: the last player has gone, or nobody came back for the idle time. */
   readonly #emptied: () => void;
   readonly #presence: Presence;
-  /** The next bot move. */
+  /** The pause before the next bot move. */
   #pending: Cancel | null = null;
+  /** Whether that pause is over. */
+  #due = false;
+  /** The bot move being worked out. */
+  #thinking: Thinking | null = null;
   /**
    * Seats loaded with the room that haven't resumed since, and the first event number the record didn't hold. A file
    * written before a crash can be behind what players saw, and the events numbered from here may differ from theirs.
@@ -244,16 +259,37 @@ export class Room {
   #schedule(): void {
     this.#pending?.();
     this.#pending = null;
+    this.#due = false;
     const match = this.#rec.match;
-    if (match === null || phaseOf(this.#rec) !== "playing" || this.#presence.count === 0) return;
+    if (match === null || phaseOf(this.#rec) !== "playing" || this.#presence.count === 0) return this.#stopThinking();
     if (match.game.phase === "handOver") {
+      this.#stopThinking();
       if (readyToDeal(this.#rec, this.#presence.connectedSeats())) this.#deal(match);
       return;
     }
-    if (!botPlays(this.#rec, match.game.turn)) return;
+    const seat = this.#botToMove(match);
+    if (seat === null) return this.#stopThinking();
+    this.#think(match, seat);
     const { botMs, afterTrickMs } = this.#deps.pacing;
     const ms = match.log.at(-1)?.event.type === "trickWon" ? afterTrickMs : botMs;
-    this.#pending = this.#deps.timers.after(ms, () => this.#botMove());
+    this.#pending = this.#deps.timers.after(ms, () => {
+      this.#pending = null;
+      this.#due = true;
+      this.#botMove();
+    });
+  }
+
+  /**
+   * The bot seat to move next: one that may lay down out of turn (R-068; bots lay down whenever they may), else the
+   * seat whose turn it is when a bot plays it, else none.
+   */
+  #botToMove(match: Match): Seat | null {
+    const turn = match.game.turn;
+    const laysDown = seatsOfRoom(this.#rec).find(
+      (s) => s !== turn && botPlays(this.#rec, s) && viewOf(match, s).legal.some((a) => a.type === "layDown"),
+    );
+    if (laysDown !== undefined) return laysDown;
+    return botPlays(this.#rec, turn) ? turn : null;
   }
 
   #deal(match: Match): void {
@@ -261,15 +297,34 @@ export class Room {
     this.#commit(dealNext(match, this.#deps.random.seed()));
   }
 
+  /** Starts working out the move of the bot in `seat` of `match`, unless that is under way already. */
+  #think(match: Match, seat: Seat): void {
+    if (this.#thinking?.match === match && this.#thinking.seat === seat) return;
+    this.#stopThinking();
+    const thinking: Thinking = { match, seat, answer: undefined, cancel: () => {} };
+    this.#thinking = thinking;
+    thinking.cancel = this.#deps.thinker.think(viewOf(match, seat), (action) => {
+      if (this.#thinking !== thinking) return;
+      thinking.answer = action;
+      this.#botMove();
+    });
+  }
+
+  #stopThinking(): void {
+    this.#thinking?.cancel();
+    this.#thinking = null;
+  }
+
+  /** Plays the bot's move once both the pause is over and its answer is in. */
   #botMove(): void {
-    this.#pending = null;
-    const match = this.#rec.match;
-    if (match === null) throw new Error("a bot move was timed with no game");
-    const seat = match.game.turn;
-    if (!botPlays(this.#rec, seat)) return this.#schedule();
-    const action = chooseAction(viewOf(match, seat));
-    if (action === null) throw new Error(`the bot in seat ${seat} found no move`);
-    const result = playMove(match, seat, action);
+    const thinking = this.#thinking;
+    if (!this.#due || thinking === null || thinking.answer === undefined) return;
+    this.#due = false;
+    this.#thinking = null;
+    const { match, seat, answer } = thinking;
+    if (this.#rec.match !== match || !botPlays(this.#rec, seat)) return this.#schedule();
+    if (answer === null) throw new Error(`the bot in seat ${seat} found no move`);
+    const result = playMove(match, seat, answer);
     if ("ok" in result) throw new Error(`the bot in seat ${seat} made a refused move: ${result.message}`);
     this.#commit(result);
   }
@@ -312,6 +367,8 @@ export class Room {
   stop(): void {
     this.#pending?.();
     this.#pending = null;
+    this.#due = false;
+    this.#stopThinking();
     this.#presence.stop();
   }
 

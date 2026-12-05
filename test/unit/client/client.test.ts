@@ -313,3 +313,35 @@ test("wake doesn't make a new connection while a create or join is unanswered", 
   client.wake();
   assert.equal(transport.reconnects, 1);
 });
+
+/** Two updates in a row from a real host: the first of a game, and the one after the next move. */
+function twoUpdates(): [Of<"update">, Of<"update">] {
+  const t = table();
+  const ann = host(t);
+  ann.say({ t: "start" });
+  const first = ann.last("update");
+  while (ann.all("update").length < 2) if (!ann.takeTurn()) t.clock.step();
+  const second = ann.last("update");
+  return [first, second];
+}
+
+test("a move refused after another player's move overtook it is dropped quietly; one refused as it stood shows (R-068)", () => {
+  const [first, second] = twoUpdates();
+  const refusal = { t: "error", reason: "wrongPhase", message: "Can't play during handOver" } as const;
+  /** A client holding the game's first update that has just made a move. */
+  const moved = (): ReturnType<typeof setup> => {
+    const seated = setup(SEATING);
+    seated.transport.open();
+    seated.transport.deliver({ t: "joined", ...SEATING });
+    seated.transport.deliver(first);
+    assert.equal(seated.client.act({ type: "pass" }), true);
+    return seated;
+  };
+  const overtaken = moved();
+  overtaken.transport.deliver(second);
+  overtaken.transport.deliver(refusal);
+  assert.equal(overtaken.client.state.problem, null, "the table already shows why");
+  const stood = moved();
+  stood.transport.deliver(refusal);
+  assert.equal(stood.client.state.problem?.reason, "wrongPhase");
+});

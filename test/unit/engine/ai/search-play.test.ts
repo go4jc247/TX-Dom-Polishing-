@@ -2,21 +2,22 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchPlay } from "../../../../src/engine/ai/search-play.ts";
+import { know } from "../../../../src/engine/ai/knowledge.ts";
+import { trumpPlay } from "../../../../src/engine/ai/play.ts";
+import {
+  budgetOf,
+  FIRST_TRICKS_BUDGET,
+  NODE_BUDGET,
+  searchPlay,
+  searchTile,
+} from "../../../../src/engine/ai/search-play.ts";
 import type { PerSeat } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
 import { inPlay, playAll } from "../t42/fixtures.ts";
+import { SIX_TRUMPS, SIXES } from "./hands.ts";
 
-const SIXES = { kind: "pip", pip: 6 } as const;
-
-// Seat 0 holds six trumps and the 4-2; only seat 1's 4-4 beats the 4-2 for the other side.
-const HANDS: PerSeat<readonly Tile[]> = [
-  ["66", "65", "64", "63", "62", "61", "42"],
-  ["44", "31", "30", "21", "20", "10", "00"],
-  ["60", "55", "54", "43", "52", "51", "50"],
-  ["53", "41", "40", "33", "32", "22", "11"],
-];
+const HANDS = SIX_TRUMPS;
 
 test("against 84, a defender keeps the double that sets it", () => {
   // Seat 0 bids 84 in sixes and leads trumps; seat 1, out of them, must keep its 4-4 for the 4-2.
@@ -134,4 +135,56 @@ test("Josh's 84 partner: keeps the low five under the bidder's lead, not overtak
     "31",
   ];
   assert.equal(searchedTile(start, [...tricks, "54", "53"], 2), "51");
+});
+
+test("the first two tricks of a hand get the larger budget, later tricks the usual one (R-059)", () => {
+  const start = inPlay({ hands: HANDS, bidder: 0, bid: { points: 30, marks: 1, nello: false }, contract: SIXES });
+  const after = (plays: readonly Tile[]): number => budgetOf(view(playAll(start, plays).state, 0));
+  assert.equal(budgetOf(view(start, 0)), FIRST_TRICKS_BUDGET);
+  assert.equal(after(["66", "00", "60", "11"]), FIRST_TRICKS_BUDGET);
+  assert.equal(after(["66", "00", "60", "11", "65", "10", "50", "22"]), NODE_BUDGET);
+});
+
+// John's hand (2026-12-03): Left (seat 1) bid 30 and named fours. With the old budget its opening lead solved one deal
+// of the 32 it sampled, and that one deal chose the 5-5.
+const JOHN_HANDS: PerSeat<readonly Tile[]> = [
+  ["62", "60", "52", "51", "42", "30", "11"],
+  ["64", "55", "54", "53", "43", "40", "20"],
+  ["65", "50", "44", "33", "32", "22", "00"],
+  ["66", "63", "61", "41", "31", "21", "10"],
+];
+
+test("John's hand: the opening lead solves every deal it samples (R-059)", () => {
+  const start = inPlay({
+    hands: JOHN_HANDS,
+    bidder: 1,
+    bid: { points: 30, marks: 1, nello: false },
+    contract: { kind: "pip", pip: 4 },
+  });
+  const seatView = view(start, 1);
+  const legal = seatView.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
+  assert.equal(searchTile(seatView, know(seatView), legal).deals, 32);
+});
+
+// Doubles, bid 31 by seat 2: on seat 0's trick-3 play the usual budget solves too few of the deals it draws (found
+// by tx-dom-ref/scratch/r062/find-few.mts once R-062 weighed the deals).
+const FEW_HANDS: PerSeat<readonly Tile[]> = [
+  ["20", "32", "31", "66", "30", "00", "55"],
+  ["63", "61", "43", "54", "62", "42", "22"],
+  ["10", "50", "41", "11", "40", "65", "52"],
+  ["33", "21", "60", "64", "51", "53", "44"],
+];
+
+test("a search that solved fewer than the fewest trusted deals leaves the move to the old play (R-059)", () => {
+  const start = inPlay({
+    hands: FEW_HANDS,
+    bidder: 2,
+    bid: { points: 31, marks: 1, nello: false },
+    contract: { kind: "doubles", followMe: false },
+    options: { callForDouble: false },
+  });
+  const seatView = view(playAll(start, ["65", "60", "32", "61", "11", "33", "55", "22"]).state, 0);
+  const legal = seatView.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
+  const k = know(seatView);
+  assert.deepEqual(searchTile(seatView, k, legal), { tile: trumpPlay.choose(k, legal), deals: 0 });
 });

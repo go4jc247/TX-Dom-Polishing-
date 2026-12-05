@@ -1,7 +1,11 @@
-// Where the room host gets time and randomness, and where it keeps its rooms. Rooms take these as interfaces, so tests
-// drive them with a fake clock and fixed numbers; the real ones use the platform's timers and its crypto RNG (Node and
-// browsers both have it). The server keeps rooms on disk; single player keeps none.
+// Where the room host gets time and randomness, where its bots think, and where it keeps its rooms. Rooms take these as
+// interfaces, so tests drive them with a fake clock and fixed numbers; the real ones use the platform's timers and its
+// crypto RNG (Node and browsers both have it). Bots think on another thread where the platform has one (R-043): the
+// server's worker threads, the page's Web Worker; the inline thinker here is for tests and the fallback. The server
+// keeps rooms on disk; single player keeps none.
 
+import { chooseAction } from "../engine/ai/bot.ts";
+import type { Action, SeatView } from "../engine/games.ts";
 import type { Seed } from "../engine/rng.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from "../protocol/parse.ts";
 import type { RoomRecord } from "./room-record.ts";
@@ -42,6 +46,23 @@ export interface Randomness {
   /** A join code of JOIN_CODE_LENGTH letters from JOIN_CODE_LETTERS. */
   code(): string;
 }
+
+/** Where a bot works out its move (R-043). */
+export interface Thinker {
+  /**
+   * Works out the move for the seat whose view this is and calls `done` with it (null: the bot found none), once, now
+   * or later, and never after the returned function was called.
+   */
+  think(view: SeatView, done: (action: Action | null) => void): Cancel;
+}
+
+/** Thinks on the caller's own thread, at once: for tests, and where no other thread can be had. */
+export const inlineThinker: Thinker = {
+  think(view, done) {
+    done(chooseAction(view));
+    return () => {};
+  },
+};
 
 export const realTimers: Timers = {
   after(ms, run) {

@@ -398,7 +398,7 @@ test("6.5 lay-down: offered to the bidder at their lead when certain; the bidder
   const applied = must(state, 0, { type: "layDown" });
   assert.deepEqual(applied.events[0], { type: "laidDown", seat: 0, hand: ALL_SEVEN[0] });
   const ended = handEnded(applied.events);
-  assert.equal(ended.result.laidDown, true);
+  assert.equal(ended.result.laidDown, 0);
   assert.deepEqual(ended.result.tricks, [7, 0, 0]);
   assert.deepEqual(ended.result.scored, [5, 0, 0]);
   assert.ok(!legalMoonActions(sixTricks(), 0).some((a) => a.type === "layDown"), "the 2-1 can lose to the 2-2");

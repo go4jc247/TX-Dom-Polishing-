@@ -13,6 +13,8 @@ import type { HandJudge } from "../../../../src/engine/ai/bidding.ts";
 import { chooseBid, chooseContract } from "../../../../src/engine/ai/bidding.ts";
 import { T42_BIDDING } from "../../../../src/engine/ai/t42/weights.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
+import { know } from "../../../../src/engine/ai/knowledge.ts";
+import { trumpPlay } from "../../../../src/engine/ai/play.ts";
 import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import type { Action, GameState } from "../../../../src/engine/t42/state.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
@@ -130,12 +132,13 @@ test("a bot gives count to its partner once nobody left to play can take the tri
   assert.deepEqual(botPlays(state), { type: "play", tile: "50" });
 });
 
-test("a bot keeps its count while the last seat to play might still trump its partner's trick", () => {
+// The old play's rule, which breaks the search's ties. Here the search, solving all its deals (R-059), overrules it:
+// over 2,000 fair deals giving the 5-0 makes the bid in 24% of them, the 5-3 or 5-2 in 18-19%.
+test("the old play keeps its count while the last seat to play might still trump its partner's trick", () => {
   const start = inPlay({ hands: DEAL, bidder: 0, bid: bid30, contract: SIXES });
-  const state = playAll(start, ["55", "44"]).state;
-  const action = botPlays(state);
-  assert.equal(action?.type, "play");
-  assert.notDeepEqual(action, { type: "play", tile: "50" });
+  const seatView = view(playAll(start, ["55", "44"]).state, 2);
+  const legal = seatView.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
+  assert.notEqual(trumpPlay.choose(know(seatView), legal), "50");
 });
 
 test("the bidder calls for the trump double only when it doesn't hold it", () => {

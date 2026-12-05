@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (45)
+## Active (48)
 
 ### Architecture
 
@@ -122,8 +122,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-042** Competent, efficient, strong bots in every game, not just fixes for the symptoms: bidding that weighs what each bid means (32 can't lose a ten count; 33 is about as easy as 32), 84 (a straight off versus the double to the off), Nello regular and doubles-catch-doubles; defence against each bid (against 84, save a double or an off to the double); partner play in 84 (save a domino to catch partner; save an off so it looks like partner could hold it); walkers (when a domino becomes a walker, making walkers by pulling a suit or waiting); tracking who played what to read hands and decide from what is left; no partner conventions: bots keep information hidden from the other team as long as possible (e.g. holding a blank-one keeps the other side guessing about ones instead of letting them throw off the double-one). Claude designs the approach. Tuned in tx-dom first, then brought to the fork _(clarified 2026-12-01)_
   > "No real partner conventions. It's more about changing the information that can be read about the game. For example, if somebody bids 84 their whole hand is basically set out there's nothing to do but ..."
 
-- **R-043** Bots think on the same thread as the game (no Web Worker or worker_thread) for now; their decisions stay fast enough for that.
-  > "For now we will keep the bots on the same thread"
+- **R-043** Bots think on a separate thread from the game (a Web Worker in the browser, a worker thread on the server), starting when their turn starts so the thinking overlaps the pause a bot already takes before it moves; the screen never freezes while a bot thinks, and one room's bot never holds up other rooms _(changed 2026-12-03)_
+  > "Yes let's do this"
 
 - **R-044** Refreshing the site must not stutter or block buttons while the home starburst plays, on desktop as well as phone; Josh sees the stutter on desktop, phone seems fine. _(clarified 2026-12-01)_
   > "it actually seems fine on phone, it's desktop that is stuttering"
@@ -145,6 +145,19 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
+
+- **R-059** Texas 42 bots get a larger search budget for every play in the first two tricks of a hand (the opening lead and trick 2), enough to fully solve all of the deals they sample; fewer than a minimum number of solved deals never overrules the old play; afterwards the bidding correction is re-run against the stronger play _(clarified 2026-12-03)_
+  > "Also I assume it's extra budget for turns 1 and 2"
+
+- **R-060** Texas 42 bot bidding, tried and not shipped: a bot reading a bot partner's bids with the bots' own bidding (would I have bid this in my partner's seat?), with or without the 70% rule between bot partners, tied the old bots in matches of two new bots against two old (best variant 50.1% of 4000 games, 95% interval 49.2-51.0%) and costs about 0.2 s a bid, so the bots keep today's reading and the 70% rule for every partner. The variants stay in git history (81448ba, c5c114e, 7b2e579) to match again _(changed 2026-12-03)_
+  > "update the requirement"
+
+- **R-062** Find a way to make the bots much better through thorough exploration and testing (prompted by a Texas 42 hand where the bot partner led into a suit nobody had shown instead of toward the suit its partner had thrown count from); a change ships only if bot matches show it plays better
+  > "Do thorough exploration and testing to find a way to make the bots much better"
+
+- **R-068** A player or a bot may lay down when it is not their turn, not only the bidder on their lead: whenever their hand is certain to take every remaining trick from what they can see (holding all the remaining trumps and the rest doubles is one such hand), the lay down is offered to a player and taken by a bot at once, and the remaining tricks go to their team. Certain counts what every seat can hold: no seat holds more tiles than it has left, so the lay down is offered as early as it is sure (e.g. the top trump to win this trick and the only trump left that can lead the last one). _(clarified 2026-12-05)_
+  > "Also allow players and bots to trigger laydown hand if it's not their turn (all remaining trumps and doubles is a lay down)"
+  > "I want the early lay down fix done"
 
 ## Josh's feedback, in order
 

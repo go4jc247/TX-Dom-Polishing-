@@ -4,8 +4,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { chooseAction } from "../../../src/engine/ai/bot.ts";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
-import type { GameEvent } from "../../../src/engine/games.ts";
+import type { Action, GameEvent } from "../../../src/engine/games.ts";
+import type { Thinker } from "../../../src/host/sources.ts";
 import type { MoonState } from "../../../src/engine/moon/state.ts";
 import type { ServerMessage } from "../../../src/protocol/messages.ts";
 import { knownTo } from "../engine/moon/fixtures.ts";
@@ -36,6 +38,28 @@ test("one player and three bots play a whole game to its end", () => {
   assert.equal(ann.events.at(-1)?.event.type, "gameEnded");
   assertNumberedFrom(ann, 0);
   assert.equal(t.clock.pending, 0, "nothing is left scheduled once the game ends");
+});
+
+test("a bot that may lay down out of turn does, and the game plays on (R-068)", () => {
+  const outOfTurn: Action[] = [];
+  const thinker: Thinker = {
+    think(view, done) {
+      const action = chooseAction(view);
+      if (view.seat !== view.turn && action !== null) outOfTurn.push(action);
+      done(action);
+      return () => {};
+    },
+  };
+  const t = table(undefined, 0, thinker);
+  const ann = host(t);
+  ann.say({ t: "start" });
+  playToEnd(t, [ann]);
+  assert.ok(outOfTurn.length > 0, "a bot was asked out of turn");
+  assert.ok(
+    outOfTurn.every((a) => a.type === "layDown"),
+    "out of turn, a bot is asked only when it may lay down",
+  );
+  assert.ok(ann.events.some((e) => e.event.type === "laidDown"));
 });
 
 test("four players each get only their own hand and the same events", () => {

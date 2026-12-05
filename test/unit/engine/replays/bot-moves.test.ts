@@ -28,7 +28,8 @@ const LEAST: { readonly [K in DecisionKind]: number } = {
 
 /**
  * Games played again: the first 9 in `npm test` (every pairing of bot seats and option sets once; Texas 42's bots
- * search since R-042 stage 2, so all hundred take about two minutes), all of them in `npm run test:stress`.
+ * search since R-042 stage 2 and solve the first two tricks fully since R-059, so all hundred take about four
+ * minutes), all of them in `npm run test:stress`.
  */
 const PLAYED = games(9, BOT_GAMES);
 
