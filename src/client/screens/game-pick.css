@@ -1,0 +1,51 @@
+/* Choosing the game on the home screen (game-pick.ts): the three logos over the home logo's place, above the home
+   screen's content so they take taps; the chosen one in full colour, the others muted to about a quarter. */
+
+.gamePick {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.gamePick.off {
+  display: none;
+}
+
+.pickHome,
+.pickLogo {
+  position: absolute;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+}
+.pickHome {
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pickLogo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.pickLogo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: saturate(0.25) brightness(0.85);
+  opacity: 0.85;
+  transform: scale(0.94);
+  transition:
+    filter 200ms var(--ease),
+    opacity 200ms var(--ease),
+    transform 200ms var(--ease);
+}
+.pickLogo.chosen > img {
+  filter: none;
+  opacity: 1;
+  transform: scale(1.04);
+}

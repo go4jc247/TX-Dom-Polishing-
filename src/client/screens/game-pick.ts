@@ -1,0 +1,203 @@
+// Choosing the game on the home screen (John, 2026-12-04): the Texas Dominoes logo spreads into the three games'
+// logos side by side (ui/game-pick.ts says where), and Back folds them into it again. The chosen game's logo is in
+// full colour; the others are muted. It lies over the home screen's logo, which hides while it shows.
+
+import logoHome from "../../../assets/images/home-logo.png";
+import logoMoon from "../../../assets/images/logo-moon.png";
+import logoT42 from "../../../assets/images/logo-t42.png";
+import logoTn51 from "../../../assets/images/logo-tn51.png";
+import type { GameId } from "../../engine/games.ts";
+import type { Square } from "../ui/game-pick.ts";
+import { PICK_ORDER, slotsFor, startFor } from "../ui/game-pick.ts";
+import { GAME_NAMES } from "../ui/rules.ts";
+import { glideTransform } from "../ui/splash.ts";
+import { el, reducedMotion } from "./dom.ts";
+import "./game-pick.css";
+
+const LOGOS: { readonly [Id in GameId]: string } = { t42: logoT42, tn51: logoTn51, moon: logoMoon };
+/** The spread's length, and each logo's start after Texas 42's, in ms (the shared entry and exit curves). */
+const SPREAD_MS = 420;
+const FOLD_MS = 300;
+const LATER_MS: { readonly [Id in GameId]: number } = { t42: 0, tn51: 90, moon: 40 };
+const ENTRY = "cubic-bezier(0.2, 0, 0, 1)";
+const EXIT = "cubic-bezier(0.3, 0, 0.8, 0.15)";
+
+export class GamePick {
+  readonly node = el("div", "gamePick off");
+  /** A copy of the home logo, which slides left and gives way to Texas 42 on the way. */
+  readonly #home = el("img", "pickHome");
+  readonly #logos = new Map<GameId, HTMLButtonElement>();
+  #from: Square = { left: 0, top: 0, width: 0, height: 0 };
+
+  constructor(choose: (game: GameId) => void) {
+    this.#home.src = logoHome;
+    this.#home.alt = "";
+    // Tennessee 51 and Texas Moon lie behind the home logo as they start; Texas 42 on top, as it takes its place.
+    const order: GameId[] = ["tn51", "moon"];
+    for (const game of order) this.node.append(this.#logo(game, choose));
+    this.node.append(this.#home, this.#logo("t42", choose));
+  }
+
+  /** Marks the chosen game: in full colour, the others muted. */
+  paint(game: GameId): void {
+    for (const [id, logo] of this.#logos) {
+      logo.classList.toggle("chosen", id === game);
+      logo.setAttribute("aria-pressed", String(id === game));
+    }
+  }
+
+  /** Spreads the logos out of the home logo, whose box (in the layer, `width` wide) is `from`. */
+  spread(from: Square, width: number): void {
+    this.#from = from;
+    const slots = slotsFor(from, width, PICK_ORDER.length);
+    PICK_ORDER.forEach((game, i) => {
+      const slot = slots[i];
+      if (slot !== undefined) this.#place(game, slot);
+    });
+    place(this.#home, from);
+    this.node.classList.remove("off");
+    if (reducedMotion()) return;
+    const left = slots[0] ?? from;
+    this.#home.animate(
+      [
+        { transform: "none", opacity: 1 },
+        { transform: glideTransform(from, left), opacity: 0 },
+      ],
+      {
+        duration: SPREAD_MS,
+        easing: ENTRY,
+        fill: "forwards",
+      },
+    );
+    PICK_ORDER.forEach((game, i) => this.#move(game, slots[i], "in"));
+  }
+
+  /** Folds the logos back into the home logo; `done` once it has. */
+  fold(done: () => void): void {
+    if (reducedMotion()) {
+      this.hide();
+      done();
+      return;
+    }
+    const slots = PICK_ORDER.map((game) => this.#box(game));
+    const left = slots[0] ?? this.#from;
+    const back = this.#home.animate(
+      [
+        { transform: glideTransform(this.#from, left), opacity: 0 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: FOLD_MS, easing: EXIT, fill: "forwards" },
+    );
+    PICK_ORDER.forEach((game, i) => this.#move(game, slots[i], "out"));
+    let finished = false;
+    const end = (): void => {
+      if (finished) return;
+      finished = true;
+      done();
+      this.hide();
+    };
+    back.finished.then(end, end);
+    setTimeout(end, FOLD_MS + 200);
+  }
+
+  /** Gone at once, with nothing left moving (the screen hides, or a fold has ended). */
+  hide(): void {
+    this.node.classList.add("off");
+    for (const logo of [this.#home, ...this.#logos.values()]) {
+      for (const move of logo.getAnimations()) move.cancel();
+    }
+  }
+
+  #logo(game: GameId, choose: (game: GameId) => void): HTMLButtonElement {
+    const logo = el("button", "pickLogo");
+    logo.type = "button";
+    const image = el("img");
+    image.src = LOGOS[game];
+    image.alt = GAME_NAMES[game];
+    logo.append(image);
+    logo.addEventListener("click", () => choose(game));
+    this.#logos.set(game, logo);
+    return logo;
+  }
+
+  #place(game: GameId, slot: Square): void {
+    const logo = this.#logos.get(game);
+    if (logo !== undefined) place(logo, slot);
+  }
+
+  #box(game: GameId): Square | undefined {
+    const logo = this.#logos.get(game);
+    if (logo === undefined) return undefined;
+    return {
+      left: logo.offsetLeft,
+      top: logo.offsetTop,
+      width: logo.offsetWidth,
+      height: logo.offsetHeight,
+    };
+  }
+
+  /** One logo between its start (in or behind the home logo) and its place: "in" spreads it, "out" folds it. */
+  #move(game: GameId, slot: Square | undefined, way: "in" | "out"): void {
+    const logo = this.#logos.get(game);
+    if (logo === undefined || slot === undefined) return;
+    const start = { transform: glideTransform(slot, startFor(game, this.#from)), opacity: 0 };
+    const end = { transform: "none", opacity: 1 };
+    const spreading = way === "in";
+    logo.animate(spreading ? [start, end] : [end, start], {
+      duration: spreading ? SPREAD_MS : FOLD_MS,
+      delay: spreading ? LATER_MS[game] : 0,
+      easing: spreading ? ENTRY : EXIT,
+      fill: "both",
+    });
+  }
+}
+
+function place(node: HTMLElement, box: Square): void {
+  node.style.left = `${box.left}px`;
+  node.style.top = `${box.top}px`;
+  node.style.width = `${box.width}px`;
+  node.style.height = `${box.height}px`;
+}
+
+/** How long each button takes to turn, and how much later each next one starts, in ms. */
+const TURN_MS = 140;
+const TURN_STAGGER_MS = 45;
+
+/**
+ * The buttons in one set of places turn over into the next set's (New Game into Game Settings, Start and Back, and
+ * back again), one after another, so it reads as the same buttons changing, not a new card (John, 2026-12-04).
+ */
+export function turnOver(leaving: readonly Element[], coming: readonly Element[]): void {
+  settle([...leaving, ...coming]);
+  if (reducedMotion()) return;
+  leaving.forEach((node, i) => {
+    node.animate(
+      [
+        { transform: "perspective(500px) rotateX(0deg)", opacity: 1 },
+        { transform: "perspective(500px) rotateX(90deg)", opacity: 0 },
+      ],
+      { duration: TURN_MS, delay: i * TURN_STAGGER_MS, easing: EXIT, fill: "both" },
+    );
+  });
+  coming.forEach((node, i) => {
+    node.animate(
+      [
+        { transform: "perspective(500px) rotateX(-90deg)", opacity: 0 },
+        { transform: "perspective(500px) rotateX(0deg)", opacity: 1 },
+      ],
+      { duration: TURN_MS, delay: TURN_MS + i * TURN_STAGGER_MS, easing: ENTRY, fill: "backwards" },
+    );
+  });
+}
+
+/** Stops any turn still on these buttons, leaving them as their styles say (call once the old set has hidden). */
+export function settle(nodes: readonly Element[]): void {
+  for (const node of nodes) {
+    for (const move of node.getAnimations()) move.cancel();
+  }
+}
+
+/** How long turnOver takes for `count` buttons a side, in ms: when the old set may hide. */
+export function turnOverMs(count: number): number {
+  return 2 * TURN_MS + TURN_STAGGER_MS * Math.max(0, count - 1);
+}

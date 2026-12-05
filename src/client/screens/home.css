@@ -189,6 +189,18 @@
   transition: opacity var(--links-in) ease-out var(--links-at);
 }
 
+/* New Game and Back (home.ts #turnTo): the buttons turn over in place (game-pick.ts turnOver) instead of the views
+   cross-fading, so the old set stays drawn until its buttons have turned away. */
+.home.turning .view:not(.off) {
+  transform: none;
+  transition: none;
+}
+.home.turning .view.off {
+  opacity: 1;
+  transform: none;
+  transition: visibility 0s linear var(--turn-ms, 300ms);
+}
+
 /* The quiet links under the buttons (E7), as John's v14.13.3 has them: small, plain, a dot between. */
 .homeLinks {
   display: flex;
