@@ -232,20 +232,17 @@ function checkAnnounce(recording: Recording, move: Moved): TrumpFrame[] {
   return frames;
 }
 
-/** R-065 for one announce: Low hidden while it moves, then faded in; any other caption shown throughout. */
+/**
+ * R-064 and R-065 for one announce: the caption (TRUMP, or how doubles go in a Low hand) hidden while the marker moves,
+ * then faded in. Answers whether it was a Low hand.
+ */
 function checkCaption(frames: readonly TrumpFrame[]): boolean {
   const last = frames.at(-1);
   if (last === undefined) throw new Error("no frames");
   const moving = frames.filter((f) => f.moveT !== null);
-  if (last.letter !== "Low") {
-    assert.equal(last.caption, "TRUMP");
-    assert.ok(
-      frames.every((f) => f.captionOpacity === 1),
-      "TRUMP shows all the while",
-    );
-    return false;
-  }
-  assert.ok(LOW_CAPTIONS.includes(last.caption), `a Low caption says how doubles go (${last.caption})`);
+  const low = last.letter === "Low";
+  if (low) assert.ok(LOW_CAPTIONS.includes(last.caption), `a Low caption says how doubles go (${last.caption})`);
+  else assert.equal(last.caption, "TRUMP");
   assert.ok(
     moving.every((f) => f.captionOpacity === 0),
     "the caption is hidden while the marker moves",
@@ -256,7 +253,7 @@ function checkCaption(frames: readonly TrumpFrame[]): boolean {
     "the caption fades in",
   );
   assert.equal(last.captionOpacity, 1, "the caption ends fully shown");
-  return true;
+  return low;
 }
 
 testOnline(

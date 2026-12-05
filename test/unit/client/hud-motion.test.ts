@@ -1,8 +1,8 @@
 // The HUD's motion on a fake page (R-063, R-064, R-065): a bid just made pops and wiggles and a pass buzzes, each
 // answering how long it moves at the speed given, so the next frame waits for it; a bid already on the table, or a
 // frame that doesn't move (caught up, or another event), moves nothing. The trump just named pops up and glides to its
-// corner, its square alone wiggling; a Low hand's caption is hidden while it moves, then fades in. Reduced motion moves
-// nothing. Which frames move at all is ui/hud.ts's motionOf.
+// corner, its square alone wiggling; its caption (TRUMP, or a Low hand's) is hidden while it moves, then fades in.
+// Reduced motion moves nothing. Which frames move at all is ui/hud.ts's motionOf.
 
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
@@ -154,11 +154,12 @@ test("the trump just named pops up and glides home, its square alone wiggling, o
     square?.anims[0]?.frames.some((f) => f.rotate === "-6deg"),
     "its square does",
   );
-  assert.equal(caption?.anims.length, 0, "a trump's caption isn't hidden");
+  assert.equal(caption?.textContent, "TRUMP");
+  assert.equal(caption?.anims[0]?.ms, ANNOUNCE_MS / 2 + CAPTION_FADE_MS / 2, "TRUMP is hidden, then fades in");
   assert.equal(view.draw(hudOf(NO_BIDS, sixes), [], 1), 0, "a trump already shown doesn't move again");
 });
 
-test("a Low hand's caption is hidden while its marker moves, then fades in (R-065)", (t: TestContext) => {
+test("the caption, here a Low hand's, is hidden while its marker moves, then fades in (R-064, R-065)", (t: TestContext) => {
   const { view, find } = page(t);
   view.draw(hudOf(NO_BIDS, { kind: "nello" }), [], 1);
   const caption = find("trump").children[1] ?? assert.fail("no caption");
