@@ -27,6 +27,16 @@ interface Shown {
   readonly shown: PerSeat<readonly Tile[] | null>;
   /** The hand was thrown in: everyone passed. */
   readonly thrownIn: boolean;
+  /** The order you dragged your tiles into (hand-order.ts); absent, they lie sorted. Only the game screen sets it. */
+  readonly arranged?: readonly Tile[];
+  /** The tiles you turned end for end with a long press (R-055, hand-order.ts). Only the game screen sets it. */
+  readonly turned?: readonly Tile[];
+}
+
+/** How you arranged your tiles: the order you dragged them into (null: sorted) and the tiles you turned. */
+export interface Arrangement {
+  readonly order: readonly Tile[] | null;
+  readonly turned: readonly Tile[];
 }
 
 export type PartnershipTable = PartnershipView & Shown;
@@ -234,6 +244,12 @@ export function withTrade(table: Table, tile: Tile | null): Table {
   if (!table.legal.some((a) => a.type === "swap" && a.tile === tile)) return table;
   const hand = [...table.hand.filter((t) => t !== tile), table.widow].sort(byHighFirst);
   return { ...table, hand, widow: tile };
+}
+
+/** The table with your tiles arranged as you chose, or as it is with nothing chosen (null). */
+export function withArranged(table: Table, chosen: Arrangement | null): Table {
+  if (chosen === null) return table;
+  return { ...table, ...(chosen.order === null ? {} : { arranged: chosen.order }), turned: chosen.turned };
 }
 
 /**

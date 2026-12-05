@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (45)
+## Active (49)
 
 ### Architecture
 
@@ -145,6 +145,18 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
+
+- **R-054** Once trump is named the hand sorts itself, slowly enough to follow: trumps first, highest to lowest, then each other suit together with its double leading, and each tile turned so the suit it is sorted under is at the top. The player can also drag a tile sideways to move it in the hand; the others slide over, a tap still plays and a swipe up still trades. A drag after trump is named keeps that order until the next hand. Played tiles still leave their spot empty. _(clarified 2026-12-02)_
+  > "the auto sort is a little too fast, and it should put the sorting suit at the top (flip the domino). also before you build that I want your perspective on how we could allow flipping the dominoes manu..."
+
+- **R-055** A long press on one of your tiles, without moving it, lifts it up off the table and turns it end over end (the other end on top) right away, while it is still held. Once raised it can be moved along the hand like a drag; letting go puts it back down. A press that starts by moving is a drag and never turns the tile. _(changed 2026-12-02)_
+  > "make the spin happen before I release instead. allow me to change the position of the domino once it is raised, just don't let me spin if I start by moving it"
+
+- **R-056** When you drag one of your tiles along the hand and another tile slides out of its way, the shuffle sound plays.
+  > "When moving a domino and a domino moves out of the way play the Shuffle."
+
+- **R-057** On desktop a right click on one of your tiles turns it end over end (the other end on top) in place, one click per turn, with no lift.
+  > "on desktop I want right click to rotate as well (just one click)."
 
 ## Josh's feedback, in order
 
