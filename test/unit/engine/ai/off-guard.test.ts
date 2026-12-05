@@ -9,6 +9,8 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
 import {
   bidderHandWeight,
+  decoyChoice,
+  decoyOf,
   EARLY_DOUBLE,
   guardChoice,
   offsOf,
@@ -72,4 +74,17 @@ test("guarding keeps two of the likely off's suit, then tiles sharing their numb
 test("only the two best of the suit are guards; a third may go", () => {
   const hand: Tile[] = ["64", "54", "41"];
   assert.equal(guardChoice(hand, hand, new Map([[4, 1]] as const), BLANKS), "41");
+});
+
+test("the partner's decoy is his lowest off under a double he holds", () => {
+  assert.equal(decoyOf(["55", "51", "53", "62", "21"], BLANKS), "51");
+  assert.equal(decoyOf(["62", "21", "43"], BLANKS), null);
+});
+
+test("the partner keeps the decoy and its double until the second-to-last trick, then lets the decoy go", () => {
+  const hand: Tile[] = ["55", "51", "62", "32"];
+  assert.deepEqual(decoyChoice(hand, ["55", "51", "62", "32"], BLANKS), ["62", "32"]);
+  assert.deepEqual(decoyChoice(hand, ["55", "51"], BLANKS), ["55", "51"]);
+  assert.deepEqual(decoyChoice(["55", "51"], ["55", "51"], BLANKS), ["51"]);
+  assert.deepEqual(decoyChoice(["62", "32"], ["62", "32"], BLANKS), ["62", "32"]);
 });
