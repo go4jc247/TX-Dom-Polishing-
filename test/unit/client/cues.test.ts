@@ -1,5 +1,5 @@
 // The sound cues through real games, frame by frame as the page draws them: a deal shuffles as it leaves the pile, a
-// played tile clicks as it lands, a trick's pour starts as its first tile lands in the trick history, and the game's
+// played tile clicks as it lands, each tile of a trick taken clicks as it drops into the trick history, and the game's
 // end plays the song for the seat's team; each cue's time is its move's delay plus its length, after the steps before
 // it, divided by the speed. Catch-up is silent, reduced motion plays at once, and a run cut short takes back what isn't
 // due.
@@ -79,22 +79,28 @@ test("a tile played clicks as it lands: its move's delay plus its length, at the
   assert.ok(n > 50, `only ${n} plays`);
 });
 
-test("a trick's pour starts as its first tile lands in the trick history, after the pause at the winner (R-037)", () => {
+test("each tile of a trick taken clicks as it drops into its cell in the trick history, one after another (R-037)", () => {
   let n = 0;
   for (const f of ALL) {
     if (f.event?.type !== "trickWon") continue;
     const tiles = f.table.tricks.at(-1)?.plays.map((p) => p.tile) ?? [];
     const ids = tiles.map((t) => f.cast.ids.get(t));
-    assert.deepEqual(f.cues, [{ sound: "collect", step: 0, ids, at: "land" }]);
+    assert.deepEqual(
+      f.cues,
+      ids.map((id) => ({ sound: "landed", step: 0, ids: [id], at: "land" })),
+    );
     const ends = ids.map((id) => {
       const m = f.steps[0]?.[id ?? -1];
       if (m?.route === undefined) throw new Error(`element ${id} does not take the trick's route`);
       return m.delay + m.ms;
     });
-    const first = Math.min(...ends);
-    assert.ok(Math.max(...ends) - first >= LAND_GAP_MS * (ends.length - 1) - 1e-9, "the tiles land one after another");
-    assert.ok(first > PAUSE_MS + FALL_MS, "not before the tiles have been to the winner and fallen");
-    for (const speed of [1, 2, 4]) close(timeOf(f, speed), first / speed, `collect at speed ${speed}`);
+    const sorted = [...ends].sort((a, b) => a - b);
+    sorted.slice(1).forEach((end, k) => assert.ok(end - (sorted[k] ?? 0) >= LAND_GAP_MS - 1e-9, "one after another"));
+    assert.ok(Math.min(...ends) > PAUSE_MS + FALL_MS, "not before the tiles have been to the winner and fallen");
+    for (const speed of [1, 2, 4]) {
+      const times = cueTimes(f.steps, f.cues, speed, false).map((t) => t.ms);
+      times.forEach((ms, k) => close(ms, (ends[k] ?? 0) / speed, `tile ${k} at speed ${speed}`));
+    }
     n += 1;
   }
   assert.ok(n > 20, `only ${n} tricks`);

@@ -98,8 +98,9 @@ export const STYLE_NAMES: Readonly<Record<StyleId, string>> = {
   custom: "Custom",
 };
 
-/** Custom's colours to pick from. */
+/** Custom's colours to pick from: Original's pip colours for one to seven first (R-058), then John's swatches. */
 export const SWATCHES: readonly string[] = [
+  ...CLASSIC_DOTS.slice(1),
   "#141416",
   "#f4f1ea",
   "#5b3a1e",

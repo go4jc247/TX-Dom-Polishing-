@@ -2,8 +2,9 @@
 // table books its cues there (ui/cues.ts), and a button or a refused tile plays at once. HTMLAudio lags 50-200 ms on
 // iPhones, so it is only the fallback where Web Audio is missing, started by a timer at the booked time. Sound is on
 // unless the player turned it off; the choice is kept, and turning it off stops everything booked. A file's silent
-// lead-in is skipped, so what is booked for a moment is heard at that moment (R-037: the pour's file is 0.56 s of
-// silence before its first clack).
+// lead-in is skipped, so what is booked for a moment is heard at that moment (R-012: the old pour's file had 0.56 s
+// of silence before its first clack). The song at a game's end fades out when the player moves on: to the menu, or
+// into the next game as its first deal starts (R-066).
 
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
@@ -28,6 +29,12 @@ export const SCAN_S = 2;
  * heard at its time: its first sample played is below AUDIBLE_SHARE of its peak, and starting there cannot pop.
  */
 export const PRE_ROLL_S = 0.005;
+/** The songs at a game's end (R-066). */
+const SONGS: ReadonlySet<SoundName> = new Set(["win", "lose"]);
+/** How long a song takes to fade out when the player moves on, in seconds (R-066). */
+export const SONG_FADE_S = 1;
+/** How often the HTMLAudio fallback turns a fading sound down, in milliseconds. */
+export const FADE_STEP_MS = 50;
 
 /** The samples of a decoded sound, one array per channel, and how many there are a second. */
 export interface Samples {
@@ -67,13 +74,16 @@ function loaded(buffer: AudioBuffer): Loaded {
   return { buffer, onset: onsetOf({ channels, sampleRate: buffer.sampleRate }) };
 }
 
+/** Stops a sound: at once, or faded out over `fadeS` seconds. */
+export type Stop = (fadeS?: number) => void;
+
 /** Where sounds are played. Times are in seconds on its clock. */
 export interface Output {
   now(): number;
   /** Gets the files ready to play. */
   load(urls: readonly string[]): void;
   /** Plays a file at `at` (at once if that has passed); `ended` is called once it ends. Returns what stops it. */
-  start(url: string, volume: number, at: number, ended: () => void): () => void;
+  start(url: string, volume: number, at: number, ended: () => void): Stop;
 }
 
 export class Sounds implements Scheduler {
@@ -81,7 +91,9 @@ export class Sounds implements Scheduler {
   readonly #files: Readonly<Record<SoundName, string>>;
   readonly #out: Output;
   /** What stops each sound booked or playing. */
-  readonly #playing = new Set<() => void>();
+  readonly #playing = new Set<Stop>();
+  /** What stops each song booked or playing. */
+  readonly #songs = new Set<Stop>();
   #on: boolean;
   /** Tiles landing take turns between the two play sounds. */
   #nextPlay = false;
@@ -114,8 +126,17 @@ export class Sounds implements Scheduler {
     this.#start(name, this.#out.now());
   }
 
-  /** Books a cue's sound at `at` on the clock; a landing takes the next of the two clicks. */
+  /** Fades out the song at a game's end, if one is booked or playing (R-066). */
+  fadeSongs(): void {
+    for (const stop of [...this.#songs]) stop(SONG_FADE_S);
+  }
+
+  /**
+   * Books a cue's sound at `at` on the clock; a landing takes the next of the two clicks. A deal starts the next game
+   * or hand, so the last game's song fades out (R-066).
+   */
   book(sound: CueSound, at: number): () => void {
+    if (sound === "shuffle") this.fadeSongs();
     if (sound !== "landed") return this.#start(sound, at);
     this.#nextPlay = !this.#nextPlay;
     return this.#start(this.#nextPlay ? "play1" : "play3", at);
@@ -123,10 +144,14 @@ export class Sounds implements Scheduler {
 
   #start(name: SoundName, at: number): () => void {
     if (!this.#on) return () => undefined;
-    let stop: () => void = () => undefined;
-    stop = this.#out.start(this.#files[name], VOLUME[name] ?? 1, at, () => this.#playing.delete(stop));
+    let stop: Stop = () => undefined;
+    stop = this.#out.start(this.#files[name], VOLUME[name] ?? 1, at, () => {
+      this.#playing.delete(stop);
+      this.#songs.delete(stop);
+    });
     this.#playing.add(stop);
-    return stop;
+    if (SONGS.has(name)) this.#songs.add(stop);
+    return () => stop();
   }
 }
 
@@ -176,9 +201,9 @@ export class WebAudioOut implements Output {
     return typeof latency === "number" && latency > 0 ? Math.min(latency, MAX_LEAD_S) : 0;
   }
 
-  start(url: string, volume: number, at: number, ended: () => void): () => void {
+  start(url: string, volume: number, at: number, ended: () => void): Stop {
     let stopped = false;
-    let source: AudioBufferSourceNode | null = null;
+    let source: { node: AudioBufferSourceNode; gain: GainNode } | null = null;
     void this.#buffer(url).then((file) => {
       const now = this.#ctx.currentTime;
       if (stopped || file === null || this.#ctx.state !== "running" || now - at > LATE_S) {
@@ -193,12 +218,25 @@ export class WebAudioOut implements Output {
       node.onended = () => ended();
       const from = startOf(file.onset);
       node.start(Math.max(at - this.#lead() - (file.onset - from), now), from);
-      source = node;
+      source = { node, gain };
     });
-    return () => {
+    return (fadeS = 0) => {
+      if (stopped && fadeS > 0) return;
       stopped = true;
-      source?.stop();
+      if (source !== null) this.#stop(source.node, source.gain, fadeS);
     };
+  }
+
+  /** Stops a playing sound at once, or turns it down to nothing over `fadeS` seconds and stops it then. */
+  #stop(node: AudioBufferSourceNode, gain: GainNode, fadeS: number): void {
+    if (fadeS <= 0) {
+      node.stop();
+      return;
+    }
+    const now = this.#ctx.currentTime;
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0, now + fadeS);
+    node.stop(now + fadeS);
   }
 
   #buffer(url: string): Promise<Loaded | null> {
@@ -234,8 +272,9 @@ export class ElementOut implements Output {
     // Each element loads its file when first played.
   }
 
-  start(url: string, volume: number, at: number, ended: () => void): () => void {
+  start(url: string, volume: number, at: number, ended: () => void): Stop {
     let audio: HTMLAudioElement | null = null;
+    let fading: ReturnType<typeof setInterval> | undefined;
     const onset = this.#onsets.get(url) ?? 0;
     const from = startOf(onset);
     const timer = setTimeout(
@@ -255,11 +294,34 @@ export class ElementOut implements Output {
       },
       Math.max(0, (at - (onset - from) - this.now()) * 1000),
     );
-    return () => {
+    return (fadeS = 0) => {
       clearTimeout(timer);
-      audio?.pause();
-      ended();
+      if (fading !== undefined && fadeS > 0) return;
+      clearInterval(fading);
+      if (audio === null || fadeS <= 0) {
+        audio?.pause();
+        ended();
+        return;
+      }
+      fading = this.#fade(audio, fadeS, ended);
     };
+  }
+
+  /** Turns a playing element down to nothing over `fadeS` seconds, then pauses it. Returns the timer doing it. */
+  #fade(audio: HTMLAudioElement, fadeS: number, ended: () => void): ReturnType<typeof setInterval> {
+    const from = audio.volume;
+    const start = this.now();
+    const timer = setInterval(() => {
+      const left = 1 - (this.now() - start) / fadeS;
+      if (left > 0) {
+        audio.volume = from * left;
+        return;
+      }
+      clearInterval(timer);
+      audio.pause();
+      ended();
+    }, FADE_STEP_MS);
+    return timer;
   }
 }
 

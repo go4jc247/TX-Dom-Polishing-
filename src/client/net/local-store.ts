@@ -31,6 +31,25 @@ export function writeKey(storage: KeyValue, key: string, value: string): void {
   }
 }
 
+/**
+ * The game log Game Settings exports (R-067): the stored room as JSON, with its game, rules, players' names and the
+ * match (first seed and every move, which replay the whole game), stamped with the app's version. Seat tokens are
+ * left out. Null when nothing is stored, it doesn't load, or no game has started.
+ */
+export function gameLog(stored: string | null, version: string): string | null {
+  if (stored === null) return null;
+  let loaded: RoomRecord | string;
+  try {
+    loaded = fromSaved(JSON.parse(stored));
+  } catch {
+    return null;
+  }
+  if (typeof loaded === "string" || loaded.match === null) return null;
+  const { format, code, game, options, players, match } = toSaved(loaded);
+  const names = players.map((player) => player?.name ?? null);
+  return JSON.stringify({ app: "tx-dom", version, format, code, game, options, players: names, match }, null, 2);
+}
+
 export class LocalStore implements RoomStore {
   readonly #storage: KeyValue;
   readonly #key: string;
