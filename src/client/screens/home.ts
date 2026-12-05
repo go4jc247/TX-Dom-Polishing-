@@ -8,12 +8,14 @@ import type { GameId, Options } from "../../engine/games.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/parse.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
+import { LANDING, landingMs } from "../ui/splash.ts";
 import { AboutCard } from "./about-card.ts";
 import { BurstView } from "./burst-view.ts";
 import { button, el, shown } from "./dom.ts";
 import type { Layers } from "./layers.ts";
 import { RulesCard } from "./rules-card.ts";
 import type { Sounds } from "./sound.ts";
+import type { SplashTarget } from "./splash-view.ts";
 import type { UpdateResult } from "./update-check.ts";
 import { updateButton } from "./update-check.ts";
 import "./home.css";
@@ -116,6 +118,26 @@ export class HomeScreen {
     this.#rules.close();
     this.#about.close();
     this.reset();
+  }
+
+  /**
+   * For the loading screen (splash-view.ts): the logo, sunburst and buttons wait until it hands over; then the
+   * sunburst fades in and the buttons rise from below the screen into place, one after another (John, 2026-12-04).
+   */
+  intro(): SplashTarget {
+    this.#layer.classList.add("intro");
+    return { logo: () => this.#logo.getBoundingClientRect(), land: () => this.#land() };
+  }
+
+  #land(): void {
+    const style = this.#layer.style;
+    style.setProperty("--burst-in", `${LANDING.burstMs}ms`);
+    style.setProperty("--rise", `${LANDING.riseMs}ms`);
+    style.setProperty("--stagger", `${LANDING.staggerMs}ms`);
+    // Settle the waiting places first, so the change below runs as transitions.
+    void this.#layer.offsetHeight;
+    this.#layer.classList.replace("intro", "landing");
+    setTimeout(() => this.#layer.classList.remove("landing"), landingMs(LANDING, this.#main.children.length) + 100);
   }
 
   /** Re-enables the buttons after a failed create/join (the app calls it when an error arrives). */

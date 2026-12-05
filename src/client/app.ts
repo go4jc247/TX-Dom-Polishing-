@@ -21,6 +21,7 @@ import { DominoPicker } from "./screens/picker-view.ts";
 import { DevicePrefs } from "./screens/prefs.ts";
 import { FILES, ONSET_BY_URL } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
+import { showSplash } from "./screens/splash-view.ts";
 import { StatusTint } from "./screens/status-tint.ts";
 import type { UpdateResult } from "./screens/update-check.ts";
 import { GameClient } from "./state/client.ts";
@@ -152,14 +153,16 @@ export class App {
     };
   }
 
-  /** Opens where the player left off: an online seat first, else home. */
+  /** Opens where the player left off: an online seat first, else home; John's loading screen shows over it first. */
   start(): void {
     if (storedSeat(this.#storage, ONLINE_SEAT).load() !== null) {
       this.#online = this.#play(new SocketTransport(socketUrl()), ONLINE_SEAT, "online");
       this.#show("online");
+      showSplash(document.body, null);
       return;
     }
     this.#show("home");
+    showSplash(document.body, this.#home.intro());
   }
 
   #front(): Play | null {

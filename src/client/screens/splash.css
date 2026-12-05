@@ -1,5 +1,5 @@
 /* John's loading screen (splash-view.ts), as his classic app has it: over everything while the app starts, on the
-   home gradient, then it fades away. Placed and sized like the home layer (home.css), not position:fixed (I5). */
+   home gradient. Placed and sized like the home layer (home.css), not position:fixed (I5). */
 
 .splash {
   position: absolute;
@@ -12,15 +12,29 @@
   justify-content: center;
   background: radial-gradient(#0178ff, #01001e);
 }
+/* Handing over to home: home's background is the same, so only the gliding logo is left. */
+.splash.leaving {
+  background: transparent;
+  pointer-events: none;
+}
 
+/* Home's logo size (home.css .logo), so the glide hardly needs to scale it. */
 .splashLogo {
-  width: min(70vw, 300px);
+  display: block;
+  width: min(75vw, 300px);
   height: auto;
-  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.5));
+  aspect-ratio: 1;
+  transform-origin: 0 0;
+}
+
+.splashWords {
+  margin-top: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .splashText {
-  margin-top: 30px;
   margin-bottom: 10px;
   color: rgba(255, 255, 255, 0.7);
   font-size: 14px;
