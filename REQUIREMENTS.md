@@ -146,8 +146,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
 
-- **R-051** The hand-end card's tally marks lean only slightly (the slant on a phone was too drastic), and nothing on the team tabs and boxes is clipped at the left, right or bottom. _(clarified 2026-12-02)_
-  > "A few issues. Slant of tally's looks too drastic on phone. We have clipping o the left right and bottom of the team objects"
+- **R-051** The hand-end card's tally marks lean only slightly (the slant on a phone was too drastic), and nothing on the card (its headline, the bid line, the team tabs and boxes) is clipped at the left, right or bottom, in every game: where the open middle between the side hands is too narrow for the card at a readable size (Tennessee 51's six seats), the card goes over the side hands instead. _(clarified 2026-12-05)_
+  > "This is messed up on tn51"
 
 - **R-052** Each team's colour is defined in one place and every part of the UI that shows a team's colour uses it, so changing it there changes it everywhere
   > "Team colors need to be reusable (change it one place to change everywhere)"
