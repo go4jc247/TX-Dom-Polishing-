@@ -28,6 +28,11 @@ test("only the home screen reaches up under the clock, with the strip and its fa
   assert.match(css("screens/home.css"), /html\.standalone\.underClock \.home::before \{\s*display: none;/);
 });
 
+test("an installed iPhone app draws the page under the status bar, as John's classic app does", () => {
+  const meta = /<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" \/>/;
+  assert.match(css("web/index.html"), meta);
+});
+
 test("the strip is replaced at 0, 120, 400 and 1000 ms when the colour changes, both ways", () => {
   assert.deepEqual(REPLACE_AT, [0, 120, 400, 1000]);
   assert.deepEqual(replaceTimes(HOME_BLUE, "game"), REPLACE_AT);

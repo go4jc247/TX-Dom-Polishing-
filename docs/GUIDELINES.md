@@ -83,8 +83,9 @@ Code comments cite these by their ids (UI-0xx, MW-0xx), shown in brackets.
 - **Tap targets** at least 44 x 44 px (the hit area can be bigger than what's drawn).
 - **Use the shared components** (layers, sheets, swipe, routes for tile motion) rather than writing a one-off copy.
 - Fix layout problems by design, not by patching one case (R-014).
-- **Installed iPhone app:** an opaque status bar and a manifest (MW-010); the page at least screen-tall when
-  installed (MW-011).
+- **Installed iPhone app:** a manifest (MW-010), and the page drawn under the status bar (`black-translucent`, as in
+  John's classic app, 2026-12-04: the home screen reaches up under the clock; the table and lobby colour the bar with
+  the strip); the page at least screen-tall when installed (MW-011).
 - **Updates:** the page is never cached stale (MW-021); the service worker answers from its cache with a clone and
   compares version stamps, never whole pages (MW-023).
 
