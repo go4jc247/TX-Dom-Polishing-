@@ -27,6 +27,12 @@ export interface Score {
   readonly marks: number | null;
   /** Texas Moon's line under the points: the winning bid and the tricks taken; empty before a bid wins. */
   readonly line: string | null;
+  /**
+   * A team's box: who bid and what, on the bidding team's box from the moment the bid wins to the hand's end ("P3 bid
+   * 34"), so it can be read while tiles cover the bidder's cutout (John, 2026-12-05); empty on the other box and before
+   * a bid wins. Null in Texas Moon, whose line says it.
+   */
+  readonly bid: string | null;
 }
 
 export interface Tag {
@@ -52,7 +58,8 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  | { readonly kind: "pip"; readonly pip: Pip }
+  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -142,13 +149,28 @@ function perPlace<T>(table: Table, of: (seat: Seat) => T): PerPlace<T> {
   return seatsOf(round).map((place) => of(seatAt(round, table.seat + place)));
 }
 
-function teamScores(table: PartnershipTable): Score[] {
+/** A seat as the bid line names it: "You", a player's name, or for a bot its seat number ("P3"). */
+function bidderName(seat: Seat, me: Seat, info: SeatInfo | undefined): string {
+  if (seat === me) return "You";
+  return info?.kind === "human" ? info.name : `P${seat + 1}`;
+}
+
+/** The bid line on `team`'s box: who bid and what, once a bid has won, on the bidding team's box only. */
+export function bidLine(table: PartnershipTable, team: Team, room: RoomInfo | null): string {
+  const high = table.high;
+  if (high === null || high.bid === null || table.phase === "bidding") return "";
+  if (GAMES[table.game].seatRing.sideOf(high.seat) !== team) return "";
+  return `${bidderName(high.seat, table.seat, room?.seats[high.seat])} bid ${bidText(high.bid)}`;
+}
+
+function teamScores(table: PartnershipTable, room: RoomInfo | null): Score[] {
   const score = (team: Team): Score => ({
     name: teamName(team),
     side: team,
     points: table.points[team],
     marks: table.marks[team],
     line: null,
+    bid: bidLine(table, team, room),
   });
   return [score(0), score(1)];
 }
@@ -176,6 +198,7 @@ function moonScores(table: MoonTable, room: RoomInfo | null): Score[] {
     points: atSeat(table.scores, seat),
     marks: null,
     line: moonLine(table, seat, tricks(seat)),
+    bid: null,
   }));
 }
 
@@ -193,7 +216,7 @@ function noteOf(table: Table, room: RoomInfo | null): string | null {
 
 export function hud(table: Table, room: RoomInfo | null): Hud {
   return {
-    scores: table.game === "moon" ? moonScores(table, room) : teamScores(table),
+    scores: table.game === "moon" ? moonScores(table, room) : teamScores(table, room),
     tags: perPlace(table, (seat) => tagOf(table, seat, room?.seats[seat])),
     labels: perPlace(table, (seat) => labelOf(table, seat)),
     trump: table.contract === null ? null : trumpMark(table.contract),

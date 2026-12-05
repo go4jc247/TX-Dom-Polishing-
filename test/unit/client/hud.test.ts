@@ -12,7 +12,7 @@ import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo } from "../../../src/protocol/messages.ts";
 import type { Hud } from "../../../src/client/ui/hud.ts";
-import { bidText, hud, tally, trumpMark } from "../../../src/client/ui/hud.ts";
+import { bidLine, bidText, hud, tally, trumpMark } from "../../../src/client/ui/hud.ts";
 import { atPlace } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { PartnershipTable as Table } from "../../../src/client/ui/table.ts";
@@ -68,12 +68,20 @@ function checkLabels(table: Table, out: Hud): void {
   }
 }
 
+/** The bid line a team's box should carry: who bid and what, on the bidding team's box once the bid has won. */
+function expectedBid(table: Table, team: 0 | 1): string {
+  const high = table.high;
+  if (high === null || high.bid === null || table.phase === "bidding" || teamOf(high.seat) !== team) return "";
+  const who = high.seat === table.seat ? "You" : `P${high.seat + 1}`;
+  return `${who} bid ${bidText(high.bid)}`;
+}
+
 function checkMarkers(table: Table, out: Hud): void {
   assert.deepEqual(out.trump, table.contract === null ? null : trumpMark(table.contract));
   assert.equal(out.lead === null, table.trick.length === 0);
   assert.deepEqual(out.scores, [
-    { name: "Team 1", side: 0, points: table.points[0], marks: table.marks[0], line: null },
-    { name: "Team 2", side: 1, points: table.points[1], marks: table.marks[1], line: null },
+    { name: "Team 1", side: 0, points: table.points[0], marks: table.marks[0], line: null, bid: expectedBid(table, 0) },
+    { name: "Team 2", side: 1, points: table.points[1], marks: table.marks[1], line: null, bid: expectedBid(table, 1) },
   ]);
   assert.equal(out.note !== null, table.doubleCalled && table.phase === "play");
 }
@@ -179,4 +187,20 @@ test("the trump marker tells the two Nellos apart: Doubles catch doubles has its
   assert.deepEqual(trumpMark({ kind: "nello", doublesOwnSuit: false }), { kind: "nello" });
   assert.deepEqual(trumpMark({ kind: "nello", doublesOwnSuit: true }), { kind: "nelloDoubles" });
   assert.deepEqual(trumpMark({ kind: "doubles", followMe: true }), { kind: "doubles" });
+});
+
+test("the bid line names a player who bid by name, a bot by its seat, and is on the bidding team's box only", () => {
+  let checked = 0;
+  for (const table of tables()) {
+    const high = table.high;
+    if (high === null || high.bid === null || table.phase === "bidding") continue;
+    const team = teamOf(high.seat);
+    const line = bidLine(table, team, ROOM);
+    const info = ROOM.seats[high.seat];
+    const name = high.seat === table.seat ? "You" : info?.kind === "human" ? info.name : `P${high.seat + 1}`;
+    assert.equal(line, `${name} bid ${bidText(high.bid)}`);
+    assert.equal(bidLine(table, team === 0 ? 1 : 0, ROOM), "");
+    checked += 1;
+  }
+  assert.ok(checked > 0, "some hands had a winning bid");
 });

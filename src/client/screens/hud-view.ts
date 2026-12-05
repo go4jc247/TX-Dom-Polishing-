@@ -36,18 +36,22 @@ interface ScoreBox {
   readonly points: HTMLElement;
   /** The tally marks, or Texas Moon's bid and tricks line. */
   readonly under: HTMLElement;
+  /** A team's box: who bid and what (ui/hud.ts Score.bid). */
+  readonly bid: HTMLElement;
   /** The marks drawn, so the tally is only drawn again when they change. */
   count: number;
 }
 
-/** A score box in its side's colour: name, points, and the marks (or Texas Moon's line). */
+/** A score box in its side's colour: name, points, the marks (or Texas Moon's line), and a team's bid line. */
 function scoreBox(score: Score): ScoreBox {
   const root = el("div", `score team${score.side}`);
   const name = el("span", "name", score.name);
   const points = el("span", "points", "0");
   const under = el("span", score.marks === null ? "line" : "marks");
+  const bid = el("span", "bid");
   root.append(name, points, under);
-  return { root, name, points, under, count: -1 };
+  if (score.bid !== null) root.append(bid);
+  return { root, name, points, under, bid, count: -1 };
 }
 
 /** What kind of boxes a HUD's scores need: as many, each with marks or a line. */
@@ -204,6 +208,7 @@ export class HudView {
     box.points.textContent = String(score.points);
     if (box.name.textContent !== score.name) box.name.textContent = score.name;
     if (score.line !== null) box.under.textContent = score.line;
+    if (score.bid !== null && box.bid.textContent !== score.bid) box.bid.textContent = score.bid;
     if (score.marks === null || box.count === score.marks) return;
     box.count = score.marks;
     box.under.innerHTML = tally(score.marks);
