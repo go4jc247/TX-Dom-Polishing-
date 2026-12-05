@@ -33,6 +33,12 @@ test("an installed iPhone app draws the page under the status bar, as John's cla
   assert.match(css("web/index.html"), meta);
 });
 
+test("the app can't be zoomed: no pinch or double-tap zoom, as in John's classic app", () => {
+  assert.match(css("web/index.html"), /maximum-scale=1, user-scalable=no/);
+  assert.match(css("web/style.css"), /touch-action: manipulation;/);
+  assert.match(css("main.ts"), /"gesturestart", "gesturechange"/);
+});
+
 test("the strip is replaced at 0, 120, 400 and 1000 ms when the colour changes, both ways", () => {
   assert.deepEqual(REPLACE_AT, [0, 120, 400, 1000]);
   assert.deepEqual(replaceTimes(HOME_BLUE, "game"), REPLACE_AT);

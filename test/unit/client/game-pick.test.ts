@@ -30,18 +30,18 @@ test("the row fills a phone's width less its margins, centred on the logo, each 
     assert.equal(slots.length, 3);
     const [first, middle, last] = slots;
     if (first === undefined || middle === undefined || last === undefined) throw new Error("no slots");
-    assert.ok(near(first.left, 14), `the row starts at ${first.left} on a ${width} screen`);
-    assert.ok(near(last.left + last.width, width - 14));
+    assert.ok(near(first.left, 10), `the row starts at ${first.left} on a ${width} screen`);
+    assert.ok(near(last.left + last.width, width - 10));
     PICK_ORDER.forEach((game, i) => {
       const slot = slots[i];
       if (slot !== undefined) assert.ok(near(slot.width / slot.height, ASPECT[game]));
     });
-    assert.ok(near(middle.height, first.height * 1.12), "Tennessee 51 is a little taller");
+    assert.ok(near(middle.height, first.height * 1.08), "Tennessee 51 is a little taller");
     assert.ok(near(first.height, last.height));
     for (const slot of slots) assert.ok(near(slot.top + slot.height / 2, logo.top + 150), "on the logo's middle line");
-    // Never overlapping: 12 px between neighbours.
-    assert.ok(near(middle.left - (first.left + first.width), 12));
-    assert.ok(near(last.left - (middle.left + middle.width), 12));
+    // Never overlapping: 8 px between neighbours.
+    assert.ok(near(middle.left - (first.left + first.width), 8));
+    assert.ok(near(last.left - (middle.left + middle.width), 8));
   }
 });
 
@@ -49,13 +49,13 @@ test("on a phone the logos are as big as fit: Tennessee 51 the widest", () => {
   const slots = slotsFor({ ...LOGO, left: 45 }, 390);
   const [first, middle] = slots;
   if (first === undefined || middle === undefined) throw new Error("no slots");
-  assert.ok(first.width > 90, `Texas 42 is ${first.width} wide`);
+  assert.ok(first.width > 95, `Texas 42 is ${first.width} wide`);
   assert.ok(middle.width > 140 && middle.width > first.width, `Tennessee 51 is ${middle.width} wide`);
 });
 
 test("on a wide screen the logos stop growing at less than half the Texas Dominoes logo's width tall", () => {
   const slots = slotsFor({ ...LOGO, left: 400 }, 1100);
-  for (const slot of slots) assert.ok(slot.height <= 300 * 0.45 * 1.12 + 1e-6);
+  for (const slot of slots) assert.ok(slot.height <= 300 * 0.45 * 1.08 + 1e-6);
   assert.deepEqual(slotsFor(LOGO, 390, []), []);
 });
 

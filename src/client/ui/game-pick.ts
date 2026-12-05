@@ -20,10 +20,10 @@ export interface Place extends Box {
 }
 
 /** Kept clear at the screen's sides, and between neighbouring logos, in pixels. */
-const MARGIN = 14;
-const GAP = 12;
+const MARGIN = 10;
+const GAP = 8;
 /** The middle logo is this much taller than the others. */
-const MIDDLE = 1.12;
+const MIDDLE = 1.08;
 /** A side logo is at most this share of the Texas Dominoes logo's width tall (on wide screens). */
 const MOST = 0.45;
 /** Where the Texas Dominoes logo's drawing lies in its square image, as shares of its width (its image is 512 wide). */

@@ -8,3 +8,8 @@ const root = document.getElementById("app");
 const site = { version: pageVersion(document), label: pageLabel(document), checkForUpdate };
 if (root !== null) new App(root, localStorage, site).start();
 linkWorker(() => undefined);
+// No zooming the app (John, 2026-12-04): iOS still lets a pinch zoom past user-scalable=no, unless its gesture is
+// stopped. Double taps are stopped by touch-action in style.css.
+for (const gesture of ["gesturestart", "gesturechange"]) {
+  document.addEventListener(gesture, (event) => event.preventDefault(), { passive: false });
+}
