@@ -1,9 +1,10 @@
 // The home screen's living sunburst (G1), John's design from his v14.13.3 (assets/js/living-burst.js on his main): a
-// full circle of soft white slices of different widths, each slowly reaching out past the screen's edge and back to
-// under half way, gently brightening and fading, the whole burst turning once every two minutes. Slices pointing down
-// (about 4 to 8 o'clock) fade out, so the buttons under the logo stay clean. Each slice lights up quickly on one side
-// and fades across its width, and softens toward its tip, like the older conic burst. This works out the wedges for a
-// moment; screens/burst-view.ts paints them.
+// full circle of soft white slices of different widths, the whole burst turning once every two minutes. John's calmer
+// version: every slice mostly reaches out past the screen's edge at full strength; now and then one, at its own random
+// pace, eases back to about three quarters of the way and fades a little, then returns, so at any moment only a few
+// are pulled back and none ever shrinks away. Slices pointing down (about 4 to 8 o'clock) fade out, so the buttons
+// under the logo stay clean. Each slice lights up quickly on one side and fades across its width, like the older conic
+// burst. This works out the wedges for a moment; screens/burst-view.ts paints them.
 
 export interface Slice {
   /** Where it starts and how wide it is, in degrees clockwise from 12 o'clock. */
@@ -13,7 +14,7 @@ export interface Slice {
   readonly alpha: number;
   /** Where across its width it is brightest, as a share of the width. */
   readonly rise: number;
-  /** How fast it grows and shrinks, and how fast it brightens and fades, in radians a second; and where each starts. */
+  /** How fast its dips come round, and how fast it gently glows and fades, in radians a second; and their phases. */
   readonly growSpeed: number;
   readonly growPhase: number;
   readonly glowSpeed: number;
@@ -41,6 +42,13 @@ const STRIPS = 7;
 /** Fainter wedges than this aren't painted. */
 const FAINTEST = 0.004;
 const RADIANS = Math.PI / 180;
+/** A slice at full stretch reaches this far past the screen's edge in its direction, as a share of the way there. */
+const FULL_REACH = 1.15;
+/** At the bottom of a dip a slice reaches this share of its full stretch, and keeps this share of its brightness. */
+const DIP_REACH = 0.75;
+const DIP_ALPHA = 0.65;
+/** The higher this is, the shorter and rarer each slice's dips: it sharpens the dip's wave into a brief bump. */
+const DIP_SHARPNESS = 8;
 
 /** The slices for a seed: the same seed always gives the same burst (John's home screen uses 7). */
 export function slicesFor(seed: number): Slice[] {
@@ -81,6 +89,15 @@ export function downFade(degrees: number): number {
   return 0.08 + 0.92 * (0.5 - 0.5 * Math.cos(Math.PI * off));
 }
 
+/**
+ * How far into a dip a slice is at `seconds`: 0 at full stretch (most of the time), 1 at the bottom of a dip. Each
+ * slice's wave runs at its own speed and phase, so the dips come at different moments and only a few overlap.
+ */
+export function dipAt(slice: Slice, seconds: number): number {
+  const wave = Math.sin(seconds * slice.growSpeed + slice.growPhase);
+  return wave <= 0 ? 0 : wave ** DIP_SHARPNESS;
+}
+
 /** How far it is from the centre to the box's edge, going in a direction (degrees clockwise from 12 o'clock). */
 function toEdge(centre: Point, size: Point, degrees: number): number {
   const dir = (degrees - 90) * RADIANS;
@@ -103,9 +120,10 @@ function sliceWedges(slice: Slice, seconds: number, centre: Point, size: Point):
   const middle = slice.start + slice.width / 2 + spin;
   const fade = downFade(middle);
   if (fade < 0.02) return [];
-  const grow = 0.5 + 0.5 * Math.sin(seconds * slice.growSpeed + slice.growPhase);
-  const reach = toEdge(centre, size, middle) * (0.4 + grow * 0.95);
-  const alpha = slice.alpha * (0.7 + 0.3 * Math.sin(seconds * slice.glowSpeed + slice.glowPhase)) * fade;
+  const dip = dipAt(slice, seconds);
+  const reach = toEdge(centre, size, middle) * FULL_REACH * (1 - (1 - DIP_REACH) * dip);
+  const glow = 0.92 + 0.08 * Math.sin(seconds * slice.glowSpeed + slice.glowPhase);
+  const alpha = slice.alpha * glow * (1 - (1 - DIP_ALPHA) * dip) * fade;
   const wedges: Wedge[] = [];
   for (let k = 0; k < STRIPS; k += 1) {
     const mid = (k + 0.5) / STRIPS;

@@ -1,9 +1,10 @@
 // The home screen's living sunburst (G1): John's slices for a seed, the fade toward 6 o'clock, and the wedges at a
-// moment (slices that reach from under half way to past the screen's edge, faint, and none pointing straight down).
+// moment (slices mostly at full stretch past the screen's edge, a few eased back to three quarters, faint, and none
+// pointing straight down).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
+import { dipAt, downFade, slicesFor, wedgesAt } from "../../../src/client/ui/burst.ts";
 
 const SIZE = { x: 390, y: 844 };
 const CENTRE = { x: 195, y: 260 };
@@ -33,7 +34,7 @@ test("slices fade out toward 6 o'clock and show fully from about 8 round to 4 o'
   assert.ok(Math.abs(downFade(150) - downFade(210)) < 1e-9, "the fade is even on both sides");
 });
 
-test("each wedge is faint, and reaches from under half way to past the screen's edge in its direction", () => {
+test("each wedge is faint, and reaches from three quarters of its full stretch to past the screen's edge", () => {
   const slices = slicesFor(7);
   const far = Math.hypot(SIZE.x - CENTRE.x, SIZE.y - CENTRE.y);
   for (const seconds of [0, 3.5, 17, 61, 240]) {
@@ -42,7 +43,7 @@ test("each wedge is faint, and reaches from under half way to past the screen's 
     for (const wedge of wedges) {
       assert.ok(wedge.alpha > 0 && wedge.alpha < 0.35);
       assert.ok(wedge.to > wedge.from);
-      assert.ok(wedge.reach >= 40 * 0.4 && wedge.reach <= far * 1.35 + 1e-9);
+      assert.ok(wedge.reach >= 40 * 1.15 * 0.75 - 1e-9 && wedge.reach <= far * 1.15 + 1e-9);
     }
   }
 });
@@ -51,4 +52,30 @@ test("it moves: the same slices give other wedges a moment later", () => {
   const slices = slicesFor(7);
   assert.notDeepEqual(wedgesAt(slices, 0, CENTRE, SIZE), wedgesAt(slices, 1, CENTRE, SIZE));
   assert.deepEqual(wedgesAt(slices, 5, CENTRE, SIZE), wedgesAt(slices, 5, CENTRE, SIZE));
+});
+
+test("most slices are at full stretch at any moment; only a few dip, and none shrinks below three quarters", () => {
+  const slices = slicesFor(7);
+  let fewest = 1;
+  let total = 0;
+  let moments = 0;
+  for (let seconds = 0; seconds < 600; seconds += 0.5) {
+    const dips = slices.map((slice) => dipAt(slice, seconds));
+    for (const dip of dips) assert.ok(dip >= 0 && dip <= 1);
+    // Within 5% of full stretch: a dip under 0.2 pulls a slice back by under a quarter of the 25%.
+    const full = dips.filter((dip) => dip < 0.2).length / slices.length;
+    fewest = Math.min(fewest, full);
+    total += full;
+    moments += 1;
+  }
+  assert.ok(total / moments >= 0.75, `on average only ${Math.round((total / moments) * 100)}% were at full stretch`);
+  assert.ok(fewest >= 0.5, `at worst only ${Math.round(fewest * 100)}% of the slices were at full stretch`);
+});
+
+test("every slice dips now and then, so the burst keeps a little life", () => {
+  for (const slice of slicesFor(7)) {
+    let deepest = 0;
+    for (let seconds = 0; seconds < 120; seconds += 0.25) deepest = Math.max(deepest, dipAt(slice, seconds));
+    assert.ok(deepest > 0.9, "a slice that never dips");
+  }
 });
