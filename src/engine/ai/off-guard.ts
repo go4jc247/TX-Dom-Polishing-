@@ -5,6 +5,10 @@
 // double of its suit, its high end (a straight off, with no double, is a risky bid and less likely); and a double he
 // led early is seldom his off's suit, since he saves that double for just before the off. search-play.ts weighs each
 // sampled deal by this, and asks guardChoice to break ties between tiles that set the bid equally often.
+//
+// The bidder's partner plays a decoy (John, 2026-12-05): a low off under a double he holds himself, kept with that
+// double so the pair looks like the bidder's covered off, and let go on the second-to-last trick. decoyChoice breaks
+// his ties between tiles that make the bid equally often.
 
 import type { Contract } from "../core/contract.ts";
 import { follows, isTrump, ledSuit, rankIn } from "../core/contract.ts";
@@ -99,4 +103,28 @@ export function guardChoice(
   };
   const sorted = [...options].sort((a, b) => keep(a) - keep(b) || pipSum(a) - pipSum(b));
   return sorted[0] ?? options[0] ?? "00";
+}
+
+/** The partner's decoy: his lowest off whose suit's double he holds too, or null if he has none. */
+export function decoyOf(hand: readonly Tile[], c: Contract): Tile | null {
+  const covered = offsOf(hand, c)
+    .filter((t) => {
+      const suit = offSuit(t, c);
+      return suit !== null && hand.includes(doubleOf(suit));
+    })
+    .sort((a, b) => pipSum(a) - pipSum(b));
+  return covered[0] ?? null;
+}
+
+/**
+ * Of `options` (tiles that make the bid equally often), the tiles the bidder's partner may play: the decoy on the
+ * second-to-last trick (two tiles left), else anything but the decoy and its double while he has something else.
+ */
+export function decoyChoice(hand: readonly Tile[], options: readonly Tile[], c: Contract): readonly Tile[] {
+  const decoy = decoyOf(hand, c);
+  if (decoy === null) return options;
+  if (hand.length === 2 && options.includes(decoy)) return [decoy];
+  const suit = offSuit(decoy, c);
+  const rest = options.filter((t) => t !== decoy && (suit === null || t !== doubleOf(suit)));
+  return rest.length > 0 ? rest : options;
 }
