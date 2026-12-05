@@ -243,8 +243,8 @@
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 2px 2px 8px;
+  gap: 6px;
+  padding: 2px 2px 4px;
   box-sizing: border-box;
   transition:
     opacity 450ms var(--ease) 300ms,
@@ -257,14 +257,26 @@
     transform 150ms var(--ease),
     visibility 0s linear 150ms;
 }
-/* Each rule floats on its own soft panel over the sunburst. */
+/* Each rule floats on its own soft panel over the sunburst, kept compact so they all fit a phone (John). */
 .homeRules .rule {
-  padding: 10px 12px 12px;
+  gap: 3px;
+  padding: 5px 10px 7px;
   border-radius: 14px;
   background: rgba(1, 0, 30, 0.45);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
+}
+.homeRules .ruleName {
+  font-size: 13px;
+}
+.homeRules .chips {
+  gap: 6px;
+}
+.homeRules .chips .btn {
+  min-height: 33px;
+  padding: 5px 12px;
+  font-size: 14px;
 }
 
 /* The quiet links under the buttons (E7), as John's v14.13.3 has them: small, plain, a dot between. */
