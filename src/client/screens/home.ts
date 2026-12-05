@@ -1,7 +1,9 @@
 // The first screen: a new game against bots, back to the stored game, or a room to play online (make one or join one
 // by its code). New Game, and Create Game in the online form, spread the logo into the three games' logos to choose
 // from, and the buttons turn over into Game Settings, Start (or Create) and Back (game-pick.ts; John, 2026-12-04).
-// The house rules are on the Game Settings sheet (R-029); the chosen game and its rules are kept (rules-card.ts). They and
+// Game Settings opens the house rules (R-029) on the same screen: the logos and sunburst slide up, the rules lie under
+// them, and the buttons turn over into Save and Cancel (John, 2026-12-05). The chosen game and its rules are kept
+// (rules-card.ts). They and
 // the player's name are kept. Quiet About and Check for Updates links sit under the buttons (E7), and John's living
 // sunburst turns behind the logo (G1).
 
@@ -39,8 +41,11 @@ const NAME_KEY = "tx42.name";
 
 type Mode = "solo" | "online";
 
-/** The buttons showing: the main ones, the online form, or the new game's (Game Settings, Start, Back). */
-type View = "main" | "online" | "pick";
+/** The buttons showing: the main ones, the online form, the game choice's, or Game Settings' (Save, Cancel). */
+type View = "main" | "online" | "pick" | "settings";
+
+/** How long the logos take to slide up for Game Settings, and back, in ms. */
+const LIFT_MS = 380;
 
 /** The name trimmed, or null when it is empty or too long. */
 function cleanName(text: string): string | null {
@@ -64,6 +69,9 @@ export class HomeScreen {
   readonly #main = el("div", "view");
   readonly #online = el("div", "view off");
   readonly #pick = el("div", "view off");
+  readonly #settingsView = el("div", "view off");
+  /** Game Settings' rules, laid out under the lifted logos. */
+  readonly #rulesPanel = el("div", "homeRules off");
   readonly #games = new GamePick((game) => this.#choose(game));
   #at: View = "main";
   /** Where New Game or Create Game was tapped: Back from the game choice returns there. */
@@ -101,13 +109,13 @@ export class HomeScreen {
     this.#logo.src = logo;
     this.#logo.alt = "Texas Dominoes";
     const stage = el("div", "stage");
-    stage.append(this.#main, this.#online, this.#pick);
+    stage.append(this.#main, this.#online, this.#pick, this.#settingsView);
     const body = el("div", "homeBody");
     body.append(this.#logo, stage);
     this.#buildMain();
     this.#buildOnline();
     this.#buildPick();
-    const over = [this.#games.node, ...this.#rules.nodes, this.#about.scrim, this.#about.card];
+    const over = [this.#games.node, this.#rulesPanel, ...this.#rules.nodes, this.#about.scrim, this.#about.card];
     this.#layer.append(this.#burst.canvas, body, ...over);
     root.append(this.#layer);
   }
@@ -220,13 +228,58 @@ export class HomeScreen {
     shown(this.#main, view === "main");
     shown(this.#online, view === "online");
     shown(this.#pick, view === "pick");
+    shown(this.#settingsView, view === "settings");
   }
 
   /** The game choice's buttons, in the places of those before them: Game Settings, Start or Create, then Back. */
   #buildPick(): void {
-    const settings = button("Game Settings", "blue", () => this.#rules.openSettings());
+    const settings = button("Game Settings", "blue", () => this.#tap(() => this.#openSettings()));
     const back = button("Back", "plain", () => this.#tap(() => this.#closePick()));
     this.#pick.append(settings, this.#pickGo, back);
+    const save = button("Save", "go", () => this.#tap(() => this.#closeSettings(true)));
+    const cancel = button("Cancel", "plain", () => this.#tap(() => this.#closeSettings(false)));
+    this.#settingsView.append(save, cancel);
+  }
+
+  /** Game Settings: the logos and sunburst slide up, the rules lie under them, the buttons turn into Save and Cancel. */
+  #openSettings(): void {
+    if (this.#at !== "pick") return;
+    const layer = this.#layer.getBoundingClientRect();
+    const row = this.#games.rowSpan();
+    // As high as the home screen's own padding allows (under the clock it keeps clear of it).
+    const body = this.#logo.parentElement;
+    const top = (body === null ? 16 : Number.parseFloat(getComputedStyle(body).paddingTop) || 16) + 6;
+    const lift = top - row.top;
+    // Save and Cancel go to the bottom of the screen, leaving the rules the room between (measured before moving).
+    const bottomPad = body === null ? 16 : Number.parseFloat(getComputedStyle(body).paddingBottom) || 16;
+    const buttons = this.#settingsView.getBoundingClientRect();
+    const drop = Math.max(0, layer.bottom - bottomPad - 8 - buttons.bottom);
+    this.#layer.style.setProperty("--lift", `${lift}px`);
+    this.#layer.style.setProperty("--drop", `${drop}px`);
+    this.#layer.style.setProperty("--lift-ms", `${LIFT_MS}ms`);
+    this.#layer.classList.add("lifted");
+    // The row's place is in the layer's terms, as the panel's is.
+    this.#rulesPanel.style.top = `${row.bottom + lift + 12}px`;
+    this.#rulesPanel.style.bottom = `${layer.bottom - (buttons.top + drop) + 14}px`;
+    this.#fillRules();
+    this.#rulesPanel.scrollTop = 0;
+    shown(this.#rulesPanel, true);
+    this.#turnTo("settings");
+  }
+
+  /** Save keeps the changed rules, Cancel puts back the old; the logos slide down and the buttons turn back. */
+  #closeSettings(save: boolean): void {
+    if (this.#at !== "settings") return;
+    if (save) this.#rules.endEdit();
+    else this.#rules.cancelEdit();
+    this.#layer.classList.remove("lifted");
+    shown(this.#rulesPanel, false);
+    this.#turnTo("pick");
+  }
+
+  /** The chosen game's rules, in the panel. */
+  #fillRules(): void {
+    this.#rulesPanel.replaceChildren(...this.#rules.editRows());
   }
 
   /**
@@ -262,10 +315,15 @@ export class HomeScreen {
   #choose(game: GameId): void {
     this.#rules.choose(game);
     this.#games.paint(game);
+    // Game Settings open: the rules shown are the newly chosen game's.
+    if (this.#at === "settings") this.#fillRules();
   }
 
   /** Back to the main buttons and the home logo at once (the screen shows again, or hides). */
   #unpick(): void {
+    if (this.#at === "settings") this.#rules.endEdit();
+    this.#layer.classList.remove("lifted");
+    shown(this.#rulesPanel, false);
     this.#games.hide();
     this.#logo.style.visibility = "";
     this.#layer.classList.remove("turning");
@@ -289,8 +347,13 @@ export class HomeScreen {
   }
 
   #viewNode(view: View): HTMLElement {
-    if (view === "online") return this.#online;
-    return view === "pick" ? this.#pick : this.#main;
+    const nodes: { readonly [Name in View]: HTMLElement } = {
+      main: this.#main,
+      online: this.#online,
+      pick: this.#pick,
+      settings: this.#settingsView,
+    };
+    return nodes[view];
   }
 
   #refresh(): void {

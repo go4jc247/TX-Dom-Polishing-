@@ -48,6 +48,8 @@ export class RulesCard {
   readonly #actions: RulesCardActions;
   #game: GameId;
   #options: Options;
+  /** The rules as they were when editing them on the home screen began, for Cancel. */
+  #before: Options | null = null;
 
   constructor(storage: KeyValue, sounds: Sounds, actions: RulesCardActions, layers: Layers) {
     this.#storage = storage;
@@ -159,6 +161,30 @@ export class RulesCard {
     this.#paintRules();
     void this.#settings.offsetHeight;
     this.#sheet.open();
+  }
+
+  /**
+   * For Game Settings on the home screen: the chosen game's rules, as rows to lay out there, and editing begins (each
+   * change is kept at once, as on the sheet; cancelEdit puts back the rules as they were).
+   */
+  editRows(): HTMLElement[] {
+    this.#before ??= this.#options;
+    this.#paintRules();
+    return rulesFor(this.#game).flatMap((rule) => this.#rows.get(rule.key) ?? []);
+  }
+
+  /** Save: the rules stay as changed. */
+  endEdit(): void {
+    this.#before = null;
+  }
+
+  /** Cancel: the rules go back to how they were when editing began. */
+  cancelEdit(): void {
+    if (this.#before === null) return;
+    this.#options = this.#before;
+    this.#before = null;
+    writeKey(this.#storage, OPTIONS_KEY, optionsToKeep(this.#options));
+    this.#paintRules();
   }
 
   #paintRules(): void {
