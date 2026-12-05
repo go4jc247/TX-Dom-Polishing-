@@ -185,14 +185,22 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-063** When a seat bids or passes, its bid space, the white outline together with the bid in it, animates to catch the player's attention: a pass makes it vibrate, at a pace that matches the bid's wiggle (fewer, slower shakes than the first version); a bid pops up off the table and does a cute 'look at me' wiggle, lively but not frantic, above everything near it (the LEAD box's outline never shows through it). The next bid is not shown until the animation has finished. Josh approved the look of the bid (2026-12-04). The mock-up recreates the game's real table components. Mock-up first for Josh to see. _(clarified 2026-12-04)_
   > "it looks good. now a few additional things: 1. the pass is now a little too fast compared to the wobble (maybe it does one too many shakes 2. next bid should not start until the animation has complete..."
 
-- **R-064** When trump is named, the trump marker animates to show the trump that was selected: it pops up big in the middle of the table, wiggles to catch the eye like a bid, then glides down to its usual corner. Only the marker's square wiggles; the caption under it (TRUMP, Regular, Doubles catch doubles) rises and glides with it but stays level. Not on a game reopened or caught up; the first lead waits for it. Mock-up first for Josh to see. _(clarified 2026-12-04)_
-  > "it doesn't look right. there is too much line spacing between the words. also when it comes up and wobbles, the text should not wobble"
+- **R-064** When trump is named, the trump marker animates to show the trump that was selected: it pops up big in the middle of the table, wiggles to catch the eye like a bid, then glides down to its usual corner. Only the marker's square moves; the caption under it (TRUMP, Regular, Doubles catch doubles) is hidden while the marker pops, wiggles and glides, and fades in once the marker has settled in its corner. Not on a game reopened or caught up; the first lead waits for it. Mock-up first for Josh to see. _(changed 2026-12-04)_
+  > "the trump word should also be hidden and fade into place"
 
 - **R-065** The game calls the Nello contract 'Low' everywhere a player sees it: the bid ('Low', '2x Low'), the bid card's button, the doubles question and the rules settings. In a Low hand the trump marker says 'Low', and the caption under it says 'Regular' or 'Doubles catch doubles' instead of TRUMP, stacked and centred, the lines set close together. When the Low marker is shown as trump is named, that caption is hidden until the marker has settled in its corner, then fades in. Nel-O and Nello no longer appear. _(clarified 2026-12-04)_
   > "hide the regular/dcd text until it falls in place, then fade it in"
 
 - **R-066** The win or lose music fades out when the player starts a new game or leaves to the menu
   > "deploy these changes along with fading the win/lose music out on new game or leave to menu"
+
+- **R-067** Game settings has an export of the current game's log (the full record that replays it: seed and every move) with two buttons: copy it to the clipboard, and download it as a JSON file, so a hand can be sent off and analysed exactly. _(clarified 2026-12-05)_
+  > "Okay build the log export. It can go in game settings. Copy to clipboard or download the json or whatever it is"
+  > "The copy game option was supposed to have a json export, that was my requirement"
+
+- **R-068** A player or a bot may lay down when it is not their turn, not only the bidder on their lead: whenever their hand is certain to take every remaining trick from what they can see (holding all the remaining trumps and the rest doubles is one such hand), the lay down is offered to a player and taken by a bot at once, and the remaining tricks go to their team. Certain counts what every seat can hold: no seat holds more tiles than it has left, so the lay down is offered as early as it is sure (e.g. the top trump to win this trick and the only trump left that can lead the last one). _(clarified 2026-12-05)_
+  > "Also allow players and bots to trigger laydown hand if it's not their turn (all remaining trumps and doubles is a lay down)"
+  > "I want the early lay down fix done"
 
 ## Josh's feedback, in order
 
