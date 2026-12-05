@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import type { Phone, Table, TileSpot } from "./phone.ts";
-import { handTiles, openPhone, readTable, tapOnHome } from "./phone.ts";
+import { handTiles, openPhone, pickGame, readTable, tapOnHome } from "./phone.ts";
 import type { Script } from "./player.ts";
 import { Player } from "./player.ts";
 import type { Rig } from "./rig.ts";
@@ -31,7 +31,7 @@ export async function soloGame(
   await page.goto(rig.server.url);
   if (prepare !== undefined) await prepare(page);
   await tapOnHome(page.getByRole("button", { name: "New Game" }));
-  await tapOnHome(page.locator(".sheet button", { hasText: "Start" }));
+  await pickGame(page, "Start");
   return new Player(phone, script);
 }
 

@@ -3,7 +3,7 @@
 // replaced; this does it.
 
 import type { ScreenName } from "../ui/route.ts";
-import { HOME_BLUE, replaceTimes, tintFor } from "../ui/status-bar.ts";
+import { HOME_BLUE, replaceTimes, tintFor, underClock } from "../ui/status-bar.ts";
 
 const STRIP = "statusTint";
 
@@ -19,6 +19,8 @@ export class StatusTint {
 
   /** Called on every route; changes the colour only when the screen calls for another one. */
   show(screen: ScreenName): void {
+    // style.css hides the strip, and home.css its fade, while this is set.
+    this.#page.documentElement.classList.toggle("underClock", underClock(screen));
     const times = replaceTimes(this.#shown, screen);
     if (times.length === 0) return;
     this.#shown = tintFor(screen);

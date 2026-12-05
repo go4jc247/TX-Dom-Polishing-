@@ -24,6 +24,11 @@ export function pageVersion(page: Document): string {
   return page.querySelector('meta[name="tx42-version"]')?.getAttribute("content") ?? "";
 }
 
+/** The page's version number people read ("15.12"), or "" when the build couldn't count it. */
+export function pageLabel(page: Document): string {
+  return page.querySelector('meta[name="tx42-label"]')?.getAttribute("content") ?? "";
+}
+
 /** The newest version, as the worker saves it; null when it doesn't answer. */
 function askWorker(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

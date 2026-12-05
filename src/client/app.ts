@@ -15,6 +15,7 @@ import { pageThinker } from "./web/bot-thread.ts";
 import { Banners } from "./screens/banners.ts";
 import type { GameActions } from "./screens/game-screen.ts";
 import { GameScreen } from "./screens/game-screen.ts";
+import type { HomeActions } from "./screens/home.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
@@ -22,6 +23,7 @@ import { DominoPicker } from "./screens/picker-view.ts";
 import { DevicePrefs } from "./screens/prefs.ts";
 import { FILES, ONSET_BY_URL } from "./screens/sound-files.ts";
 import { pageOutput, Sounds } from "./screens/sound.ts";
+import { showSplash } from "./screens/splash-view.ts";
 import { StatusTint } from "./screens/status-tint.ts";
 import type { UpdateResult } from "./screens/update-check.ts";
 import { GameClient } from "./state/client.ts";
@@ -43,6 +45,8 @@ const SOLO_NAME = "You";
 /** What the page gives the app from outside it: its version stamp, and the check for a newer one. */
 export interface Site {
   readonly version: string;
+  /** The version number people read, for About ("" when the build couldn't count it). */
+  readonly label: string;
   checkForUpdate(): Promise<UpdateResult>;
 }
 
@@ -77,21 +81,7 @@ export class App {
     this.#sounds = new Sounds(storage, FILES, pageOutput(window, ONSET_BY_URL));
     const layers = new Layers(document);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers, this.#thinker);
-    this.#home = new HomeScreen(
-      root,
-      {
-        newGame: (game, options) => this.#newGame(game, options),
-        resume: () => this.#show("solo"),
-        create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
-        join: (code, name) => this.#enter((c) => c.join(code, name)),
-        cancel: () => this.#show("home"),
-        checkForUpdate: () => site.checkForUpdate(),
-        version: site.version,
-      },
-      storage,
-      this.#sounds,
-      layers,
-    );
+    this.#home = new HomeScreen(root, this.#homeActions(site), storage, this.#sounds, layers);
     this.#lobby = new LobbyScreen(
       root,
       {
@@ -120,6 +110,20 @@ export class App {
       layers,
     );
     document.addEventListener("visibilitychange", () => this.#woke());
+  }
+
+  /** What the home screen's buttons do, and the page's version for its About card. */
+  #homeActions(site: Site): HomeActions {
+    return {
+      newGame: (game, options) => this.#newGame(game, options),
+      resume: () => this.#show("solo"),
+      create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
+      join: (code, name) => this.#enter((c) => c.join(code, name)),
+      cancel: () => this.#show("home"),
+      checkForUpdate: () => site.checkForUpdate(),
+      version: site.version,
+      label: site.label,
+    };
   }
 
   /** What the game screen's card, menu and settings do. */
@@ -155,14 +159,16 @@ export class App {
     };
   }
 
-  /** Opens where the player left off: an online seat first, else home. */
+  /** Opens where the player left off: an online seat first, else home; John's loading screen shows over it first. */
   start(): void {
     if (storedSeat(this.#storage, ONLINE_SEAT).load() !== null) {
       this.#online = this.#play(new SocketTransport(socketUrl()), ONLINE_SEAT, "online");
       this.#show("online");
+      showSplash(document.body, null);
       return;
     }
     this.#show("home");
+    showSplash(document.body, this.#home.intro());
   }
 
   #front(): Play | null {

@@ -189,12 +189,29 @@ export async function fingerTap(page: Page, target: Locator): Promise<void> {
 }
 
 /**
- * Taps a control on the home screen or its sheets. Their body scrolls when it is taller than the screen (a phone held
- * sideways), so the control is scrolled into view first, as a person scrolls to it.
+ * Taps a control on the home screen or its sheets, once the loading screen that covers the page as it opens has gone.
+ * Their body scrolls when it is taller than the screen (a phone held sideways), so the control is scrolled into view
+ * first, as a person scrolls to it.
  */
 export async function tapOnHome(target: Locator): Promise<void> {
+  await target.page().locator(".splash").waitFor({ state: "detached", timeout: WAIT_MS });
   await target.scrollIntoViewIfNeeded();
   await fingerTap(target.page(), target);
+}
+
+/**
+ * On the game choice New Game or Create Game opens: taps `game`'s logo (none: the one already chosen), then Start or
+ * Create.
+ */
+export async function pickGame(page: Page, go: "Start" | "Create", game?: "t42" | "tn51" | "moon"): Promise<void> {
+  if (game !== undefined) {
+    const logo = page.locator(`.gamePick .pickLogo[data-game="${game}"]`);
+    await tapOnHome(logo);
+    await waitUntil(`${game}'s logo chosen (a logo off the screen can't be tapped)`, WAIT_MS, async () => {
+      return (await logo.getAttribute("aria-pressed")) === "true";
+    });
+  }
+  await tapOnHome(page.locator(".home .view:not(.off)").getByRole("button", { name: go, exact: true }));
 }
 
 /** Taps the choice card's first button whose text has `text`. */

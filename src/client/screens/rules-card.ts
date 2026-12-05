@@ -1,5 +1,6 @@
-// The home screen's rules card, for a new game or room: which game, as John's logos at the top, and the button that
-// starts it. The house rules (ui/rules.ts names them) wait behind its Game Settings button (R-029), as chips on a
+// The home screen's rules card, for a new room: which game, as John's logos at the top, and the button that starts
+// it. A new single-player game picks its game on the home screen itself (game-pick.ts) and uses this for the chosen
+// game, its house rules and its start, without the card. The house rules (ui/rules.ts names them) wait behind its Game Settings button (R-029), as chips on a
 // sheet that opens over the card. Each change is kept at once, so the next game starts as this one did. Both are
 // layers (layers.ts) with a scrim; a press outside the sheet, or a swipe down on it, closes only the sheet.
 
@@ -44,6 +45,7 @@ export class RulesCard {
   readonly #sounds: Sounds;
   readonly #card: Layer;
   readonly #sheet: Layer;
+  readonly #actions: RulesCardActions;
   #game: GameId;
   #options: Options;
 
@@ -54,13 +56,14 @@ export class RulesCard {
     this.#options = keptOptions(readKey(storage, OPTIONS_KEY));
     this.#go = button("Start", "go", () => {
       sounds.play("click");
-      actions.go(this.#game, this.#options);
+      this.start();
     });
+    this.#actions = actions;
     const back = button("Back", "plain", () => {
       sounds.play("click");
       this.close();
     });
-    const settings = button("Game Settings", "plain", () => this.#openSettings());
+    const settings = button("Game Settings", "plain", () => this.openSettings());
     this.#games = this.#gameRow();
     for (const rule of everyRule()) this.#row(rule);
     const buttons = el("div", "pair");
@@ -90,11 +93,21 @@ export class RulesCard {
     this.#go.disabled = locked;
   }
 
+  /** The game chosen last, kept on this device. */
+  get game(): GameId {
+    return this.#game;
+  }
+
+  /** Starts the chosen game with its house rules. */
+  start(): void {
+    this.#actions.go(this.#game, this.#options);
+  }
+
   /** A logo button for each game; the logo is the button's whole face, named for screen readers by its alt text. */
   #gameRow(): ChipGroup {
     const group = chipGroup(
       GAMES_OFFERED.map((game) => GAME_NAMES[game]),
-      (i) => this.#pickGame(GAMES_OFFERED[i]),
+      (i) => this.choose(GAMES_OFFERED[i]),
     );
     group.node.classList.add("games");
     GAMES_OFFERED.forEach((game, i) => {
@@ -119,7 +132,8 @@ export class RulesCard {
     this.#rows.set(rule.key, row);
   }
 
-  #pickGame(game: GameId | undefined): void {
+  /** Chooses the game, and keeps the choice on this device. */
+  choose(game: GameId | undefined): void {
     this.#sounds.play("click");
     if (game === undefined) return;
     this.#game = game;
@@ -136,8 +150,8 @@ export class RulesCard {
     this.#paintRules();
   }
 
-  /** Opens the sheet with the chosen game's rules, laid out before it moves (UI-021). */
-  #openSettings(): void {
+  /** Opens the Game Settings sheet with the chosen game's rules, laid out before it moves (UI-021). */
+  openSettings(): void {
     this.#sounds.play("click");
     const rules = rulesFor(this.#game);
     this.#list.replaceChildren(...rules.flatMap((rule) => this.#rows.get(rule.key) ?? []));

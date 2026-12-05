@@ -1,5 +1,7 @@
 // The first screen: a new game against bots, back to the stored game, or a room to play online (make one or join one
-// by its code). The rules card picks the game, with its house rules behind a Game Settings button (R-029). They and
+// by its code). New Game, and Create Game in the online form, spread the logo into the three games' logos to choose
+// from, and the buttons turn over into Game Settings, Start (or Create) and Back (game-pick.ts; John, 2026-12-04).
+// The house rules are on the Game Settings sheet (R-029); the chosen game and its rules are kept (rules-card.ts). They and
 // the player's name are kept. Quiet About and Check for Updates links sit under the buttons (E7), and John's living
 // sunburst turns behind the logo (G1).
 
@@ -8,12 +10,15 @@ import type { GameId, Options } from "../../engine/games.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/parse.ts";
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
+import { LANDING, landingMs, linksAt } from "../ui/splash.ts";
 import { AboutCard } from "./about-card.ts";
 import { BurstView } from "./burst-view.ts";
 import { button, el, shown } from "./dom.ts";
+import { GamePick, settle, turnOver, turnOverMs } from "./game-pick.ts";
 import type { Layers } from "./layers.ts";
 import { RulesCard } from "./rules-card.ts";
 import type { Sounds } from "./sound.ts";
+import type { SplashTarget } from "./splash-view.ts";
 import type { UpdateResult } from "./update-check.ts";
 import { updateButton } from "./update-check.ts";
 import "./home.css";
@@ -25,13 +30,17 @@ export interface HomeActions {
   join(code: string, name: string): void;
   cancel(): void; // gives up a create or join still waiting
   checkForUpdate(): Promise<UpdateResult>;
-  /** The build's version stamp, for About. */
+  /** The build's version stamp, and the version number people read, for About. */
   readonly version: string;
+  readonly label: string;
 }
 
 const NAME_KEY = "tx42.name";
 
 type Mode = "solo" | "online";
+
+/** The buttons showing: the main ones, the online form, or the new game's (Game Settings, Start, Back). */
+type View = "main" | "online" | "pick";
 
 /** The name trimmed, or null when it is empty or too long. */
 function cleanName(text: string): string | null {
@@ -54,6 +63,13 @@ export class HomeScreen {
   readonly #layer = el("div", "home off");
   readonly #main = el("div", "view");
   readonly #online = el("div", "view off");
+  readonly #pick = el("div", "view off");
+  readonly #games = new GamePick((game) => this.#choose(game));
+  #at: View = "main";
+  /** Where New Game or Create Game was tapped: Back from the game choice returns there. */
+  #pickFrom: View = "main";
+  readonly #pickGo = button("Start", "go", () => this.#tap(() => this.#rules.start()));
+  #turning: ReturnType<typeof setTimeout> | undefined;
   readonly #name = textField("name", "Your name", NAME_MAX);
   readonly #code = textField("code", "Code", JOIN_CODE_LENGTH);
   readonly #actions: HomeActions;
@@ -78,19 +94,21 @@ export class HomeScreen {
     this.#storage = storage;
     this.#sounds = sounds;
     this.#resume = button("Resume", "blue", () => this.#tap(() => actions.resume()));
-    this.#create = button("Create Game", "go", () => this.#openRules("online"));
+    this.#create = button("Create Game", "go", () => this.#openPick("online"));
     this.#join = button("Join", "blue", () => this.#joinTapped());
     this.#rules = new RulesCard(storage, sounds, { go: (game, options) => this.#go(game, options) }, layers);
-    this.#about = new AboutCard(actions.version, layers);
+    this.#about = new AboutCard(actions.label, actions.version, layers);
     this.#logo.src = logo;
     this.#logo.alt = "Texas Dominoes";
     const stage = el("div", "stage");
-    stage.append(this.#main, this.#online);
+    stage.append(this.#main, this.#online, this.#pick);
     const body = el("div", "homeBody");
     body.append(this.#logo, stage);
     this.#buildMain();
     this.#buildOnline();
-    this.#layer.append(this.#burst.canvas, body, ...this.#rules.nodes, this.#about.scrim, this.#about.card);
+    this.#buildPick();
+    const over = [this.#games.node, ...this.#rules.nodes, this.#about.scrim, this.#about.card];
+    this.#layer.append(this.#burst.canvas, body, ...over);
     root.append(this.#layer);
   }
 
@@ -99,7 +117,8 @@ export class HomeScreen {
     shown(this.#resume, canResume);
     // Called on every change while an entry waits: once shown, the online form and its rules card stay as they are.
     if (!this.#layer.classList.contains("off")) return;
-    this.#view(false);
+    this.#unpick();
+    this.#show("main");
     this.#rules.close();
     this.#busy = false;
     this.#refresh();
@@ -115,7 +134,33 @@ export class HomeScreen {
     // A hidden screen leaves no layer open: the next press would only close it.
     this.#rules.close();
     this.#about.close();
+    this.#unpick();
     this.reset();
+  }
+
+  /**
+   * For the loading screen (splash-view.ts): the logo, sunburst and buttons wait until it hands over; then the
+   * sunburst fades in and the buttons rise from below the screen into place, one after another (John, 2026-12-04).
+   */
+  intro(): SplashTarget {
+    this.#layer.classList.add("intro");
+    return { logo: () => this.#logo.getBoundingClientRect(), land: () => this.#land() };
+  }
+
+  #land(): void {
+    // Resume, New Game and Multiplayer rise; the links after them fade in.
+    const buttons = this.#main.children.length - 1;
+    const style = this.#layer.style;
+    style.setProperty("--burst-in", `${LANDING.burstMs}ms`);
+    style.setProperty("--rise", `${LANDING.riseMs}ms`);
+    style.setProperty("--stagger", `${LANDING.staggerMs}ms`);
+    style.setProperty("--links-in", `${LANDING.linksMs}ms`);
+    style.setProperty("--links-at", `${linksAt(LANDING, buttons)}ms`);
+    // Settle the waiting places first, so the change below runs as transitions.
+    void this.#layer.offsetHeight;
+    this.#layer.classList.replace("intro", "landing");
+    this.#burst.burstIn();
+    setTimeout(() => this.#layer.classList.remove("landing"), landingMs(LANDING, buttons) + 100);
   }
 
   /** Re-enables the buttons after a failed create/join (the app calls it when an error arrives). */
@@ -125,8 +170,8 @@ export class HomeScreen {
   }
 
   #buildMain(): void {
-    const newGame = button("New Game", "go", () => this.#openRules("solo"));
-    const multiplayer = button("Multiplayer", "nello", () => this.#tap(() => this.#view(true)));
+    const newGame = button("New Game", "go", () => this.#openPick("solo"));
+    const multiplayer = button("Multiplayer", "nello", () => this.#tap(() => this.#show("online")));
     const about = button("About", "link", () => this.#tap(() => this.#about.open()));
     const links = el("div", "homeLinks");
     links.append(
@@ -134,7 +179,8 @@ export class HomeScreen {
       el("span", "dot", "·"),
       updateButton("link", () => this.#actions.checkForUpdate(), this.#sounds),
     );
-    this.#main.append(newGame, this.#resume, multiplayer, links);
+    // Resume on top (John): with no game to resume, its hidden box leaves the space above the buttons, not between.
+    this.#main.append(this.#resume, newGame, multiplayer, links);
   }
 
   #buildOnline(): void {
@@ -166,12 +212,85 @@ export class HomeScreen {
   #back(): void {
     if (this.#busy) this.#actions.cancel();
     this.reset();
-    this.#view(false);
+    this.#show("main");
   }
 
-  #view(online: boolean): void {
-    shown(this.#main, !online);
-    shown(this.#online, online);
+  #show(view: View): void {
+    this.#at = view;
+    shown(this.#main, view === "main");
+    shown(this.#online, view === "online");
+    shown(this.#pick, view === "pick");
+  }
+
+  /** The game choice's buttons, in the places of those before them: Game Settings, Start or Create, then Back. */
+  #buildPick(): void {
+    const settings = button("Game Settings", "blue", () => this.#rules.openSettings());
+    const back = button("Back", "plain", () => this.#tap(() => this.#closePick()));
+    this.#pick.append(settings, this.#pickGo, back);
+  }
+
+  /**
+   * New Game (solo) or Create Game (online): the logo spreads into the three games' logos, and the buttons turn over
+   * into the game choice's, with Start or Create.
+   */
+  #openPick(mode: Mode): void {
+    const view: View = mode === "solo" ? "main" : "online";
+    if (this.#at !== view) return;
+    this.#sounds.play("click");
+    this.#mode = mode;
+    this.#pickFrom = view;
+    this.#pickGo.textContent = mode === "solo" ? "Start" : "Create";
+    this.#refresh();
+    this.#games.paint(this.#rules.game);
+    const layer = this.#layer.getBoundingClientRect();
+    const logo = this.#logo.getBoundingClientRect();
+    const from = { left: logo.left - layer.left, top: logo.top - layer.top, width: logo.width, height: logo.height };
+    this.#logo.style.visibility = "hidden";
+    this.#games.spread(from, layer.width);
+    this.#turnTo("pick");
+  }
+
+  /** Back: the logos fold into the home logo again, and the buttons turn back. */
+  #closePick(): void {
+    if (this.#at !== "pick") return;
+    this.#turnTo(this.#pickFrom);
+    this.#games.fold(() => {
+      this.#logo.style.visibility = "";
+    });
+  }
+
+  #choose(game: GameId): void {
+    this.#rules.choose(game);
+    this.#games.paint(game);
+  }
+
+  /** Back to the main buttons and the home logo at once (the screen shows again, or hides). */
+  #unpick(): void {
+    this.#games.hide();
+    this.#logo.style.visibility = "";
+    this.#layer.classList.remove("turning");
+  }
+
+  /** Turns the showing buttons over into `view`'s; the old set stays drawn until its buttons have turned away. */
+  #turnTo(view: View): void {
+    const leaving = [...this.#viewNode(this.#at).children];
+    const coming = [...this.#viewNode(view).children];
+    const ms = turnOverMs(Math.max(leaving.length, coming.length));
+    this.#layer.style.setProperty("--turn-ms", `${ms}ms`);
+    this.#layer.classList.add("turning");
+    this.#show(view);
+    turnOver(leaving, coming);
+    clearTimeout(this.#turning);
+    this.#turning = setTimeout(() => {
+      this.#layer.classList.remove("turning");
+      // The old set is hidden now: its turn, held at its end, can go.
+      settle(leaving);
+    }, ms + 50);
+  }
+
+  #viewNode(view: View): HTMLElement {
+    if (view === "online") return this.#online;
+    return view === "pick" ? this.#pick : this.#main;
   }
 
   #refresh(): void {
@@ -179,14 +298,9 @@ export class HomeScreen {
     this.#create.disabled = this.#busy || !named;
     this.#join.disabled = this.#busy || !named || !JOIN_CODE_PATTERN.test(this.#code.value.trim());
     // Only an online create waits on the server; a solo game can always start.
-    this.#rules.lock(this.#busy && this.#mode === "online");
-  }
-
-  #openRules(mode: Mode): void {
-    this.#sounds.play("click");
-    this.#mode = mode;
-    this.#refresh();
-    this.#rules.open(mode === "solo" ? "Start" : "Create");
+    const waiting = this.#busy && this.#mode === "online";
+    this.#rules.lock(waiting);
+    this.#pickGo.disabled = waiting;
   }
 
   #go(game: GameId, options: Options): void {

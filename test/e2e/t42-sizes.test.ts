@@ -8,7 +8,17 @@ import { test } from "node:test";
 import type { Browser } from "playwright";
 import { layoutProblems, onScreen } from "./layout.ts";
 import type { Phone, Size } from "./phone.ts";
-import { fingerTap, handTiles, openPhone, readTable, shotsOnFailure, tapOnHome, waitUntil, WAIT_MS } from "./phone.ts";
+import {
+  fingerTap,
+  handTiles,
+  openPhone,
+  pickGame,
+  readTable,
+  shotsOnFailure,
+  tapOnHome,
+  waitUntil,
+  WAIT_MS,
+} from "./phone.ts";
 import { Player } from "./player.ts";
 import { rigFor } from "./rig.ts";
 
@@ -71,7 +81,7 @@ async function playAtSize(browser: Browser, size: Size, phones: Phone[]): Promis
   phones.push(phone);
   await phone.page.goto(rig().server.url);
   await tapOnHome(phone.page.getByRole("button", { name: "New Game" }));
-  await tapOnHome(phone.page.locator(".sheet button", { hasText: "Start" }));
+  await pickGame(phone.page, "Start");
   const player = new Player(phone);
   const checked = new Set<string>();
   while (player.plays <= Math.max(...CHECKED_PLAYS)) {

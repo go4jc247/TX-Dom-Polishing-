@@ -8,16 +8,19 @@
 //
 // Every file is written whole and renamed into place, and the page last, so it never refers to files not yet written.
 
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BuildOptions, OutputFile } from "esbuild";
 import { build as bundle } from "esbuild";
-import { assemblePage } from "./page.ts";
+import { assemblePage, versionLabel } from "./page.ts";
 
 const HERE = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(HERE), "..");
 const WEB = join(ROOT, "src/client/web");
+/** The commit John took the rebuilt app over at: the version number counts the changes since. */
+const HANDOVER = "be1d19da2343e90413fdec00c1c8d7ba36ed2f5d";
 
 /** Icons at fixed addresses, from the old game's images: [from, to]. */
 const ICONS: readonly (readonly [string, string])[] = [
@@ -101,10 +104,28 @@ async function bundleWorker(outDir: string): Promise<string> {
   return outputFiles[0]?.text ?? "";
 }
 
+/**
+ * The rebuilt app's changes so far: the commits since John took it over from Josh (be1d19d, 2026-12-04), counted by
+ * git. Null where git can't count them (no git, or a shallow clone without that commit): the page then has no label.
+ */
+function changesSinceHandover(): number | null {
+  try {
+    const count = execFileSync("git", ["rev-list", "--count", `${HANDOVER}..HEAD`], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return Number.parseInt(count.trim(), 10);
+  } catch {
+    return null;
+  }
+}
+
 export async function buildClient(outDir: string): Promise<Built> {
   const { script, style, assets } = await bundlePage(outDir);
   if (script === "") throw new Error("the page's bundle came out empty");
-  const page = assemblePage(readFileSync(join(WEB, "index.html"), "utf8"), script, style);
+  const label = versionLabel(changesSinceHandover());
+  const page = assemblePage(readFileSync(join(WEB, "index.html"), "utf8"), script, style, label);
   const files: string[] = [];
   for (const asset of assets) {
     const path = relative(outDir, asset.path).replaceAll("\\", "/");

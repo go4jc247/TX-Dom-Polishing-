@@ -34,6 +34,8 @@ body {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  /* No zooming the app (John, 2026-12-04): no double-tap zoom; pinches are stopped in main.ts. */
+  touch-action: manipulation;
 }
 
 /* MW-011: WebKit lays an installed page out one status-bar height short. The page, and the full-screen layers
@@ -63,6 +65,10 @@ html.standalone {
 @media (orientation: portrait) {
   html.standalone #statusTint {
     display: block;
+  }
+  /* The home screen reaches up under the clock instead (John's v14.4.8; ui/status-bar.ts underClock). */
+  html.standalone.underClock #statusTint {
+    display: none;
   }
 }
 
