@@ -1,14 +1,15 @@
 // Choosing the game on the home screen (John, 2026-12-04): the Texas Dominoes logo spreads into the three games'
-// logos side by side (ui/game-pick.ts says where), and Back folds them into it again. The chosen game's logo is in
-// full colour; the others are muted. It lies over the home screen's logo, which hides while it shows.
+// logos side by side (ui/game-pick.ts says where), with "Pick a game" under them, and Back folds them into it again.
+// The chosen game's logo glows; the others are slightly muted. It lies over the home screen's logo, which hides while
+// it shows.
 
 import logoHome from "../../../assets/images/home-logo.png";
 import logoMoon from "../../../assets/images/logo-moon.png";
 import logoT42 from "../../../assets/images/logo-t42.png";
 import logoTn51 from "../../../assets/images/logo-tn51.png";
 import type { GameId } from "../../engine/games.ts";
-import type { Square } from "../ui/game-pick.ts";
-import { PICK_ORDER, slotsFor, startFor } from "../ui/game-pick.ts";
+import type { Place } from "../ui/game-pick.ts";
+import { homeOver, labelAt, PICK_ORDER, slotsFor, startFor } from "../ui/game-pick.ts";
 import { GAME_NAMES } from "../ui/rules.ts";
 import { glideTransform } from "../ui/splash.ts";
 import { el, reducedMotion } from "./dom.ts";
@@ -27,7 +28,9 @@ export class GamePick {
   /** A copy of the home logo, which slides left and gives way to Texas 42 on the way. */
   readonly #home = el("img", "pickHome");
   readonly #logos = new Map<GameId, HTMLButtonElement>();
-  #from: Square = { left: 0, top: 0, width: 0, height: 0 };
+  readonly #label = el("div", "pickLabel", "Pick a game");
+  #from: Place = { left: 0, top: 0, width: 0, height: 0 };
+  #settled: ReturnType<typeof setTimeout> | undefined;
 
   constructor(choose: (game: GameId) => void) {
     this.#home.src = logoHome;
@@ -35,7 +38,7 @@ export class GamePick {
     // Tennessee 51 and Texas Moon lie behind the home logo as they start; Texas 42 on top, as it takes its place.
     const order: GameId[] = ["tn51", "moon"];
     for (const game of order) this.node.append(this.#logo(game, choose));
-    this.node.append(this.#home, this.#logo("t42", choose));
+    this.node.append(this.#home, this.#logo("t42", choose), this.#label);
   }
 
   /** Marks the chosen game: in full colour, the others muted. */
@@ -47,29 +50,35 @@ export class GamePick {
   }
 
   /** Spreads the logos out of the home logo, whose box (in the layer, `width` wide) is `from`. */
-  spread(from: Square, width: number): void {
+  spread(from: Place, width: number): void {
     this.#from = from;
-    const slots = slotsFor(from, width, PICK_ORDER.length);
+    const slots = slotsFor(from, width);
     PICK_ORDER.forEach((game, i) => {
       const slot = slots[i];
       if (slot !== undefined) this.#place(game, slot);
     });
     place(this.#home, from);
-    this.node.classList.remove("off");
-    if (reducedMotion()) return;
-    const left = slots[0] ?? from;
+    const label = labelAt(slots, from);
+    this.#label.style.top = `${label.top}px`;
+    this.#label.style.left = `${label.middle}px`;
+    this.node.classList.remove("off", "spread");
+    clearTimeout(this.#settled);
+    if (reducedMotion()) {
+      this.node.classList.add("spread");
+      return;
+    }
+    // Once spread, Tennessee 51 lies in front of its neighbours' overlapping edges.
+    this.#settled = setTimeout(() => this.node.classList.add("spread"), SPREAD_MS + 150);
+    const left = homeOver(slots[0] ?? from);
     this.#home.animate(
       [
         { transform: "none", opacity: 1 },
         { transform: glideTransform(from, left), opacity: 0 },
       ],
-      {
-        duration: SPREAD_MS,
-        easing: ENTRY,
-        fill: "forwards",
-      },
+      { duration: SPREAD_MS, easing: ENTRY, fill: "forwards" },
     );
     PICK_ORDER.forEach((game, i) => this.#move(game, slots[i], "in"));
+    this.#label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: SPREAD_MS - 100, fill: "backwards" });
   }
 
   /** Folds the logos back into the home logo; `done` once it has. */
@@ -79,8 +88,11 @@ export class GamePick {
       done();
       return;
     }
+    clearTimeout(this.#settled);
+    this.node.classList.remove("spread");
     const slots = PICK_ORDER.map((game) => this.#box(game));
-    const left = slots[0] ?? this.#from;
+    const left = homeOver(slots[0] ?? this.#from);
+    this.#label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" });
     const back = this.#home.animate(
       [
         { transform: glideTransform(this.#from, left), opacity: 0 },
@@ -103,7 +115,8 @@ export class GamePick {
   /** Gone at once, with nothing left moving (the screen hides, or a fold has ended). */
   hide(): void {
     this.node.classList.add("off");
-    for (const logo of [this.#home, ...this.#logos.values()]) {
+    clearTimeout(this.#settled);
+    for (const logo of [this.#home, this.#label, ...this.#logos.values()]) {
       for (const move of logo.getAnimations()) move.cancel();
     }
   }
@@ -111,6 +124,7 @@ export class GamePick {
   #logo(game: GameId, choose: (game: GameId) => void): HTMLButtonElement {
     const logo = el("button", "pickLogo");
     logo.type = "button";
+    logo.dataset.game = game;
     const image = el("img");
     image.src = LOGOS[game];
     image.alt = GAME_NAMES[game];
@@ -120,12 +134,12 @@ export class GamePick {
     return logo;
   }
 
-  #place(game: GameId, slot: Square): void {
+  #place(game: GameId, slot: Place): void {
     const logo = this.#logos.get(game);
     if (logo !== undefined) place(logo, slot);
   }
 
-  #box(game: GameId): Square | undefined {
+  #box(game: GameId): Place | undefined {
     const logo = this.#logos.get(game);
     if (logo === undefined) return undefined;
     return {
@@ -137,7 +151,7 @@ export class GamePick {
   }
 
   /** One logo between its start (in or behind the home logo) and its place: "in" spreads it, "out" folds it. */
-  #move(game: GameId, slot: Square | undefined, way: "in" | "out"): void {
+  #move(game: GameId, slot: Place | undefined, way: "in" | "out"): void {
     const logo = this.#logos.get(game);
     if (logo === undefined || slot === undefined) return;
     const start = { transform: glideTransform(slot, startFor(game, this.#from)), opacity: 0 };
@@ -152,7 +166,7 @@ export class GamePick {
   }
 }
 
-function place(node: HTMLElement, box: Square): void {
+function place(node: HTMLElement, box: Place): void {
   node.style.left = `${box.left}px`;
   node.style.top = `${box.top}px`;
   node.style.width = `${box.width}px`;
