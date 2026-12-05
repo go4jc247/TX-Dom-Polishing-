@@ -2,8 +2,8 @@
 // into the three games' logos side by side. The Texas Dominoes logo slides to the left and becomes Texas 42 on the way,
 // Texas Moon slides out from behind it to the right, and Tennessee 51 comes up to the front in the middle. The logos
 // are as big as the screen's width allows (John: bigger), each at its own shape, Tennessee 51 a little bigger in the
-// middle, their edges just overlapping. This works out where each logo goes and where it starts; screens/game-pick.ts
-// moves them.
+// middle, with clear space between them and at the screen's sides (John: no overlapping). This works out where each
+// logo goes and where it starts; screens/game-pick.ts moves them.
 
 import type { GameId } from "../../engine/games.ts";
 import type { Box } from "./splash.ts";
@@ -19,10 +19,9 @@ export interface Place extends Box {
   readonly height: number;
 }
 
-/** At least this much is kept clear at the screen's sides, in pixels. */
-const MARGIN = 4;
-/** Neighbouring logos overlap by this share of the narrower one's width. */
-const OVERLAP = 0.12;
+/** Kept clear at the screen's sides, and between neighbouring logos, in pixels. */
+const MARGIN = 14;
+const GAP = 12;
 /** The middle logo is this much taller than the others. */
 const MIDDLE = 1.12;
 /** A side logo is at most this share of the Texas Dominoes logo's width tall (on wide screens). */
@@ -34,32 +33,28 @@ function heights(count: number): number[] {
   return Array.from({ length: count }, (_, i) => (count === 3 && i === 1 ? MIDDLE : 1));
 }
 
-/** How wide the row is, for side logos 1 px tall: the logos' widths less their overlaps. */
+/** How wide the logos are together, for side logos 1 px tall (the gaps aside). */
 function rowPerPixel(games: readonly GameId[]): number {
   const tall = heights(games.length);
-  const widths = games.map((game, i) => ASPECT[game] * (tall[i] ?? 1));
-  let row = widths.reduce((sum, width) => sum + width, 0);
-  for (let i = 1; i < widths.length; i += 1) row -= OVERLAP * Math.min(widths[i - 1] ?? 0, widths[i] ?? 0);
-  return row;
+  return games.reduce((sum, game, i) => sum + ASPECT[game] * (tall[i] ?? 1), 0);
 }
 
 /** The logos' places, for `games` left to right: as big as fit across the screen, centred on the logo's box. */
 export function slotsFor(logo: Place, screenWidth: number, games: readonly GameId[] = PICK_ORDER): Place[] {
   if (games.length === 0) return [];
   const per = rowPerPixel(games);
-  const side = Math.max(0, Math.min((screenWidth - 2 * MARGIN) / per, logo.width * MOST));
+  const gaps = GAP * (games.length - 1);
+  const side = Math.max(0, Math.min((screenWidth - 2 * MARGIN - gaps) / per, logo.width * MOST));
   const tall = heights(games.length);
   const middleX = logo.left + logo.width / 2;
   const middleY = logo.top + logo.height / 2;
   const places: Place[] = [];
-  let left = middleX - (per * side) / 2;
+  let left = middleX - (per * side + gaps) / 2;
   games.forEach((game, i) => {
     const height = side * (tall[i] ?? 1);
     const width = ASPECT[game] * height;
-    const before = places[i - 1];
-    if (before !== undefined) left -= OVERLAP * Math.min(before.width, width);
     places.push({ left, top: middleY - height / 2, width, height });
-    left += width;
+    left += width + GAP;
   });
   return places;
 }

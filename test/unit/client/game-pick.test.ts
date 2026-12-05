@@ -1,6 +1,7 @@
 // Choosing the game on the home screen: the three logos as big as fit across the screen, each at its own shape,
-// Tennessee 51 bigger in the middle, edges just overlapping, centred on the Texas Dominoes logo; where each starts its
-// move (Texas 42 from the Texas Dominoes drawing, the others from behind it); and the "Pick a game" label under them.
+// Tennessee 51 bigger in the middle, clear space between them and at the sides, centred on the Texas Dominoes logo;
+// where each starts its move (Texas 42 from the Texas Dominoes drawing, the others from behind it); and the "Pick a
+// game" label under them.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -22,15 +23,15 @@ test("the logos lie left to right as Texas 42, Tennessee 51, Texas Moon", () => 
   assert.deepEqual(PICK_ORDER, ["t42", "tn51", "moon"]);
 });
 
-test("the row fills a phone's width less a small margin, centred on the logo, each logo at its own shape", () => {
+test("the row fills a phone's width less its margins, centred on the logo, each logo at its own shape, apart", () => {
   for (const width of [320, 375, 390, 430]) {
     const logo = { ...LOGO, left: (width - 300) / 2 };
     const slots = slotsFor(logo, width);
     assert.equal(slots.length, 3);
     const [first, middle, last] = slots;
     if (first === undefined || middle === undefined || last === undefined) throw new Error("no slots");
-    assert.ok(near(first.left, 4), `the row starts at ${first.left} on a ${width} screen`);
-    assert.ok(near(last.left + last.width, width - 4));
+    assert.ok(near(first.left, 14), `the row starts at ${first.left} on a ${width} screen`);
+    assert.ok(near(last.left + last.width, width - 14));
     PICK_ORDER.forEach((game, i) => {
       const slot = slots[i];
       if (slot !== undefined) assert.ok(near(slot.width / slot.height, ASPECT[game]));
@@ -38,18 +39,18 @@ test("the row fills a phone's width less a small margin, centred on the logo, ea
     assert.ok(near(middle.height, first.height * 1.12), "Tennessee 51 is a little taller");
     assert.ok(near(first.height, last.height));
     for (const slot of slots) assert.ok(near(slot.top + slot.height / 2, logo.top + 150), "on the logo's middle line");
-    // Neighbours overlap a little: by 12% of the narrower one.
-    assert.ok(near(first.left + first.width - middle.left, 0.12 * Math.min(first.width, middle.width)));
-    assert.ok(near(middle.left + middle.width - last.left, 0.12 * Math.min(middle.width, last.width)));
+    // Never overlapping: 12 px between neighbours.
+    assert.ok(near(middle.left - (first.left + first.width), 12));
+    assert.ok(near(last.left - (middle.left + middle.width), 12));
   }
 });
 
-test("on a phone the logos are bigger than a third of the screen each would allow side by side", () => {
+test("on a phone the logos are as big as fit: Tennessee 51 the widest", () => {
   const slots = slotsFor({ ...LOGO, left: 45 }, 390);
   const [first, middle] = slots;
   if (first === undefined || middle === undefined) throw new Error("no slots");
-  assert.ok(first.width > 110, `Texas 42 is ${first.width} wide`);
-  assert.ok(middle.width > 170, `Tennessee 51 is ${middle.width} wide`);
+  assert.ok(first.width > 90, `Texas 42 is ${first.width} wide`);
+  assert.ok(middle.width > 140 && middle.width > first.width, `Tennessee 51 is ${middle.width} wide`);
 });
 
 test("on a wide screen the logos stop growing at less than half the Texas Dominoes logo's width tall", () => {
