@@ -1,8 +1,7 @@
 // Choosing the game on the home screen (John, 2026-12-04): the Texas Dominoes logo spreads into the three games'
 // logos side by side (ui/game-pick.ts says where), with "Pick a game" under them, and Back folds them into it again.
-// The chosen game's logo is full size and glows; the others are 10% smaller and slightly muted, and choosing another
-// grows it while they make room. It lies over the home screen's logo, which hides while
-// it shows.
+// The chosen game's logo is full size and glows; the others are 10% smaller in full colour, and choosing another
+// grows it while they make room. It lies over the home screen's logo, which hides while it shows.
 
 import logoHome from "../../../assets/images/home-logo.png";
 import logoMoon from "../../../assets/images/logo-moon.png";
@@ -44,7 +43,7 @@ export class GamePick {
     this.node.append(this.#home, this.#logo("t42", choose), this.#label);
   }
 
-  /** Marks the chosen game: full size and glowing, the others smaller and muted; once spread, they make room. */
+  /** Marks the chosen game: full size and glowing, the others smaller; once spread, they make room. */
   paint(game: GameId): void {
     this.#chosen = game;
     for (const [id, logo] of this.#logos) {
