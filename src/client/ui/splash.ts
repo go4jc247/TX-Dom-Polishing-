@@ -1,8 +1,8 @@
-// The loading screen's timing (John's from his classic app, v12.10.8, made about a second long). The bar fills, then
-// LOADING and the bar fade away. Opening on home, the logo then glides to its place on the home screen, and home takes
-// over: the sunburst fades in and the buttons rise from below the screen into place, one after another (John,
-// 2026-12-04). Opening anywhere else, the whole loading screen fades away instead. screens/splash-view.ts draws it;
-// screens/home.ts plays home's part.
+// The loading screen's timing (John's from his classic app, v12.10.8; on screen for 1.5 s, John 2026-12-04). The bar
+// fills, then LOADING and the bar fade away. Opening on home, the logo then glides to its place on the home screen,
+// and home takes over: the sunburst fades in and the buttons rise from below the screen into place, one after another
+// (John, 2026-12-04). Opening anywhere else, the whole loading screen fades away instead. screens/splash-view.ts draws
+// it; screens/home.ts plays home's part.
 
 export interface SplashTiming {
   /** How long the bar takes to fill, in ms from the start. */
@@ -17,7 +17,7 @@ export interface SplashTiming {
   readonly fadeMs: number;
 }
 
-export const SPLASH: SplashTiming = { fillMs: 700, leaveAtMs: 750, textOutMs: 200, glideMs: 550, fadeMs: 250 };
+export const SPLASH: SplashTiming = { fillMs: 1450, leaveAtMs: 1500, textOutMs: 200, glideMs: 550, fadeMs: 250 };
 
 /** Home's part once the logo lands: the sunburst's fade in, and the buttons' rise, each starting a little later. */
 export interface LandingTiming {

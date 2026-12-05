@@ -1,5 +1,6 @@
-// The loading screen's timing: the bar full before anything leaves, about a second when it fades away, the logo's
-// glide onto home, home's sunburst and buttons coming in after, and the transform that takes the logo onto home's.
+// The loading screen's timing: on for 1.5 s, the bar full before anything leaves, the fade when it opens elsewhere,
+// the logo's glide onto home, home's sunburst and buttons coming in after, and the transform that takes the logo onto
+// home's.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,8 +9,9 @@ import { glideTransform, LANDING, landAt, landingMs, SPLASH, splashEnd } from ".
 
 const css = readFileSync(new URL("../../../src/client/screens/splash.css", import.meta.url), "utf8");
 
-test("opening anywhere but home, the loading screen lasts about a second, as John asked", () => {
-  assert.equal(splashEnd(SPLASH), 1000);
+test("the loading screen is on for 1.5 s, as John asked, then fades away when it opens anywhere but home", () => {
+  assert.equal(SPLASH.leaveAtMs, 1500);
+  assert.equal(splashEnd(SPLASH), 1750);
   assert.equal(splashEnd({ fillMs: 100, leaveAtMs: 300, textOutMs: 50, glideMs: 400, fadeMs: 200 }), 500);
 });
 
@@ -17,7 +19,7 @@ test("the bar is full before LOADING fades and the logo glides, and the logo lan
   assert.ok(SPLASH.fillMs > 0 && SPLASH.fillMs <= SPLASH.leaveAtMs);
   assert.ok(SPLASH.textOutMs > 0 && SPLASH.textOutMs <= SPLASH.glideMs, "the words are gone before the logo lands");
   assert.equal(landAt(SPLASH), SPLASH.leaveAtMs + SPLASH.glideMs);
-  assert.ok(landAt(SPLASH) <= 1500, "the logo lands within a second and a half");
+  assert.ok(landAt(SPLASH) - SPLASH.leaveAtMs <= 600, "the logo lands within 0.6 s of leaving");
 });
 
 test("home's part lasts as long as its slowest piece: the sunburst, or the last button's rise", () => {
