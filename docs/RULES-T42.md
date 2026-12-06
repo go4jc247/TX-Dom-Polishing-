@@ -51,7 +51,7 @@ Words used below:
 3. When multiplier mode is on, the mark-bid option offers exactly highMultiplier + 1 (game.js:3795-3799).
 4. So the jump limit is one mark per bid. There is no way to jump from 2x to 4x. The opening mark bid is at most 2x.
 5. In multiplier mode the engine **skips the must-beat check** (game.js:8814). Only the UI's +1 offer keeps a mark bid legal. The new engine should enforce `N > highMultiplier` itself.
-6. The AI rule for outbidding is: a higher point bid, or the same point bid with more marks (game.js:8348-8351). The AI never bids more than 2 marks (ai-engine.js:8-144).
+6. The AI rule for outbidding is: a higher point bid, or the same point bid with more marks (game.js:8348-8351). The old AI never bid more than 2 marks (ai-engine.js:8-144); John (2026-12-05): there is no limit, so the bots may bid 3x, 4x and up, one mark more each bid, whenever their expected marks say so.
 
 ### 2.4 Nello declared during bidding
 1. A Nello button sits beside the bid controls in every T42 bidding turn, whatever the settings (game.js:4052-4061).
