@@ -9,8 +9,10 @@
 // The deals are seeded from the view, so the same view always gets the same move. The work per decision is one budget
 // of search nodes: deals are solved in turn until it runs out, and a deal it cuts short is left out, never guessed.
 
+import { isTrump } from "../core/contract.ts";
 import type { Seed } from "../rng.ts";
 import { seedRng } from "../rng.ts";
+import type { Seat } from "../seats.ts";
 import { nextSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import type { Action } from "../t42/state.ts";
@@ -19,8 +21,8 @@ import type { SeatView } from "../t42/view.ts";
 import type { Deal } from "./deals.ts";
 import { consistentDeals } from "./deals.ts";
 import type { Knowledge } from "./knowledge.ts";
-import { know, onMyTeam, weBid } from "./knowledge.ts";
-import { bidderHandWeight, decoyChoice, guardChoice, suspectSuits } from "./off-guard.ts";
+import { couldHold, know, onMyTeam, weBid } from "./knowledge.ts";
+import { bidderHandWeight, bidderLead, decoyChoice, guardChoice, suspectSuits } from "./off-guard.ts";
 import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Objective } from "./search/objective.ts";
 import type { Position } from "./search/position.ts";
@@ -218,5 +220,11 @@ export function searchPlay(view: SeatView): Action | null {
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (tiles.length === 0) return null;
   if (tiles.length === 1) return { type: "play", tile: tiles[0] ?? "00" };
+  // bidding every trick, the bidder leads John's way (off-guard.ts), not by the search
+  if (k.me === k.bidder && view.trick.length === 0 && objectiveOf(view).kind === "allTricks") {
+    const opponents = ([0, 1, 2, 3] as const).filter((s: Seat) => !onMyTeam(k, s));
+    const mayTrump = k.unseen.some((t) => isTrump(t, k.contract) && opponents.some((s) => couldHold(k, s, t)));
+    return { type: "play", tile: bidderLead(tiles, k.unseen, mayTrump, k.contract) };
+  }
   return { type: "play", tile: searchTile(view, k, tiles).tile };
 }
