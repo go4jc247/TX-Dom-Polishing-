@@ -8,6 +8,8 @@
 import type { Contract } from "../core/contract.ts";
 import { laysDown, maskOf, MOST_FEATURES, writeFeatures } from "./hand-features.ts";
 import type { Tile } from "../tiles.ts";
+import { DOUBLE_SIX } from "../tiles.ts";
+import { sweepChance } from "./sweep-odds.ts";
 
 /** The ways a hand's chances are judged: one fitted curve set each. */
 export type ChanceKind = "pip" | "doublesFollow" | "doubles" | "noTrump" | "nello" | "nelloDoubles";
@@ -102,28 +104,45 @@ export function calibrated(cal: Calibration, chance: number, partner: PartnerSai
  * 12 = 42 and every trick) with `hand` (a mask, hand-features.ts); a Nello's is one chance whatever the level. The
  * correction keeps the curves' order (its scale is positive), so the best contract is the one with the best odds. A
  * hand that could lay down at its first lead makes every level: the curves, fitted to ordinary hands, would understate it.
+ * With `playOut` (the bot's own hand, not the many hands it imagines for others), a hand with one off has its chance of
+ * every trick played out by sweep-odds.ts instead.
  */
 export function bestChances(
   model: ChanceModel,
   hand: number,
   contracts: readonly Contract[],
   partner: PartnerSaid,
+  playOut = false,
 ): number[] {
   const features = new Float64Array(MOST_FEATURES);
   const levels = model.curves[kindOf(contracts[0] ?? { kind: "noTrump" })].at.length;
   const best = new Array<number>(levels).fill(-SURE);
+  const last = levels - 1;
+  const { points, allTricks } = model.calibration;
+  const tiles = DOUBLE_SIX.filter((t) => (hand & maskOf([t])) !== 0);
+  let everyTrick = 0;
   for (const c of contracts) {
     const curves = model.curves[kindOf(c)];
-    if (laysDown(hand, c)) best.fill(SURE);
-    else bestOdds(curves, features.subarray(0, writeFeatures(hand, c, features)), best);
+    if (laysDown(hand, c)) {
+      best.fill(SURE);
+      everyTrick = 1;
+      continue;
+    }
+    const own = new Array<number>(levels).fill(-SURE);
+    bestOdds(curves, features.subarray(0, writeFeatures(hand, c, features)), own);
+    own.forEach((x, i) => (best[i] = Math.max(best[i] ?? -SURE, x)));
+    if (c.kind === "nello") continue;
+    // a hand with one off is judged by playing it out (sweep-odds.ts), not by the curves
+    const swept = playOut ? sweepChance(tiles, c) : null;
+    everyTrick = Math.max(everyTrick, swept ?? correct(allTricks, own[last] ?? -SURE, partner, 0));
   }
   if (contracts[0]?.kind === "nello") return best.map((x) => correct(model.calibration.nello, x, partner, 0));
-  const last = best.length - 1;
-  const { points, allTricks } = model.calibration;
-  return best.map((x, i) => (i === last ? correct(allTricks, x, partner, 0) : correct(points, x, partner, i)));
+  const chances = best.map((x, i) => (i === last ? everyTrick : correct(points, x, partner, i)));
+  // a hand that takes every trick makes every lower bid too
+  return chances.map((x) => Math.max(x, everyTrick));
 }
 
 /** The chance of making each bid level naming `c` (`bestChances` for the one contract). */
 export function chancesWith(model: ChanceModel, hand: readonly Tile[], c: Contract, partner: PartnerSaid): number[] {
-  return bestChances(model, maskOf(hand), [c], partner);
+  return bestChances(model, maskOf(hand), [c], partner, true);
 }
