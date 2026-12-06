@@ -1,0 +1,47 @@
+// John's 84 bidding: a hand with one off has its chance of every trick played out; two offs in different suits is no
+// 84; the off's suit counts by how many tiles could be an off in it.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
+import type { Tile } from "../../../../src/engine/tiles.ts";
+import { exposedSuits, possibleOffs, sweepChance } from "../../../../src/engine/ai/sweep-odds.ts";
+
+const BLANKS: Contract = { kind: "pip", pip: 0 };
+const hand = (s: string): Tile[] => s.split(" ") as Tile[];
+
+test("a tile is safe when every tile above it in its suit is in the hand", () => {
+  assert.deepEqual(exposedSuits(hand("00 60 40 66 65 64 44"), BLANKS), []);
+  assert.deepEqual(exposedSuits(hand("00 60 40 66 44 33 41"), BLANKS), [4]);
+  assert.deepEqual(exposedSuits(hand("00 60 40 66 44 21 53"), BLANKS), [2, 5]);
+});
+
+test("the tiles that could be an off in a suit: sixes have many, twos few", () => {
+  assert.equal(possibleOffs(6, BLANKS), 4);
+  assert.equal(possibleOffs(4, BLANKS), 3);
+  assert.equal(possibleOffs(2, BLANKS), 1);
+  assert.equal(possibleOffs(1, BLANKS), 0);
+});
+
+test("two offs in different suits is no 84; a hand with nothing to lose isn't judged here", () => {
+  assert.equal(sweepChance(hand("00 60 40 66 44 21 53"), BLANKS), 0);
+  assert.equal(sweepChance(hand("00 60 40 66 65 64 44"), BLANKS), null);
+});
+
+test("an off with a sure tile of its suit above it is far safer than a bare covered off", () => {
+  const bare = sweepChance(hand("00 60 40 66 44 33 41"), BLANKS) ?? 0;
+  const chained = sweepChance(hand("00 60 40 66 65 62 44"), BLANKS) ?? 0;
+  assert.ok(bare > 0.4 && bare < 0.65, `bare covered off ${bare}`);
+  assert.ok(chained > 0.85, `chained ${chained}`);
+});
+
+test("an off in a suit that is hard to spot sweeps more often", () => {
+  const twos = sweepChance(hand("00 60 40 66 44 22 21"), BLANKS) ?? 0;
+  const sixes = sweepChance(hand("00 60 40 66 44 33 61"), BLANKS) ?? 0;
+  assert.ok(twos > sixes + 0.08, `twos ${twos}, sixes ${sixes}`);
+});
+
+test("the same hand gives the same chance every time", () => {
+  const h = hand("00 60 40 66 44 33 41");
+  assert.equal(sweepChance(h, BLANKS), sweepChance(h, BLANKS));
+});

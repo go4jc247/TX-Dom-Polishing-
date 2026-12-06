@@ -52,8 +52,14 @@ export function choicesOf(view: Pick<SeatView, "options">): Choices {
 }
 
 /** A hand's outlook from its tiles (as a mask, hand-features.ts). */
-export function outlookOf(model: ChanceModel, hand: number, choices: Choices, partner: PartnerSaid): Outlook {
-  const points = bestChances(model, hand, choices.trumps, partner);
+export function outlookOf(
+  model: ChanceModel,
+  hand: number,
+  choices: Choices,
+  partner: PartnerSaid,
+  playOut = false,
+): Outlook {
+  const points = bestChances(model, hand, choices.trumps, partner, playOut);
   return { points, nello: bestChances(model, hand, choices.nellos, partner)[0] ?? 0 };
 }
 
@@ -198,7 +204,7 @@ export function auctionBid(model: ChanceModel, view: SeatView): Bid | null {
   const deals = dealsOf(view, model, choices);
   const weighing: Weighing = {
     view,
-    mine: outlookOf(model, maskOf(view.hand), choices, partnerSaid(view)),
+    mine: outlookOf(model, maskOf(view.hand), choices, partnerSaid(view), true),
     later: laterSeats(view),
     deals,
     fits: deals.map((deal) => fitOf(view, deal)),
