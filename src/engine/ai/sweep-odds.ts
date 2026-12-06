@@ -14,8 +14,9 @@ import type { Contract, Suit } from "../core/contract.ts";
 import { follows, isTrump, ledSuit, rankIn } from "../core/contract.ts";
 import type { RngState } from "../rng.ts";
 import { seedRng, shuffle } from "../rng.ts";
-import type { Tile } from "../tiles.ts";
-import { DOUBLE_SIX, isDouble } from "../tiles.ts";
+import type { Pip, Tile } from "../tiles.ts";
+import { DOUBLE_SIX, isDouble, tile } from "../tiles.ts";
+import { COVERED_OFF, TRUMP_CONTROL } from "./sweep-tables.ts";
 
 /** How often a small lost trump trick still sets a 30: the opponents take the lead and can cash more. */
 export const TRUMP_LOSS_AT_30 = 0.5;
@@ -197,7 +198,7 @@ export function sweepChance(hand: readonly Tile[], c: Contract, deals = SWEEP_DE
   if (j === null) return null;
   if (j === "two") return 0;
   const { tally: t, spotted } = j;
-  return Math.max(0, 1 - (t.trumpLost + t.offLost * spotted) / t.deals);
+  return chartSweep(hand, c) ?? Math.max(0, 1 - (t.trumpLost + t.offLost * spotted) / t.deals);
 }
 
 /**
@@ -212,6 +213,27 @@ export function thirtyChance(hand: readonly Tile[], c: Contract, deals = SWEEP_D
   return Math.max(0, 1 - (trumpSets + t.offLostBig * spotted) / t.deals);
 }
 
+/**
+ * The measured chance of every trick (sweep-tables.ts) for a hand whose one off is covered by its double, with nothing
+ * else of the off's suit in hand: trump control times the off's rate. Null for any other hand.
+ */
+export function chartSweep(hand: readonly Tile[], c: Contract): number | null {
+  if (c.kind !== "pip") return null;
+  const exposed = exposedSuits(hand, c);
+  const [suit] = exposed;
+  if (suit === undefined || exposed.length > 1 || typeof suit !== "number") return null;
+  const double: Tile = `${suit}${suit}`;
+  const ofSuit = hand.filter((t) => !isTrump(t, c) && follows(t, suit, c) && ledSuit(t, c) === suit);
+  const [off] = ofSuit.filter((t) => t !== double);
+  if (!hand.includes(double) || ofSuit.length !== 2 || off === undefined) return null;
+  const rate = COVERED_OFF[c.pip]?.[off];
+  if (rate === undefined) return null;
+  const pips: readonly Pip[] = [6, 5, 4, 3, 2, 1, 0];
+  const order = [tile(c.pip, c.pip), ...pips.filter((x) => x !== c.pip).map((x) => tile(x, c.pip))];
+  const held = order.reduce((bits, t, i) => (hand.includes(t) ? bits | (1 << i) : bits), 0);
+  return (TRUMP_CONTROL[held] ?? 0) * (rate / 100);
+}
+
 /** Both chances from one play-out (the bidding asks for both): `sweepChance` and `thirtyChance`. */
 export function playedOut(
   hand: readonly Tile[],
@@ -224,7 +246,7 @@ export function playedOut(
   const { tally: t, spotted } = j;
   const trumpSets = t.trumpLostBig + (t.trumpLost - t.trumpLostBig) * TRUMP_LOSS_AT_30;
   return {
-    sweep: Math.max(0, 1 - (t.trumpLost + t.offLost * spotted) / t.deals),
+    sweep: chartSweep(hand, c) ?? Math.max(0, 1 - (t.trumpLost + t.offLost * spotted) / t.deals),
     thirty: Math.max(0, 1 - (trumpSets + t.offLostBig * spotted) / t.deals),
   };
 }
