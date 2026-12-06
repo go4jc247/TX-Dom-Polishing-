@@ -22,7 +22,7 @@ import type { Deal } from "./deals.ts";
 import { consistentDeals } from "./deals.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { couldHold, know, onMyTeam, weBid } from "./knowledge.ts";
-import { bidderHandWeight, bidderLead, decoyChoice, guardChoice, suspectSuits } from "./off-guard.ts";
+import { bidderHandWeight, bidderLead, decoyChoice, guardChoice, suspectSuits, unblockChoice } from "./off-guard.ts";
 import { callsForDouble, trumpPlay } from "./play.ts";
 import type { Objective } from "./search/objective.ts";
 import type { Position } from "./search/position.ts";
@@ -173,7 +173,8 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   if (best.length === 1) return { tile: best[0] ?? legal[0] ?? "00", deals: solved };
   const tie = guarding ? guardChoice(k.hand, best, suspectSuits(bidderHands, k.contract), k.contract) : null;
   const decoying = weBid(k) && k.me !== k.bidder && solving.objective.kind === "allTricks";
-  return { tile: tie ?? trumpPlay.choose(k, decoying ? decoyChoice(k.hand, best, k.contract) : best), deals: solved };
+  const partnerTie = decoying ? unblockChoice(decoyChoice(k.hand, best, k.contract), view.trick, k.contract) : best;
+  return { tile: tie ?? trumpPlay.choose(k, partnerTie), deals: solved };
 }
 
 /** Whether the bidding side makes its bid in a deal after the lead, with the double called or not. */

@@ -11,6 +11,7 @@ import {
   bidderHandWeight,
   bidderLead,
   decoyChoice,
+  unblockChoice,
   decoyOf,
   EARLY_DOUBLE,
   guardChoice,
@@ -98,4 +99,12 @@ test("the bidder of every trick leads John's way: trumps while an opponent may t
   // opponents out of trumps: the suits that can't lose, high first; the twos (the off's suit) last, double first
   assert.equal(bidderLead(["40", "66", "44", "22", "21"], unseen, false, BLANKS), "66");
   assert.equal(bidderLead(["22", "21"], unseen, false, BLANKS), "22");
+});
+
+test("the bidder's partner ignores count: his lowest tile following suit, his smallest junk when out", () => {
+  const FOURS: Contract = { kind: "pip", pip: 4 };
+  // the bidder (seat 1) leads the 4-4: the 4-0, keeping the 5-4, not the 4-1 for its count
+  assert.deepEqual(unblockChoice(["54", "42", "41", "40"], [{ seat: 1, tile: "44" }], FOURS), ["40"]);
+  // out of sixes: his smallest tile that isn't a trump
+  assert.deepEqual(unblockChoice(["52", "21", "40"], [{ seat: 1, tile: "66" }], FOURS), ["21"]);
 });
