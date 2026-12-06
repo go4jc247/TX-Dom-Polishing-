@@ -8,13 +8,14 @@
 //
 // The bidder's partner plays a decoy (John, 2026-12-05): a low off under a double he holds himself, kept with that
 // double so the pair looks like the bidder's covered off, and let go on the second-to-last trick. decoyChoice breaks
-// his ties between tiles that make the bid equally often.
+// his ties between tiles that make the bid equally often. Count plays no part there (John, 2026-12-05): the rest of
+// his ties go to unblockChoice: low tiles, keeping his high trumps.
 //
 // The bidder of every trick leads John's way (2026-12-05): trumps from the top while an opponent may hold one, then
 // every suit that can't lose, the suit that can (the off's) last, each high to low, so the off's double goes just
 // before the off. Played out against the bots this swept 2 to 9 points more often than the search's own leads.
 
-import type { Contract } from "../core/contract.ts";
+import type { Contract, Play } from "../core/contract.ts";
 import { follows, isTrump, ledSuit, rankIn } from "../core/contract.ts";
 import { layDownIsCertain } from "../core/laydown.ts";
 import type { Pip, Tile } from "../tiles.ts";
@@ -161,4 +162,23 @@ export function bidderLead(
     return (losing.has(suit) ? 100 : 0) - rankIn(t, suit, c);
   };
   return [...hand].sort((a, b) => order(a) - order(b))[0] ?? hand[0] ?? "00";
+}
+
+/**
+ * Of `options` (tiles that make the bid equally often), the one the bidder's partner plays when bidding every trick,
+ * with no thought of count (John, 2026-12-06): following suit, his lowest tile, keeping his high trumps since he can't
+ * know who holds the rest; out of the suit, his smallest tile that isn't a trump. Leading, all of them.
+ */
+export function unblockChoice(options: readonly Tile[], trick: readonly Play[], c: Contract): readonly Tile[] {
+  const [first] = trick;
+  if (first === undefined || options.length < 2) return options;
+  const suit = ledSuit(first.tile, c);
+  const following = options.filter((t) => follows(t, suit, c));
+  if (following.length > 0) {
+    const [lowest] = [...following].sort((a, b) => rankIn(a, suit, c) - rankIn(b, suit, c));
+    return lowest === undefined ? options : [lowest];
+  }
+  const pips = (t: Tile): number => Number(t[0]) + Number(t[1]) + (isTrump(t, c) ? 100 : 0);
+  const [smallest] = [...options].sort((a, b) => pips(a) - pips(b));
+  return smallest === undefined ? options : [smallest];
 }
