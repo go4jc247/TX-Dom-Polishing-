@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import {
+  chartSweep,
   exposedSuits,
   perfectTally,
   possibleOffs,
@@ -63,4 +64,13 @@ test("a 30 fails on an off worth count beaten by count, not on a small one", () 
 test("the same hand gives the same chance every time", () => {
   const h = hand("00 60 40 66 44 33 41");
   assert.equal(sweepChance(h, BLANKS), sweepChance(h, BLANKS));
+});
+
+test("a single covered off is judged by the charts: trump control times the off's rate", () => {
+  // trumps 1, 2 and 4 (86.5%) times the 2-1's 81% with blanks trump: about 70% (100 real games: 67%)
+  const chart = chartSweep(hand("00 60 40 22 21 66 55"), BLANKS) ?? 0;
+  assert.ok(Math.abs(chart - 0.865 * 0.81) < 0.005, `chart ${chart}`);
+  assert.equal(sweepChance(hand("00 60 40 22 21 66 55"), BLANKS), chart);
+  // a sure tile of the off's suit in hand as well: not the charted shape, so played out
+  assert.equal(chartSweep(hand("00 60 50 66 65 62 44"), BLANKS), null);
 });
