@@ -9,6 +9,7 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { DOUBLE_SIX } from "../../../../src/engine/tiles.ts";
 import {
   bidderHandWeight,
+  bidderLead,
   decoyChoice,
   decoyOf,
   EARLY_DOUBLE,
@@ -87,4 +88,14 @@ test("the partner keeps the decoy and its double until the second-to-last trick,
   assert.deepEqual(decoyChoice(hand, ["55", "51"], BLANKS), ["55", "51"]);
   assert.deepEqual(decoyChoice(["55", "51"], ["55", "51"], BLANKS), ["51"]);
   assert.deepEqual(decoyChoice(["62", "32"], ["62", "32"], BLANKS), ["62", "32"]);
+});
+
+test("the bidder of every trick leads John's way: trumps while an opponent may trump, the off's suit last", () => {
+  const hand: Tile[] = ["00", "60", "40", "66", "44", "22", "21"];
+  const unseen = hiddenFrom(hand);
+  assert.equal(bidderLead(hand, unseen, true, BLANKS), "00");
+  assert.equal(bidderLead(["40", "66", "44", "22", "21"], unseen, true, BLANKS), "40");
+  // opponents out of trumps: the suits that can't lose, high first; the twos (the off's suit) last, double first
+  assert.equal(bidderLead(["40", "66", "44", "22", "21"], unseen, false, BLANKS), "66");
+  assert.equal(bidderLead(["22", "21"], unseen, false, BLANKS), "22");
 });
