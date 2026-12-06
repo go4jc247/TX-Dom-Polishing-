@@ -9,7 +9,7 @@ import type { Contract } from "../core/contract.ts";
 import { laysDown, maskOf, MOST_FEATURES, writeFeatures } from "./hand-features.ts";
 import type { Tile } from "../tiles.ts";
 import { DOUBLE_SIX } from "../tiles.ts";
-import { sweepChance } from "./sweep-odds.ts";
+import { playedOut } from "./sweep-odds.ts";
 
 /** The ways a hand's chances are judged: one fitted curve set each. */
 export type ChanceKind = "pip" | "doublesFollow" | "doubles" | "noTrump" | "nello" | "nelloDoubles";
@@ -105,7 +105,7 @@ export function calibrated(cal: Calibration, chance: number, partner: PartnerSai
  * correction keeps the curves' order (its scale is positive), so the best contract is the one with the best odds. A
  * hand that could lay down at its first lead makes every level: the curves, fitted to ordinary hands, would understate it.
  * With `playOut` (the bot's own hand, not the many hands it imagines for others), a hand with one off has its chance of
- * every trick played out by sweep-odds.ts instead.
+ * every trick, and of 30, played out by sweep-odds.ts instead.
  */
 export function bestChances(
   model: ChanceModel,
@@ -121,6 +121,7 @@ export function bestChances(
   const { points, allTricks } = model.calibration;
   const tiles = DOUBLE_SIX.filter((t) => (hand & maskOf([t])) !== 0);
   let everyTrick = 0;
+  let thirty = 0;
   for (const c of contracts) {
     const curves = model.curves[kindOf(c)];
     if (laysDown(hand, c)) {
@@ -133,13 +134,15 @@ export function bestChances(
     own.forEach((x, i) => (best[i] = Math.max(best[i] ?? -SURE, x)));
     if (c.kind === "nello") continue;
     // a hand with one off is judged by playing it out (sweep-odds.ts), not by the curves
-    const swept = playOut ? sweepChance(tiles, c) : null;
+    const out = playOut ? playedOut(tiles, c) : null;
+    const swept = out?.sweep ?? null;
+    thirty = Math.max(thirty, out?.thirty ?? 0);
     everyTrick = Math.max(everyTrick, swept ?? correct(allTricks, own[last] ?? -SURE, partner, 0));
   }
   if (contracts[0]?.kind === "nello") return best.map((x) => correct(model.calibration.nello, x, partner, 0));
   const chances = best.map((x, i) => (i === last ? everyTrick : correct(points, x, partner, i)));
-  // a hand that takes every trick makes every lower bid too
-  return chances.map((x) => Math.max(x, everyTrick));
+  // a hand that takes every trick makes every lower bid too; a played-out hand's 30 is judged the same way
+  return chances.map((x, i) => Math.max(x, everyTrick, i === 0 ? thirty : 0));
 }
 
 /** The chance of making each bid level naming `c` (`bestChances` for the one contract). */
