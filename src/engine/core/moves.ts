@@ -68,8 +68,7 @@ export function findListed<Move>(legal: readonly Move[], action: unknown): Move 
 
 function asked(move: unknown): unknown {
   if (typeof move !== "object" || move === null || !("claim" in move)) return move;
-  const { claim: _claim, ...rest } = move;
-  return rest;
+  return Object.fromEntries(Object.entries(move).filter(([field]) => field !== "claim"));
 }
 
 export type ErrorCode = "wrongPhase" | "notYourTurn" | "illegal";

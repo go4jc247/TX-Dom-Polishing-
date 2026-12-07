@@ -70,8 +70,7 @@ function changedByR042(state: GameState, move: RecordedMove): boolean {
 /** A move without a lay-down's claim, which only says why it is certain (engine/core/moves.ts findListed). */
 function withoutClaim(action: Action | null): unknown {
   if (action === null || !("claim" in action)) return action;
-  const { claim: _claim, ...rest } = action;
-  return rest;
+  return Object.fromEntries(Object.entries(action).filter(([field]) => field !== "claim"));
 }
 
 test("the bots still choose every move they made in the recorded games, but those changed on purpose", () => {
