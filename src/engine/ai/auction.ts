@@ -266,7 +266,7 @@ export function auctionContract(model: ChanceModel, view: SeatView, contracts: r
   let chosen: Contract | null = null;
   let most = -1;
   for (const c of contracts) {
-    const chances = chancesWith(model, view.hand, c, partner);
+    const chances = chancesWith(model, view.hand, c, partner, true);
     const chance = (c.kind === "nello" ? chances[0] : chances[level]) ?? 0;
     if (chance > most) {
       chosen = c;

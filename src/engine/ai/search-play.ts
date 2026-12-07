@@ -51,7 +51,7 @@ export const FIRST_TRICKS_BUDGET = 3_000_000;
 export const MOST_DEALS = 32;
 /** The fewest solved deals that may overrule the old play, or every deal there is when there are fewer (R-059). */
 export const MIN_SOLVED_DEALS = 8;
-/** How many times more deals, and search, a decision defending a bid of every trick uses (John, 2026-12-05). */
+/** How many times more of its pool a decision defending a bid of every trick solves, with more search (John, 2026-12-05). */
 export const GUARDING_SCALE = 4;
 
 /** The node budget for `view`'s decision: the larger one in the hand's first two tricks. */
@@ -147,7 +147,7 @@ function resample(pool: readonly Deal[], fits: readonly number[], total: number,
  */
 function dealsFor(view: SeatView, k: Knowledge, scale = 1): readonly Weighted[] {
   const rng = seedRng(seedOf(view));
-  const pool = consistentDeals(k, view, DEAL_POOL * scale, rng).deals;
+  const pool = consistentDeals(k, view, DEAL_POOL, rng).deals;
   const fits = pool.map((d) => fitOfDeal(view, d));
   const total = fits.reduce((s, w) => s + w, 0);
   const most = MOST_DEALS * scale;

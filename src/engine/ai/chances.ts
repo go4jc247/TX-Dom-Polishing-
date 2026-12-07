@@ -173,7 +173,16 @@ function finalChances(
   return chances.map((x, i) => Math.max(x, everyTrick, i === 0 ? thirty : 0));
 }
 
-/** The chance of making each bid level naming `c` (`bestChances` for the one contract). */
-export function chancesWith(model: ChanceModel, hand: readonly Tile[], c: Contract, partner: PartnerSaid): number[] {
-  return bestChances(model, maskOf(hand), [c], partner, true);
+/**
+ * The chance of making each bid level naming `c` (`bestChances` for the one contract); `playOut` for the bot's own hand
+ * (its choice of trump), not the hands it imagines for others.
+ */
+export function chancesWith(
+  model: ChanceModel,
+  hand: readonly Tile[],
+  c: Contract,
+  partner: PartnerSaid,
+  playOut = false,
+): number[] {
+  return bestChances(model, maskOf(hand), [c], partner, playOut);
 }
