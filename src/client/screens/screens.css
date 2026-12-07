@@ -695,6 +695,11 @@
   font-size: 14px;
   background: rgba(0, 0, 0, 0.45);
 }
+/* The sound button beside the menu (John): a square speaker, struck through while sound is off. */
+.menuBtn.soundBtn {
+  padding: 0;
+  font-size: 18px;
+}
 .menuSheet {
   position: fixed;
   z-index: 3;

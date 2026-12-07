@@ -37,4 +37,19 @@ export const ONSETS: Readonly<Record<string, { file: string; onset: number; seal
     onset: 0,
     seal: "be3a53485784dd0dc8c4cbf09936f74e99736f0afef632c1d131ec6a587ae16f",
   },
+  bgm1: {
+    file: "bgm1.mp3",
+    onset: 1.0731,
+    seal: "de09e77b63cc5f5b07b0a7d821ae50d041664fa3b389813851f29d9e1b9129d1",
+  },
+  bgm2: {
+    file: "bgm2.mp3",
+    onset: 0.1087,
+    seal: "0f29ee3a6046c3b6ba2437ce0bb6ac25b97246e74f76552ee56632213fa3dab1",
+  },
+  bgm3: {
+    file: "bgm3.mp3",
+    onset: 0.1308,
+    seal: "16f0929afaac812cfd79cd22dc0a49cd2d494150280a52b947682b57085cbae2",
+  },
 };

@@ -356,7 +356,8 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
   const tallest = board.historyShare === null ? Infinity : board.historyShare * safe.h;
   const { history, scores } = board.arrange(panel, sideways, board, tallest);
-  const menu: Box = { x: safe.x + margin, y: buttonsY, w: 96, h: BUTTON_H };
+  // Upright the ☰ Menu button and the square sound button beside it (menu-view.ts, John); sideways the menu alone.
+  const menu: Box = { x: safe.x + margin, y: buttonsY, w: sideways ? 96 : 96 + GAP + BUTTON_H, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
   const bones: Box = { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H };
   // Sideways the drawer may take from under the BONES button to the bottom margin, and left to the left margin (R-022).

@@ -202,6 +202,18 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Also allow players and bots to trigger laydown hand if it's not their turn (all remaining trumps and doubles is a lay down)"
   > "I want the early lay down fix done"
 
+- **R-069** A player or a bot may also lay down when sure tricks decide the bid: trumps nobody can beat, a tile sure to
+  take the trick on the table, or more trumps than anyone else can hold (four against an 84). The button names the
+  tile, the card and the hand's end say why, and the key tiles grow together on the screen, flip and shake. Bots lay
+  down at once; people choose. Texas Moon keeps only the lay-down for every trick. _(John, 2026-12-07)_
+  > "It will say lay down to 64 not just to lay down hand." "But automatic humans get their choice"
+  > "if someone has four Trump's and their opponent bid 84 they are automatic win"
+- **R-070** Background music: the old game's three songs, off until turned on (Game Settings → Music), playing round
+  under everything while sound is on, stepping aside for the win or lose song. A sound button beside the menu turns
+  every sound on or off. _(John, 2026-12-07)_
+  > "maybe at the top of the screen next to the menu would be like a mute button to turn the sound on and off"
+  > "I have the background music by default off. And when and lose song will only play if you have the sound on"
+
 ## Josh's feedback, in order
 
 Every message the requirements above were built from, word for word.

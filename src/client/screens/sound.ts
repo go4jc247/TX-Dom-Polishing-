@@ -5,6 +5,11 @@
 // lead-in is skipped, so what is booked for a moment is heard at that moment (R-012: the old pour's file had 0.56 s
 // of silence before its first clack). The song at a game's end fades out when the player moves on: to the menu, or
 // into the next game as its first deal starts (R-066).
+//
+// Background music (John, 2026-12-07): the old game's three songs, one after another round and round, quietly under
+// everything, only while sound is on and the player turned music on (it starts off, so nobody is surprised by it).
+// It steps aside while a game's end song plays and comes back after. A song that could not start (the files still
+// loading, or the context held until the first touch) is tried again with the next sound, so no timer keeps it going.
 
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
@@ -13,6 +18,11 @@ import type { SoundName } from "./sound-files.ts";
 
 const VOLUME: Partial<Record<SoundName, number>> = { click: 0.4, invalid: 0.8 };
 const KEY = "tx42.sound";
+const MUSIC_KEY = "tx42.music";
+/** The background music's level: under the tiles and the buttons. */
+export const MUSIC_VOLUME = 0.35;
+/** A song that ended sooner than this after it was started never played (dropped while loading or held). */
+export const MUSIC_DROPPED_S = 1;
 /** A sound whose file was still loading this long after its time is dropped: it would no longer match anything. */
 export const LATE_S = 0.1;
 /** The most a sound is started early for the output's delay; a bigger reported delay is not trusted. */
@@ -97,13 +107,29 @@ export class Sounds implements Scheduler {
   #on: boolean;
   /** Tiles landing take turns between the two play sounds. */
   #nextPlay = false;
+  /** The background songs, in the order they play. */
+  readonly #songsToLoop: readonly string[];
+  #music: boolean;
+  #track = 0;
+  /** What stops the background song playing, or null while none is. */
+  #musicStop: Stop | null = null;
+  /** Who repaints when sound is turned on or off: the sound button and the settings sheet. */
+  readonly #watchers = new Set<() => void>();
 
-  constructor(storage: KeyValue, files: Readonly<Record<SoundName, string>>, out: Output) {
+  constructor(
+    storage: KeyValue,
+    files: Readonly<Record<SoundName, string>>,
+    out: Output,
+    music: readonly string[] = [],
+  ) {
     this.#storage = storage;
     this.#files = files;
     this.#out = out;
+    this.#songsToLoop = music;
     this.#on = readKey(storage, KEY) !== "off";
+    this.#music = readKey(storage, MUSIC_KEY) === "on";
     if (this.#on) out.load(Object.values(files));
+    this.#loopMusic();
   }
 
   get on(): boolean {
@@ -115,6 +141,26 @@ export class Sounds implements Scheduler {
     if (value) this.#out.load(Object.values(this.#files));
     else for (const stop of [...this.#playing]) stop();
     writeKey(this.#storage, KEY, value ? "on" : "off");
+    if (value) this.#loopMusic();
+    else this.#stopMusic(0);
+    for (const watcher of this.#watchers) watcher();
+  }
+
+  /** Calls `repaint` whenever sound is turned on or off, wherever from. */
+  watch(repaint: () => void): void {
+    this.#watchers.add(repaint);
+  }
+
+  /** Whether background music plays (while sound is on); off unless the player turned it on, and kept. */
+  get music(): boolean {
+    return this.#music;
+  }
+
+  set music(value: boolean) {
+    this.#music = value;
+    writeKey(this.#storage, MUSIC_KEY, value ? "on" : "off");
+    if (value) this.#loopMusic();
+    else this.#stopMusic(SONG_FADE_S);
   }
 
   now(): number {
@@ -124,6 +170,7 @@ export class Sounds implements Scheduler {
   /** Plays a sound now. */
   play(name: SoundName): void {
     this.#start(name, this.#out.now());
+    this.#loopMusic();
   }
 
   /** Fades out the song at a game's end, if one is booked or playing (R-066). */
@@ -137,6 +184,7 @@ export class Sounds implements Scheduler {
    */
   book(sound: CueSound, at: number): () => void {
     if (sound === "shuffle") this.fadeSongs();
+    this.#loopMusic();
     if (sound !== "landed") return this.#start(sound, at);
     this.#nextPlay = !this.#nextPlay;
     return this.#start(this.#nextPlay ? "play1" : "play3", at);
@@ -144,14 +192,39 @@ export class Sounds implements Scheduler {
 
   #start(name: SoundName, at: number): () => void {
     if (!this.#on) return () => undefined;
+    const song = SONGS.has(name);
+    if (song) this.#stopMusic(SONG_FADE_S);
     let stop: Stop = () => undefined;
     stop = this.#out.start(this.#files[name], VOLUME[name] ?? 1, at, () => {
       this.#playing.delete(stop);
       this.#songs.delete(stop);
+      if (song) this.#loopMusic();
     });
     this.#playing.add(stop);
-    if (SONGS.has(name)) this.#songs.add(stop);
+    if (song) this.#songs.add(stop);
     return () => stop();
+  }
+
+  /** Starts the next background song, unless one plays, music or sound is off, or a game's end song plays. */
+  #loopMusic(): void {
+    const url = this.#songsToLoop[this.#track];
+    if (url === undefined || !this.#on || !this.#music || this.#musicStop !== null || this.#songs.size > 0) return;
+    this.#out.load(this.#songsToLoop);
+    const startedAt = this.#out.now();
+    const stop: Stop = this.#out.start(url, MUSIC_VOLUME, startedAt, () => {
+      if (this.#musicStop !== stop) return;
+      this.#musicStop = null;
+      if (this.#out.now() - startedAt < MUSIC_DROPPED_S) return;
+      this.#track = (this.#track + 1) % this.#songsToLoop.length;
+      this.#loopMusic();
+    });
+    this.#musicStop = stop;
+  }
+
+  #stopMusic(fadeS: number): void {
+    const stop = this.#musicStop;
+    this.#musicStop = null;
+    stop?.(fadeS);
   }
 }
 

@@ -1,4 +1,4 @@
-// The in-game Game Settings sheet (R-019): what a player may change during play (sound, game speed, trump tiles
+// The in-game Game Settings sheet (R-019): what a player may change during play (sound, background music, game speed, trump tiles
 // marked or not, and the dominoes' look, in the domino picker), a single-player game's log to copy or download (R-067), and
 // this game's rules, read-only. A layer with a
 // scrim (layers.ts): a press outside, or a swipe down on it, closes it.
@@ -26,6 +26,27 @@ export interface SettingsActions {
 
 const ON_OFF = ["On", "Off"] as const;
 
+/**
+ * The Sound and Music chips. Sound is repainted whenever it is turned on or off, as the sound button beside the menu
+ * does it too (Sounds.watch); music starts off (R-070).
+ */
+function soundRows(sounds: Sounds): { sound: HTMLElement; music: HTMLElement } {
+  const sound = chipGroup(ON_OFF, (i) => {
+    sounds.on = i === 0;
+    sounds.play("click");
+  });
+  const paint = (): void => sound.paint(sounds.on ? 0 : 1);
+  paint();
+  sounds.watch(paint);
+  const music = chipGroup(ON_OFF, (i) => {
+    sounds.music = i === 0;
+    music.paint(i);
+    sounds.play("click");
+  });
+  music.paint(sounds.music ? 0 : 1);
+  return { sound: sound.node, music: music.node };
+}
+
 export class SettingsSheet {
   readonly #scrim = el("div", "scrim off");
   readonly #sheet = el("div", "sheet off");
@@ -45,12 +66,7 @@ export class SettingsSheet {
     this.#log = log.row;
     this.#copy = log.copy;
     this.#download = log.download;
-    const sound = chipGroup(ON_OFF, (i) => {
-      sounds.on = i === 0;
-      sound.paint(i);
-      sounds.play("click");
-    });
-    sound.paint(sounds.on ? 0 : 1);
+    const { sound, music } = soundRows(sounds);
     const speed = chipGroup(
       SPEEDS.map(([, label]) => label),
       (i) => {
@@ -74,7 +90,8 @@ export class SettingsSheet {
     });
     const list = el("div", "rules");
     list.append(
-      setting("Sound", sound.node),
+      setting("Sound", sound),
+      setting("Music", music),
       setting("Game speed", speed.node),
       setting("Highlight trumps", trumps.node),
       dominoes,

@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { test } from "node:test";
-import type { Output, Stop } from "../../../src/client/screens/sound.ts";
 import {
   AUDIBLE_SHARE,
   ElementOut,
@@ -20,43 +19,8 @@ import {
   startOf,
   WebAudioOut,
 } from "../../../src/client/screens/sound.ts";
-import type { SoundName } from "../../../src/client/screens/sound-files.ts";
 import { MapStorage } from "./fakes.ts";
-
-const FILES: Record<SoundName, string> = {
-  click: "click.mp3",
-  invalid: "invalid.mp3",
-  play1: "play1.mp3",
-  play3: "play3.mp3",
-  shuffle: "shuffle.mp3",
-  lose: "lose.mp3",
-  win: "win.mp3",
-};
-
-/** An output that records what it is asked to play. */
-class FakeOutput implements Output {
-  time = 3;
-  readonly loads: string[][] = [];
-  readonly started: { url: string; volume: number; at: number; stopped: boolean; fade: number; ended: () => void }[] =
-    [];
-
-  now(): number {
-    return this.time;
-  }
-
-  load(urls: readonly string[]): void {
-    this.loads.push([...urls]);
-  }
-
-  start(url: string, volume: number, at: number, ended: () => void): Stop {
-    const entry = { url, volume, at, stopped: false, fade: 0, ended };
-    this.started.push(entry);
-    return (fadeS = 0) => {
-      entry.stopped = true;
-      entry.fade = fadeS;
-    };
-  }
-}
+import { FakeOutput, FILES } from "./sound-fakes.ts";
 
 test("the choice is kept under tx42.sound, and sound off books nothing", () => {
   const storage = new MapStorage();
