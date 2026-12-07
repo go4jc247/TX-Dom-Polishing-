@@ -163,13 +163,18 @@ function lifted(tiles: readonly Sprite[], row: Row, geo: Geometry): Sprite[] {
   });
 }
 
-/** `p` moved just enough that a tile turned `rot` at `scale` lies wholly in the play area (the screen's safe part). */
+/**
+ * `p` moved just enough that a tile turned `rot` at `scale` lies wholly on the felt, from its top down to the bottom
+ * of your hand: on the screen, and clear of the scores and the history.
+ */
 function onScreen(p: Point, rot: number, scale: number, geo: Geometry): Point {
   const flat = Math.abs(rot % 180) === FLAT;
   const half = { x: ((flat ? TILE_H : TILE_W) * scale) / 2, y: ((flat ? TILE_W : TILE_H) * scale) / 2 };
-  const { x, y, w, h } = geo.playArea;
+  const { x, y, w, h } = geo.table;
+  const hand = atPlace(geo.rows, 0);
+  const bottom = Math.max(y + h, hand.y + (TILE_H * hand.scale) / 2);
   const within = (v: number, from: number, to: number): number => Math.min(Math.max(v, from), Math.max(from, to));
-  return { x: within(p.x, x + half.x, x + w - half.x), y: within(p.y, y + half.y, y + h - half.y) };
+  return { x: within(p.x, x + half.x, x + w - half.x), y: within(p.y, y + half.y, bottom - half.y) };
 }
 
 /** The tricks taken, each in its slot of the history (history.ts), one cell per seat, turned as the history says. */

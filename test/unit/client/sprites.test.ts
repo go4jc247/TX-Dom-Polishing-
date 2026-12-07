@@ -186,9 +186,14 @@ test("a lay-down's claimed tiles grow together and stay whole on the screen (Joh
       seen += 1;
       const flat = Math.abs(s.rot % 180) === 90;
       const [w, h] = flat ? [TILE_H * s.scale, TILE_W * s.scale] : [TILE_W * s.scale, TILE_H * s.scale];
-      const { x, y, w: aw, h: ah } = G.playArea;
-      assert.ok(s.x - w / 2 >= x - 0.01 && s.x + w / 2 <= x + aw + 0.01, `${label}: ${s.key} off the screen's side`);
-      assert.ok(s.y - h / 2 >= y - 0.01 && s.y + h / 2 <= y + ah + 0.01, `${label}: ${s.key} off its top or bottom`);
+      const { x, y, w: aw } = G.table;
+      const hand = atPlace(G.rows, 0);
+      const ah = Math.max(G.table.h, hand.y + (TILE_H * hand.scale) / 2 - y);
+      assert.ok(s.x - w / 2 >= x - 0.01 && s.x + w / 2 <= x + aw + 0.01, `${label}: ${s.key} off the felt's side`);
+      assert.ok(
+        s.y - h / 2 >= y - 0.01 && s.y + h / 2 <= y + ah + 0.01,
+        `${label}: ${s.key} off the felt's top or your hand's bottom`,
+      );
       assert.ok(s.scale >= atPlace(G.rows, 0).scale, `${label}: ${s.key} grown at least to your hand's size`);
     }
   });

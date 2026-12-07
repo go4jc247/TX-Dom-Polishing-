@@ -103,8 +103,6 @@ export interface Geometry extends TablePart {
   readonly h: number;
   /** Wider than tall: the history and the scores sit in a panel on the right, and the score boxes stack (B7). */
   readonly sideways: boolean;
-  /** The safe area left of the side panel (all of it upright): what a tile may grow into (sprites.ts). */
-  readonly playArea: Box;
   readonly menu: Box;
   readonly bones: Box;
   /**
@@ -368,7 +366,6 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     w,
     h,
     sideways,
-    playArea: area,
     menu,
     bones,
     drawer: sideways ? sideDrawer(room, board.bonesRows) : { ...panel, h: drawerHeight(panel.w, board.bonesRows) },
