@@ -22,7 +22,7 @@ import { COVERED_OFF, TRUMP_CONTROL } from "./sweep-tables.ts";
 export const TRUMP_LOSS_AT_30 = 0.5;
 
 /** Deals of the unseen tiles each estimate plays out. */
-export const SWEEP_DEALS = 400;
+export const SWEEP_DEALS = 200;
 
 /**
  * How often real opponents set an off that perfect ones would, by how many tiles of its suit could be an off (index 1
