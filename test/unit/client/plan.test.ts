@@ -103,8 +103,8 @@ test("a batch from before a hand's end through the next deal and its first trick
 });
 
 test("the catch-up starts at the last deal, and a trick's last tile stays longer", () => {
-  const steps = untilTrickAfter(4, 3);
-  if (steps === null) throw new Error("game 4 has fewer than three deals");
+  const steps = untilTrickAfter(6, 3);
+  if (steps === null) throw new Error("game 6 has fewer than three deals");
   const events = steps.flatMap((s) => s.events);
   const final = steps.at(-1)?.after;
   if (final === undefined) throw new Error("an empty batch");

@@ -10,7 +10,7 @@ import { SEATS, partnerOf, seatAfter } from "../../../src/engine/t42/table.ts";
 import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Sprite } from "../../../src/client/ui/sprites.ts";
-import { atPlace, tileInRow } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, TILE_H, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf, sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView, step } from "../../../src/client/ui/table.ts";
@@ -42,14 +42,14 @@ test("all 28 tiles are on the table, each under its own key", () => {
   });
 });
 
-test("your tiles stay put while the hand is played; they move only to sort when trump is named (R-054)", () => {
+test("your tiles stay put while the hand is played; they move only to sort when trump is named (R-054), or when a lay-down claims them (John)", () => {
   each((before, after, label) => {
     if (before.handNo !== after.handNo || before.hand.length === 0) return;
     if (before.contract === null && after.contract !== null) return;
     const was = byKey(sprites(before, G));
     for (const s of sprites(after, G)) {
       const old = was.get(s.key);
-      if (old === undefined || s.face === null || !after.hand.includes(s.face)) continue;
+      if (old === undefined || s.face === null || !after.hand.includes(s.face) || s.claimed === true) continue;
       assert.deepEqual([s.x, s.y], [old.x, old.y], `${label}: ${s.key} moved`);
     }
   });
@@ -177,4 +177,20 @@ test("Tennessee 51: each of the six seats sits as many places to your left as it
       assert.deepEqual([hidden[0]?.x, hidden[0]?.y], [first.x, first.y], `seat ${me}: seat ${seat} at its place`);
     }
   }
+});
+
+test("a lay-down's claimed tiles grow together and stay whole on the screen (John)", () => {
+  let seen = 0;
+  each((_, table, label) => {
+    for (const s of sprites(table, G).filter((t) => t.claimed === true)) {
+      seen += 1;
+      const flat = Math.abs(s.rot % 180) === 90;
+      const [w, h] = flat ? [TILE_H * s.scale, TILE_W * s.scale] : [TILE_W * s.scale, TILE_H * s.scale];
+      const { x, y, w: aw, h: ah } = G.playArea;
+      assert.ok(s.x - w / 2 >= x - 0.01 && s.x + w / 2 <= x + aw + 0.01, `${label}: ${s.key} off the screen's side`);
+      assert.ok(s.y - h / 2 >= y - 0.01 && s.y + h / 2 <= y + ah + 0.01, `${label}: ${s.key} off its top or bottom`);
+      assert.ok(s.scale >= atPlace(G.rows, 0).scale, `${label}: ${s.key} grown at least to your hand's size`);
+    }
+  });
+  assert.ok(seen > 0, "the games played lay some hand down");
 });

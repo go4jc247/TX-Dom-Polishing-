@@ -243,8 +243,14 @@ The bid winner leads the first trick in every contract (game.js:678-680).
    bring the bidder's team to the bid, the bid is made; if they put the other team past what the bid leaves it, the bid
    is set. Example: a 32 bid in fours, an opponent holding the 6-4 with the 4-4 already played: 1 trick + 10 count = 11
    sets the 32. The hand ends there, the claimed points going to that seat's team. Not in Nello.
+   Two more sure tricks count (John, later the same day): a tile that takes the trick on the table now whatever the
+   hidden tiles are (trumps gone, the double of the suit led), counted with that trick's points and with the sure
+   trumps left after it; and a trump count, for each trump lies in its own trick and only the other team's trumps can
+   take one from it, so holding more trumps than anyone else can hold wins the difference in tricks (four trumps
+   against an 84 set it). In Texas Moon a lay-down still claims every trick left, nothing less.
 8. A lay-down names the tiles it rests on: the button says "Lay Down 6-4", the card and the hand's end say why in plain
-   words, and the key tile flips, grows and shakes. Bots lay down at once; a person gets the choice (John).
+   words, and the key tiles grow together (staying on the screen), flip and shake. Bots lay down at once; a person gets
+   the choice (John).
 
 ### 5.4 Game end
 1. A team wins when it reaches `marks_to_win` (game.js:893-896). The default is 7.

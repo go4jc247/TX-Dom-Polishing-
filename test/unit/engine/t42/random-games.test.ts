@@ -8,11 +8,14 @@ import assert from "node:assert/strict";
 import type { Seed } from "../../../../src/engine/rng.ts";
 import type { Seat } from "../../../../src/engine/seats.ts";
 import { atSeat, seatsOf, teamOf } from "../../../../src/engine/seats.ts";
+import { rulesetOf } from "../../../../src/engine/t42/rulesets.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { countPoints } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
-import { canLayDown, layDownClaim } from "../../../../src/engine/t42/play.ts";
+import { layDownClaim } from "../../../../src/engine/t42/play.ts";
+import type { LayDownClaim } from "../../../../src/engine/core/laydown.ts";
+import { hiddenFrom, layDownIsCertain } from "../../../../src/engine/core/laydown.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import type { Ruleset } from "../../../../src/engine/t42/ruleset.ts";
 import { opponentsOf, T42, teamMatesOf } from "../../../../src/engine/t42/ruleset.ts";
@@ -110,7 +113,9 @@ interface Run {
 function expectedTotal(rules: Ruleset, state: GameState, trickPoints: number): number {
   const result = state.result;
   if (result === null || result.laidDown === null) return trickPoints;
-  return result.claim?.kind === "sure" ? trickPoints + result.claim.points : rules.allPoints;
+  return result.claim !== undefined && result.claim.kind !== "sweep"
+    ? trickPoints + result.claim.points
+    : rules.allPoints;
 }
 
 function checkTiles({ rules }: Run, state: GameState): void {
@@ -242,7 +247,8 @@ function layDownLead(state: GameState, legal: readonly Action[]): Action {
 
 /**
  * Whether `seat`'s play (`applied`) to a trick led by another keeps its claim standing: its team takes any trick it
- * ends, and while two tricks or more are left to it, it may still lay down.
+ * ends, and while two tricks or more are left to it, it may still lay down for every trick; its last tile, when it is
+ * to lead it, must be certain too (taking a trick with the 1-1 can leave a last 4-1 to lead into the 4-4).
  */
 function keepsClaim(
   applied: { readonly state: GameState; readonly events: readonly GameEvent[] },
@@ -251,7 +257,12 @@ function keepsClaim(
   const { state, events } = applied;
   if (events.some((e) => e.type === "trickWon" && teamOf(e.seat) !== teamOf(seat))) return false;
   const inHand = atSeat(state.hands, seat).length + (state.trick.some((p) => p.seat === seat) ? 1 : 0);
-  return state.phase !== "play" || inHand < 2 || canLayDown(state, seat);
+  if (state.phase !== "play") return true;
+  if (inHand >= 2) return layDownClaim(state, seat)?.kind === "sweep";
+  // no lay-down is offered for one trick (R-068): a last tile to lead must still be certain to win it
+  const leadsLast = state.trick.length === 0 && state.turn === seat && state.contract !== null;
+  const hidden = hiddenFrom(state, seat, rulesetOf(state.game).tiles);
+  return !leadsLast || layDownIsCertain(atSeat(state.hands, seat), hidden, state.contract ?? { kind: "noTrump" });
 }
 
 /**
@@ -277,7 +288,7 @@ function checkLayDownSound(rules: Ruleset, start: GameState, dice: Dice): void {
   const claimant = seats.find((s) => legalActions(start, s).some((a) => a.type === "layDown"));
   if (claimant === undefined) return;
   const claim = layDownClaim(start, claimant);
-  if (claim?.kind === "sure") return checkSureClaim(start, claimant, claim.outcome, dice);
+  if (claim !== null && claim.kind !== "sweep") return checkSureClaim(start, claimant, claim, dice);
   const laid = accepted(apply(start, claimant, { type: "layDown" }), "a lay-down").state.result;
   const bidder = start.high?.seat ?? claimant;
   assert.equal(laid?.outcome, teamOf(claimant) === teamOf(bidder) ? "made" : "set");
@@ -285,19 +296,30 @@ function checkLayDownSound(rules: Ruleset, start: GameState, dice: Dice): void {
   assert.equal(end.result?.outcome, laid?.outcome, "playing it out ends the hand as the lay-down did");
 }
 
+type SureClaim = Exclude<LayDownClaim, { kind: "sweep" }>;
+
+/** How many random play-outs check each sure claim. */
+const SURE_PLAYOUTS = 4;
+
 /**
- * John's sure-trumps claim: the lay-down ends the hand made or set as claimed, and playing it out at random instead,
- * the claimed trumps winning whatever trick they fall in, ends it the same way.
+ * John's sure-tricks claims: the lay-down ends the hand made or set as claimed, and playing it out at random instead
+ * (the claimant taking the trick on the table with the tile it names, if any) ends it the same way.
  */
-function checkSureClaim(start: GameState, claimant: Seat, outcome: "made" | "set", dice: Dice): void {
+function checkSureClaim(start: GameState, claimant: Seat, claim: SureClaim, dice: Dice): void {
+  const { outcome } = claim;
+  const wins = claim.kind === "sure" ? claim.wins : undefined;
   const laid = accepted(apply(start, claimant, { type: "layDown" }), "a lay-down").state.result;
   assert.equal(laid?.outcome, outcome);
-  let state = start;
-  while (state.phase === "play") {
-    const legal = legalActions(state, state.turn).filter((a) => a.type !== "layDown");
-    state = accepted(apply(state, state.turn, dice.pick(legal))).state;
+  for (let run = 0; run < SURE_PLAYOUTS; run += 1) {
+    let state = start;
+    while (state.phase === "play") {
+      const legal = legalActions(state, state.turn).filter((a) => a.type !== "layDown");
+      // the claimant takes the trick on the table with the tile its claim names; every other play is at random
+      const now = wins !== undefined && state.turn === claimant && state.tricks.length === start.tricks.length;
+      state = accepted(apply(state, state.turn, now ? { type: "play", tile: wins } : dice.pick(legal))).state;
+    }
+    assert.equal(state.result?.outcome, outcome, "playing a sure claim out ends the hand as the lay-down did");
   }
-  assert.equal(state.result?.outcome, outcome, "playing a sure claim out ends the hand as the lay-down did");
 }
 
 /** The hand played out from `start`, the claimant keeping its claim standing; its team must take every trick. */

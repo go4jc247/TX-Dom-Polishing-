@@ -417,21 +417,36 @@ function whose(table: PartnershipTable, seat: Seat, room: RoomInfo | null): stri
 }
 
 /**
- * Why a lay-down is certain, in plain words (John): the tile that wins this trick and every one after it, or the
- * trumps nobody can beat whose sure points make or set the bid.
+ * Why a lay-down is certain, in plain words (John): the tile that wins this trick and every one after it; the sure
+ * tricks (a tile taking this trick now, trumps nobody can beat) whose points make or set the bid; or more trumps than
+ * anyone else can hold.
  */
 export function claimWords(table: PartnershipTable, seat: Seat, claim: LayDownClaim, room: RoomInfo | null): string {
   const who = whose(table, seat, room);
-  const mine = teamOf(seat) === teamOf(table.seat);
   if (claim.kind === "sweep") return `${who} ${tileWords(claim.key)} wins the trick, and ${sweepAfter(table, seat)}.`;
-  const many = claim.keys.length > 1;
-  const trumps = `${listed(claim.keys)} ${many ? "trumps" : "trump"}`;
+  const why = claim.kind === "sure" ? sureWords(who, claim) : outnumberWords(who, claim);
   const bid = bidWords(table);
-  if (claim.outcome === "made") {
-    return `${who} ${trumps} ${many ? "give" : "gives"} ${mine ? "you" : "them"} enough points to make the${bid}.`;
-  }
-  const theirs = mine ? "your opponents'" : "your";
-  return `${who} ${trumps} ${many ? "are" : "is"} sure to take ${claim.points} points: that sets ${theirs}${bid}.`;
+  if (claim.outcome === "made") return `${why}: enough to make the${bid}.`;
+  return `${why}: that sets ${teamOf(seat) === teamOf(table.seat) ? "your opponents'" : "your"}${bid}.`;
+}
+
+type SureClaim = Extract<LayDownClaim, { kind: "sure" }>;
+
+/** "Your 6-4 trump is sure to take 11 points", or "Your double four wins this trick, and ... trump: 13 sure points". */
+function sureWords(who: string, claim: SureClaim): string {
+  const trumps = claim.keys.filter((t) => t !== claim.wins);
+  const named = `${listed(trumps)} ${trumps.length > 1 ? "trumps" : "trump"}`;
+  if (claim.wins === undefined)
+    return `${who} ${named} ${trumps.length > 1 ? "are" : "is"} sure to take ${claim.points} points`;
+  const their = who === "Your" ? "your" : "their";
+  const more = trumps.length === 0 ? "" : ` and ${their} ${named} ${trumps.length > 1 ? "win more" : "wins another"}`;
+  return `${who} ${tileWords(claim.wins)} wins this trick${more}: ${claim.points} sure points`;
+}
+
+/** "Your 4 trumps outnumber the 3 out of your sight, so a trick is sure". */
+function outnumberWords(who: string, claim: Extract<LayDownClaim, { kind: "outnumber" }>): string {
+  const tricks = claim.tricks === 1 ? "a trick is" : `${claim.tricks} tricks are`;
+  return `${who} ${claim.keys.length} trumps outnumber the ${claim.against} anyone else can hold, so ${tricks} sure`;
 }
 
 /** Who takes every trick after a sweep's first, said from your seat. */

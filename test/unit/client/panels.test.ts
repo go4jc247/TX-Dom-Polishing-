@@ -433,11 +433,28 @@ test("a sure trick that sets the bid is offered by naming its trumps and why (Jo
   );
   assert.equal(
     claimWords(theirs, 2, { ...claim, outcome: "made" }, null),
-    "Your partner's 6-4 trump gives you enough points to make the 32.",
+    "Your partner's 6-4 trump is sure to take 11 points: enough to make the 32.",
   );
   assert.equal(
     claimWords(theirs, 0, { kind: "sweep", key: "44" }, null),
     "Your double four wins the trick, and you'll win every trick after it.",
+  );
+  const wins = { kind: "sure", keys: ["44", "55"], wins: "44", points: 13, outcome: "set" } as const;
+  assert.equal(
+    claimWords(theirs, 3, wins, null),
+    "An opponent's double four wins this trick and their double five trump wins another: 13 sure points: that sets your 32.",
+  );
+  const more = {
+    kind: "outnumber",
+    keys: ["43", "42", "41", "40"],
+    against: 3,
+    tricks: 1,
+    points: 1,
+    outcome: "set",
+  } as const;
+  assert.equal(
+    claimWords(theirs, 3, more, null),
+    "An opponent's 4 trumps outnumber the 3 anyone else can hold, so a trick is sure: that sets your 32.",
   );
   assert.deepEqual(
     (["64", "44", "00"] as const).map((t) => tileWords(t)),

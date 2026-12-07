@@ -11,7 +11,7 @@ import type { Tile } from "../../engine/tiles.ts";
 import { handOrder, liesTurned } from "./hand-order.ts";
 import { historySlots } from "./history.ts";
 import type { Geometry, Place, Point, Row } from "./layout/frame.ts";
-import { atPlace, cellAt, tileInRow } from "./layout/frame.ts";
+import { atPlace, cellAt, TILE_H, TILE_W, tileInRow } from "./layout/frame.ts";
 import type { Table } from "./table.ts";
 
 export interface Sprite extends Point {
@@ -114,7 +114,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
     rot: row.rot + (liesTurned(tile, table.contract, table.turned ?? []) ? 180 : 0),
     scale: row.scale,
   });
-  return dealt.flatMap((tile, i) =>
+  const tiles = dealt.flatMap((tile, i): Sprite[] =>
     table.hand.includes(tile)
       ? [
           {
@@ -126,6 +126,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
         ]
       : [],
   );
+  return lifted(tiles, row, geo);
 }
 
 /** Another seat's tiles: face down, or face up once shown. */
@@ -135,11 +136,40 @@ function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
   if (shown === null) return faceDown(seat, row, atSeat(table.handCounts, seat));
   const glow = laidDown(table, seat);
   const claimed = (tile: Tile): boolean => glow && table.claimed.includes(tile);
-  return shown.map((tile, i) => ({
+  const tiles = shown.map((tile, i) => ({
     ...faceUp(tile, tileInRow(row, i, shown.length), row, seat, "hand"),
     glow,
     claimed: claimed(tile),
   }));
+  return lifted(tiles, row, geo);
+}
+
+/** How much larger a lay-down's claimed tiles grow than their hand's (John). */
+const CLAIM_GROWTH = 1.6;
+
+/**
+ * A lay-down's claimed tiles grown together (John): side by side at the middle of their row, at least as large as your
+ * own hand's tiles, and kept whole on the screen however near its edge the row lies.
+ */
+function lifted(tiles: readonly Sprite[], row: Row, geo: Geometry): Sprite[] {
+  const claimed = tiles.filter((t) => t.claimed === true);
+  if (claimed.length === 0) return [...tiles];
+  const scale = Math.max(row.scale * CLAIM_GROWTH, atPlace(geo.rows, 0).scale);
+  const grown = scale / row.scale;
+  const big = { ...row, dx: row.dx * grown, dy: row.dy * grown };
+  return tiles.map((t) => {
+    const k = claimed.indexOf(t);
+    return k < 0 ? t : { ...t, ...onScreen(tileInRow(big, k, claimed.length), t.rot, scale, geo), scale };
+  });
+}
+
+/** `p` moved just enough that a tile turned `rot` at `scale` lies wholly in the play area (the screen's safe part). */
+function onScreen(p: Point, rot: number, scale: number, geo: Geometry): Point {
+  const flat = Math.abs(rot % 180) === FLAT;
+  const half = { x: ((flat ? TILE_H : TILE_W) * scale) / 2, y: ((flat ? TILE_W : TILE_H) * scale) / 2 };
+  const { x, y, w, h } = geo.playArea;
+  const within = (v: number, from: number, to: number): number => Math.min(Math.max(v, from), Math.max(from, to));
+  return { x: within(p.x, x + half.x, x + w - half.x), y: within(p.y, y + half.y, y + h - half.y) };
 }
 
 /** The tricks taken, each in its slot of the history (history.ts), one cell per seat, turned as the history says. */

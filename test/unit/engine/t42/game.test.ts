@@ -354,3 +354,50 @@ test("the bidder's side sure to reach the bid with trumps nobody can beat lays d
   const state: GameState = { ...start, points: [0, 20] };
   assert.deepEqual(layDownClaim(state, 3), { kind: "sure", keys: ["44", "64"], points: 12, outcome: "made" });
 });
+
+test("a tile sure to take the trick on the table counts with the trumps nobody can beat (John)", () => {
+  // fives are trump and the 84 needs every trick: after the 3-1, 3-2 and 3-0, the last seat's double three takes the
+  // trick, and its double five trump, the top one, is sure of another
+  const hands: Tile[][] = [
+    ["31", "50", "51", "52", "53", "54", "65"],
+    ["32", "00", "10", "11", "20", "21", "22"],
+    ["30", "40", "41", "42", "43", "44", "60"],
+    ["33", "55", "61", "62", "63", "64", "66"],
+  ];
+  let state = inPlay({ hands, bidder: 0, bid: bidOf84(), contract: { kind: "pip", pip: 5 } });
+  state = must(state, 0, { type: "play", tile: "31" }).state;
+  state = must(state, 1, { type: "play", tile: "32" }).state;
+  state = must(state, 2, { type: "play", tile: "30" }).state;
+  assert.deepEqual(layDownClaim(state, 3), {
+    kind: "sure",
+    keys: ["33", "55"],
+    wins: "33",
+    points: 17,
+    outcome: "set",
+  });
+  assert.equal(must(state, 3, { type: "layDown" }).state.result?.outcome, "set");
+});
+
+test("more trumps than anyone else can hold set an 84: one of them wins a trick (John)", () => {
+  const hands: Tile[][] = [
+    ["44", "54", "64", "00", "10", "11", "20"],
+    ["40", "41", "42", "43", "21", "22", "30"],
+    ["31", "32", "33", "50", "51", "52", "53"],
+    ["55", "60", "61", "62", "63", "65", "66"],
+  ];
+  const state = inPlay({ hands, bidder: 0, bid: bidOf84(), contract: FOURS });
+  assert.deepEqual(layDownClaim(state, 1), {
+    kind: "outnumber",
+    keys: ["43", "42", "41", "40"],
+    against: 3,
+    tricks: 1,
+    points: 1,
+    outcome: "set",
+  });
+  // three trumps against four out of sight are sure of nothing
+  assert.equal(layDownClaim(state, 0), null);
+});
+
+function bidOf84(): { points: number; marks: number; nello: boolean } {
+  return { points: 42, marks: 2, nello: false };
+}

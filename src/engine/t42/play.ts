@@ -8,7 +8,8 @@ import { countPoints, isDouble } from "../tiles.ts";
 import type { Contract } from "../core/contract.ts";
 import { isTrump, legalPlays } from "../core/contract.ts";
 import type { LayDownClaim } from "../core/laydown.ts";
-import { bossTrumps, hiddenFrom, mayLayDown, sweepKey } from "../core/laydown.ts";
+import type { SureView } from "../core/laydown.ts";
+import { hiddenFrom, mayLayDown, outnumbers, sureTricks, sweepKey } from "../core/laydown.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
@@ -56,21 +57,57 @@ export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null 
 
 const NO_TRUMP: Contract = { kind: "noTrump" };
 
-/** The sure-tricks claim of `seat`, when its trumps no hidden tile outranks take enough points to decide the bid. */
+/**
+ * The sure-tricks claim of `seat` (John): sure tricks (a tile taking the trick on the table now, trumps no hidden tile
+ * outranks) or more trumps than are out of sight, when their points alone decide the bid.
+ */
 function sureClaim(state: GameState, seat: Seat): LayDownClaim | null {
   const { contract } = state;
   if (state.phase !== "play" || state.callPending || contract === null || contract.kind === "nello") return null;
-  const { bidder, bid: winning } = bidding(state);
-  // a trump already in this trick from another seat may beat a key played to it, so it counts against the keys too
-  const onTable = state.trick.filter((p) => p.seat !== seat).map((p) => p.tile);
-  const rivals = [...hiddenFrom(state, seat, rulesetOf(state.game).tiles), ...onTable];
-  const keys = bossTrumps(atSeat(state.hands, seat), rivals, contract);
-  if (keys.length === 0) return null;
-  const points = keys.reduce((sum, t) => sum + trickPoints([t]), 0);
+  const view = sureView(state, seat, contract);
+  return sureTricksClaim(state, view) ?? outnumberClaim(state, view);
+}
+
+function sureTricksClaim(state: GameState, view: SureView): LayDownClaim | null {
+  const sure = sureTricks(view);
+  const outcome = sure === null ? null : decides(state, view.seat, sure.points);
+  if (sure === null || outcome === null) return null;
+  const wins = sure.wins === null ? {} : { wins: sure.wins };
+  return { kind: "sure", keys: sure.keys, ...wins, points: sure.points, outcome };
+}
+
+function outnumberClaim(state: GameState, view: SureView): LayDownClaim | null {
+  const more = outnumbers(view);
+  const outcome = more === null ? null : decides(state, view.seat, more.tricks);
+  return more === null || outcome === null ? null : { kind: "outnumber", ...more, points: more.tricks, outcome };
+}
+
+/** What `seat` sees of the hand being played, for a sure-tricks claim. */
+function sureView(state: GameState, seat: Seat, contract: Contract): SureView {
+  const hand = atSeat(state.hands, seat);
+  const { trick } = state;
+  const lead = trick[0]?.tile ?? null;
+  const toPlay = !trick.some((p) => p.seat === seat) && (lead !== null || state.turn === seat);
+  const inPlay = rulesetOf(state.game).seatRing.seats - state.sittingOut.length;
+  return {
+    seat,
+    rival: nextToPlay(state, seat),
+    hand,
+    trick,
+    mayPlay: toPlay ? legalPlays(hand, lead, contract, { forceTrumpDouble: state.doubleCalled }) : [],
+    hidden: hiddenFrom(state, seat, rulesetOf(state.game).tiles),
+    othersToPlay: inPlay - trick.length - (toPlay ? 1 : 0),
+    contract,
+    worth: trickPoints,
+  };
+}
+
+/** Whether `points` more for `seat`'s team make the bid (the bidder's side) or set it (the other side), or neither. */
+function decides(state: GameState, seat: Seat, points: number): "made" | "set" | null {
+  const { bidder, bid } = bidding(state);
   const ours = state.points[teamOf(seat)] + points;
-  const bid = winning.points;
-  if (teamOf(seat) === teamOf(bidder)) return ours >= bid ? { kind: "sure", keys, points, outcome: "made" } : null;
-  return ours > rulesetOf(state.game).allPoints - bid ? { kind: "sure", keys, points, outcome: "set" } : null;
+  if (teamOf(seat) === teamOf(bidder)) return ours >= bid.points ? "made" : null;
+  return ours > rulesetOf(state.game).allPoints - bid.points ? "set" : null;
 }
 
 /**
@@ -163,7 +200,7 @@ export function layDown(state: GameState, seat: Seat): ApplyResult {
   if (claim === null) return fail("illegal", "A lay-down isn't certain to win every trick or decide the bid");
   const rules = rulesetOf(state.game);
   const events: GameEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat), claim }];
-  if (claim.kind === "sure") {
+  if (claim.kind !== "sweep") {
     // the sure tricks' points go to the seat's team; the bid is decided, so the rest isn't played
     const after = { ...state, points: addPoints(state.points, seat, claim.points) };
     return endHand(after, claim.outcome, seat, events, claim);

@@ -58,10 +58,11 @@ export function assertTableFits(table: Table, screens: readonly Screen[], label:
   const taken = new Set<string>(table.tricks.flatMap((t) => t.plays.map((p) => p.tile)));
   for (const { g, safe } of screens) {
     const where = `${label}, ${g.w}x${g.h}`;
-    const shapes = sprites(table, g)
-      .filter((s) => !taken.has(s.key))
-      .map((s) => tileShape(s, s.rot, s.scale));
-    for (const shape of shapes) assert.ok(inside(bounds(shape), safe), `${where}: a tile is off the safe area`);
+    const all = sprites(table, g).filter((s) => !taken.has(s.key));
+    for (const s of all)
+      assert.ok(inside(bounds(tileShape(s, s.rot, s.scale)), safe), `${where}: a tile is off the safe area`);
+    // a lay-down's claimed tiles grow on purpose over the others (John), so only the rest must lie apart
+    const shapes = all.filter((s) => s.claimed !== true).map((s) => tileShape(s, s.rot, s.scale));
     assertApart([...fixedParts(g).map(boxCorners), ...shapes], where);
   }
 }

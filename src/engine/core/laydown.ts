@@ -11,7 +11,10 @@
 // John (2026-12-07) adds a second claim to a points bid: a trump no hidden tile outranks wins whatever trick it is
 // played to, so a player holding trumps like that has their tricks' points for sure, and when those points alone make
 // the bid (the bidder's side) or set it (the other side), they may lay down too. Each claim names the tiles it rests
-// on, so the table can show why.
+// on, so the table can show why. Two more sure tricks count (John): a tile that wins the trick on the table now
+// whatever the hidden tiles are (once trumps are gone, a double led to can be one), and a trump count: each of a
+// player's trumps lies in its own trick, and the other team can overtrump at most as many of those tricks as there are
+// trumps out of this player's sight, so holding more trumps than that wins the difference in tricks for sure.
 
 import type { PerSeat, Seat } from "../seats.ts";
 import { atSeat } from "../seats.ts";
@@ -48,15 +51,99 @@ function topOfItsSuit(t: Tile, hidden: readonly Tile[], c: Contract): boolean {
   return !hidden.some((h) => follows(h, suit, c) && rankIn(h, suit, c) > rank);
 }
 
-/** Why a lay-down is certain: every trick left from `key` on, or sure tricks (`keys`) whose points decide the bid. */
+/**
+ * Why a lay-down is certain: every trick left from `key` on; sure tricks (`keys`, starting with `wins` when it takes
+ * the trick on the table now) whose points decide the bid; or more trumps (`keys`) than are out of sight (`against`),
+ * winning `tricks` tricks for sure.
+ */
 export type LayDownClaim =
   | { readonly kind: "sweep"; readonly key: Tile }
   | {
       readonly kind: "sure";
       readonly keys: readonly Tile[];
+      readonly wins?: Tile;
+      readonly points: number;
+      readonly outcome: "made" | "set";
+    }
+  | {
+      readonly kind: "outnumber";
+      readonly keys: readonly Tile[];
+      readonly against: number;
+      readonly tricks: number;
       readonly points: number;
       readonly outcome: "made" | "set";
     };
+
+/** What a sure-tricks claim sees of the hand being played, from the claiming seat. */
+export interface SureView {
+  readonly seat: Seat;
+  /** Any other seat, standing for whoever plays a hidden tile. */
+  readonly rival: Seat;
+  readonly hand: readonly Tile[];
+  /** The trick on the table. */
+  readonly trick: readonly Play[];
+  /** The tiles this seat may play to it, or none when it has played to it or someone else is to lead. */
+  readonly mayPlay: readonly Tile[];
+  /** Every tile out of this seat's sight: not in its hand, not played. */
+  readonly hidden: readonly Tile[];
+  /** How many other seats have still to play to the trick on the table. */
+  readonly othersToPlay: number;
+  readonly contract: Contract;
+  /** A trick's points from its tiles. */
+  readonly worth: (tiles: readonly Tile[]) => number;
+}
+
+/** The sure tricks of a claim: the tiles, the trick-winning one first, and their points. */
+export interface SureTricks {
+  readonly keys: readonly Tile[];
+  readonly wins: Tile | null;
+  readonly points: number;
+}
+
+/** Whether `t` played now takes the trick on the table, whatever hidden tile the seats still to play add to it. */
+function winsNow(v: SureView, t: Tile): boolean {
+  const plays = [...v.trick, { seat: v.seat, tile: t }];
+  if (trickWinner(plays, v.contract).seat !== v.seat) return false;
+  if (v.othersToPlay === 0) return true;
+  return v.hidden.every((h) => trickWinner([...plays, { seat: v.rival, tile: h }], v.contract).seat === v.seat);
+}
+
+/**
+ * The most points this seat is sure of: a tile that takes the trick on the table now (with that trick's points), and
+ * the trumps no hidden tile outranks among the rest. Without such a tile, a trump on the table may beat one of those
+ * trumps played to it, so it counts against them.
+ */
+export function sureTricks(v: SureView): SureTricks | null {
+  const onTable = v.trick.filter((p) => p.seat !== v.seat).map((p) => p.tile);
+  const bosses = bossTrumps(v.hand, [...v.hidden, ...onTable], v.contract);
+  let best: SureTricks | null =
+    bosses.length === 0 ? null : { keys: bosses, wins: null, points: bosses.reduce((n, t) => n + v.worth([t]), 0) };
+  for (const t of v.mayPlay.filter((m) => winsNow(v, m))) {
+    const rest = bossTrumps(
+      v.hand.filter((h) => h !== t),
+      v.hidden,
+      v.contract,
+    );
+    const now = v.worth([...v.trick.map((p) => p.tile), t]);
+    const points = rest.reduce((n, b) => n + v.worth([b]), now);
+    if (best === null || points > best.points) best = { keys: [t, ...rest], wins: t, points };
+  }
+  return best;
+}
+
+/**
+ * The tricks this seat's trumps are sure of by count alone: each of its trumps lies in its own trick, and only a trump
+ * of the other team can take such a trick from it, so holding more trumps than are out of sight (on the table from
+ * another seat, or hidden) wins the difference. Its trumps, how many are out of sight, and the tricks; or null.
+ */
+export function outnumbers(v: SureView): { keys: Tile[]; against: number; tricks: number } | null {
+  const keys = v.hand
+    .filter((t) => isTrump(t, v.contract))
+    .sort((a, b) => rankIn(b, "trump", v.contract) - rankIn(a, "trump", v.contract));
+  const onTable = v.trick.filter((p) => p.seat !== v.seat).map((p) => p.tile);
+  const against = [...v.hidden, ...onTable].filter((t) => isTrump(t, v.contract)).length;
+  return keys.length > against ? { keys, against, tricks: keys.length - against } : null;
+}
 
 /** The trumps in `tiles` that no hidden tile outranks, highest first: each wins whatever trick it is played to. */
 export function bossTrumps(tiles: readonly Tile[], hidden: readonly Tile[], c: Contract): Tile[] {
