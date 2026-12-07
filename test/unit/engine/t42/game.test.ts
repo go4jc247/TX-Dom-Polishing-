@@ -134,9 +134,11 @@ test("the auction's winner names a contract allowed for the bid, then leads", ()
   assert.equal(named.phase, "contract");
   assert.equal(named.turn, bidder);
   const nello: Action = { type: "contract", contract: { kind: "nello", doublesOwnSuit: false } };
-  assert.equal(apply(named, bidder, nello).ok, true);
+  // John, 2026-12-07: a 30 (any points bid below 42) can't turn into a Nello; a 42 can
+  assert.equal(apply(named, bidder, nello).ok, false);
+  assert.equal(apply(bidRound(start, [points(42), pass, pass, pass]), bidder, nello).ok, true);
   const declaredOnly = newGame(T42, { ...DEFAULT_OPTIONS, mustDeclareNello: true }, testSeed(5)).state;
-  assert.equal(apply(bidRound(declaredOnly, [points(30), pass, pass, pass]), bidder, nello).ok, false);
+  assert.equal(apply(bidRound(declaredOnly, [points(42), pass, pass, pass]), bidder, nello).ok, false);
   const sixes = must(named, bidder, { type: "contract", contract: SIXES });
   assert.equal(sixes.state.phase, "play");
   assert.equal(sixes.state.turn, bidder);

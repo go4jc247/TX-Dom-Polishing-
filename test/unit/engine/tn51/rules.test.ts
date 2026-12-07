@@ -162,7 +162,7 @@ test("2.5 Nello ranks over 51 and no points bid beats it; the first is 1 mark, t
 test("3.1/3.3 the bid winner names a pip 0 to 7, doubles or no trump, or Nel-O where it could have declared it", () => {
   const kinds = (choices: Contract[]): string[] => choices.map((c) => (c.kind === "pip" ? `pip${c.pip}` : c.kind));
   const pipsAndMore = ["pip0", "pip1", "pip2", "pip3", "pip4", "pip5", "pip6", "pip7", "doubles", "noTrump"];
-  assert.deepEqual(kinds(contractChoices(TN51, pts(40), null, DEFAULT_OPTIONS)), [...pipsAndMore, "nello", "nello"]);
+  assert.deepEqual(kinds(contractChoices(TN51, pts(40), null, DEFAULT_OPTIONS)), pipsAndMore);
   assert.deepEqual(kinds(contractChoices(TN51, pts(51), null, DEFAULT_OPTIONS)), [...pipsAndMore, "nello", "nello"]);
   assert.deepEqual(kinds(contractChoices(TN51, marks(2), pts(40), DEFAULT_OPTIONS)), pipsAndMore);
   const declaredOnly = { ...DEFAULT_OPTIONS, mustDeclareNello: true };

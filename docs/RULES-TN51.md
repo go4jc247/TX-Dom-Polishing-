@@ -59,7 +59,8 @@ Same structure as Texas 42 (RULES-T42.md section 2), with these numbers:
 2. The bid winner leads the first trick (game.js:642-646).
 3. Nel-O is offered at trump selection only when the bid is 51 or a mark bid, and the Nello options allow it
    (game.js:4681-4685; `_nelloAllowedAtTrump`, game.js:8767-8780 and 8955-8973, with 51 for 42). The rebuild offers
-   it after any winning bid with which it could have been declared (R-031, RULES-T42.md 2.7 item 5).
+   it after a winning bid of 51 or a mark bid with which it could have been declared (R-031; John, 2026-12-07:
+   a points bid below 51 can't turn into a Nello; RULES-T42.md 2.7 item 5).
 4. A Nello declared while bidding skips trump selection (game.js:8735-8762, 8902-8949), as in Texas 42.
 
 ### 3.1 Nel-O in Tennessee 51 (differs from Texas 42)

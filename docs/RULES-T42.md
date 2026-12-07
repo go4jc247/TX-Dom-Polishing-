@@ -91,7 +91,7 @@ Words used below:
      - At 42 with no mark bids, it is allowed at up to 2 marks.
      - In multiplier mode, it is allowed at up to highMultiplier + 1. The winning bid always meets this, so it is always allowed.
    - Otherwise it is true.
-5. **The rebuild differs (R-031, R-046):** Nello is offered at trump selection after any winning bid where a Nello for the same marks could have been bid instead (2.4 item 5), so after a 30 as well as a 42. "Must declare Nello" still removes it, and a 2x won over a points bid or as the opening bid can't be played as Nello, since a first Nello is always 1 mark.
+5. **The rebuild differs (R-031, R-046):** Nello is offered at trump selection after a winning bid of 42 or a mark bid, where a Nello for the same marks could have been bid instead (2.4 item 5). John (2026-12-07): a points bid below 42, such as a 31, can't turn into a Nello. "Must declare Nello" still removes it, and a 2x won over a points bid or as the opening bid can't be played as Nello, since a first Nello is always 1 mark.
 
 ## 3. Trump and contracts
 

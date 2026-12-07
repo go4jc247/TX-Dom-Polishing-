@@ -1,6 +1,6 @@
 // Records the games in t42-games.json: `node test/unit/engine/replays/record.ts`. First run from a checkout of commit
 // 708c149, before the engine was generalised; run again here for R-046, whose bidding refused a move those games made
-// (a first Nello for 2 marks). Run it again only when a rule change makes a recorded move illegal. With `--digests` it
+// (a first Nello for 2 marks), and for John's rule of 2026-12-07 (no Nello after a points bid below 42). Run it again only when a rule change makes a recorded move illegal. With `--digests` it
 // keeps the recorded moves and takes each step's digest anew, for a change to what the states, events or views hold
 // that leaves every recorded move legal: run so for R-068, when the views began to offer lay-downs out of turn.
 

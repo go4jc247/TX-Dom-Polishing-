@@ -354,11 +354,11 @@ function afterOpening(
   table: (typeof NELLO_TABLES)[number],
   nelloDoubles: NelloDoubles,
   nello: boolean,
+  points = table.ruleset.allPoints,
 ): { readonly state: GameState; readonly panel: Panel | null; readonly where: string } {
   const { ruleset, mustDeclareNello } = table;
   let state: GameState = newGame(ruleset, { ...DEFAULT_OPTIONS, mustDeclareNello, nelloDoubles }, [36, 1, 0, 0]).state;
   const bidder = state.turn;
-  const points = nello ? ruleset.allPoints : ruleset.minBid;
   state = accepted(apply(state, bidder, { type: "bid", bid: { points, marks: 1, nello } })).state;
   while (state.phase === "bidding") state = accepted(apply(state, state.turn, { type: "pass" })).state;
   const where = `${state.game}, Nello only when bidding ${mustDeclareNello}, doubles ${nelloDoubles}`;
@@ -387,12 +387,15 @@ test("a Nello declared with the bid, its doubles fixed: Texas 42 starts play, Te
   }
 });
 
-test("a plain bid's trump card offers the trumps, and Low among them unless Nello is only declared with a bid", () => {
+test("a plain bid's trump card offers the trumps, and Low among them only at all the points, unless Nello is only declared with a bid", () => {
   for (const table of NELLO_TABLES) {
     const { panel, where } = afterOpening(table, "bidderPicks", false);
     assert.equal(panel?.kind, "contract", where);
     if (panel?.kind !== "contract") continue;
     assert.ok(panel.menu.pips.length > 0, `${where}: the trumps`);
     assert.equal(panel.menu.nello.length > 0, !table.mustDeclareNello, `${where}: Low`);
+    // John, 2026-12-07: a points bid below all the points can't turn into a Nello
+    const low = afterOpening(table, "bidderPicks", false, table.ruleset.minBid).panel;
+    assert.equal(low?.kind === "contract" && low.menu.nello.length, 0, `${where}: no Low after the lowest bid`);
   }
 });

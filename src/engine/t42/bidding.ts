@@ -77,12 +77,14 @@ export function nelloChoices(options: Options): Contract[] {
 
 /**
  * The contracts the winner of `bid` may choose; `before` is the high bid it beat. A declared Nello allows only Nello.
- * An undeclared Nello is open only where a Nello for the same marks could have been bid instead, so its marks are
- * never the bidder's choice: after a 2x won over a points bid, no Nello.
+ * An undeclared Nello is open only to a bid of all the points or more (John, 2026-12-07: a 31 can't turn into a
+ * Nello), and only where a Nello for the same marks could have been bid instead, so its marks are never the bidder's
+ * choice: after a 2x won over a points bid, no Nello.
  */
 export function contractChoices(rules: Ruleset, bid: Bid, before: Bid | null, options: Options): Contract[] {
   if (bid.nello) return nelloChoices(options);
-  const undeclared = !options.mustDeclareNello && isLegalBid(rules, nelloBid(rules, bid.marks), before);
+  const undeclared =
+    !options.mustDeclareNello && bid.points >= rules.allPoints && isLegalBid(rules, nelloBid(rules, bid.marks), before);
   const nello = undeclared ? nelloChoices(options) : [];
   return [...trumpContracts(rules.pips, followMeChoices(options)), ...nello];
 }

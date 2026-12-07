@@ -98,19 +98,21 @@ test("a declared Nello leaves only Nello to choose: by default Regular or Double
   }
 });
 
-test("an ordinary bid may name any pip, doubles or no trump, or Nello", () => {
+test("a bid of 42 may name any pip, doubles or no trump, or Nello", () => {
   const trumps = ["pip", "pip", "pip", "pip", "pip", "pip", "pip", "doubles", "noTrump"];
-  assert.deepEqual(kinds(pts(30), null), [...trumps, "nello", "nello"]);
-  assert.deepEqual(kinds(pts(30), null, { ...opts, nelloDoubles: "regular" }), [...trumps, "nello"]);
-  assert.deepEqual(kinds(pts(30), null, { ...opts, mustDeclareNello: true }), trumps);
+  assert.deepEqual(kinds(marks(1), null), [...trumps, "nello", "nello"]);
+  assert.deepEqual(kinds(marks(1), null, { ...opts, nelloDoubles: "regular" }), [...trumps, "nello"]);
+  assert.deepEqual(kinds(marks(1), null, { ...opts, mustDeclareNello: true }), trumps);
   const picks = { ...opts, doublesFollowMe: "bidderPicks" as const };
   assert.equal(kinds(pts(30), null, picks).filter((k) => k === "doubles").length, 2);
 });
 
 test("an undeclared Nello is open only where declaring it would have been legal", () => {
   assert.ok(kinds(marks(1), null).includes("nello"));
-  assert.ok(kinds(pts(30), null).includes("nello"));
-  assert.ok(kinds(pts(41), pts(40)).includes("nello"));
+  // John, 2026-12-07: a points bid below 42 can't turn into a Nello
+  assert.ok(!kinds(pts(30), null).includes("nello"));
+  assert.ok(!kinds(pts(31), pts(30)).includes("nello"));
+  assert.ok(!kinds(pts(41), pts(40)).includes("nello"));
   assert.ok(!kinds(marks(2), null).includes("nello"));
   assert.ok(!kinds(marks(2), pts(40)).includes("nello"));
   assert.ok(!kinds(marks(2), pts(42)).includes("nello"));
