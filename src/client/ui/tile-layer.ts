@@ -481,9 +481,10 @@ export class TileLayer {
     tile.layers[layer === 0 ? 1 : 0].style.opacity = "0";
   }
 
-  /** Leaves the element at a pose: where it is drawn, its glow, and which tile lies on top. */
+  /** Leaves the element at a pose: where it is drawn, its glow (and a lay-down's claimed tile), and which lies on top. */
   #settle(tile: Tile, pose: Pose): void {
     tile.el.classList.toggle("glow", pose.glow);
+    tile.el.classList.toggle("claimed", pose.claimed === true);
     tile.el.style.zIndex = String(pose.z);
     tile.el.style.transform = transform(placeOf(pose));
   }

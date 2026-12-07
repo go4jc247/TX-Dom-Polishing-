@@ -26,7 +26,10 @@ export const EVERY_PIP_AND_TILE: readonly unknown[] = [
 export function actionKey(value: unknown): string {
   if (typeof value !== "object" || value === null) return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(actionKey).join(",")}]`;
-  const fields = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
+  // a lay-down's claim only says why it is certain; the move is the same without it (engine/core/moves.ts findListed)
+  const fields = Object.entries(value)
+    .filter(([k]) => k !== "claim")
+    .sort(([a], [b]) => a.localeCompare(b));
   return `{${fields.map(([k, v]) => `${k}:${actionKey(v)}`).join(",")}}`;
 }
 

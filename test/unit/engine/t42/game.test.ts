@@ -10,6 +10,8 @@ import { T42 } from "../../../../src/engine/t42/ruleset.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import type { Action, GameState } from "../../../../src/engine/t42/state.ts";
 import { legalActions } from "../../../../src/engine/t42/moves.ts";
+import { layDownClaim } from "../../../../src/engine/t42/play.ts";
+import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { view } from "../../../../src/engine/t42/view.ts";
 import { accepted, inPlay, must, pass, playAll, points, testSeed } from "./fixtures.ts";
 
@@ -284,7 +286,7 @@ test("a defender holding every trump lays down out of turn, takes every trick an
     ["41", "33", "32", "31", "22", "21", "11"],
   ];
   const state = inPlay({ hands, bidder: 0, bid: BID_30, contract: { kind: "pip", pip: 0 } });
-  assert.deepEqual(legalActions(state, 1), [{ type: "layDown" }]);
+  assert.deepEqual(legalActions(state, 1), [{ type: "layDown", claim: { kind: "sweep", key: "00" } }]);
   assert.deepEqual(legalActions(state, 2), []);
   const end = must(state, 1, { type: "layDown" });
   assert.deepEqual(end.state.points, [0, 42]);
@@ -313,4 +315,42 @@ test("the table deals the next hand only after a hand is over, keeping the marks
   assert.equal(next.state.handNo, over.handNo + 1);
   assert.deepEqual(next.state.marks, [1, 0]);
   assert.equal(next.state.result, null);
+});
+
+// John, 2026-12-07: a trump no hidden tile outranks wins whatever trick it is played to, so its points are sure; when
+// they decide the bid, its holder may lay down, naming the tiles the claim rests on.
+const FOURS: Contract = { kind: "pip", pip: 4 };
+const SURE_HANDS: Tile[][] = [
+  ["00", "10", "20", "30", "50", "60", "11"],
+  ["54", "41", "42", "43", "22", "33", "55"],
+  ["21", "31", "32", "51", "52", "53", "61"],
+  ["44", "64", "62", "63", "65", "66", "40"],
+];
+const bidOf = (points: number): { points: number; marks: number; nello: boolean } => ({
+  points,
+  marks: 1,
+  nello: false,
+});
+
+test("an opponent sure to take enough points with trumps nobody can beat lays down and sets the bid (John)", () => {
+  const state = inPlay({ hands: SURE_HANDS, bidder: 0, bid: bidOf(32), contract: FOURS });
+  // the 4-4 and 6-4, the two highest fours, take two tricks: 1 + 1 + 10 points, and the 32 needs the others under 11
+  assert.deepEqual(layDownClaim(state, 3), { kind: "sure", keys: ["44", "64"], points: 12, outcome: "set" });
+  const ended = must(state, 3, { type: "layDown" }).state;
+  assert.equal(ended.result?.outcome, "set");
+  assert.equal(ended.result?.laidDown, 3);
+});
+
+test("a sure trick that isn't enough, or a trump someone may still beat, is no lay-down (John)", () => {
+  // a 30 needs the others over 12: the 4-4 and 6-4 make only 12
+  assert.equal(layDownClaim(inPlay({ hands: SURE_HANDS, bidder: 0, bid: bidOf(30), contract: FOURS }), 3), null);
+  // without the 4-4, the 6-4 may be beaten
+  const hands = SURE_HANDS.map((h) => h.map((t) => (t === "44" ? "41" : t === "41" ? "44" : t)));
+  assert.equal(layDownClaim(inPlay({ hands, bidder: 0, bid: bidOf(32), contract: FOURS }), 3), null);
+});
+
+test("the bidder's side sure to reach the bid with trumps nobody can beat lays down and makes it (John)", () => {
+  const start = inPlay({ hands: SURE_HANDS, bidder: 3, bid: bidOf(30), contract: FOURS });
+  const state: GameState = { ...start, points: [0, 20] };
+  assert.deepEqual(layDownClaim(state, 3), { kind: "sure", keys: ["44", "64"], points: 12, outcome: "made" });
 });

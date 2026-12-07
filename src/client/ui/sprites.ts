@@ -25,6 +25,8 @@ export interface Sprite extends Point {
   readonly dim: boolean;
   /** A hand laid down. */
   readonly glow: boolean;
+  /** A tile a lay-down rests on (John): it flips, grows and shakes. */
+  readonly claimed?: boolean;
   /** The seat a face-up tile came from: whose hand it was in. */
   readonly from: Seat | null;
   /** Where it lies, which says what kind of move takes it there (routes.ts). */
@@ -119,6 +121,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
             ...faceUp(tile, tileInRow(row, i, dealt.length), lie(tile), me, "hand"),
             dim: playable.size > 0 && !playable.has(tile),
             glow,
+            claimed: glow && table.claimed.includes(tile),
           },
         ]
       : [],
@@ -131,7 +134,12 @@ function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
   const shown = atSeat(table.shown, seat);
   if (shown === null) return faceDown(seat, row, atSeat(table.handCounts, seat));
   const glow = laidDown(table, seat);
-  return shown.map((tile, i) => ({ ...faceUp(tile, tileInRow(row, i, shown.length), row, seat, "hand"), glow }));
+  const claimed = (tile: Tile): boolean => glow && table.claimed.includes(tile);
+  return shown.map((tile, i) => ({
+    ...faceUp(tile, tileInRow(row, i, shown.length), row, seat, "hand"),
+    glow,
+    claimed: claimed(tile),
+  }));
 }
 
 /** The tricks taken, each in its slot of the history (history.ts), one cell per seat, turned as the history says. */

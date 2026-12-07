@@ -69,7 +69,8 @@ function contractAction(judge: HandJudge, view: SeatView): Action | null {
 function playAction(view: SeatView): Action | null {
   if (view.legal.some((a) => a.type === "callDouble"))
     return { type: "callDouble", call: callsForDouble(view.hand, view.contract) };
-  if (view.legal.some((a) => a.type === "layDown")) return { type: "layDown" };
+  const layDown = view.legal.find((a) => a.type === "layDown");
+  if (layDown !== undefined) return layDown;
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (tiles.length === 0) return null;
   const k = know(view);

@@ -12,7 +12,7 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { countPoints } from "../../../../src/engine/tiles.ts";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
 import { isTrump, rankIn } from "../../../../src/engine/core/contract.ts";
-import { canLayDown } from "../../../../src/engine/t42/play.ts";
+import { canLayDown, layDownClaim } from "../../../../src/engine/t42/play.ts";
 import { apply, applyHost, newGame } from "../../../../src/engine/t42/game.ts";
 import type { Ruleset } from "../../../../src/engine/t42/ruleset.ts";
 import { opponentsOf, T42, teamMatesOf } from "../../../../src/engine/t42/ruleset.ts";
@@ -103,6 +103,16 @@ interface Run {
   readonly seen: Set<string>;
 }
 
+/**
+ * The points a hand's teams hold: every point after a sweeping lay-down, the tricks plus the claimed trumps' points
+ * after a sure claim (John), else just the tricks.
+ */
+function expectedTotal(rules: Ruleset, state: GameState, trickPoints: number): number {
+  const result = state.result;
+  if (result === null || result.laidDown === null) return trickPoints;
+  return result.claim?.kind === "sure" ? trickPoints + result.claim.points : rules.allPoints;
+}
+
 function checkTiles({ rules }: Run, state: GameState): void {
   const played = [...state.tricks.flatMap((t) => t.plays), ...state.trick].map((p) => p.tile);
   const all = [...state.hands.flat(), ...played];
@@ -110,8 +120,7 @@ function checkTiles({ rules }: Run, state: GameState): void {
   const trickPoints = state.tricks.reduce((sum, t) => sum + t.points, 0);
   const total = state.points[0] + state.points[1];
   assert.ok(total <= rules.allPoints, `never more than ${rules.allPoints} points`);
-  if ((state.result?.laidDown ?? null) !== null) assert.equal(total, rules.allPoints, "a lay-down takes every point");
-  else assert.equal(total, trickPoints, "points come from tricks");
+  assert.equal(total, expectedTotal(rules, state, trickPoints), "the points taken");
   if ((state.result?.laidDown ?? null) !== null) return;
   const left = [...state.hands.flat(), ...state.trick.map((p) => p.tile)].reduce((sum, t) => sum + countPoints(t), 0);
   const tricksLeft = rules.handSize - state.tricks.length;
@@ -267,11 +276,28 @@ function checkLayDownSound(rules: Ruleset, start: GameState, dice: Dice): void {
   const seats = seatsOf(rules.seatRing);
   const claimant = seats.find((s) => legalActions(start, s).some((a) => a.type === "layDown"));
   if (claimant === undefined) return;
+  const claim = layDownClaim(start, claimant);
+  if (claim?.kind === "sure") return checkSureClaim(start, claimant, claim.outcome, dice);
   const laid = accepted(apply(start, claimant, { type: "layDown" }), "a lay-down").state.result;
   const bidder = start.high?.seat ?? claimant;
   assert.equal(laid?.outcome, teamOf(claimant) === teamOf(bidder) ? "made" : "set");
   const end = playedOut(start, claimant, dice);
   assert.equal(end.result?.outcome, laid?.outcome, "playing it out ends the hand as the lay-down did");
+}
+
+/**
+ * John's sure-trumps claim: the lay-down ends the hand made or set as claimed, and playing it out at random instead,
+ * the claimed trumps winning whatever trick they fall in, ends it the same way.
+ */
+function checkSureClaim(start: GameState, claimant: Seat, outcome: "made" | "set", dice: Dice): void {
+  const laid = accepted(apply(start, claimant, { type: "layDown" }), "a lay-down").state.result;
+  assert.equal(laid?.outcome, outcome);
+  let state = start;
+  while (state.phase === "play") {
+    const legal = legalActions(state, state.turn).filter((a) => a.type !== "layDown");
+    state = accepted(apply(state, state.turn, dice.pick(legal))).state;
+  }
+  assert.equal(state.result?.outcome, outcome, "playing a sure claim out ends the hand as the lay-down did");
 }
 
 /** The hand played out from `start`, the claimant keeping its claim standing; its team must take every trick. */
@@ -322,7 +348,8 @@ function step(run: Run, state: GameState, dice: Dice): [GameState, Move] {
   const others = seatsOf(run.rules.seatRing).filter((s) => s !== state.turn);
   const outOfTurn = others.filter((s) => legalActions(state, s).length > 0);
   for (const seat of outOfTurn) {
-    assert.deepEqual(legalActions(state, seat), [{ type: "layDown" }], "out of turn, only a lay-down (R-068)");
+    const types = legalActions(state, seat).map((a) => a.type);
+    assert.deepEqual(types, ["layDown"], "out of turn, only a lay-down (R-068)");
   }
   assert.ok(legalActions(state, state.turn).length > 0, `seat ${state.turn} has no move in ${state.phase}`);
   checkLayDownSound(run.rules, state, dice);

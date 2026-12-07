@@ -4,18 +4,21 @@
 
 import type { Seat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
+import type { LayDownClaim } from "./laydown.ts";
 
 /** The moves of the play every game shares: answering Call for the Double, playing a tile, and laying down. */
 export type PlayMove =
   | { readonly type: "callDouble"; readonly call: boolean }
   | { readonly type: "play"; readonly tile: Tile }
-  | { readonly type: "layDown" };
+  | { readonly type: "layDown"; readonly claim?: LayDownClaim };
 
 /** A seat's moves in the play: the call to answer when one is pending, else the tiles it may play and a lay-down. */
 export function playMoves(seat: {
   readonly callPending: boolean;
   readonly playable: readonly Tile[];
   readonly canLayDown: boolean;
+  /** Why the lay-down is certain, where the game says (Texas 42 and Tennessee 51). */
+  readonly claim?: LayDownClaim | null;
 }): PlayMove[] {
   if (seat.callPending) {
     return [
@@ -24,12 +27,20 @@ export function playMoves(seat: {
     ];
   }
   const plays: PlayMove[] = seat.playable.map((tile) => ({ type: "play", tile }));
-  return seat.canLayDown ? [...plays, { type: "layDown" }] : plays;
+  return seat.canLayDown ? [...plays, layDownMove(seat.claim)] : plays;
+}
+
+function layDownMove(claim: LayDownClaim | null | undefined): PlayMove {
+  return claim === null || claim === undefined ? { type: "layDown" } : { type: "layDown", claim };
 }
 
 /** The moves of a seat whose turn it isn't: only a lay-down, in the play, when `mayLayDown` says so (R-068). */
-export function outOfTurnMoves(phase: string, mayLayDown: () => boolean): PlayMove[] {
-  return phase === "play" && mayLayDown() ? [{ type: "layDown" }] : [];
+export function outOfTurnMoves(
+  phase: string,
+  mayLayDown: () => boolean,
+  claim: () => LayDownClaim | null = () => null,
+): PlayMove[] {
+  return phase === "play" && mayLayDown() ? [layDownMove(claim())] : [];
 }
 
 /** The move's type when it is one of `types` (an object keyed by every action type); null for junk. */
@@ -47,9 +58,18 @@ function matches(known: unknown, given: unknown): boolean {
   return Object.entries(known).every(([field, value]) => matches(value, fields.get(field)));
 }
 
-/** The listed move `action` asks for, or null when it isn't one of them. */
+/**
+ * The listed move `action` asks for, or null when it isn't one of them. A lay-down's claim only says why it is
+ * certain, so a lay-down is matched without it.
+ */
 export function findListed<Move>(legal: readonly Move[], action: unknown): Move | null {
-  return legal.find((move) => matches(move, action)) ?? null;
+  return legal.find((move) => matches(asked(move), action)) ?? null;
+}
+
+function asked(move: unknown): unknown {
+  if (typeof move !== "object" || move === null || !("claim" in move)) return move;
+  const { claim: _claim, ...rest } = move;
+  return rest;
 }
 
 export type ErrorCode = "wrongPhase" | "notYourTurn" | "illegal";

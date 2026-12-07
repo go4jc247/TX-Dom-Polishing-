@@ -12,6 +12,7 @@ import { GAMES } from "../../engine/games.ts";
 import type { PerSeat, PerTeam, Seat, Team } from "../../engine/seats.ts";
 import { atSeat, nextSeat, teamOf } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
+import type { LayDownClaim } from "../../engine/core/laydown.ts";
 import { byHighFirst } from "../../engine/tiles.ts";
 import { offersCall } from "../../engine/t42/play.ts";
 import type { GameEvent as PartnershipEvent } from "../../engine/t42/state.ts";
@@ -27,6 +28,8 @@ interface Shown {
   readonly shown: PerSeat<readonly Tile[] | null>;
   /** The hand was thrown in: everyone passed. */
   readonly thrownIn: boolean;
+  /** The tiles a hand laid down rests on, while it is shown (John): they flip, grow and shake; else none. */
+  readonly claimed: readonly Tile[];
   /** The order you dragged your tiles into (hand-order.ts); absent, they lie sorted. Only the game screen sets it. */
   readonly arranged?: readonly Tile[];
   /** The tiles you turned end for end with a long press (R-055, hand-order.ts). Only the game screen sets it. */
@@ -71,7 +74,16 @@ export function fromView(view: SeatView): Table {
     ...view,
     shown: view.result === null ? noneShown(view.game) : view.result.unplayed,
     thrownIn: view.phase === "handOver" && view.result === null,
+    claimed:
+      view.result !== null && "claim" in view.result && view.result.claim !== undefined
+        ? claimedTiles(view.result.claim)
+        : [],
   };
+}
+
+/** The tiles a lay-down's claim rests on. */
+export function claimedTiles(claim: LayDownClaim): readonly Tile[] {
+  return claim.kind === "sweep" ? [claim.key] : claim.keys;
 }
 
 function withSeat<T>(values: PerSeat<T>, seat: Seat, value: T): PerSeat<T> {
@@ -128,6 +140,7 @@ function dealt<T extends Table>(table: T, handNo: number, dealer: Seat): T {
     handCounts: Array.from({ length: rules.seatRing.seats }, () => rules.handSize),
     shown: noneShown(table.game),
     thrownIn: false,
+    claimed: [],
   };
 }
 
@@ -186,7 +199,11 @@ const STEPS: Steps<PartnershipTable, PartnershipEvent> = {
     ...taken(table, seat, points),
     points: withTeam(table.points, teamOf(seat), points),
   }),
-  laidDown: (table, { seat, hand }) => ({ ...table, shown: withSeat(table.shown, seat, hand) }),
+  laidDown: (table, { seat, hand, claim }) => ({
+    ...table,
+    shown: withSeat(table.shown, seat, hand),
+    claimed: claim === undefined ? [] : claimedTiles(claim),
+  }),
   handEnded: (table, { result }) => {
     const marks = withTeam(table.marks, result.team, result.marks);
     return { ...table, phase: "handOver", result, points: result.points, marks, shown: result.unplayed };

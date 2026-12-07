@@ -153,7 +153,45 @@ html.standalone {
     0 0 14px rgba(255, 213, 74, 0.95);
 }
 
+/* The tile a lay-down rests on (John): it flips over, grows and shakes in the air, then stays large and lit over the
+   others while the hand's end says why. */
+.tile.claimed {
+  z-index: 900 !important;
+}
+.tile.claimed > .front {
+  animation: claimed 1400ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  box-shadow:
+    0 0 0 3px rgba(255, 213, 74, 1),
+    0 0 22px rgba(255, 213, 74, 1);
+}
+@keyframes claimed {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-30%) rotateY(360deg) scale(1.5);
+  }
+  45% {
+    transform: translateY(-30%) rotateY(360deg) scale(1.5) rotate(-9deg);
+  }
+  55% {
+    transform: translateY(-30%) rotateY(360deg) scale(1.5) rotate(9deg);
+  }
+  65% {
+    transform: translateY(-30%) rotateY(360deg) scale(1.5) rotate(-7deg);
+  }
+  75% {
+    transform: translateY(-30%) rotateY(360deg) scale(1.5) rotate(5deg);
+  }
+  100% {
+    transform: translateY(-20%) rotateY(360deg) scale(1.35);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .tile.claimed > .front {
+    animation: none;
+  }
   .tile > .front,
   .tile > .back {
     transition: none;

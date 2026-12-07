@@ -7,6 +7,11 @@
 // so after as many trump leads as there are hidden trumps, none are left: those leads must each beat every hidden
 // trump. After that a lead wins when no hidden tile of its suit outranks it. Not on lead, they must first be sure to
 // win the trick being played, whatever is led and played to it, with a tile that leaves a hand certain on lead.
+//
+// John (2026-12-07) adds a second claim to a points bid: a trump no hidden tile outranks wins whatever trick it is
+// played to, so a player holding trumps like that has their tricks' points for sure, and when those points alone make
+// the bid (the bidder's side) or set it (the other side), they may lay down too. Each claim names the tiles it rests
+// on, so the table can show why.
 
 import type { PerSeat, Seat } from "../seats.ts";
 import { atSeat } from "../seats.ts";
@@ -41,6 +46,30 @@ function topOfItsSuit(t: Tile, hidden: readonly Tile[], c: Contract): boolean {
   const suit = ledSuit(t, c);
   const rank = rankIn(t, suit, c);
   return !hidden.some((h) => follows(h, suit, c) && rankIn(h, suit, c) > rank);
+}
+
+/** Why a lay-down is certain: every trick left from `key` on, or sure tricks (`keys`) whose points decide the bid. */
+export type LayDownClaim =
+  | { readonly kind: "sweep"; readonly key: Tile }
+  | {
+      readonly kind: "sure";
+      readonly keys: readonly Tile[];
+      readonly points: number;
+      readonly outcome: "made" | "set";
+    };
+
+/** The trumps in `tiles` that no hidden tile outranks, highest first: each wins whatever trick it is played to. */
+export function bossTrumps(tiles: readonly Tile[], hidden: readonly Tile[], c: Contract): Tile[] {
+  const [theirBest] = trumpRanks(hidden, c);
+  return tiles
+    .filter((t) => isTrump(t, c) && (theirBest === undefined || rankIn(t, "trump", c) > theirBest))
+    .sort((a, b) => rankIn(b, "trump", c) - rankIn(a, "trump", c));
+}
+
+/** The tile a sweeping lay-down rests on, to show: the highest trump in `tiles`, else the highest tile of its suit. */
+export function sweepKey(tiles: readonly Tile[], c: Contract): Tile {
+  const order = (t: Tile): number => (isTrump(t, c) ? 100 : 0) + rankIn(t, ledSuit(t, c), c);
+  return [...tiles].sort((a, b) => order(b) - order(a))[0] ?? "00";
 }
 
 /** `hidden`: every tile not in the bidder's hand and not yet played. */
@@ -119,8 +148,13 @@ export function mayLayDown(hand: HandInPlay, seat: Seat, set: readonly Tile[], s
   const tiles = atSeat(hand.hands, seat);
   const playedToThis = hand.trick.some((p) => p.seat === seat);
   if (tiles.length + (playedToThis ? 1 : 0) < 2) return false;
-  const seen = new Set([...tiles, ...playedTiles(hand.tricks, hand.trick), ...shown]);
-  const hidden = set.filter((t) => !seen.has(t));
+  const hidden = hiddenFrom(hand, seat, set, shown);
   if (hand.trick.length === 0 && seat === hand.turn) return layDownIsCertain(tiles, hidden, contract);
   return takesThisTrick(hand, { seat, tiles, hidden, contract });
+}
+
+/** Every tile of `set` hidden from `seat`: not in their hand, not played, not `shown` face up. */
+export function hiddenFrom(hand: HandInPlay, seat: Seat, set: readonly Tile[], shown: readonly Tile[] = []): Tile[] {
+  const seen = new Set([...atSeat(hand.hands, seat), ...playedTiles(hand.tricks, hand.trick), ...shown]);
+  return set.filter((t) => !seen.has(t));
 }

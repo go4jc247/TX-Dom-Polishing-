@@ -2,6 +2,7 @@
 // 22-tile set and one left over, the widow. Its state (plain JSON, so it can be saved, sent and replayed), the actions
 // players take, the events an action produces, and the result of applying one.
 
+import type { LayDownClaim } from "../core/laydown.ts";
 import type { Seed } from "../rng.ts";
 import type { PerSeat, Seat, SeatRing } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
@@ -100,7 +101,7 @@ export type MoonAction =
   | { readonly type: "contract"; readonly contract: Contract }
   | { readonly type: "callDouble"; readonly call: boolean }
   | { readonly type: "play"; readonly tile: Tile }
-  | { readonly type: "layDown" };
+  | { readonly type: "layDown"; readonly claim?: LayDownClaim };
 
 /** Moves the table makes: the host deals the next hand from a fresh seed, as in the partnership games. */
 export type MoonHostAction = { readonly type: "nextHand"; readonly seed: Seed };

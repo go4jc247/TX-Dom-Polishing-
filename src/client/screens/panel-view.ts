@@ -14,6 +14,7 @@ import type { BidMenu, ContractMenu, Marks, Panel, SitOutChoice } from "../ui/pa
 import {
   canBid,
   canLayDown,
+  layDownOffer,
   contractMove,
   currentMarks,
   extraAt,
@@ -178,7 +179,7 @@ export class PanelView {
       case "call":
         return this.#call();
       case "layDown":
-        return this.#layDown(table.handNo);
+        return this.#layDown(table, room);
       case "teamEnd":
         return this.#handEnd(teamEndParts(content.end), table.handNo, latest);
       case "handEnd":
@@ -351,13 +352,15 @@ export class PanelView {
     ];
   }
 
-  #layDown(handNo: number): HTMLElement[] {
+  /** The lay-down card: why the hand is certain, and a button naming the tile it rests on (John). */
+  #layDown(table: Table, room: RoomInfo | null): HTMLElement[] {
     const no = this.#tap("No Thanks", "no", () => {
       this.#sounds.play("click");
-      this.#marks = { ...this.#marks, declined: handNo };
+      this.#marks = { ...this.#marks, declined: table.handNo };
       this.#card.show(false);
     });
-    return [el("div", "head", "Lay down your hand?"), row([this.#move("Lay Down", "go", { type: "layDown" }), no])];
+    const offer = layDownOffer(table, room);
+    return [el("div", "head", offer.head), row([this.#move(offer.button, "go", { type: "layDown" }), no])];
   }
 
   /** The hand's end (hand-end.ts draws it), with Next Hand under it on the latest frame. */

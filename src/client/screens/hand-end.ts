@@ -1,6 +1,6 @@
 // What the hand's end card shows above its Next Hand button (panel-view.ts adds the button; ui/panels.ts decides the
 // words). Partnerships (R-051): whether you won the hand, the team that bid in its colour with its bid and how it
-// went, then under MARKS each team's tally marks in a box, its name on a tab joined to the box's top. Texas Moon: John's
+// went (and, when a hand was laid down, why it was certain), then under MARKS each team's tally marks in a box, its name on a tab joined to the box's top. Texas Moon: John's
 // round-end scores (R-011).
 
 import type { HandEnd, SideLine, TeamEnd, TeamMarks } from "../ui/panels.ts";
@@ -17,6 +17,7 @@ export function teamEndParts(end: TeamEnd): HTMLElement[] {
     line.append(el("span", `bidTeam team${end.bid.team}`, end.bid.name), ` ${end.bid.text}`);
     nodes.push(line);
   }
+  if (end.why !== null) nodes.push(el("div", "whyLine", end.why));
   const sides = el("div", "endSides");
   sides.append(...end.teams.map(teamMarks));
   return [...nodes, el("div", "head", "Marks"), sides];

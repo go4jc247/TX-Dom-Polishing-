@@ -6,7 +6,7 @@ import type { Action } from "../../engine/games.ts";
 import { GAMES } from "../../engine/games.ts";
 import type { Seat, Team } from "../../engine/seats.ts";
 import { atSeat, seatsOf, teamOf } from "../../engine/seats.ts";
-import type { Pip } from "../../engine/tiles.ts";
+import type { Pip, Tile } from "../../engine/tiles.ts";
 import type { Bid } from "../../engine/t42/bidding.ts";
 import type { HandOutcome } from "../../engine/t42/state.ts";
 import type { PartnershipGameId, Ruleset } from "../../engine/t42/ruleset.ts";
@@ -14,6 +14,7 @@ import { rulesetOf } from "../../engine/t42/rulesets.ts";
 import type { MoonBid } from "../../engine/moon/state.ts";
 import { MIN_TRICKS, MOON_HAND_SIZE } from "../../engine/moon/state.ts";
 import type { Contract } from "../../engine/core/contract.ts";
+import type { LayDownClaim } from "../../engine/core/laydown.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
 import { moveKey } from "./hint.ts";
 import { bidText, moonBidText, nameOf, teamName } from "./hud.ts";
@@ -87,6 +88,8 @@ export interface TeamEnd {
   readonly won: boolean | null;
   /** The team that bid and what became of it ("bid 31 · set"); null when everyone passed. */
   readonly bid: { readonly team: Team; readonly name: string; readonly text: string } | null;
+  /** Why a hand laid down ended it, in plain words (John); null when nobody laid down. */
+  readonly why: string | null;
   readonly teams: readonly TeamMarks[];
 }
 
@@ -283,10 +286,10 @@ const OUTCOME_WORD: Readonly<Record<HandOutcome, string>> = {
   nelloCaught: "caught",
 };
 
-function teamEnd(table: PartnershipTable): TeamEnd {
+function teamEnd(table: PartnershipTable, room: RoomInfo | null): TeamEnd {
   const teams = ([0, 1] as const).map((team: Team) => ({ team, name: teamName(team), marks: table.marks[team] ?? 0 }));
   const result = table.result;
-  if (result === null) return { title: "Everyone passed", won: null, bid: null, teams };
+  if (result === null) return { title: "Everyone passed", won: null, bid: null, why: null, teams };
   const won = result.team === teamOf(table.seat);
   const team = teamOf(result.bidder);
   // A Nello played on a 42 bid is said as the Nello it was.
@@ -295,6 +298,10 @@ function teamEnd(table: PartnershipTable): TeamEnd {
     title: won ? "You won the hand" : "You lost the hand",
     won,
     bid: { team, name: teamName(team), text: `bid ${bid} · ${OUTCOME_WORD[result.outcome]}` },
+    why:
+      result.laidDown === null || result.claim === undefined
+        ? null
+        : claimWords(table, result.laidDown, result.claim, room),
     teams,
   };
 }
@@ -346,7 +353,7 @@ function endPanel(table: Table, room: RoomInfo | null): Panel | null {
   if (table.phase === "handOver") {
     return table.game === "moon"
       ? { kind: "handEnd", end: moonHandEnd(table, room) }
-      : { kind: "teamEnd", end: teamEnd(table) };
+      : { kind: "teamEnd", end: teamEnd(table, room) };
   }
   return table.winner === null ? null : gameEnd(table, room, table.winner);
 }
@@ -371,6 +378,72 @@ export function panelOf(table: Table, room: RoomInfo | null, latest: boolean): P
 /** Whether you may lay your hand down now. */
 export function canLayDown(table: Table): boolean {
   return table.legal.some((a) => a.type === "layDown");
+}
+
+/** The lay-down card's words: why the hand is certain, and its button naming the tiles it rests on (John). */
+export interface LayDownOffer {
+  readonly head: string;
+  readonly button: string;
+}
+
+export function layDownOffer(table: Table, room: RoomInfo | null): LayDownOffer {
+  const move = table.legal.find((a) => a.type === "layDown");
+  const claim = move !== undefined && "claim" in move ? move.claim : undefined;
+  if (claim === undefined || table.game === "moon") return { head: "Lay down your hand?", button: "Lay Down" };
+  const keys = claim.kind === "sweep" ? [claim.key] : claim.keys;
+  return { head: claimWords(table, table.seat, claim, room), button: `Lay Down ${listed(keys)}` };
+}
+
+const PIP_WORDS = ["blank", "one", "two", "three", "four", "five", "six", "seven"];
+
+/** A tile as players say it: "6-4", or "double four". */
+export function tileWords(tile: Tile): string {
+  const [high, low] = [Number(tile[0]), Number(tile[1])];
+  return high === low ? `double ${PIP_WORDS[high] ?? String(high)}` : `${high}-${low}`;
+}
+
+/** Tiles named in a list: "6-4", "double four and 6-4". */
+function listed(tiles: readonly Tile[]): string {
+  const words = tiles.map(tileWords);
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
+}
+
+/** Whose tiles they are, said from your seat: yours, a player's by name, your partner's, or an opponent's. */
+function whose(table: PartnershipTable, seat: Seat, room: RoomInfo | null): string {
+  if (seat === table.seat) return "Your";
+  const info = room?.seats[seat];
+  if (info?.kind === "human") return `${info.name}'s`;
+  return teamOf(seat) === teamOf(table.seat) ? "Your partner's" : "An opponent's";
+}
+
+/**
+ * Why a lay-down is certain, in plain words (John): the tile that wins this trick and every one after it, or the
+ * trumps nobody can beat whose sure points make or set the bid.
+ */
+export function claimWords(table: PartnershipTable, seat: Seat, claim: LayDownClaim, room: RoomInfo | null): string {
+  const who = whose(table, seat, room);
+  const mine = teamOf(seat) === teamOf(table.seat);
+  if (claim.kind === "sweep") return `${who} ${tileWords(claim.key)} wins the trick, and ${sweepAfter(table, seat)}.`;
+  const many = claim.keys.length > 1;
+  const trumps = `${listed(claim.keys)} ${many ? "trumps" : "trump"}`;
+  const bid = bidWords(table);
+  if (claim.outcome === "made") {
+    return `${who} ${trumps} ${many ? "give" : "gives"} ${mine ? "you" : "them"} enough points to make the${bid}.`;
+  }
+  const theirs = mine ? "your opponents'" : "your";
+  return `${who} ${trumps} ${many ? "are" : "is"} sure to take ${claim.points} points: that sets ${theirs}${bid}.`;
+}
+
+/** Who takes every trick after a sweep's first, said from your seat. */
+function sweepAfter(table: PartnershipTable, seat: Seat): string {
+  if (seat === table.seat) return "you'll win every trick after it";
+  return teamOf(seat) === teamOf(table.seat) ? "your team wins every trick after it" : "they win every trick after it";
+}
+
+/** The bid being played, as players say it, with a space before it; empty when there is none. */
+function bidWords(table: PartnershipTable): string {
+  const high = table.result?.bid ?? table.high?.bid ?? null;
+  return high === null ? "" : ` ${bidText(high)}`;
 }
 
 /** The seat that may start the next game, by name, for those waiting on it. */

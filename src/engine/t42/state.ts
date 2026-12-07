@@ -1,6 +1,7 @@
 // The shape of a partnership game (Texas 42, Tennessee 51): its state (plain JSON, so it can be saved, sent and replayed), the actions players
 // take, the events an action produces, and the result of applying one.
 
+import type { LayDownClaim } from "../core/laydown.ts";
 import type { Seed } from "../rng.ts";
 import type { PerSeat, PerTeam, Seat, Team } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
@@ -33,6 +34,8 @@ export interface HandResult {
   readonly points: PerTeam<number>;
   /** The seat that laid its hand down to end the hand (R-068), or null. */
   readonly laidDown: Seat | null;
+  /** What a lay-down rested on: the tiles that make it certain, and for sure tricks their points (John). */
+  readonly claim?: LayDownClaim;
   /** Every seat's unplayed tiles when the hand ended. */
   readonly unplayed: PerSeat<readonly Tile[]>;
 }
@@ -77,7 +80,7 @@ export type Action =
   | { readonly type: "contract"; readonly contract: Contract; readonly opponentOut?: Seat }
   | { readonly type: "callDouble"; readonly call: boolean }
   | { readonly type: "play"; readonly tile: Tile }
-  | { readonly type: "layDown" };
+  | { readonly type: "layDown"; readonly claim?: LayDownClaim };
 
 /**
  * Moves the table makes, not a player: the room host sends them when it is time. Each deal has its own seed, drawn by
@@ -100,7 +103,7 @@ export type GameEvent =
   | { readonly type: "doubleCall"; readonly seat: Seat; readonly call: boolean }
   | { readonly type: "played"; readonly seat: Seat; readonly tile: Tile }
   | { readonly type: "trickWon"; readonly seat: Seat; readonly points: number }
-  | { readonly type: "laidDown"; readonly seat: Seat; readonly hand: readonly Tile[] }
+  | { readonly type: "laidDown"; readonly seat: Seat; readonly hand: readonly Tile[]; readonly claim?: LayDownClaim }
   | { readonly type: "handEnded"; readonly result: HandResult }
   | { readonly type: "gameEnded"; readonly winner: Team; readonly marks: PerTeam<number> };
 

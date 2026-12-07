@@ -67,13 +67,20 @@ function changedByR042(state: GameState, move: RecordedMove): boolean {
   return state.phase === "play" && "contract" in state && state.contract?.kind !== "nello";
 }
 
+/** A move without a lay-down's claim, which only says why it is certain (engine/core/moves.ts findListed). */
+function withoutClaim(action: Action | null): unknown {
+  if (action === null || !("claim" in action)) return action;
+  const { claim: _claim, ...rest } = action;
+  return rest;
+}
+
 test("the bots still choose every move they made in the recorded games, but those changed on purpose", () => {
   for (const [g, game] of RECORDED.entries()) {
     let state = T42.newGame(game.options, game.seed).state;
     for (const [i, move] of game.moves.entries()) {
       if ("seat" in move && botSeats(g).includes(move.seat) && !changedByR042(state, move)) {
         const expected = CHANGED_ON_PURPOSE.get(`${g}/${i}`) ?? move.action;
-        assert.deepEqual(chooseAction(T42.view(state, move.seat)), expected, `game ${g} move ${i}`);
+        assert.deepEqual(withoutClaim(chooseAction(T42.view(state, move.seat))), expected, `game ${g} move ${i}`);
       }
       const result = replayMove(state, move);
       if (!result.ok) throw new assert.AssertionError({ message: `game ${g} move ${i}: ${result.message}` });

@@ -6,7 +6,7 @@ import type { Seat } from "../seats.ts";
 import { bidChoices, contractChoices } from "./bidding.ts";
 import type { Contract } from "../core/contract.ts";
 import { findListed, outOfTurnMoves, playMoves } from "../core/moves.ts";
-import { canLayDown, playableTiles } from "./play.ts";
+import { canLayDown, layDownClaim, playableTiles } from "./play.ts";
 import { opponentsOf } from "./ruleset.ts";
 import { rulesetOf } from "./rulesets.ts";
 import type { Action, GameState } from "./state.ts";
@@ -35,13 +35,20 @@ export function contractMoves(state: GameState): ContractMove[] {
 
 function playActions(state: GameState, seat: Seat): Action[] {
   const { callPending } = state;
-  return playMoves({ callPending, playable: playableTiles(state, seat), canLayDown: canLayDown(state, seat) });
+  const claim = layDownClaim(state, seat);
+  return playMoves({ callPending, playable: playableTiles(state, seat), canLayDown: claim !== null, claim });
 }
 
 /** Every move `seat` may make now, each one accepted by `apply`. */
 export function legalActions(state: GameState, seat: Seat): Action[] {
   // Out of turn, a seat may only lay down (R-068).
-  if (seat !== state.turn) return outOfTurnMoves(state.phase, () => canLayDown(state, seat));
+  if (seat !== state.turn) {
+    return outOfTurnMoves(
+      state.phase,
+      () => canLayDown(state, seat),
+      () => layDownClaim(state, seat),
+    );
+  }
   switch (state.phase) {
     case "bidding": {
       const high = state.high?.bid ?? null;

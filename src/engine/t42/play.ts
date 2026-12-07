@@ -7,7 +7,8 @@ import type { Tile } from "../tiles.ts";
 import { countPoints, isDouble } from "../tiles.ts";
 import type { Contract } from "../core/contract.ts";
 import { isTrump, legalPlays } from "../core/contract.ts";
-import { mayLayDown } from "../core/laydown.ts";
+import type { LayDownClaim } from "../core/laydown.ts";
+import { bossTrumps, hiddenFrom, mayLayDown, sweepKey } from "../core/laydown.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
@@ -39,7 +40,37 @@ export function playableTiles(state: GameState, seat: Seat): Tile[] {
 
 /** Whether `seat` may lay down now (any seat, their turn or not, R-068) with a claim that is certain. */
 export function canLayDown(state: GameState, seat: Seat): boolean {
-  return mayLayDown(state, seat, rulesetOf(state.game).tiles);
+  return layDownClaim(state, seat) !== null;
+}
+
+/**
+ * Why `seat` may lay down now, or null: every trick left (R-068), or, in a points bid, sure trump tricks whose points
+ * alone make the bid for the bidder's side or set it for the other side (John, 2026-12-07).
+ */
+export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null {
+  const set = rulesetOf(state.game).tiles;
+  if (mayLayDown(state, seat, set))
+    return { kind: "sweep", key: sweepKey(atSeat(state.hands, seat), state.contract ?? NO_TRUMP) };
+  return sureClaim(state, seat);
+}
+
+const NO_TRUMP: Contract = { kind: "noTrump" };
+
+/** The sure-tricks claim of `seat`, when its trumps no hidden tile outranks take enough points to decide the bid. */
+function sureClaim(state: GameState, seat: Seat): LayDownClaim | null {
+  const { contract } = state;
+  if (state.phase !== "play" || state.callPending || contract === null || contract.kind === "nello") return null;
+  const { bidder, bid: winning } = bidding(state);
+  // a trump already in this trick from another seat may beat a key played to it, so it counts against the keys too
+  const onTable = state.trick.filter((p) => p.seat !== seat).map((p) => p.tile);
+  const rivals = [...hiddenFrom(state, seat, rulesetOf(state.game).tiles), ...onTable];
+  const keys = bossTrumps(atSeat(state.hands, seat), rivals, contract);
+  if (keys.length === 0) return null;
+  const points = keys.reduce((sum, t) => sum + trickPoints([t]), 0);
+  const ours = state.points[teamOf(seat)] + points;
+  const bid = winning.points;
+  if (teamOf(seat) === teamOf(bidder)) return ours >= bid ? { kind: "sure", keys, points, outcome: "made" } : null;
+  return ours > rulesetOf(state.game).allPoints - bid ? { kind: "sure", keys, points, outcome: "set" } : null;
 }
 
 /**
@@ -128,18 +159,30 @@ function decided(rules: Ruleset, state: GameState): HandOutcome | null {
 }
 
 export function layDown(state: GameState, seat: Seat): ApplyResult {
-  if (!canLayDown(state, seat)) return fail("illegal", "A lay-down isn't certain to win every trick");
+  const claim = layDownClaim(state, seat);
+  if (claim === null) return fail("illegal", "A lay-down isn't certain to win every trick or decide the bid");
   const rules = rulesetOf(state.game);
+  const events: GameEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat), claim }];
+  if (claim.kind === "sure") {
+    // the sure tricks' points go to the seat's team; the bid is decided, so the rest isn't played
+    const after = { ...state, points: addPoints(state.points, seat, claim.points) };
+    return endHand(after, claim.outcome, seat, events, claim);
+  }
   // Every trick left goes to the seat's team (R-068: any seat may lay down), the one being played included.
   const tricksLeft = rules.handSize - state.tricks.length;
   const onTable = state.trick.map((p) => p.tile);
   const points = addPoints(state.points, seat, tricksLeft + countOf([...state.hands.flat(), ...onTable]));
-  const events: GameEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat) }];
   const after = { ...state, points };
-  return endHand(after, decided(rules, after) ?? "made", seat, events);
+  return endHand(after, decided(rules, after) ?? "made", seat, events, claim);
 }
 
-function endHand(state: GameState, outcome: HandOutcome, laidDown: Seat | null, events: GameEvent[]): ApplyResult {
+function endHand(
+  state: GameState,
+  outcome: HandOutcome,
+  laidDown: Seat | null,
+  events: GameEvent[],
+  claim?: LayDownClaim,
+): ApplyResult {
   const { bidder, bid, contract } = bidding(state);
   const bidderWon = outcome === "made" || outcome === "nelloMade";
   const team = bidderWon ? teamOf(bidder) : teamOf(nextSeat(rulesetOf(state.game).seatRing, bidder));
@@ -155,6 +198,7 @@ function endHand(state: GameState, outcome: HandOutcome, laidDown: Seat | null, 
     points: state.points,
     laidDown,
     unplayed: state.hands,
+    ...(claim === undefined ? {} : { claim }),
   };
   const ended: GameEvent[] = [...events, { type: "handEnded", result }];
   if (marks[team] < state.options.marksToWin) return ok({ ...state, marks, result, phase: "handOver" }, ended);

@@ -238,6 +238,13 @@ The bid winner leads the first trick in every contract (game.js:678-680).
 4. When the AI lays down, the human may **accept** or **contest**. A human's lay-down is accepted at once (game.js:1111-1137).
 5. On accept, the bidder's team gets every remaining trick: 1 point each, plus all count still in any hand (game.js:1146-1212). Then the hand is scored normally.
 6. On contest, the hand is played out (`contestLayDown`, game.js:1214). There is no penalty for a false claim.
+7. **Sure trumps (John, 2026-12-07).** A seat may also lay down when it holds trumps that no hidden tile outranks and
+   their tricks alone decide the bid: each such trump wins its trick, worth 1 point plus its own count. If those points
+   bring the bidder's team to the bid, the bid is made; if they put the other team past what the bid leaves it, the bid
+   is set. Example: a 32 bid in fours, an opponent holding the 6-4 with the 4-4 already played: 1 trick + 10 count = 11
+   sets the 32. The hand ends there, the claimed points going to that seat's team. Not in Nello.
+8. A lay-down names the tiles it rests on: the button says "Lay Down 6-4", the card and the hand's end say why in plain
+   words, and the key tile flips, grows and shakes. Bots lay down at once; a person gets the choice (John).
 
 ### 5.4 Game end
 1. A team wins when it reaches `marks_to_win` (game.js:893-896). The default is 7.

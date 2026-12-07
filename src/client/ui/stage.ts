@@ -27,6 +27,8 @@ export interface Pose extends Point {
   readonly trump: boolean;
   readonly dim: boolean;
   readonly glow: boolean;
+  /** A tile a lay-down rests on (sprites.ts). */
+  readonly claimed?: boolean;
   /** Stacking order: higher lies on top. */
   readonly z: number;
 }
@@ -123,7 +125,18 @@ function posesOf(list: readonly Sprite[], ids: ReadonlyMap<string, number>, tabl
     const id = ids.get(s.key);
     if (id === undefined) throw new Error(`no element for ${s.key}`);
     const trump = s.face !== null && table.contract !== null && isTrump(s.face, table.contract);
-    poses.set(id, { x: s.x, y: s.y, rot: s.rot, scale: s.scale, face: s.face, trump, dim: s.dim, glow: s.glow, z });
+    poses.set(id, {
+      x: s.x,
+      y: s.y,
+      rot: s.rot,
+      scale: s.scale,
+      face: s.face,
+      trump,
+      dim: s.dim,
+      glow: s.glow,
+      claimed: s.claimed === true,
+      z,
+    });
   });
   return Array.from({ length: list.length }, (_, id) => {
     const pose = poses.get(id);
