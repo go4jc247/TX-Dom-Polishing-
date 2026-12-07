@@ -43,7 +43,9 @@ function searchedTile(start: ReturnType<typeof inPlay>, plays: readonly Tile[], 
   const state = playAll(start, plays).state;
   assert.equal(state.turn, seat);
   const move = searchPlay(view(state, seat));
-  return move?.type === "play" ? move.tile : null;
+  if (move?.type === "play") return move.tile;
+  // a walker that makes the bid is a lay-down now (John): the bot lays down on the tile that takes this trick
+  return move?.type === "layDown" && move.claim?.kind === "sure" ? (move.claim.wins ?? null) : null;
 }
 
 // Sixes: seat 0 draws every trump on the first trick, then wins two more. Its 5-5 is now a walker (the top five, no
