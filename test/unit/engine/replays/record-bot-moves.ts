@@ -3,7 +3,8 @@
 // the bots before it did, and recorded again when R-042 had the bots play Texas 42's trump hands by search and bid by
 // expected marks, and when R-059 gave the first two tricks of a hand a larger search budget. Record again only when a
 // change to the bots is meant to change their moves. Recorded again when R-068 let a player lay down out of turn or
-// part way through a trick, which the bots do as soon as they may.
+// part way through a trick, which the bots do as soon as they may, and when John's 84 play and bidding came in
+// (off-guard.ts, sweep-odds.ts, sweep-tables.ts, 2026-12-05 to 07).
 
 import { writeFileSync } from "node:fs";
 import type { RecordedBotGame } from "./bot-moves.ts";
