@@ -7,7 +7,8 @@
 // into the next game as its first deal starts (R-066).
 //
 // Background music (John, 2026-12-07): the old game's three songs, one after another round and round, quietly under
-// everything, only while sound is on and the player turned music on (it starts off, so nobody is surprised by it).
+// everything, only while sound is on and the player turned music up (it starts at nothing, so nobody is surprised by
+// it). Music and the sound effects (the songs at a game's end with them) each have a level, kept, from 0 to 1.
 // It steps aside while a game's end song plays and comes back after. A song that could not start (the files still
 // loading, or the context held until the first touch) is tried again with the next sound, so no timer keeps it going.
 
@@ -18,8 +19,9 @@ import type { SoundName } from "./sound-files.ts";
 
 const VOLUME: Partial<Record<SoundName, number>> = { click: 0.4, invalid: 0.8 };
 const KEY = "tx42.sound";
-const MUSIC_KEY = "tx42.music";
-/** The background music's level: under the tiles and the buttons. */
+const MUSIC_KEY = "tx42.musicVolume";
+const EFFECTS_KEY = "tx42.effectsVolume";
+/** The background music's level when it is turned on without one chosen: under the tiles and the buttons. */
 export const MUSIC_VOLUME = 0.35;
 /** A song that ended sooner than this after it was started never played (dropped while loading or held). */
 export const MUSIC_DROPPED_S = 1;
@@ -94,6 +96,8 @@ export interface Output {
   load(urls: readonly string[]): void;
   /** Plays a file at `at` (at once if that has passed); `ended` is called once it ends. Returns what stops it. */
   start(url: string, volume: number, at: number, ended: () => void): Stop;
+  /** Turns a sound it started (known by what stops it) to `volume`, now or as soon as it plays. */
+  level(stop: Stop, volume: number): void;
 }
 
 export class Sounds implements Scheduler {
@@ -109,7 +113,11 @@ export class Sounds implements Scheduler {
   #nextPlay = false;
   /** The background songs, in the order they play. */
   readonly #songsToLoop: readonly string[];
-  #music: boolean;
+  /** The music's level and the sound effects' level, each 0 to 1; music at 0 is off. */
+  #musicLevel: number;
+  #effectsLevel: number;
+  /** The music's level before it was last turned off, to come back to. */
+  #lastMusic = MUSIC_VOLUME;
   #track = 0;
   /** What stops the background song playing, or null while none is. */
   #musicStop: Stop | null = null;
@@ -127,7 +135,8 @@ export class Sounds implements Scheduler {
     this.#out = out;
     this.#songsToLoop = music;
     this.#on = readKey(storage, KEY) !== "off";
-    this.#music = readKey(storage, MUSIC_KEY) === "on";
+    this.#musicLevel = levelOf(readKey(storage, MUSIC_KEY), 0);
+    this.#effectsLevel = levelOf(readKey(storage, EFFECTS_KEY), 1);
     if (this.#on) out.load(Object.values(files));
     this.#loopMusic();
   }
@@ -143,24 +152,53 @@ export class Sounds implements Scheduler {
     writeKey(this.#storage, KEY, value ? "on" : "off");
     if (value) this.#loopMusic();
     else this.#stopMusic(0);
-    for (const watcher of this.#watchers) watcher();
+    this.#told();
   }
 
-  /** Calls `repaint` whenever sound is turned on or off, wherever from. */
+  /** Calls `repaint` whenever sound is turned on or off, or a level changes, wherever from. */
   watch(repaint: () => void): void {
     this.#watchers.add(repaint);
   }
 
-  /** Whether background music plays (while sound is on); off unless the player turned it on, and kept. */
+  /** Whether background music plays (while sound is on): its level is above nothing. */
   get music(): boolean {
-    return this.#music;
+    return this.#musicLevel > 0;
   }
 
+  /** Music on comes back at its last level (or MUSIC_VOLUME); off turns it to nothing. */
   set music(value: boolean) {
-    this.#music = value;
-    writeKey(this.#storage, MUSIC_KEY, value ? "on" : "off");
-    if (value) this.#loopMusic();
-    else this.#stopMusic(SONG_FADE_S);
+    this.musicLevel = value ? this.#lastMusic : 0;
+  }
+
+  get musicLevel(): number {
+    return this.#musicLevel;
+  }
+
+  /** The music's level, kept; a playing song turns to it at once, and at nothing it fades out. */
+  set musicLevel(value: number) {
+    const level = levelOf(String(value), 0);
+    this.#musicLevel = level;
+    if (level > 0) this.#lastMusic = level;
+    writeKey(this.#storage, MUSIC_KEY, String(level));
+    if (level === 0) this.#stopMusic(SONG_FADE_S);
+    else if (this.#musicStop !== null) this.#out.level(this.#musicStop, level);
+    else this.#loopMusic();
+    this.#told();
+  }
+
+  get effectsLevel(): number {
+    return this.#effectsLevel;
+  }
+
+  /** The sound effects' level (the tiles, the buttons, the songs at a game's end), kept; at nothing none play. */
+  set effectsLevel(value: number) {
+    this.#effectsLevel = levelOf(String(value), 1);
+    writeKey(this.#storage, EFFECTS_KEY, String(this.#effectsLevel));
+    this.#told();
+  }
+
+  #told(): void {
+    for (const watcher of this.#watchers) watcher();
   }
 
   now(): number {
@@ -191,11 +229,11 @@ export class Sounds implements Scheduler {
   }
 
   #start(name: SoundName, at: number): () => void {
-    if (!this.#on) return () => undefined;
+    if (!this.#on || this.#effectsLevel === 0) return () => undefined;
     const song = SONGS.has(name);
     if (song) this.#stopMusic(SONG_FADE_S);
     let stop: Stop = () => undefined;
-    stop = this.#out.start(this.#files[name], VOLUME[name] ?? 1, at, () => {
+    stop = this.#out.start(this.#files[name], (VOLUME[name] ?? 1) * this.#effectsLevel, at, () => {
       this.#playing.delete(stop);
       this.#songs.delete(stop);
       if (song) this.#loopMusic();
@@ -208,10 +246,10 @@ export class Sounds implements Scheduler {
   /** Starts the next background song, unless one plays, music or sound is off, or a game's end song plays. */
   #loopMusic(): void {
     const url = this.#songsToLoop[this.#track];
-    if (url === undefined || !this.#on || !this.#music || this.#musicStop !== null || this.#songs.size > 0) return;
+    if (url === undefined || !this.#on || !this.music || this.#musicStop !== null || this.#songs.size > 0) return;
     this.#out.load(this.#songsToLoop);
     const startedAt = this.#out.now();
-    const stop: Stop = this.#out.start(url, MUSIC_VOLUME, startedAt, () => {
+    const stop: Stop = this.#out.start(url, this.#musicLevel, startedAt, () => {
       if (this.#musicStop !== stop) return;
       this.#musicStop = null;
       if (this.#out.now() - startedAt < MUSIC_DROPPED_S) return;
@@ -228,6 +266,12 @@ export class Sounds implements Scheduler {
   }
 }
 
+/** A kept level read back: a number from 0 to 1, or `otherwise` for anything else (nothing kept, or garbled). */
+export function levelOf(text: string | null, otherwise: number): number {
+  const value = text === null || text.trim() === "" ? Number.NaN : Number(text);
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : otherwise;
+}
+
 /** Fetches a file's bytes. */
 export type Fetch = (url: string) => Promise<ArrayBuffer>;
 
@@ -238,6 +282,7 @@ export type Fetch = (url: string) => Promise<ArrayBuffer>;
  */
 export class WebAudioOut implements Output {
   readonly #ctx: AudioContext;
+  readonly #levels = new WeakMap<Stop, (volume: number) => void>();
   readonly #fetch: Fetch;
   readonly #buffers = new Map<string, Promise<Loaded | null>>();
   readonly #wanted = new Set<string>();
@@ -274,8 +319,13 @@ export class WebAudioOut implements Output {
     return typeof latency === "number" && latency > 0 ? Math.min(latency, MAX_LEAD_S) : 0;
   }
 
+  level(stop: Stop, volume: number): void {
+    this.#levels.get(stop)?.(volume);
+  }
+
   start(url: string, volume: number, at: number, ended: () => void): Stop {
     let stopped = false;
+    let level = volume;
     let source: { node: AudioBufferSourceNode; gain: GainNode } | null = null;
     void this.#buffer(url).then((file) => {
       const now = this.#ctx.currentTime;
@@ -286,18 +336,23 @@ export class WebAudioOut implements Output {
       const node = this.#ctx.createBufferSource();
       node.buffer = file.buffer;
       const gain = this.#ctx.createGain();
-      gain.gain.value = volume;
+      gain.gain.value = level;
       node.connect(gain).connect(this.#ctx.destination);
       node.onended = () => ended();
       const from = startOf(file.onset);
       node.start(Math.max(at - this.#lead() - (file.onset - from), now), from);
       source = { node, gain };
     });
-    return (fadeS = 0) => {
+    const stop: Stop = (fadeS = 0) => {
       if (stopped && fadeS > 0) return;
       stopped = true;
       if (source !== null) this.#stop(source.node, source.gain, fadeS);
     };
+    this.#levels.set(stop, (to) => {
+      level = to;
+      if (source !== null && !stopped) source.gain.gain.value = to;
+    });
+    return stop;
   }
 
   /** Stops a playing sound at once, or turns it down to nothing over `fadeS` seconds and stops it then. */
@@ -330,6 +385,7 @@ export class WebAudioOut implements Output {
  */
 export class ElementOut implements Output {
   readonly #audio = new Map<string, HTMLAudioElement>();
+  readonly #levels = new WeakMap<Stop, (volume: number) => void>();
   /** Where each file's sound starts, in seconds, by its URL. */
   readonly #onsets: ReadonlyMap<string, number>;
 
@@ -345,7 +401,12 @@ export class ElementOut implements Output {
     // Each element loads its file when first played.
   }
 
+  level(stop: Stop, volume: number): void {
+    this.#levels.get(stop)?.(volume);
+  }
+
   start(url: string, volume: number, at: number, ended: () => void): Stop {
+    let level = volume;
     let audio: HTMLAudioElement | null = null;
     let fading: ReturnType<typeof setInterval> | undefined;
     const onset = this.#onsets.get(url) ?? 0;
@@ -354,7 +415,7 @@ export class ElementOut implements Output {
       () => {
         const element = this.#audio.get(url) ?? new Audio(url);
         this.#audio.set(url, element);
-        element.volume = volume;
+        element.volume = level;
         // A file whose length isn't known yet can't be sought into: seek once it is.
         const seek = (): void => {
           element.currentTime = from;
@@ -367,7 +428,7 @@ export class ElementOut implements Output {
       },
       Math.max(0, (at - (onset - from) - this.now()) * 1000),
     );
-    return (fadeS = 0) => {
+    const stop: Stop = (fadeS = 0) => {
       clearTimeout(timer);
       if (fading !== undefined && fadeS > 0) return;
       clearInterval(fading);
@@ -378,6 +439,11 @@ export class ElementOut implements Output {
       }
       fading = this.#fade(audio, fadeS, ended);
     };
+    this.#levels.set(stop, (to) => {
+      level = to;
+      if (audio !== null && fading === undefined) audio.volume = to;
+    });
+    return stop;
   }
 
   /** Turns a playing element down to nothing over `fadeS` seconds, then pauses it. Returns the timer doing it. */

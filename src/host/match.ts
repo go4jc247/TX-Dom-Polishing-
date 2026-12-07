@@ -105,6 +105,32 @@ export function replayMatch(start: MatchStart, moves: readonly SavedMove[]): Mat
   return match;
 }
 
+/** One hand's deal: every seat's tiles as dealt (and Texas Moon's widow), for a finished game's log (John). */
+export interface Deal {
+  readonly handNo: number;
+  readonly dealer: Seat;
+  readonly hands: GameState["hands"];
+  readonly widow?: string;
+}
+
+/** Every hand's deal in a match played again from its first seed and moves, in order, or why a move was refused. */
+export function replayDeals(start: MatchStart, moves: readonly SavedMove[]): Deal[] | string {
+  let match = startMatch(start).match;
+  const deals = [dealOf(match.game)];
+  for (const [i, move] of moves.entries()) {
+    const next = replayMove(match, move);
+    if (typeof next === "string") return `move ${i}: ${next}`;
+    match = next;
+    if ("deal" in move) deals.push(dealOf(match.game));
+  }
+  return deals;
+}
+
+function dealOf(game: GameState): Deal {
+  const deal = { handNo: game.handNo, dealer: game.dealer, hands: game.hands };
+  return "widow" in game ? { ...deal, widow: game.widow } : deal;
+}
+
 /** The number of the match's first event. */
 export function firstEventOf(match: Match): number {
   return match.log[0]?.n ?? match.nextEvent;

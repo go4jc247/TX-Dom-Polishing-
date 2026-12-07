@@ -432,7 +432,7 @@ export function claimWords(table: PartnershipTable, seat: Seat, claim: LayDownCl
 
 type SureClaim = Extract<LayDownClaim, { kind: "sure" }>;
 
-/** "Your 6-4 trump is sure to take 11 points", or "Your double four wins this trick, and ... trump: 13 sure points". */
+/** "Your 6-4 trump is sure to take 11 points", or "Your double four wins this trick ..., for 13 sure points". */
 function sureWords(who: string, claim: SureClaim): string {
   const trumps = claim.keys.filter((t) => t !== claim.wins);
   const named = `${listed(trumps)} ${trumps.length > 1 ? "trumps" : "trump"}`;
@@ -440,7 +440,7 @@ function sureWords(who: string, claim: SureClaim): string {
     return `${who} ${named} ${trumps.length > 1 ? "are" : "is"} sure to take ${claim.points} points`;
   const their = who === "Your" ? "your" : "their";
   const more = trumps.length === 0 ? "" : ` and ${their} ${named} ${trumps.length > 1 ? "win more" : "wins another"}`;
-  return `${who} ${tileWords(claim.wins)} wins this trick${more}: ${claim.points} sure points`;
+  return `${who} ${tileWords(claim.wins)} wins this trick${more}, for ${claim.points} sure points`;
 }
 
 /** "Your 4 trumps outnumber the 3 out of your sight, so a trick is sure". */

@@ -209,10 +209,16 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "It will say lay down to 64 not just to lay down hand." "But automatic humans get their choice"
   > "if someone has four Trump's and their opponent bid 84 they are automatic win"
 - **R-070** Background music: the old game's three songs, off until turned on (Game Settings → Music), playing round
-  under everything while sound is on, stepping aside for the win or lose song. A sound button beside the menu turns
-  every sound on or off. _(John, 2026-12-07)_
+  under everything while sound is on, stepping aside for the win or lose song. A sound button beside the menu, a drawn
+  speaker (not an emoji), opens sliders for the music's volume and the sound effects' volume. _(John, 2026-12-07)_
   > "maybe at the top of the screen next to the menu would be like a mute button to turn the sound on and off"
   > "I have the background music by default off. And when and lose song will only play if you have the sound on"
+  > "I want a sound icon that is not an emoji. And when click you see sliders for music volume control and sound
+  > effects volume control sliders."
+- **R-071** Once a game is over, its game log (R-067) also lists every hand's deal, plain to read, for reviewing the
+  play for errors; never while the game is played, which would show the other hands. _(John, 2026-12-07)_
+  > "game log doesnt log the deal(this should only be logged after game is over to avoid peaking. This is important
+  > for reviewing for errors."
 
 ## Josh's feedback, in order
 

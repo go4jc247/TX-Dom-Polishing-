@@ -6,6 +6,9 @@ import test from "node:test";
 import { gameLog, LocalStore } from "../../../src/client/net/local-store.ts";
 import { storedSeat } from "../../../src/client/state/memory.ts";
 import type { RoomRecord } from "../../../src/host/room-record.ts";
+import type { Match } from "../../../src/host/match.ts";
+import { dealNext, playMove, startMatch, viewOf } from "../../../src/host/match.ts";
+import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { host, table } from "../host/harness.ts";
 import { MapStorage } from "./fakes.ts";
 
@@ -50,6 +53,42 @@ test("the game log (R-067) has the game, rules, names and match that replay it, 
   assert.deepEqual(
     log.players,
     rec.players.map((player) => player?.name ?? null),
+  );
+  assert.equal(log.deals, undefined, "no deals while the game is played: they would show the other hands");
+});
+
+/** A Texas 42 game played to its end: every seat bids the least it may, or plays its first legal tile. */
+function finished(): { match: Match; dealt: number } {
+  let match = startMatch({ game: "t42", options: DEFAULT_OPTIONS, seed: [1, 2, 3, 4], firstEvent: 0 }).match;
+  let dealt = 1;
+  while (match.game.phase !== "gameOver") {
+    if (match.game.phase === "handOver") {
+      match = dealNext(match, [dealt, 7, 7, 7]).match;
+      dealt += 1;
+      continue;
+    }
+    const seat = match.game.turn;
+    const legal = viewOf(match, seat).legal;
+    const step = playMove(match, seat, legal.find((a) => a.type === "bid") ?? legal[0]);
+    if ("ok" in step) throw new Error(step.message);
+    match = step.match;
+  }
+  return { match, dealt };
+}
+
+test("once the game is over, its log lists every hand's deal, plain to read (John)", () => {
+  const storage = new MapStorage();
+  const { match, dealt } = finished();
+  new LocalStore(storage, KEY).save({ ...record("BCDFG"), match });
+  const text = gameLog(storage.map.get(KEY) ?? null, "v1");
+  if (text === null) throw new Error("no game log for a finished game");
+  const log = JSON.parse(text) as { deals?: { handNo: number; hands: string[][] }[] };
+  assert.equal(log.deals?.length, dealt);
+  const first = startMatch({ game: "t42", options: DEFAULT_OPTIONS, seed: [1, 2, 3, 4], firstEvent: 0 }).match;
+  assert.deepEqual(log.deals[0]?.hands, first.game.hands);
+  assert.deepEqual(
+    log.deals.map((d) => d.handNo),
+    log.deals.map((_, i) => i + 1),
   );
 });
 

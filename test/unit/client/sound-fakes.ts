@@ -28,12 +28,22 @@ export class FakeOutput implements Output {
     this.loads.push([...urls]);
   }
 
+  /** The levels each started sound was turned to since, by its index in `started`. */
+  readonly levels = new Map<number, number>();
+  readonly #stops: Stop[] = [];
+
+  level(stop: Stop, volume: number): void {
+    this.levels.set(this.#stops.indexOf(stop), volume);
+  }
+
   start(url: string, volume: number, at: number, ended: () => void): Stop {
     const entry = { url, volume, at, stopped: false, fade: 0, ended };
     this.started.push(entry);
-    return (fadeS = 0) => {
+    const stop: Stop = (fadeS = 0) => {
       entry.stopped = true;
       entry.fade = fadeS;
     };
+    this.#stops.push(stop);
+    return stop;
   }
 }

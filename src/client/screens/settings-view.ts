@@ -27,8 +27,8 @@ export interface SettingsActions {
 const ON_OFF = ["On", "Off"] as const;
 
 /**
- * The Sound and Music chips. Sound is repainted whenever it is turned on or off, as the sound button beside the menu
- * does it too (Sounds.watch); music starts off (R-070).
+ * The Sound and Music chips, repainted whenever sound or the music's level changes, as the sound button's sliders
+ * beside the menu change them too (Sounds.watch); music starts off (R-070).
  */
 function soundRows(sounds: Sounds): { sound: HTMLElement; music: HTMLElement } {
   const sound = chipGroup(ON_OFF, (i) => {
@@ -40,10 +40,11 @@ function soundRows(sounds: Sounds): { sound: HTMLElement; music: HTMLElement } {
   sounds.watch(paint);
   const music = chipGroup(ON_OFF, (i) => {
     sounds.music = i === 0;
-    music.paint(i);
     sounds.play("click");
   });
-  music.paint(sounds.music ? 0 : 1);
+  const paintMusic = (): void => music.paint(sounds.music ? 0 : 1);
+  paintMusic();
+  sounds.watch(paintMusic);
   return { sound: sound.node, music: music.node };
 }
 

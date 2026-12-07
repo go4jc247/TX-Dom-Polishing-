@@ -442,7 +442,7 @@ test("a sure trick that sets the bid is offered by naming its trumps and why (Jo
   const wins = { kind: "sure", keys: ["44", "55"], wins: "44", points: 13, outcome: "set" } as const;
   assert.equal(
     claimWords(theirs, 3, wins, null),
-    "An opponent's double four wins this trick and their double five trump wins another: 13 sure points: that sets your 32.",
+    "An opponent's double four wins this trick and their double five trump wins another, for 13 sure points: that sets your 32.",
   );
   const more = {
     kind: "outnumber",

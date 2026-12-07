@@ -4,6 +4,7 @@
 
 import type { RoomRecord } from "../../host/room-record.ts";
 import { fromSaved, toSaved } from "../../host/saved.ts";
+import { replayDeals } from "../../host/match.ts";
 import type { RoomStore } from "../../host/sources.ts";
 
 /** The parts of the browser's localStorage this uses; its calls may throw (storage full, or turned off). */
@@ -34,7 +35,9 @@ export function writeKey(storage: KeyValue, key: string, value: string): void {
 /**
  * The game log Game Settings exports (R-067): the stored room as JSON, with its game, rules, players' names and the
  * match (first seed and every move, which replay the whole game), stamped with the app's version. Seat tokens are
- * left out. Null when nothing is stored, it doesn't load, or no game has started.
+ * left out. Once the game is over, every hand's deal too, plain to read, to review the bots' play for errors; never
+ * while it is played, where it would show the other hands (John). Null when nothing is stored, it doesn't load, or no
+ * game has started.
  */
 export function gameLog(stored: string | null, version: string): string | null {
   if (stored === null) return null;
@@ -47,7 +50,10 @@ export function gameLog(stored: string | null, version: string): string | null {
   if (typeof loaded === "string" || loaded.match === null) return null;
   const { format, code, game, options, players, match } = toSaved(loaded);
   const names = players.map((player) => player?.name ?? null);
-  return JSON.stringify({ app: "tx-dom", version, format, code, game, options, players: names, match }, null, 2);
+  const log = { app: "tx-dom", version, format, code, game, options, players: names, match };
+  if (loaded.match.game.phase !== "gameOver" || match === null) return JSON.stringify(log, null, 2);
+  const deals = replayDeals({ game, options, seed: match.seed, firstEvent: match.firstEvent }, match.moves);
+  return JSON.stringify(typeof deals === "string" ? log : { ...log, deals }, null, 2);
 }
 
 export class LocalStore implements RoomStore {

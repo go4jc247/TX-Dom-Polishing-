@@ -1,12 +1,13 @@
 // The ☰ Menu button (top left: the owner is left-handed) and its sheet (E1, E2): the way out at the top, then New Game
 // (single player only: online rooms can't restart mid-game), Hint, Game Settings and Check for Updates. Leaving an
-// online game asks first, on a card of its own in the sheet's place. Both are layers (layers.ts). Beside the menu, a
-// sound button turns every sound on or off: the tiles, the songs and the music (John).
+// online game asks first, on a card of its own in the sheet's place. Both are layers (layers.ts). Beside the menu sits
+// the sound button with its volume sliders (sound-button.ts, John).
 
 import type { Geometry } from "../ui/layout/frame.ts";
 import { button, el, placeAt, shown } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
+import { SoundButton } from "./sound-button.ts";
 import type { UpdateResult } from "./update-check.ts";
 import { updateButton } from "./update-check.ts";
 
@@ -33,7 +34,7 @@ export interface MenuItems {
 
 export class Menu {
   readonly #button: HTMLButtonElement;
-  readonly #mute: HTMLButtonElement;
+  readonly #sound: SoundButton;
   readonly #sheet = el("div", "menuSheet off");
   readonly #ask = el("div", "menuSheet off");
   readonly #exit: HTMLButtonElement;
@@ -48,12 +49,7 @@ export class Menu {
     this.#actions = actions;
     this.#sounds = sounds;
     this.#button = this.#item("☰ Menu", "menuBtn", () => this.#menu.toggle());
-    this.#mute = button("", "menuBtn soundBtn", () => {
-      sounds.on = !sounds.on;
-      sounds.play("click");
-    });
-    this.#paintMute();
-    sounds.watch(() => this.#paintMute());
+    this.#sound = new SoundButton(root, sounds, layers);
     const leave = (): void => {
       this.close();
       actions.exit();
@@ -72,7 +68,7 @@ export class Menu {
       button("Stay", "plain", () => this.#asking.close()),
     );
     this.#sheet.append(this.#exit, this.#newGame, this.#hint, settings, updates);
-    root.append(this.#button, this.#mute, this.#sheet, this.#ask);
+    root.append(this.#button, this.#sheet, this.#ask);
     this.#menu = layers.add({
       parts: [this.#sheet],
       toggle: this.#button,
@@ -102,14 +98,6 @@ export class Menu {
     then();
   }
 
-  /** The sound button's look: a speaker, struck through while sound is off. */
-  #paintMute(): void {
-    const on = this.#sounds.on;
-    this.#mute.textContent = on ? "🔊" : "🔇";
-    this.#mute.setAttribute("aria-label", on ? "Sound on: tap to mute" : "Sound off: tap to turn it on");
-    this.#mute.setAttribute("aria-pressed", String(!on));
-  }
-
   /**
    * Upright the menu's box holds the Menu button and the sound button beside it; sideways the menu lies on the table,
    * where a wider box would squeeze it, so the sound button sits in the side panel's top row, left of BONES.
@@ -118,10 +106,11 @@ export class Menu {
     const { x, y, w, h } = geo.menu;
     if (geo.sideways) {
       placeAt(this.#button, geo.menu);
-      placeAt(this.#mute, { x: geo.bones.x - SOUND_GAP - geo.bones.h, y: geo.bones.y, w: geo.bones.h, h: geo.bones.h });
+      const side = geo.bones.h;
+      this.#sound.place({ x: geo.bones.x - SOUND_GAP - side, y: geo.bones.y, w: side, h: side }, true, geo.w);
     } else {
       placeAt(this.#button, { x, y, w: w - h - SOUND_GAP, h });
-      placeAt(this.#mute, { x: x + w - h, y, w: h, h });
+      this.#sound.place({ x: x + w - h, y, w: h, h }, false, geo.w);
     }
     for (const card of [this.#sheet, this.#ask]) {
       card.style.left = `${geo.menu.x}px`;
@@ -132,6 +121,7 @@ export class Menu {
   close(): void {
     this.#menu.close();
     this.#asking.close();
+    this.#sound.close();
   }
 
   /** On the screen's coming: the way out is "Home" alone and "Leave" online, and New Game is single player's only. */

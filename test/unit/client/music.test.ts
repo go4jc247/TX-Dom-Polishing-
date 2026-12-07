@@ -1,10 +1,11 @@
 // The background music (John, 2026-12-07, R-070): the old game's three songs, off until the player turns music on, then
 // round in turn under everything while sound is on, stepping aside for a game's end song; a song that could not start
-// is tried again with the next sound; whoever watches sound hears it turned on or off.
+// is tried again with the next sound; music and the sound effects each have a kept level, which the sound button's
+// sliders set; whoever watches sound hears it change.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MUSIC_DROPPED_S, MUSIC_VOLUME, SONG_FADE_S, Sounds } from "../../../src/client/screens/sound.ts";
+import { levelOf, MUSIC_DROPPED_S, MUSIC_VOLUME, SONG_FADE_S, Sounds } from "../../../src/client/screens/sound.ts";
 import { MapStorage } from "./fakes.ts";
 import { FakeOutput, FILES } from "./sound-fakes.ts";
 
@@ -23,7 +24,7 @@ test("background music is off until turned on, then plays its songs round in tur
   sounds.play("click");
   assert.deepEqual(songsPlayed(out), [], "off at first: nobody is surprised by it");
   sounds.music = true;
-  assert.equal(storage.getItem("tx42.music"), "on");
+  assert.equal(storage.getItem("tx42.musicVolume"), String(MUSIC_VOLUME));
   assert.ok(
     out.loads.some((urls) => urls.includes("bgm1.mp3")),
     "the songs are loaded once music is on",
@@ -79,4 +80,37 @@ test("whoever watches sound hears when it is turned on or off", () => {
   sounds.on = false;
   sounds.on = true;
   assert.deepEqual(heard, [false, true]);
+});
+
+test("music and sound effects each have a level, kept; a playing song turns to its new level at once", () => {
+  const storage = new MapStorage();
+  const out = new FakeOutput();
+  const sounds = new Sounds(storage, FILES, out, MUSIC);
+  assert.deepEqual([sounds.musicLevel, sounds.effectsLevel], [0, 1], "music starts at nothing, effects full");
+  sounds.musicLevel = 0.6;
+  assert.equal(out.started.at(-1)?.volume, 0.6, "music turned up starts it at that level");
+  sounds.musicLevel = 0.2;
+  assert.equal(out.levels.get(out.started.length - 1), 0.2, "the playing song is turned down, not started again");
+  assert.equal(songsPlayed(out).length, 1);
+  sounds.effectsLevel = 0.5;
+  sounds.play("click");
+  assert.equal(out.started.at(-1)?.volume, 0.2, "a click at its own volume (0.4) times the effects' level");
+  sounds.effectsLevel = 0;
+  const before = out.started.length;
+  sounds.play("click");
+  sounds.book("win", 4);
+  assert.equal(out.started.length, before, "effects at nothing: no clicks, no songs at a game's end");
+  sounds.musicLevel = 0;
+  sounds.music = true;
+  assert.equal(sounds.musicLevel, 0.2, "music on comes back at its last level");
+  const again = new Sounds(storage, FILES, new FakeOutput(), MUSIC);
+  assert.deepEqual([again.musicLevel, again.effectsLevel], [0.2, 0], "both kept across page loads");
+});
+
+test("a kept level that is not a number from 0 to 1 reads as the default", () => {
+  assert.equal(levelOf(null, 1), 1);
+  assert.equal(levelOf("", 1), 1);
+  assert.equal(levelOf("loud", 0), 0);
+  assert.equal(levelOf("2", 1), 1);
+  assert.equal(levelOf("0.25", 1), 0.25);
 });

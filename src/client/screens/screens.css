@@ -695,10 +695,43 @@
   font-size: 14px;
   background: rgba(0, 0, 0, 0.45);
 }
-/* The sound button beside the menu (John): a square speaker, struck through while sound is off. */
+/* The sound button beside the menu (John): a drawn speaker, struck through while nothing can be heard, and its card
+   of volume sliders (sound-button.ts). */
 .menuBtn.soundBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
-  font-size: 18px;
+}
+.soundBtn .speaker {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.soundBtn .speaker .body {
+  fill: currentColor;
+}
+.soundBtn .speaker .cross,
+.soundBtn.silent .speaker .wave {
+  display: none;
+}
+.soundBtn.silent .speaker .cross {
+  display: inline;
+}
+.menuSheet.soundSheet {
+  min-width: 220px;
+  gap: 14px;
+  transform-origin: top right;
+}
+.soundSheet .levelRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
 }
 .menuSheet {
   position: fixed;
