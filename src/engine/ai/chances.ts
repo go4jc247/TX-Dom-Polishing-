@@ -114,34 +114,63 @@ export function bestChances(
   partner: PartnerSaid,
   playOut = false,
 ): number[] {
-  const features = new Float64Array(MOST_FEATURES);
   const levels = model.curves[kindOf(contracts[0] ?? { kind: "noTrump" })].at.length;
   const best = new Array<number>(levels).fill(-SURE);
-  const last = levels - 1;
-  const { points, allTricks } = model.calibration;
-  const tiles = DOUBLE_SIX.filter((t) => (hand & maskOf([t])) !== 0);
+  const tiles = playOut ? DOUBLE_SIX.filter((t) => (hand & maskOf([t])) !== 0) : null;
   let everyTrick = 0;
   let thirty = 0;
   for (const c of contracts) {
-    const curves = model.curves[kindOf(c)];
-    if (laysDown(hand, c)) {
-      best.fill(SURE);
-      everyTrick = 1;
-      continue;
-    }
-    const own = new Array<number>(levels).fill(-SURE);
-    bestOdds(curves, features.subarray(0, writeFeatures(hand, c, features)), own);
-    own.forEach((x, i) => (best[i] = Math.max(best[i] ?? -SURE, x)));
-    if (c.kind === "nello") continue;
-    // a hand with one off is judged by playing it out (sweep-odds.ts), not by the curves
-    const out = playOut ? playedOut(tiles, c) : null;
-    const swept = out?.sweep ?? null;
-    thirty = Math.max(thirty, out?.thirty ?? 0);
-    everyTrick = Math.max(everyTrick, swept ?? correct(allTricks, own[last] ?? -SURE, partner, 0));
+    const judged = judgeContract(model, hand, c, levels, partner, tiles);
+    judged.odds.forEach((x, i) => (best[i] = Math.max(best[i] ?? -SURE, x)));
+    everyTrick = Math.max(everyTrick, judged.everyTrick);
+    thirty = Math.max(thirty, judged.thirty);
   }
   if (contracts[0]?.kind === "nello") return best.map((x) => correct(model.calibration.nello, x, partner, 0));
-  const chances = best.map((x, i) => (i === last ? everyTrick : correct(points, x, partner, i)));
-  // a hand that takes every trick makes every lower bid too; a played-out hand's 30 is judged the same way
+  return finalChances(model, best, partner, everyTrick, thirty);
+}
+
+/**
+ * One contract with `hand`: its log odds of each level, and its chances of every trick and of 30. A hand with one off
+ * (`tiles` given: the bot's own) is played out by sweep-odds.ts rather than read off the curves.
+ */
+function judgeContract(
+  model: ChanceModel,
+  hand: number,
+  c: Contract,
+  levels: number,
+  partner: PartnerSaid,
+  tiles: readonly Tile[] | null,
+): { odds: number[]; everyTrick: number; thirty: number } {
+  const odds = contractOdds(model, hand, c, levels);
+  if (c.kind === "nello") return { odds, everyTrick: 0, thirty: 0 };
+  if (odds[0] === SURE) return { odds, everyTrick: 1, thirty: 0 };
+  const out = tiles === null ? null : playedOut(tiles, c);
+  const curve = correct(model.calibration.allTricks, odds[levels - 1] ?? -SURE, partner, 0);
+  return { odds, everyTrick: out?.sweep ?? curve, thirty: out?.thirty ?? 0 };
+}
+
+/** One contract's log odds of making each bid level with `hand`: every level sure when the hand could lay down. */
+function contractOdds(model: ChanceModel, hand: number, c: Contract, levels: number): number[] {
+  const own = new Array<number>(levels).fill(laysDown(hand, c) ? SURE : -SURE);
+  if (own[0] === SURE) return own;
+  const features = new Float64Array(MOST_FEATURES);
+  bestOdds(model.curves[kindOf(c)], features.subarray(0, writeFeatures(hand, c, features)), own);
+  return own;
+}
+
+/**
+ * The chances of each level from the best odds: the top level is the chance of every trick, which every lower level
+ * makes too; a played-out hand's 30 is judged the same way.
+ */
+function finalChances(
+  model: ChanceModel,
+  best: readonly number[],
+  partner: PartnerSaid,
+  everyTrick: number,
+  thirty: number,
+): number[] {
+  const last = best.length - 1;
+  const chances = best.map((x, i) => (i === last ? everyTrick : correct(model.calibration.points, x, partner, i)));
   return chances.map((x, i) => Math.max(x, everyTrick, i === 0 ? thirty : 0));
 }
 

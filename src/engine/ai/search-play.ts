@@ -212,11 +212,44 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   const score = (t: Tile): number => (weBid(k) ? 1 : -1) * (made.get(t) ?? 0);
   const top = Math.max(...legal.map(score));
   const best = legal.filter((t) => Math.abs(score(t) - top) < 1e-9);
-  if (best.length === 1) return { tile: best[0] ?? legal[0] ?? "00", deals: solved };
-  const tie = guarding ? guardChoice(k.hand, best, suspectSuits(bidderHands, k.contract), k.contract) : null;
-  const decoying = weBid(k) && k.me !== k.bidder && solving.objective.kind === "allTricks";
-  const partnerTie = decoying ? unblockChoice(decoyChoice(k.hand, best, k.contract), view.trick, k.contract) : best;
-  return { tile: tie ?? trumpPlay.choose(k, partnerTie), deals: solved };
+  return { tile: breakTie(view, k, best, guarding, bidderHands), deals: solved };
+}
+
+/**
+ * The tile played of `best` (tiles that make or set the bid equally often): defending every trick, the guard of the
+ * likely off; the bidder's partner on every trick, his decoy and lowest tiles; anyone else, the old play.
+ */
+function breakTie(
+  view: SeatView,
+  k: Knowledge,
+  best: readonly Tile[],
+  guarding: boolean,
+  bidderHands: readonly { hand: readonly Tile[]; weight: number }[],
+): Tile {
+  const [only] = best;
+  if (best.length === 1 && only !== undefined) return only;
+  if (guarding) {
+    const guard = guardChoice(k.hand, best, suspectSuits(bidderHands, k.contract), k.contract);
+    if (guard !== null) return guard;
+  }
+  const decoying = weBid(k) && k.me !== k.bidder && objectiveOf(view).kind === "allTricks";
+  if (!decoying) return trumpPlay.choose(k, best);
+  return trumpPlay.choose(k, unblockChoice(decoyChoice(k.hand, best, k.contract), view.trick, k.contract));
+}
+
+/** The tile played of `tiles` (two or more legal): the bidder's sweep lead, or the search's choice. */
+function chosenTile(view: SeatView, k: Knowledge, tiles: readonly Tile[]): Tile {
+  const [only] = tiles;
+  if (tiles.length === 1 && only !== undefined) return only;
+  return sweepLead(view, k, tiles) ?? searchTile(view, k, tiles).tile;
+}
+
+/** Bidding every trick and on lead, the bidder leads John's way (off-guard.ts) rather than by the search; else null. */
+function sweepLead(view: SeatView, k: Knowledge, tiles: readonly Tile[]): Tile | null {
+  if (k.me !== k.bidder || view.trick.length > 0 || objectiveOf(view).kind !== "allTricks") return null;
+  const opponents = ([0, 1, 2, 3] as const).filter((s: Seat) => !onMyTeam(k, s));
+  const mayTrump = k.unseen.some((t) => isTrump(t, k.contract) && opponents.some((s) => couldHold(k, s, t)));
+  return bidderLead(tiles, k.unseen, mayTrump, k.contract);
 }
 
 /** The tiles the bidder led this hand. */
@@ -283,12 +316,5 @@ export function searchPlay(view: SeatView): Action | null {
   if (view.legal.some((a) => a.type === "callDouble")) return { type: "callDouble", call: searchCall(view, k) };
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (tiles.length === 0) return null;
-  if (tiles.length === 1) return { type: "play", tile: tiles[0] ?? "00" };
-  // bidding every trick, the bidder leads John's way (off-guard.ts), not by the search
-  if (k.me === k.bidder && view.trick.length === 0 && objectiveOf(view).kind === "allTricks") {
-    const opponents = ([0, 1, 2, 3] as const).filter((s: Seat) => !onMyTeam(k, s));
-    const mayTrump = k.unseen.some((t) => isTrump(t, k.contract) && opponents.some((s) => couldHold(k, s, t)));
-    return { type: "play", tile: bidderLead(tiles, k.unseen, mayTrump, k.contract) };
-  }
-  return { type: "play", tile: searchTile(view, k, tiles).tile };
+  return { type: "play", tile: chosenTile(view, k, tiles) };
 }

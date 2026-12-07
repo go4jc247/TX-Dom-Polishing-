@@ -228,10 +228,15 @@ export function chartSweep(hand: readonly Tile[], c: Contract): number | null {
   if (!hand.includes(double) || ofSuit.length !== 2 || off === undefined) return null;
   const rate = COVERED_OFF[c.pip]?.[off];
   if (rate === undefined) return null;
+  return trumpControl(hand, c.pip) * (rate / 100);
+}
+
+/** The exact chance of drawing every opposing trump with `hand`'s trumps of `pip` (sweep-tables.ts). */
+function trumpControl(hand: readonly Tile[], pip: Pip): number {
   const pips: readonly Pip[] = [6, 5, 4, 3, 2, 1, 0];
-  const order = [tile(c.pip, c.pip), ...pips.filter((x) => x !== c.pip).map((x) => tile(x, c.pip))];
+  const order = [tile(pip, pip), ...pips.filter((x) => x !== pip).map((x) => tile(x, pip))];
   const held = order.reduce((bits, t, i) => (hand.includes(t) ? bits | (1 << i) : bits), 0);
-  return (TRUMP_CONTROL[held] ?? 0) * (rate / 100);
+  return TRUMP_CONTROL[held] ?? 0;
 }
 
 /** Both chances from one play-out (the bidding asks for both): `sweepChance` and `thirtyChance`. */
