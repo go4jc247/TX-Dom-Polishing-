@@ -120,7 +120,7 @@ export function bestChances(
   let everyTrick = 0;
   let thirty = 0;
   for (const c of contracts) {
-    const judged = judgeContract(model, hand, c, levels, partner, tiles);
+    const judged = judgeContract(model, hand, c, { levels, partner, tiles });
     judged.odds.forEach((x, i) => (best[i] = Math.max(best[i] ?? -SURE, x)));
     everyTrick = Math.max(everyTrick, judged.everyTrick);
     thirty = Math.max(thirty, judged.thirty);
@@ -137,10 +137,9 @@ function judgeContract(
   model: ChanceModel,
   hand: number,
   c: Contract,
-  levels: number,
-  partner: PartnerSaid,
-  tiles: readonly Tile[] | null,
+  how: { levels: number; partner: PartnerSaid; tiles: readonly Tile[] | null },
 ): { odds: number[]; everyTrick: number; thirty: number } {
+  const { levels, partner, tiles } = how;
   const odds = contractOdds(model, hand, c, levels);
   if (c.kind === "nello") return { odds, everyTrick: 0, thirty: 0 };
   if (odds[0] === SURE) return { odds, everyTrick: 1, thirty: 0 };
