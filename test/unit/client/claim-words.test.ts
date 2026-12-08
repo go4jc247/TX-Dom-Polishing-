@@ -24,88 +24,88 @@ test("a sure trick that sets the bid is offered in one line, the reason behind W
     bid: { points: 32, marks: 1, nello: false },
     contract: { kind: "pip", pip: 4 },
   });
-  const mine = fromView(view(state, 3));
-  assert.deepEqual(layDownOffer(mine, null), {
+  assert.deepEqual(layDownOffer(fromView(view(state, 3)), null), {
     head: "Team 1 is set.",
-    why: "Your double four and 6-4 are the highest trumps left, so each wins a trick whatever is played. That's 12 sure points: enough to set the 32.",
-    button: "Lay Down double four and 6-4",
+    why: "Your 4-4 and 6-4 are the top trumps left, so each takes a trick. That's 12 points: Team 1 can't make the 32.",
+    button: "Lay Down 4-4 and 6-4",
   });
 });
 
-/** Each lay-down's verdict and reason, said from seat 0's view of a 32 in fours bid by seat 0. */
+/** Each lay-down's verdict and reason, said from seat 0's view of a 32 in fours bid by seat 0 (John, 2026-12-08). */
 const SAID: readonly [Seat, LayDownClaim, string, string][] = [
   [
     3,
-    { kind: "sure", keys: ["64"], points: 11, outcome: "set" },
+    { kind: "sure", keys: ["64"], points: 11, before: 0, outcome: "set" },
     "Your team is set.",
-    "Player 4's 6-4 is the highest trump left, so it wins a trick whatever is played. That's 11 sure points: enough to set the 32.",
+    "P4's 6-4 is the top trump left, so it takes a trick. That's 11 points: your team can't make the 32.",
   ],
   [
     2,
-    { kind: "sure", keys: ["64"], points: 11, outcome: "made" },
+    { kind: "sure", keys: ["64"], points: 11, before: 25, outcome: "made" },
     "Your team is sure to make its 32.",
-    "Player 3's 6-4 is the highest trump left, so it wins a trick whatever is played. That's 11 sure points: enough to make the 32.",
+    "P3's 6-4 is the top trump left, so it takes a trick. Your team already has 25 points, and this makes 36: enough to make the 32.",
+  ],
+  // John's screenshot: one trick of no count sets the bid, because of the points won before it
+  [
+    3,
+    { kind: "sure", keys: ["65"], wins: "65", points: 1, before: 11, outcome: "set" },
+    "Your team is set.",
+    "P4's 6-5 is a walker, so it takes this trick. Team 2 already has 11 points, and this makes 12: your team can't make the 32.",
+  ],
+  [
+    3,
+    { kind: "sure", keys: ["33", "64"], wins: "33", counted: ["64"], points: 13, before: 0, outcome: "set" },
+    "Your team is set.",
+    "P4's 3-3 is the high three, so it takes this trick and the 6-4 (10 count). The 6-4 is the top trump left, so it takes a trick too. That's 13 points: your team can't make the 32.",
+  ],
+  [
+    3,
+    { kind: "outnumber", keys: ["43", "42", "41", "40"], against: 3, tricks: 1, points: 1, before: 0, outcome: "set" },
+    "Your team is set.",
+    "P4 holds 4 trumps and only 3 more are out, so one of them takes a trick. That's 1 point: your team can't make the 32.",
   ],
   [
     0,
-    { kind: "sweep", keys: ["44", "33"] },
+    { kind: "sweep", keys: ["44", "33"], trumpsOut: 2 },
     "You take all remaining tricks.",
-    "You lead the double four: no trump left can beat it, and it draws every trump still out. The double three, the top of its suit, takes the last trick.",
+    "You lead the 4-4 to pull the last 2 trumps, and the 3-3 takes the last trick.",
   ],
   [
     3,
-    { kind: "sweep", keys: ["44", "66", "00"], wins: "44" },
-    "Player 4 takes all remaining tricks.",
-    "Player 4's double four takes this trick: nothing still to be played can beat it. Then the double six and double blank, the top of their suits, take the last tricks.",
+    { kind: "sweep", keys: ["44", "66", "00"], wins: "44", trumpsOut: 0 },
+    "P4 takes all remaining tricks.",
+    "P4's 4-4 is the top trump left, so it takes this trick. Then the 6-6 and the 0-0 take the last tricks.",
   ],
   [
     3,
-    {
-      kind: "sweep",
-      keys: ["64", "54", "11"],
-      answers: [
-        { suit: 0, tile: "64" },
-        { suit: "trump", tile: "64" },
-      ],
-    },
-    "Player 4 takes all remaining tricks.",
-    "Whatever you lead, Player 4's 6-4 takes it. Then Player 4 leads the 5-4: no trump left can beat it, and it draws every trump still out. The double one, the top of its suit, takes the last trick.",
+    { kind: "sweep", keys: ["64", "54", "11"], answers: [{ suit: "trump", tile: "64" }], trumpsOut: 1 },
+    "P4 takes all remaining tricks.",
+    "Whatever you lead, P4 takes it with the 6-4, the top trump left. Then P4 leads the 5-4 to pull the last trump, and the 1-1 takes the last trick.",
   ],
   [
     3,
     {
       kind: "sweep",
-      keys: ["64", "54", "11"],
+      keys: ["64", "54", "11", "20"],
       answers: [
         { suit: 1, tile: "11" },
         { suit: "trump", tile: "64" },
         { suit: 5, tile: "64" },
       ],
+      trumpsOut: 1,
     },
-    "Player 4 takes all remaining tricks.",
-    "Whatever you lead, Player 4 can take it: the double one takes a lead of ones; the 6-4 takes a trump or a lead of fives. Then Player 4 leads trumps from the top, and the rest are the top of their suits.",
+    "P4 takes all remaining tricks.",
+    "Whatever you lead, P4 can take it: the 1-1 takes a lead of ones; the 6-4 takes a trump or a lead of fives. Then P4 leads the trumps from the top, and the rest take the last tricks.",
   ],
   [
     3,
-    { kind: "sure", keys: ["44", "55"], wins: "44", points: 13, outcome: "set" },
-    "Your team is set.",
-    "Player 4's double four takes this trick: nothing still to be played can beat it, and the double five is the highest trump left, so it wins a trick whatever is played. That's 13 sure points: enough to set the 32.",
-  ],
-  [
-    3,
-    { kind: "sure", keys: ["44"], wins: "44", counted: ["64"], points: 16, outcome: "set" },
-    "Your team is set.",
-    "Player 4's double four takes this trick and the 6-4 on it (10 count): nothing still to be played can beat it. That's 16 sure points: enough to set the 32.",
-  ],
-  [
-    3,
-    { kind: "outnumber", keys: ["43", "42", "41", "40"], against: 3, tricks: 1, points: 1, outcome: "set" },
-    "Your team is set.",
-    "Player 4 holds 4 trumps, and only 3 more are out. Each trump falls in its own trick, and only a higher trump can take it, so at least one of them wins a trick. That's 1 sure point: enough to set the 32.",
+    { kind: "sweep", keys: ["11", "20"], trumpsOut: 0 },
+    "P4 takes all remaining tricks.",
+    "The 1-1 and the 2-0 (a walker) take the last tricks.",
   ],
 ];
 
-test("each lay-down says in one line what happens, and why behind it, from your seat (John)", () => {
+test("each lay-down says in one line what happens, and why behind it in a 42 player's words (John)", () => {
   const state = inPlay({
     hands: SURE_HANDS.map((h) => [...h]),
     bidder: 0,
@@ -115,7 +115,8 @@ test("each lay-down says in one line what happens, and why behind it, from your 
   const theirs = fromView(view(state, 0));
   for (const [seat, claim, line, why] of SAID) assert.deepEqual(claimWords(theirs, seat, claim, null), { line, why });
   assert.deepEqual(
-    (["64", "44", "00"] as const).map((t) => tileWords(t)),
-    ["6-4", "double four", "double blank"],
+    (["64", "44", "00", "60"] as const).map((t) => tileWords(t)),
+    ["6-4", "4-4", "0-0", "6-0"],
+    "dominoes by their numbers, never 'double four' (John)",
   );
 });

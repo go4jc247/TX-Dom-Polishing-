@@ -1,5 +1,5 @@
 // A lay-down in plain words (John, R-069), said from your seat for the lay-down card (its button naming the tile) and
-// the hand's end: a one-line verdict to accept at a glance ("Player 4 takes all remaining tricks", "Team 2 is set"),
+// the hand's end: a one-line verdict to accept at a glance ("P4 takes all remaining tricks", "Team 2 is set"),
 // and behind "Why?" the reason, domino by domino: the tile taking this trick or each lead, the trumps nobody can beat,
 // the plan for the rest, or more trumps than are out.
 
@@ -34,17 +34,23 @@ export function layDownOffer(table: Table, room: RoomInfo | null): LayDownOffer 
 }
 
 const PIP_WORDS = ["blank", "one", "two", "three", "four", "five", "six", "seven"];
+const SUIT_WORDS = ["blanks", "ones", "twos", "threes", "fours", "fives", "sixes", "sevens"];
 
-/** A tile as players say it: "6-4", or "double four". */
+/** A tile as players write it, by its numbers, high end first: "6-4", "4-4" (John: never "double four"). */
 export function tileWords(tile: Tile): string {
   const [high, low] = [Number(tile[0]), Number(tile[1])];
-  return high === low ? `double ${PIP_WORDS[high] ?? String(high)}` : `${high}-${low}`;
+  return `${Math.max(high, low)}-${Math.min(high, low)}`;
 }
 
-/** Tiles named in a list: "6-4", "double four and 6-4". */
+/** Tiles named in a list: "6-4", "4-4 and 6-4". */
 function listed(tiles: readonly Tile[]): string {
   const words = tiles.map(tileWords);
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
+}
+
+/** "1 point", "12 points". */
+function points(n: number): string {
+  return `${n} ${n === 1 ? "point" : "points"}`;
 }
 
 /** A lay-down in words: a one-line verdict to accept at a glance, and why it is certain, for whoever taps "Why?". */
@@ -53,18 +59,17 @@ export interface ClaimWords {
   readonly why: string;
 }
 
-const SUIT_WORDS = ["blanks", "ones", "twos", "threes", "fours", "fives", "sixes", "sevens"];
-
-/** A seat by name, from your seat: "You", a person's name, or "Player 3" for a bot (the seat's number). */
+/** A seat by name, from your seat: "You", a person's name, or "P4" for a bot (the seat's number, John). */
 function who(table: PartnershipTable, seat: Seat, room: RoomInfo | null): string {
   if (seat === table.seat) return "You";
   const info = room?.seats[seat];
-  return info?.kind === "human" ? info.name : `Player ${seat + 1}`;
+  return info?.kind === "human" ? info.name : `P${seat + 1}`;
 }
 
-/** A team, from your seat: "Your team" or "Team 2". */
-function teamWords(table: PartnershipTable, team: Team): string {
-  return team === teamOf(table.seat) ? "Your team" : teamName(team);
+/** A team, from your seat: "Your team" or "Team 2"; `lower` for the middle of a sentence. */
+function teamWords(table: PartnershipTable, team: Team, lower = false): string {
+  if (team !== teamOf(table.seat)) return teamName(team);
+  return lower ? "your team" : "Your team";
 }
 
 /** Who bid the hand: the result's bidder at its end, else the high bidder. */
@@ -73,8 +78,8 @@ function bidderOf(table: PartnershipTable): Seat | null {
 }
 
 /**
- * A lay-down in plain words (John): a verdict ("Player 4 takes all remaining tricks", "Team 2 is set", "Your team is
- * sure to make its 32"), and why, domino by domino.
+ * A lay-down in plain words (John): a verdict ("P4 takes all remaining tricks", "Team 2 is set", "Your team is sure
+ * to make its 32"), and why, domino by domino, in a 42 player's words.
  */
 export function claimWords(
   table: PartnershipTable,
@@ -94,9 +99,26 @@ export function claimWords(
     claim.outcome === "set"
       ? `${teamWords(table, bidTeam)} is set.`
       : `${teamWords(table, bidTeam)} is sure to make its${bid}.`;
-  const reason = claim.kind === "sure" ? sureWhy(name, claim) : outnumberWhy(name, claim);
-  const end = claim.outcome === "set" ? `enough to set the${bid}` : `enough to make the${bid}`;
-  return { line, why: `${reason}: ${end}.` };
+  const reason = claim.kind === "sure" ? sureWhy(table, name, claim) : outnumberWhy(name, claim);
+  return { line, why: `${reason} ${tally(table, { seat, bidTeam, bid }, claim)}` };
+}
+
+/**
+ * The points adding up to the verdict: "Team 2 already has 11 points, and this makes 12: your team can't make the
+ * 31." (John: a set that rests on points won before has to say them), or "That's 16 points: ..." when there were none.
+ */
+function tally(
+  table: PartnershipTable,
+  hand: { readonly seat: Seat; readonly bidTeam: Team; readonly bid: string },
+  claim: Extract<LayDownClaim, { kind: "sure" | "outnumber" }>,
+): string {
+  const after =
+    claim.outcome === "set"
+      ? `${teamWords(table, hand.bidTeam, true)} can't make the${hand.bid}`
+      : `enough to make the${hand.bid}`;
+  if (claim.before === 0) return `That's ${points(claim.points)}: ${after}.`;
+  const team = teamWords(table, teamOf(hand.seat));
+  return `${team} already has ${points(claim.before)}, and this makes ${claim.before + claim.points}: ${after}.`;
 }
 
 /** Whether `t` is a trump of the hand being played. */
@@ -104,11 +126,19 @@ function trump(table: PartnershipTable, t: Tile): boolean {
   return table.contract !== null && isTrump(t, table.contract);
 }
 
-/** A plan following what came before it: "Then Player 4 leads ...", "Then the double one ...". */
-function then(text: string): string {
-  if (text === "") return "";
-  const lower = text.startsWith("You ") || text.startsWith("The ") ? text[0]?.toLowerCase() + text.slice(1) : text;
-  return ` Then ${lower}`;
+/** Whether `t` is a double. */
+function double(t: Tile): boolean {
+  return t[0] === t[1];
+}
+
+/**
+ * Why a tile is sure to take its trick, as a 42 player says it: "the top trump left", "the high four" (a double), or
+ * "a walker" (a tile nothing left can beat, everything above it gone).
+ */
+function standing(table: PartnershipTable, t: Tile): string {
+  if (trump(table, t)) return "the top trump left";
+  if (double(t)) return `the high ${PIP_WORDS[Number(t[0])] ?? t[0]}`;
+  return "a walker";
 }
 
 /** "leads", or "lead" after "You". */
@@ -116,33 +146,55 @@ function leads(name: string): string {
   return name === "You" ? "lead" : "leads";
 }
 
-/** "Your", or "Player 4's". */
+/** "Your", or "P4's". */
 function whoseOf(name: string): string {
   return name === "You" ? "Your" : `${name}'s`;
 }
 
+/** "you" in the middle of a sentence, a name as it is. */
+function inSentence(name: string): string {
+  return name === "You" ? "you" : name;
+}
+
 /**
- * How the rest of a sweep goes once `name` is on lead: "Player 4 leads the 5-4: no trump left can beat it, and it
- * draws every trump still out. The double one, the top of its suit, takes the last trick."
+ * How the rest of a sweep goes once `name` is on lead (John): "P4 leads the 5-4 to pull the last trump" (or "the
+ * last 2 trumps", or "the top trump left" with none to pull), "and the 1-1 and the 2-0 (a walker) take the last
+ * tricks."
  */
-function plan(table: PartnershipTable, name: string, tiles: readonly Tile[]): string {
+function plan(table: PartnershipTable, name: string, tiles: readonly Tile[], how: Plan): string {
   const trumps = tiles.filter((t) => trump(table, t));
   const others = tiles.filter((t) => !trump(table, t));
-  const parts: string[] = [];
-  if (trumps.length > 0) {
-    const one = trumps.length === 1;
-    const it = one ? "it" : "them";
-    parts.push(
-      `${name} ${leads(name)} the ${listed(trumps)}: no trump left can beat ${it}, and ${one ? "it draws" : "they draw"} every trump still out.`,
-    );
+  const rest = lastTricks(others);
+  if (trumps.length === 0) {
+    if (rest === "") return "";
+    return how.after ? `Then ${rest}.` : `${capital(rest)}.`;
   }
-  if (others.length > 0) {
-    const one = others.length === 1;
-    parts.push(
-      `The ${listed(others)}, the top of ${one ? "its suit, takes the last trick" : "their suits, take the last tricks"}.`,
-    );
-  }
-  return parts.join(" ");
+  const pulls = pulling(trumps.length, how.trumpsOut);
+  const lead = `${how.after ? `Then ${inSentence(name)}` : name} ${leads(name)} the ${listed(trumps)}${pulls}`;
+  return rest === "" ? `${lead}.` : `${lead}, and ${rest}.`;
+}
+
+/** "the 1-1 and the 2-0 (a walker) take the last tricks", or nothing for no tiles. */
+function lastTricks(tiles: readonly Tile[]): string {
+  if (tiles.length === 0) return "";
+  const named = tiles.map((t) => (double(t) ? `the ${tileWords(t)}` : `the ${tileWords(t)} (a walker)`));
+  return `${listedWords(named, "and")} ${tiles.length === 1 ? "takes the last trick" : "take the last tricks"}`;
+}
+
+/** What leading `n` trumps does: " to pull the last 2 trumps", or ", the top trump left" with none out to pull. */
+function pulling(n: number, trumpsOut: number): string {
+  if (trumpsOut === 0) return `, the top ${n === 1 ? "trump" : "trumps"} left`;
+  return ` to pull the last ${trumpsOut === 1 ? "trump" : `${trumpsOut} trumps`}`;
+}
+
+/** How a sweep's plan is told: whether it follows a first sentence, and the trumps still out to pull. */
+interface Plan {
+  readonly after: boolean;
+  readonly trumpsOut: number;
+}
+
+function capital(text: string): string {
+  return (text[0]?.toUpperCase() ?? "") + text.slice(1);
 }
 
 /** Why a sweep is certain: the tile taking this trick (or each lead), then the plan for the rest. */
@@ -154,25 +206,26 @@ function sweepWhy(
 ): string {
   if (claim.wins !== undefined) {
     const rest = claim.keys.filter((t) => t !== claim.wins);
-    const now = `${whoseOf(name)} ${tileWords(claim.wins)} takes this trick: nothing still to be played can beat it.`;
-    return `${now}${then(plan(table, name, rest))}`;
+    const now = `${whoseOf(name)} ${tileWords(claim.wins)} is ${standing(table, claim.wins)}, so it takes this trick.`;
+    return `${now} ${plan(table, name, rest, { after: true, trumpsOut: claim.trumpsOut })}`.trim();
   }
   const answers = claim.answers ?? [];
-  if (answers.length === 0) return plan(table, name, claim.keys);
+  if (answers.length === 0) return plan(table, name, claim.keys, { after: false, trumpsOut: claim.trumpsOut });
   const leader = who(table, table.turn, room);
-  const whatever = `Whatever ${leader === "You" ? "you" : leader} ${leads(leader)}`;
+  const whatever = `Whatever ${inSentence(leader)} ${leads(leader)}`;
   const tiles = [...new Set(answers.map((a) => a.tile))];
   const [only] = tiles;
   if (tiles.length === 1 && only !== undefined) {
     const rest = claim.keys.filter((t) => t !== only);
-    return `${whatever}, ${whoseOf(name).toLowerCase() === "your" ? "your" : whoseOf(name)} ${tileWords(only)} takes it.${then(plan(table, name, rest))}`;
+    const takes = `${whatever}, ${inSentence(name)} ${name === "You" ? "take" : "takes"} it with the ${tileWords(only)}, ${standing(table, only)}.`;
+    return `${takes} ${plan(table, name, rest, { after: true, trumpsOut: claim.trumpsOut })}`.trim();
   }
   const each = tiles.map((t) => {
     const suits = answers.filter((a) => a.tile === t).map((a) => suitWords(a.suit));
-    return `the ${tileWords(t)} takes ${listedWords(suits)}`;
+    return `the ${tileWords(t)} takes ${listedWords(suits, "or")}`;
   });
-  const after = `Then ${name === "You" ? "you" : name} ${leads(name)} trumps from the top, and the rest are the top of their suits.`;
-  return `${whatever}, ${name === "You" ? "you" : name} can take it: ${each.join("; ")}. ${after}`;
+  const after = `Then ${inSentence(name)} ${leads(name)} the trumps from the top, and the rest take the last tricks.`;
+  return `${whatever}, ${inSentence(name)} can take it: ${each.join("; ")}. ${after}`;
 }
 
 function suitWords(suit: Suit): string {
@@ -181,37 +234,41 @@ function suitWords(suit: Suit): string {
   return `a lead of ${SUIT_WORDS[suit] ?? String(suit)}`;
 }
 
-function listedWords(words: readonly string[]): string {
-  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1) ?? ""}`;
+function listedWords(words: readonly string[], joint: "and" | "or"): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${joint} ${words.at(-1) ?? ""}`;
 }
 
-/** Why sure tricks are sure: the tile taking this trick, and the trumps nobody can beat, then their points. */
-function sureWhy(name: string, claim: Extract<LayDownClaim, { kind: "sure" }>): string {
+/**
+ * Why sure tricks are sure: "P4's 4-4 is the high four, so it takes this trick and the 6-4 (10 count)." and "The 6-4
+ * is the top trump left, so it takes a trick too."
+ */
+function sureWhy(table: PartnershipTable, name: string, claim: Extract<LayDownClaim, { kind: "sure" }>): string {
+  const parts: string[] = [];
+  if (claim.wins !== undefined) {
+    const taking = `this trick${countedWords(claim.counted ?? [])}`;
+    parts.push(`${whoseOf(name)} ${tileWords(claim.wins)} is ${standing(table, claim.wins)}, so it takes ${taking}.`);
+  }
   const bosses = claim.keys.filter((t) => t !== claim.wins);
-  const one = bosses.length === 1;
-  const top = `${listed(bosses)} ${one ? "is the highest trump" : "are the highest trumps"} left, so ${one ? "it wins a trick" : "each wins a trick"} whatever is played`;
-  const now =
-    claim.wins === undefined
-      ? ""
-      : `${tileWords(claim.wins)} takes this trick${countedWords(claim.counted ?? [])}: nothing still to be played can beat it`;
-  const reason = [now, bosses.length > 0 ? `${now === "" ? "" : "and the "}${top}` : ""]
-    .filter((p) => p !== "")
-    .join(", ");
-  return `${whoseOf(name)} ${reason}. That's ${claim.points} sure points`;
+  if (bosses.length > 0) {
+    const one = bosses.length === 1;
+    const top = `${listed(bosses)} ${one ? "is the top trump" : "are the top trumps"} left, so ${one ? "it takes a trick" : "each takes a trick"}`;
+    parts.push(parts.length === 0 ? `${whoseOf(name)} ${top}.` : `The ${top} too.`);
+  }
+  return parts.join(" ");
 }
 
-/** The count already on the table that a trick-taking tile wins with it: " and the 6-4 on it (10 count)". */
+/** The count already on the table that a trick-taking tile wins with it: " and the 6-4 (10 count)". */
 function countedWords(tiles: readonly Tile[]): string {
   if (tiles.length === 0) return "";
   const count = tiles.reduce((n, t) => n + countPoints(t), 0);
-  return ` and the ${listed(tiles)} on it (${count} count)`;
+  return ` and the ${listed(tiles)} (${count} count)`;
 }
 
-/** Why more trumps than are out win a trick. */
+/** Why more trumps than are out win a trick: "P4 holds 4 trumps and only 3 more are out, so one of them takes a trick." */
 function outnumberWhy(name: string, claim: Extract<LayDownClaim, { kind: "outnumber" }>): string {
   const holds = name === "You" ? "You hold" : `${name} holds`;
-  const tricks = claim.tricks === 1 ? "one of them wins a trick" : `${claim.tricks} of them win a trick`;
-  return `${holds} ${claim.keys.length} trumps, and only ${claim.against} more are out. Each trump falls in its own trick, and only a higher trump can take it, so at least ${tricks}. That's ${claim.points} sure ${claim.points === 1 ? "point" : "points"}`;
+  const tricks = claim.tricks === 1 ? "one of them takes a trick" : `${claim.tricks} of them take a trick`;
+  return `${holds} ${claim.keys.length} trumps and only ${claim.against} more are out, so ${tricks}.`;
 }
 
 /** The bid being played, as players say it, with a space before it; empty when there is none. */

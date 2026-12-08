@@ -344,7 +344,7 @@ const bidOf = (points: number): { points: number; marks: number; nello: boolean 
 test("an opponent sure to take enough points with trumps nobody can beat lays down and sets the bid (John)", () => {
   const state = inPlay({ hands: SURE_HANDS, bidder: 0, bid: bidOf(32), contract: FOURS });
   // the 4-4 and 6-4, the two highest fours, take two tricks: 1 + 1 + 10 points, and the 32 needs the others under 11
-  assert.deepEqual(layDownClaim(state, 3), { kind: "sure", keys: ["44", "64"], points: 12, outcome: "set" });
+  assert.deepEqual(layDownClaim(state, 3), { kind: "sure", keys: ["44", "64"], points: 12, before: 0, outcome: "set" });
   const ended = must(state, 3, { type: "layDown" }).state;
   assert.equal(ended.result?.outcome, "set");
   assert.equal(ended.result?.laidDown, 3);
@@ -361,7 +361,13 @@ test("a sure trick that isn't enough, or a trump someone may still beat, is no l
 test("the bidder's side sure to reach the bid with trumps nobody can beat lays down and makes it (John)", () => {
   const start = inPlay({ hands: SURE_HANDS, bidder: 3, bid: bidOf(30), contract: FOURS });
   const state: GameState = { ...start, points: [0, 20] };
-  assert.deepEqual(layDownClaim(state, 3), { kind: "sure", keys: ["44", "64"], points: 12, outcome: "made" });
+  assert.deepEqual(layDownClaim(state, 3), {
+    kind: "sure",
+    keys: ["44", "64"],
+    points: 12,
+    before: 20,
+    outcome: "made",
+  });
 });
 
 test("a tile sure to take the trick on the table counts with the trumps nobody can beat (John)", () => {
@@ -383,6 +389,7 @@ test("a tile sure to take the trick on the table counts with the trumps nobody c
     wins: "33",
     counted: ["32"],
     points: 17,
+    before: 0,
     outcome: "set",
   });
   assert.equal(must(state, 3, { type: "layDown" }).state.result?.outcome, "set");
@@ -402,6 +409,7 @@ test("more trumps than anyone else can hold set an 84: one of them wins a trick 
     against: 3,
     tricks: 1,
     points: 1,
+    before: 0,
     outcome: "set",
   });
   // three trumps against four out of sight are sure of nothing
@@ -442,7 +450,12 @@ test("a sweep from the trick on the table names the tile that takes it, then the
     [3, "40"],
   ];
   for (const [seat, tile] of plays) state = must(state, seat, { type: "play", tile }).state;
-  assert.deepEqual(layDownClaim(state, 1), { kind: "sweep", keys: ["44", "66", "00"], wins: "44" });
+  assert.deepEqual(layDownClaim(state, 1), {
+    kind: "sweep",
+    keys: ["44", "66", "00"],
+    wins: "44",
+    trumpsOut: 0,
+  });
 });
 
 test("a sweep before anyone leads says which tile takes each lead (John's game, 2026-12-07)", () => {

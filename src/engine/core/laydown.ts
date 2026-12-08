@@ -65,6 +65,8 @@ export type LayDownClaim =
       readonly wins?: Tile;
       /** Before anyone leads to the trick: the tile that takes each suit that may be led. */
       readonly answers?: readonly Answer[];
+      /** How many trumps are out of the claimant's sight, so the reason can say how many its trumps pull. */
+      readonly trumpsOut: number;
     }
   | {
       readonly kind: "sure";
@@ -73,6 +75,8 @@ export type LayDownClaim =
       /** The tiles with count already on the table that `wins` takes with it, so the reason can name them (John). */
       readonly counted?: readonly Tile[];
       readonly points: number;
+      /** The points the claimant's team had already, so the reason can add them up (John). */
+      readonly before: number;
       readonly outcome: "made" | "set";
     }
   | {
@@ -81,6 +85,7 @@ export type LayDownClaim =
       readonly against: number;
       readonly tricks: number;
       readonly points: number;
+      readonly before: number;
       readonly outcome: "made" | "set";
     };
 

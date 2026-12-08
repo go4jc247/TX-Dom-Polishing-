@@ -52,7 +52,10 @@ export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null 
   const set = rulesetOf(state.game).tiles;
   if (mayLayDown(state, seat, set)) {
     const { keys, wins, answers } = sweepKeys(state, seat, set);
-    return { kind: "sweep", keys, ...(wins === null ? {} : { wins }), ...(answers === undefined ? {} : { answers }) };
+    const contract = state.contract ?? { kind: "noTrump" };
+    const trumpsOut = hiddenFrom(state, seat, set).filter((t) => isTrump(t, contract)).length;
+    const told = { ...(wins === null ? {} : { wins }), ...(answers === undefined ? {} : { answers }) };
+    return { kind: "sweep", keys, ...told, trumpsOut };
   }
   return sureClaim(state, seat);
 }
@@ -74,13 +77,17 @@ function sureTricksClaim(state: GameState, view: SureView): LayDownClaim | null 
   if (sure === null || outcome === null) return null;
   const wins = sure.wins === null ? {} : { wins: sure.wins };
   const counted = sure.counted.length === 0 ? {} : { counted: sure.counted };
-  return { kind: "sure", keys: sure.keys, ...wins, ...counted, points: sure.points, outcome };
+  const before = state.points[teamOf(view.seat)];
+  return { kind: "sure", keys: sure.keys, ...wins, ...counted, points: sure.points, before, outcome };
 }
 
 function outnumberClaim(state: GameState, view: SureView): LayDownClaim | null {
   const more = outnumbers(view);
   const outcome = more === null ? null : decides(state, view.seat, more.tricks);
-  return more === null || outcome === null ? null : { kind: "outnumber", ...more, points: more.tricks, outcome };
+  const before = state.points[teamOf(view.seat)];
+  return more === null || outcome === null
+    ? null
+    : { kind: "outnumber", ...more, points: more.tricks, before, outcome };
 }
 
 /** What `seat` sees of the hand being played, for a sure-tricks claim. */

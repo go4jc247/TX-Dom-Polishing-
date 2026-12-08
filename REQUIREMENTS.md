@@ -229,6 +229,13 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "there's really no reason for it to contain the score because the score at
   > the top updates anyway" — "when you click the why I want the window to disappear and just a small square
   > containing the reason why"
+- **R-073** A lay-down's reason speaks a 42 player's language: "P4" for a bot's seat (no "he"), dominoes by their
+  numbers (4-4), why a tile takes its trick ("the top trump left", "the high four", "a walker" only when everything
+  above it is gone), the trumps a lead pulls counted, "1 point", and the points won before when a set rests on them.
+  _(John, 2026-12-08)_
+  > "I really don't like how it has the phrase 'nothing still to be played'" — "A walker refers to something that
+  > normally can be beat but is the last of it suit" — "I don't want you to use the word form of any of the dominoes
+  > double Four is 4-4" — "I like P4 short hand for player 4. No he"
 - **R-071** Once a game is over, its game log (R-067) also lists every hand's deal, plain to read, for reviewing the
   play for errors; never while the game is played, which would show the other hands. _(John, 2026-12-07)_
   > "game log doesnt log the deal(this should only be logged after game is over to avoid peaking. This is important
