@@ -80,6 +80,12 @@ export class PanelView {
   #trade: Tile | null = null;
   #confirm: HTMLButtonElement | null = null;
 
+  /** A lay-down's "Why?" opened or closed: the card goes up over the trick history meanwhile (John). */
+  readonly #onWhy = (open: boolean): void => {
+    this.#sounds.play("click");
+    this.#card.raise(open);
+  };
+
   constructor(root: HTMLElement, actions: PanelActions, sounds: Sounds) {
     this.#actions = actions;
     this.#sounds = sounds;
@@ -114,6 +120,7 @@ export class PanelView {
     }
     this.#key = key;
     this.#busy = false;
+    this.#card.raise(false);
     this.#fill(content === null ? [] : this.#build(content, table, room, latest));
     this.#card.show(content !== null);
   }
@@ -181,7 +188,7 @@ export class PanelView {
       case "layDown":
         return this.#layDown(table, room);
       case "teamEnd":
-        return this.#handEnd(teamEndParts(content.end), table.handNo, latest);
+        return this.#handEnd(teamEndParts(content.end, this.#onWhy), table.handNo, latest);
       case "handEnd":
         return this.#handEnd(handEndParts(content.end), table.handNo, latest);
       case "gameEnd":
@@ -360,7 +367,7 @@ export class PanelView {
       this.#card.show(false);
     });
     const offer = layDownOffer(table, room);
-    const head = offer.why === null ? el("div", "head", offer.head) : explained(offer.head, offer.why);
+    const head = offer.why === null ? el("div", "head", offer.head) : explained(offer.head, offer.why, this.#onWhy);
     return [head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
   }
 

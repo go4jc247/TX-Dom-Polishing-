@@ -19,6 +19,7 @@
 import type { PerSeat, Seat } from "../seats.ts";
 import { atSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
+import { countPoints } from "../tiles.ts";
 import type { Contract, Play, Suit } from "./contract.ts";
 import { follows, isTrump, ledSuit, legalPlays, rankIn, trickWinner } from "./contract.ts";
 import type { Trick } from "./trick.ts";
@@ -69,6 +70,8 @@ export type LayDownClaim =
       readonly kind: "sure";
       readonly keys: readonly Tile[];
       readonly wins?: Tile;
+      /** The tiles with count already on the table that `wins` takes with it, so the reason can name them (John). */
+      readonly counted?: readonly Tile[];
       readonly points: number;
       readonly outcome: "made" | "set";
     }
@@ -110,6 +113,8 @@ export interface SureView {
 export interface SureTricks {
   readonly keys: readonly Tile[];
   readonly wins: Tile | null;
+  /** The tiles with count on the table that `wins` takes. */
+  readonly counted: readonly Tile[];
   readonly points: number;
 }
 
@@ -130,7 +135,9 @@ export function sureTricks(v: SureView): SureTricks | null {
   const onTable = v.trick.filter((p) => p.seat !== v.seat).map((p) => p.tile);
   const bosses = bossTrumps(v.hand, [...v.hidden, ...onTable], v.contract);
   let best: SureTricks | null =
-    bosses.length === 0 ? null : { keys: bosses, wins: null, points: bosses.reduce((n, t) => n + v.worth([t]), 0) };
+    bosses.length === 0
+      ? null
+      : { keys: bosses, wins: null, counted: [], points: bosses.reduce((n, t) => n + v.worth([t]), 0) };
   for (const t of v.mayPlay.filter((m) => winsNow(v, m))) {
     const rest = bossTrumps(
       v.hand.filter((h) => h !== t),
@@ -139,7 +146,8 @@ export function sureTricks(v: SureView): SureTricks | null {
     );
     const now = v.worth([...v.trick.map((p) => p.tile), t]);
     const points = rest.reduce((n, b) => n + v.worth([b]), now);
-    if (best === null || points > best.points) best = { keys: [t, ...rest], wins: t, points };
+    const counted = v.trick.map((p) => p.tile).filter((x) => countPoints(x) > 0);
+    if (best === null || points > best.points) best = { keys: [t, ...rest], wins: t, counted, points };
   }
   return best;
 }

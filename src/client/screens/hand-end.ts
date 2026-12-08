@@ -9,7 +9,7 @@ import { button, el, shown } from "./dom.ts";
 import "./hand-end.css";
 
 /** A partnership hand's end: headline, bid line, and each team's marks left and right. */
-export function teamEndParts(end: TeamEnd): HTMLElement[] {
+export function teamEndParts(end: TeamEnd, onWhy: (open: boolean) => void): HTMLElement[] {
   const head = el("div", `result ${end.won === null ? "" : end.won ? "good" : "bad"}`.trim(), end.title);
   const nodes: HTMLElement[] = [head];
   if (end.bid !== null) {
@@ -17,7 +17,7 @@ export function teamEndParts(end: TeamEnd): HTMLElement[] {
     line.append(el("span", `bidTeam team${end.bid.team}`, end.bid.name), ` ${end.bid.text}`);
     nodes.push(line);
   }
-  if (end.why !== null) nodes.push(explained(end.why.line, end.why.why));
+  if (end.why !== null) nodes.push(explained(end.why.line, end.why.why, onWhy));
   const sides = el("div", "endSides");
   sides.append(...end.teams.map(teamMarks));
   return [...nodes, el("div", "head", "Marks"), sides];
@@ -25,15 +25,17 @@ export function teamEndParts(end: TeamEnd): HTMLElement[] {
 
 /**
  * A lay-down's verdict, short enough to accept at a glance, with a "Why?" that opens the reason under it and closes it
- * again (John: you don't have to read much, but you can see why). The lay-down card shows it too.
+ * again (John: you don't have to read much, but you can see why). The lay-down card shows it too. `onWhy` hears it
+ * open or close: the card goes up over the trick history meanwhile, so it doesn't hide the tiles in play.
  */
-export function explained(line: string, why: string): HTMLElement {
+export function explained(line: string, why: string, onWhy: (open: boolean) => void): HTMLElement {
   const box = el("div", "whyLine");
   const reason = el("div", "whyText off", why);
   const toggle = button("Why?", "whyBtn", () => {
     const open = reason.classList.contains("off");
     shown(reason, open);
     toggle.setAttribute("aria-expanded", String(open));
+    onWhy(open);
   });
   toggle.setAttribute("aria-expanded", "false");
   box.append(el("div", "", line), toggle, reason);

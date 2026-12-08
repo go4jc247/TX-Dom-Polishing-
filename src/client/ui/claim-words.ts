@@ -6,6 +6,7 @@
 import type { Seat, Team } from "../../engine/seats.ts";
 import { teamOf } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
+import { countPoints } from "../../engine/tiles.ts";
 import type { Suit } from "../../engine/core/contract.ts";
 import { isTrump } from "../../engine/core/contract.ts";
 import type { LayDownClaim } from "../../engine/core/laydown.ts";
@@ -190,11 +191,20 @@ function sureWhy(name: string, claim: Extract<LayDownClaim, { kind: "sure" }>): 
   const one = bosses.length === 1;
   const top = `${listed(bosses)} ${one ? "is the highest trump" : "are the highest trumps"} left, so ${one ? "it wins a trick" : "each wins a trick"} whatever is played`;
   const now =
-    claim.wins === undefined ? "" : `${tileWords(claim.wins)} takes this trick: nothing still to be played can beat it`;
+    claim.wins === undefined
+      ? ""
+      : `${tileWords(claim.wins)} takes this trick${countedWords(claim.counted ?? [])}: nothing still to be played can beat it`;
   const reason = [now, bosses.length > 0 ? `${now === "" ? "" : "and the "}${top}` : ""]
     .filter((p) => p !== "")
     .join(", ");
   return `${whoseOf(name)} ${reason}. That's ${claim.points} sure points`;
+}
+
+/** The count already on the table that a trick-taking tile wins with it: " and the 6-4 on it (10 count)". */
+function countedWords(tiles: readonly Tile[]): string {
+  if (tiles.length === 0) return "";
+  const count = tiles.reduce((n, t) => n + countPoints(t), 0);
+  return ` and the ${listed(tiles)} on it (${count} count)`;
 }
 
 /** Why more trumps than are out win a trick. */

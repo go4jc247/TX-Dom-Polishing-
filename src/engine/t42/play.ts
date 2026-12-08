@@ -73,7 +73,8 @@ function sureTricksClaim(state: GameState, view: SureView): LayDownClaim | null 
   const outcome = sure === null ? null : decides(state, view.seat, sure.points);
   if (sure === null || outcome === null) return null;
   const wins = sure.wins === null ? {} : { wins: sure.wins };
-  return { kind: "sure", keys: sure.keys, ...wins, points: sure.points, outcome };
+  const counted = sure.counted.length === 0 ? {} : { counted: sure.counted };
+  return { kind: "sure", keys: sure.keys, ...wins, ...counted, points: sure.points, outcome };
 }
 
 function outnumberClaim(state: GameState, view: SureView): LayDownClaim | null {

@@ -366,7 +366,7 @@ test("the bidder's side sure to reach the bid with trumps nobody can beat lays d
 
 test("a tile sure to take the trick on the table counts with the trumps nobody can beat (John)", () => {
   // fives are trump and the 84 needs every trick: after the 3-1, 3-2 and 3-0, the last seat's double three takes the
-  // trick, and its double five trump, the top one, is sure of another
+  // trick (with the 3-2's five count on it), and its double five trump, the top one, is sure of another
   const hands: Tile[][] = [
     ["31", "50", "51", "52", "53", "54", "65"],
     ["32", "00", "10", "11", "20", "21", "22"],
@@ -381,6 +381,7 @@ test("a tile sure to take the trick on the table counts with the trumps nobody c
     kind: "sure",
     keys: ["33", "55"],
     wins: "33",
+    counted: ["32"],
     points: 17,
     outcome: "set",
   });

@@ -93,6 +93,12 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
   ],
   [
     3,
+    { kind: "sure", keys: ["44"], wins: "44", counted: ["64"], points: 16, outcome: "set" },
+    "Your team is set.",
+    "Player 4's double four takes this trick and the 6-4 on it (10 count): nothing still to be played can beat it. That's 16 sure points: enough to set the 32.",
+  ],
+  [
+    3,
     { kind: "outnumber", keys: ["43", "42", "41", "40"], against: 3, tricks: 1, points: 1, outcome: "set" },
     "Your team is set.",
     "Player 4 holds 4 trumps, and only 3 more are out. Each trump falls in its own trick, and only a higher trump can take it, so at least one of them wins a trick. That's 1 sure point: enough to set the 32.",

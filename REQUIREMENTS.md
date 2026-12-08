@@ -211,6 +211,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "if someone has four Trump's and their opponent bid 84 they are automatic win"
   > "give these short explanation and not even explain why ... and then maybe a little? This says why, and you can
   > click on it and it'll explain why with a little more detail" — "I agree no contest go ahead and put that in"
+  > "The main thing is the information window is covering up the visual explanation." (Why? raises the card over the
+  > trick history, and the reason names the count already on the table)
 - **R-070** Background music: the old game's three songs, off until turned on (Game Settings → Music), playing round
   under everything while sound is on, stepping aside for the win or lose song. A sound button beside the menu, a drawn
   speaker (not an emoji), opens sliders for the music's volume and the sound effects' volume. _(John, 2026-12-07)_
