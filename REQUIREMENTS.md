@@ -220,6 +220,15 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "I have the background music by default off. And when and lose song will only play if you have the sound on"
   > "I want a sound icon that is not an emoji. And when click you see sliders for music volume control and sound
   > effects volume control sliders."
+- **R-072** The hand-end card no longer shows the marks (the scoreboard does): it says the marks the hand gave ("Team 2
+  gains 1 mark"), and the scoreboard box that gained them swells, draws the new strokes in and sparkles. "Why?" hides
+  the card and shows the reason in a small box over the trick history ("You lost the hand because:" and the reason),
+  with the card's buttons and Back. A laid-down hand's other tiles slide out past the grown ones, so none is covered.
+  _(John, 2026-12-08)_
+  > "make sure that if there's any dominoes that they would be enlarging and covering up those dominoes slide to the
+  > outside, so they're fully visible" — "there's really no reason for it to contain the score because the score at
+  > the top updates anyway" — "when you click the why I want the window to disappear and just a small square
+  > containing the reason why"
 - **R-071** Once a game is over, its game log (R-067) also lists every hand's deal, plain to read, for reviewing the
   play for errors; never while the game is played, which would show the other hands. _(John, 2026-12-07)_
   > "game log doesnt log the deal(this should only be logged after game is over to avoid peaking. This is important

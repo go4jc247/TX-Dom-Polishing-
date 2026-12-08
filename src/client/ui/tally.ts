@@ -13,17 +13,22 @@ const FIVE_W = 38;
 const EDGE = 5;
 const STROKE = 3;
 
-/** A count's tally marks as SVG markup, as wide as its fives (one five's width for none). */
-export function tally(count: number): string {
+/**
+ * A count's tally marks as SVG markup, as wide as its fives (one five's width for none). The last `fresh` strokes are
+ * the marks just gained: marked so the scoreboard draws them in, one after another (John, 2026-12-08).
+ */
+export function tally(count: number, fresh = 0): string {
   const strokes: string[] = [];
   for (let i = 0; i < count; i += 1) {
     const x0 = EDGE + Math.floor(i / 5) * FIVE_W;
     const n = i % 5;
     const x = x0 + n * STROKE_GAP;
+    const order = i - (count - fresh);
+    const mark = order >= 0 ? ` class="fresh" style="--i: ${order}"` : "";
     strokes.push(
       n < 4
-        ? line(x - LEAN / 2, TALLY_H - 2.5, x + LEAN / 2, 2.5)
-        : line(x0 - 4, 6, x0 + 3 * STROKE_GAP + 4, TALLY_H - 6),
+        ? line(x - LEAN / 2, TALLY_H - 2.5, x + LEAN / 2, 2.5, mark)
+        : line(x0 - 4, 6, x0 + 3 * STROKE_GAP + 4, TALLY_H - 6, mark),
     );
   }
   const width = 2 * EDGE + Math.max(1, Math.ceil(count / 5)) * FIVE_W;
@@ -33,6 +38,6 @@ export function tally(count: number): string {
   );
 }
 
-function line(x1: number, y1: number, x2: number, y2: number): string {
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+function line(x1: number, y1: number, x2: number, y2: number, mark: string): string {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${mark}/>`;
 }

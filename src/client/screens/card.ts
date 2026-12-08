@@ -40,7 +40,7 @@ function withChildren(node: HTMLElement, children: readonly HTMLElement[]): HTML
 }
 
 /**
- * The room for a card raised over the trick history: sideways the history in the side panel; upright from the history's
+ * The room over the trick history for a lay-down's reason (why-box.ts): sideways the history in the side panel; upright from the history's
  * top down to a gap above the highest played-tile spot, across the history's width. Null where there is no room.
  */
 export function raisedRoom(geo: Geometry): Box | null {
@@ -59,12 +59,6 @@ export class Card {
   /** Where a hand's end may go: the open middle clear of the other seats' hands. */
   #endRoom: Box | null = null;
   #spot: CardSpot = "open";
-  /**
-   * Where the card goes while a lay-down's "Why?" is open (John): up over the trick history, down to just above the
-   * played tiles (sideways, the side panel's history), so the tiles in play show what the reason is about.
-   */
-  #raisedRoom: Box | null = null;
-  #raised = false;
   /** The seats' tags at their shortest: a bid card keeps off them where it can (R-026). */
   #tags: readonly Box[] = [];
   #k = 1;
@@ -79,7 +73,6 @@ export class Card {
     this.#bidRooms = geo.bidRooms;
     this.#endRoom = clearOfRows(geo.open, geo.rows, tricks, GAP);
     this.#tags = geo.tags.map((spot) => tagBox(spot, spot.minW));
-    this.#raisedRoom = raisedRoom(geo);
     this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
     this.#fit();
   }
@@ -95,13 +88,6 @@ export class Card {
 
   show(on: boolean): void {
     shown(this.node, on);
-  }
-
-  /** Up over the trick history while a lay-down's reason is open, back in its own place once it closes. */
-  raise(on: boolean): void {
-    if (this.#raised === on) return;
-    this.#raised = on;
-    this.#fit();
   }
 
   /** Nothing on the card may be pressed. */
@@ -141,7 +127,6 @@ export class Card {
 
   /** The rooms the card tries, best first; none means the open middle. */
   #roomsFor(spot: CardSpot): readonly Box[] {
-    if (this.#raised && this.#raisedRoom !== null) return [this.#raisedRoom];
     if (spot === "bid") return this.#bidRooms;
     return spot === "end" && this.#endRoom !== null ? [this.#endRoom] : [];
   }

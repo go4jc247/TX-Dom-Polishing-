@@ -44,14 +44,14 @@ test("all 28 tiles are on the table, each under its own key", () => {
   });
 });
 
-test("your tiles stay put while the hand is played; they move only to sort when trump is named (R-054), or when a lay-down claims them (John)", () => {
+test("your tiles stay put while the hand is played; they move only to sort when trump is named (R-054), or when their hand is laid down (John)", () => {
   each((before, after, label) => {
     if (before.handNo !== after.handNo || before.hand.length === 0) return;
     if (before.contract === null && after.contract !== null) return;
     const was = byKey(sprites(before, G));
     for (const s of sprites(after, G)) {
       const old = was.get(s.key);
-      if (old === undefined || s.face === null || !after.hand.includes(s.face) || s.claimed === true) continue;
+      if (old === undefined || s.face === null || !after.hand.includes(s.face) || s.glow) continue;
       assert.deepEqual([s.x, s.y], [old.x, old.y], `${label}: ${s.key} moved`);
     }
   });

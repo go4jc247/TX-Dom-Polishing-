@@ -57,6 +57,33 @@ function scoreBox(score: Score): ScoreBox {
   return { root, name, points, under, count: -1 };
 }
 
+/** Where a score box's sparkles twinkle, across it from the left, and how long after the flourish starts. */
+const SPARKLES: readonly (readonly [string, string, number])[] = [
+  ["58%", "20%", 250],
+  ["76%", "70%", 500],
+  ["90%", "30%", 750],
+];
+
+/**
+ * A score box that just gained marks (John, 2026-12-08): it swells and glows while its new strokes are drawn in, and
+ * sparkles twinkle over it (screens.css .score.gained). Played again on each gain.
+ */
+function celebrate(root: HTMLElement): void {
+  for (const old of root.querySelectorAll(".sparkle")) old.remove();
+  root.classList.remove("gained");
+  // a frame later, so the flourish plays again from its start
+  requestAnimationFrame(() => {
+    root.classList.add("gained");
+    for (const [left, top, delay] of SPARKLES) {
+      const star = el("span", "sparkle");
+      star.style.left = left;
+      star.style.top = top;
+      star.style.animationDelay = `${delay}ms`;
+      root.append(star);
+    }
+  });
+}
+
 /** What kind of boxes a HUD's scores need: as many, each with marks or a line. */
 function boxesKind(scores: readonly Score[]): string {
   return scores.map((score) => (score.marks === null ? "line" : "marks")).join();
@@ -310,8 +337,12 @@ export class HudView {
     if (box.name.textContent !== score.name) box.name.textContent = score.name;
     if (score.line !== null) box.under.textContent = score.line;
     if (score.marks === null || box.count === score.marks) return;
+    const before = box.count;
     box.count = score.marks;
-    box.under.innerHTML = tally(score.marks);
+    // marks gained in play (not the first drawing, nor a new game's) are drawn in with a flourish (John)
+    const gained = before >= 0 && score.marks > before ? score.marks - before : 0;
+    box.under.innerHTML = tally(score.marks, gained);
+    if (gained > 0) celebrate(box.root);
   }
 
   /**

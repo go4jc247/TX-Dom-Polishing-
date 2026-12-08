@@ -142,18 +142,15 @@ test("a hand's and a game's end read the right way round for each team", () => {
     if (panel?.kind === "gameEnd") assert.equal(panel.won, table.winner === teamOf(table.seat));
     if (panel?.kind !== "teamEnd") continue;
     const { end } = panel;
-    // R-051: each team's marks in the game, Team 1's first.
-    assert.deepEqual(
-      end.teams.map((t) => [t.team, t.name, t.marks]),
-      [
-        [0, "Team 1", table.marks[0]],
-        [1, "Team 2", table.marks[1]],
-      ],
-    );
     if (table.result === null) {
       thrown += 1;
-      assert.deepEqual([end.title, end.won, end.bid], ["Everyone passed", null, null]);
-    } else outcomes.add(checkBidLine(table, end));
+      assert.deepEqual([end.title, end.won, end.bid, end.gained], ["Everyone passed", null, null, null]);
+    } else {
+      outcomes.add(checkBidLine(table, end));
+      // John, 2026-12-08: the card says the marks the hand gave; the scoreboard shows the game's.
+      const { team, marks } = table.result;
+      assert.equal(end.gained, `Team ${team + 1} gains ${marks} ${marks === 1 ? "mark" : "marks"}`);
+    }
   }
   assert.ok(thrown > 0, "no hand was thrown in");
   assert.ok(outcomes.has("made") && outcomes.has("set"), [...outcomes].join());

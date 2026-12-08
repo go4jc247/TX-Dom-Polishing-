@@ -45,3 +45,10 @@ test("the four lean right 3px over their height, 7px apart; the fifth crosses th
   );
   assert.equal(attr(six[5] ?? "", "x1") - attr(first, "x1"), 38);
 });
+
+test("the marks just gained are marked to be drawn in, in order, the earlier ones not (John, 2026-12-08)", () => {
+  const svg = tally(7, 2);
+  assert.equal((svg.match(/class="fresh"/g) ?? []).length, 2);
+  assert.ok(svg.includes('style="--i: 0"') && svg.includes('style="--i: 1"'));
+  assert.equal((tally(7).match(/fresh/g) ?? []).length, 0);
+});

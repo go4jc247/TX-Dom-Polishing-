@@ -29,6 +29,7 @@ import type { CardSpot } from "./card.ts";
 import { Card } from "./card.ts";
 import { button, el } from "./dom.ts";
 import { explained, handEndParts, teamEndParts } from "./hand-end.ts";
+import { WhyBox } from "./why-box.ts";
 import type { Sounds } from "./sound.ts";
 
 /** What the card's buttons do. */
@@ -80,21 +81,27 @@ export class PanelView {
   #trade: Tile | null = null;
   #confirm: HTMLButtonElement | null = null;
 
-  /** A lay-down's "Why?" opened or closed: the card goes up over the trick history meanwhile (John). */
-  readonly #onWhy = (open: boolean): void => {
+  /** A lay-down's reason, in its own box over the trick history while the card hides (why-box.ts, John). */
+  readonly #why: WhyBox;
+  /** What the reason box says first: "You lost the hand because:" at a hand's end, nothing on the lay-down card. */
+  #whyIntro = "";
+  readonly #onWhy = (why: string): void => {
     this.#sounds.play("click");
-    this.#card.raise(open);
+    this.#why.show(this.#whyIntro, why, this.#card.node, () => this.#card.show(true));
+    this.#card.show(false);
   };
 
   constructor(root: HTMLElement, actions: PanelActions, sounds: Sounds) {
     this.#actions = actions;
     this.#sounds = sounds;
     this.#card = new Card(root);
+    this.#why = new WhyBox(root);
   }
 
   /** `tricks`: a full hand's tiles, for the room clear of the hands. */
   place(geo: Geometry, tricks: number): void {
     this.#card.place(geo, tricks);
+    this.#why.place(geo);
   }
 
   /** fresh: a new frame is being shown, not a redraw of the one showing. */
@@ -120,7 +127,7 @@ export class PanelView {
     }
     this.#key = key;
     this.#busy = false;
-    this.#card.raise(false);
+    this.#why.drop();
     this.#fill(content === null ? [] : this.#build(content, table, room, latest));
     this.#card.show(content !== null);
   }
@@ -188,6 +195,7 @@ export class PanelView {
       case "layDown":
         return this.#layDown(table, room);
       case "teamEnd":
+        this.#whyIntro = `${content.end.title} because:`;
         return this.#handEnd(teamEndParts(content.end, this.#onWhy), table.handNo, latest);
       case "handEnd":
         return this.#handEnd(handEndParts(content.end), table.handNo, latest);
@@ -364,9 +372,11 @@ export class PanelView {
     const no = this.#tap("No Thanks", "no", () => {
       this.#sounds.play("click");
       this.#marks = { ...this.#marks, declined: table.handNo };
+      this.#why.drop();
       this.#card.show(false);
     });
     const offer = layDownOffer(table, room);
+    this.#whyIntro = "";
     const head = offer.why === null ? el("div", "head", offer.head) : explained(offer.head, offer.why, this.#onWhy);
     return [head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
   }

@@ -71,16 +71,10 @@ export interface SideLine {
   readonly total: number;
 }
 
-/** A team's marks in the game, under its name, on a partnership hand's end. */
-export interface TeamMarks {
-  readonly team: Team;
-  readonly name: string;
-  readonly marks: number;
-}
-
 /**
- * A partnership hand's end (R-051): whether your team won the hand, which team bid what and how it went, and each
- * team's marks in the game, Team 1's first. It sits clear of the hands, so the tiles left in them stay in view.
+ * A partnership hand's end (R-051): whether your team won the hand, which team bid what and how it went, and the
+ * marks it gained (John, 2026-12-08: the scoreboard shows the game's marks, drawing the new ones, so the card stays
+ * small). It sits clear of the hands, so the tiles left in them stay in view.
  */
 export interface TeamEnd {
   /** The headline: you won or lost the hand, or everyone passed. */
@@ -91,7 +85,8 @@ export interface TeamEnd {
   readonly bid: { readonly team: Team; readonly name: string; readonly text: string } | null;
   /** Why a hand laid down ended it: a one-line verdict and the reason behind "Why?" (John); null when nobody did. */
   readonly why: ClaimWords | null;
-  readonly teams: readonly TeamMarks[];
+  /** The marks the hand gave ("Team 2 gains 1 mark"); null when everyone passed. */
+  readonly gained: string | null;
 }
 
 /**
@@ -288,9 +283,8 @@ const OUTCOME_WORD: Readonly<Record<HandOutcome, string>> = {
 };
 
 function teamEnd(table: PartnershipTable, room: RoomInfo | null): TeamEnd {
-  const teams = ([0, 1] as const).map((team: Team) => ({ team, name: teamName(team), marks: table.marks[team] ?? 0 }));
   const result = table.result;
-  if (result === null) return { title: "Everyone passed", won: null, bid: null, why: null, teams };
+  if (result === null) return { title: "Everyone passed", won: null, bid: null, why: null, gained: null };
   const won = result.team === teamOf(table.seat);
   const team = teamOf(result.bidder);
   // A Nello played on a 42 bid is said as the Nello it was.
@@ -303,7 +297,7 @@ function teamEnd(table: PartnershipTable, room: RoomInfo | null): TeamEnd {
       result.laidDown === null || result.claim === undefined
         ? null
         : claimWords(table, result.laidDown, result.claim, room),
-    teams,
+    gained: `${teamName(result.team)} gains ${result.marks} ${result.marks === 1 ? "mark" : "marks"}`,
   };
 }
 
