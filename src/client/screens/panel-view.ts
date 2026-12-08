@@ -28,7 +28,7 @@ import type { Table } from "../ui/table.ts";
 import type { CardSpot } from "./card.ts";
 import { Card } from "./card.ts";
 import { button, el } from "./dom.ts";
-import { handEndParts, teamEndParts } from "./hand-end.ts";
+import { explained, handEndParts, teamEndParts } from "./hand-end.ts";
 import type { Sounds } from "./sound.ts";
 
 /** What the card's buttons do. */
@@ -360,7 +360,8 @@ export class PanelView {
       this.#card.show(false);
     });
     const offer = layDownOffer(table, room);
-    return [el("div", "head", offer.head), row([this.#move(offer.button, "go", { type: "layDown" }), no])];
+    const head = offer.why === null ? el("div", "head", offer.head) : explained(offer.head, offer.why);
+    return [head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
   }
 
   /** The hand's end (hand-end.ts draws it), with Next Hand under it on the latest frame. */

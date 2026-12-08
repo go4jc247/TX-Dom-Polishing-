@@ -204,10 +204,13 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 
 - **R-069** A player or a bot may also lay down when sure tricks decide the bid: trumps nobody can beat, a tile sure to
   take the trick on the table, or more trumps than anyone else can hold (four against an 84). The button names the
-  tile, the card and the hand's end say why, and the key tiles grow together on the screen, flip and shake. Bots lay
-  down at once; people choose. Texas Moon keeps only the lay-down for every trick. _(John, 2026-12-07)_
+  tile, the card and the hand's end give a one-line verdict with "Why?" opening the reason, and the key tiles grow
+  together on the screen, flip and shake. Bots lay down at once; people choose; nobody contests a lay-down. Texas Moon
+  keeps only the lay-down for every trick. _(John, 2026-12-07)_
   > "It will say lay down to 64 not just to lay down hand." "But automatic humans get their choice"
   > "if someone has four Trump's and their opponent bid 84 they are automatic win"
+  > "give these short explanation and not even explain why ... and then maybe a little? This says why, and you can
+  > click on it and it'll explain why with a little more detail" — "I agree no contest go ahead and put that in"
 - **R-070** Background music: the old game's three songs, off until turned on (Game Settings → Music), playing round
   under everything while sound is on, stepping aside for the win or lose song. A sound button beside the menu, a drawn
   speaker (not an emoji), opens sliders for the music's volume and the sound effects' volume. _(John, 2026-12-07)_

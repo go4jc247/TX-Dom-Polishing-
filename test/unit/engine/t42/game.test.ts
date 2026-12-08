@@ -287,7 +287,15 @@ test("a defender holding every trump lays down out of turn, takes every trick an
   ];
   const state = inPlay({ hands, bidder: 0, bid: BID_30, contract: { kind: "pip", pip: 0 } });
   const keys: Tile[] = ["00", "60", "50", "40", "30", "20", "10"];
-  assert.deepEqual(legalActions(state, 1), [{ type: "layDown", claim: { kind: "sweep", keys } }]);
+  const legal = legalActions(state, 1);
+  assert.equal(legal.length, 1);
+  const [only] = legal;
+  assert.ok(only?.type === "layDown" && only.claim?.kind === "sweep");
+  assert.deepEqual(only.claim.keys, keys);
+  assert.ok(
+    only.claim.answers?.every((a) => keys.includes(a.tile)),
+    "whatever is led, one of its blanks takes it",
+  );
   assert.deepEqual(legalActions(state, 2), []);
   const end = must(state, 1, { type: "layDown" });
   assert.deepEqual(end.state.points, [0, 42]);
@@ -434,4 +442,45 @@ test("a sweep from the trick on the table names the tile that takes it, then the
   ];
   for (const [seat, tile] of plays) state = must(state, seat, { type: "play", tile }).state;
   assert.deepEqual(layDownClaim(state, 1), { kind: "sweep", keys: ["44", "66", "00"], wins: "44" });
+});
+
+test("a sweep before anyone leads says which tile takes each lead (John's game, 2026-12-07)", () => {
+  // Fours: seat 1 won the last trick and is to lead; seat 3 holds the 6-4 (the top trump left), 5-4 and 1-1. Whatever
+  // is led, the 6-4 takes it; then the 5-4 draws the last trump and the 1-1, the top one, takes the last trick.
+  const hands: Tile[][] = [
+    ["62", "53", "51", "50", "41", "20", "00"],
+    ["66", "63", "61", "60", "40", "32", "30"],
+    ["65", "55", "43", "42", "31", "22", "21"],
+    ["64", "54", "52", "44", "33", "11", "10"],
+  ];
+  let state = inPlay({ hands, bidder: 3, bid: { points: 32, marks: 1, nello: false }, contract: FOURS });
+  const plays: [Seat, Tile][] = [
+    [3, "44"],
+    [0, "41"],
+    [1, "40"],
+    [2, "42"],
+    [3, "33"],
+    [0, "53"],
+    [1, "30"],
+    [2, "31"],
+    [3, "10"],
+    [0, "51"],
+    [1, "61"],
+    [2, "21"],
+    [1, "66"],
+    [2, "65"],
+    [3, "52"],
+    [0, "62"],
+  ];
+  for (const [seat, tile] of plays) state = must(state, seat, { type: "play", tile }).state;
+  const claim = layDownClaim(state, 3);
+  assert.equal(claim?.kind, "sweep");
+  if (claim?.kind !== "sweep") return;
+  assert.deepEqual(claim.keys, ["64", "54", "11"]);
+  assert.equal(claim.wins, undefined, "no trick is on the table yet");
+  assert.ok((claim.answers ?? []).length > 0);
+  assert.ok(
+    claim.answers?.every((a) => a.tile === "64"),
+    "the 6-4 takes whatever is led",
+  );
 });

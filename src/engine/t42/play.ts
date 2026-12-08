@@ -51,8 +51,8 @@ export function canLayDown(state: GameState, seat: Seat): boolean {
 export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null {
   const set = rulesetOf(state.game).tiles;
   if (mayLayDown(state, seat, set)) {
-    const { keys, wins } = sweepKeys(state, seat, set);
-    return wins === null ? { kind: "sweep", keys } : { kind: "sweep", keys, wins };
+    const { keys, wins, answers } = sweepKeys(state, seat, set);
+    return { kind: "sweep", keys, ...(wins === null ? {} : { wins }), ...(answers === undefined ? {} : { answers }) };
   }
   return sureClaim(state, seat);
 }

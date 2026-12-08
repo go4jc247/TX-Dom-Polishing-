@@ -235,9 +235,11 @@ The bid winner leads the first trick in every contract (game.js:678-680).
    - the offer was already declined or contested this hand.
 2. `detectLayDownHand` (game.js:1637-1813) decides whether the bidder's own hand wins every remaining trick.
 3. A human bidder is offered a lay-down. An AI bidder always lays down when the detector says yes (game.js:986-989).
-4. When the AI lays down, the human may **accept** or **contest**. A human's lay-down is accepted at once (game.js:1111-1137).
+4. The old game let the human **accept** or **contest** an AI's lay-down (game.js:1111-1137). **No contest (John,
+   2026-12-07):** a lay-down is offered only when it is certain with right play, so every lay-down, a bot's or a
+   person's, ends the hand at once; whoever wants to see why taps "Why?" (item 8).
 5. On accept, the bidder's team gets every remaining trick: 1 point each, plus all count still in any hand (game.js:1146-1212). Then the hand is scored normally.
-6. On contest, the hand is played out (`contestLayDown`, game.js:1214). There is no penalty for a false claim.
+6. The old game played the hand out on a contest (`contestLayDown`, game.js:1214); the rebuild has no contest (item 4).
 7. **Sure trumps (John, 2026-12-07).** A seat may also lay down when it holds trumps that no hidden tile outranks and
    their tricks alone decide the bid: each such trump wins its trick, worth 1 point plus its own count. If those points
    bring the bidder's team to the bid, the bid is made; if they put the other team past what the bid leaves it, the bid
@@ -249,8 +251,10 @@ The bid winner leads the first trick in every contract (game.js:678-680).
    take one from it, so holding more trumps than anyone else can hold wins the difference in tricks (four trumps
    against an 84 set it). In Texas Moon a lay-down still claims every trick left, nothing less.
 8. A lay-down names the tiles it rests on (a sweep: the tile that takes the trick on the table, then the rest, e.g. the
-   4-4 taking the 4-0 led, then the 6-6 and 0-0): the button says "Lay Down 6-4", the card and the hand's end say why in plain
-   words, and the key tiles grow together (staying on the screen), flip and shake. Bots lay down at once; a person gets
+   4-4 taking the 4-0 led, then the 6-6 and 0-0): the button says "Lay Down 6-4", and the key tiles grow together
+   (staying on the screen), flip and shake. The card and the hand's end give a one-line verdict ("Player 4 takes all
+   remaining tricks", "Team 2 is set"), with "Why?" under it opening the reason domino by domino: the tile taking this
+   trick or each possible lead, the trumps nobody can beat, the plan for the rest. Bots lay down at once; a person gets
    the choice (John).
 
 ### 5.4 Game end

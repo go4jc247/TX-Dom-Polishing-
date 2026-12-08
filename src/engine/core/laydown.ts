@@ -19,7 +19,7 @@
 import type { PerSeat, Seat } from "../seats.ts";
 import { atSeat } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
-import type { Contract, Play } from "./contract.ts";
+import type { Contract, Play, Suit } from "./contract.ts";
 import { follows, isTrump, ledSuit, legalPlays, rankIn, trickWinner } from "./contract.ts";
 import type { Trick } from "./trick.ts";
 import { playedTiles } from "./trick.ts";
@@ -58,7 +58,13 @@ function topOfItsSuit(t: Tile, hidden: readonly Tile[], c: Contract): boolean {
  * winning `tricks` tricks for sure.
  */
 export type LayDownClaim =
-  | { readonly kind: "sweep"; readonly keys: readonly Tile[]; readonly wins?: Tile }
+  | {
+      readonly kind: "sweep";
+      readonly keys: readonly Tile[];
+      readonly wins?: Tile;
+      /** Before anyone leads to the trick: the tile that takes each suit that may be led. */
+      readonly answers?: readonly Answer[];
+    }
   | {
       readonly kind: "sure";
       readonly keys: readonly Tile[];
@@ -74,6 +80,12 @@ export type LayDownClaim =
       readonly points: number;
       readonly outcome: "made" | "set";
     };
+
+/** The tile a claimant takes a trick with when `suit` is led to it. */
+export interface Answer {
+  readonly suit: Suit;
+  readonly tile: Tile;
+}
 
 /** What a sure-tricks claim sees of the hand being played, from the claiming seat. */
 export interface SureView {
@@ -221,28 +233,58 @@ function answers(trick: readonly Play[], who: Claimant, forces: readonly boolean
  * the tile that surely takes it and leaves a hand certain on lead, then every other tile from the top. Seeing the 4-0
  * led, a hand of 6-6, 4-4 and 0-0 rests on the 4-4 taking this trick, then the 6-6 and 0-0 the rest.
  */
-export function sweepKeys(hand: HandInPlay, seat: Seat, set: readonly Tile[]): { keys: Tile[]; wins: Tile | null } {
+export function sweepKeys(hand: HandInPlay, seat: Seat, set: readonly Tile[]): SweepKeys {
   const tiles = atSeat(hand.hands, seat);
   const c = hand.contract;
+  if (c === null || hand.trick.some((p) => p.seat === seat))
+    return { keys: fromTheTop(tiles, c ?? NO_TRUMP), wins: null };
   const lead = hand.trick[0]?.tile ?? null;
-  if (c === null || lead === null || hand.trick.some((p) => p.seat === seat))
-    return { keys: fromTheTop(tiles, c ?? { kind: "noTrump" }), wins: null };
-  const unseen = hiddenFrom(hand, seat, set).filter((h) => !hand.trick.some((p) => p.tile === h));
-  const wins =
-    legalPlays(tiles, lead, c, { forceTrumpDouble: hand.doubleCalled }).find(
-      (t) =>
-        surelyWinning([...hand.trick, { seat, tile: t }], seat, unseen, c) &&
-        layDownIsCertain(
-          tiles.filter((x) => x !== t),
-          unseen,
-          c,
-        ),
-    ) ?? null;
+  const hidden = hiddenFrom(hand, seat, set);
+  if (lead === null) {
+    const answers = hand.turn === seat ? [] : answersTo(hand, { seat, tiles, hidden, contract: c });
+    return { keys: fromTheTop(tiles, c), wins: null, ...(answers.length > 0 ? { answers } : {}) };
+  }
+  const unseen = hidden.filter((h) => !hand.trick.some((p) => p.tile === h));
+  const wins = winner(hand.trick, { seat, tiles, hidden: unseen, contract: c }, hand.doubleCalled);
   const rest = fromTheTop(
     tiles.filter((t) => t !== wins),
     c,
   );
   return { keys: wins === null ? rest : [wins, ...rest], wins };
+}
+
+/** A sweep's tiles, the one taking the trick on the table (if any) first, and how it answers each lead before one. */
+export interface SweepKeys {
+  readonly keys: Tile[];
+  readonly wins: Tile | null;
+  readonly answers?: Answer[];
+}
+
+const NO_TRUMP: Contract = { kind: "noTrump" };
+
+/** The tile that surely takes `trick` and leaves the claimant's hand certain on lead, or null. */
+function winner(trick: readonly Play[], who: Claimant, forceTrumpDouble: boolean): Tile | null {
+  const { seat, tiles, hidden, contract: c } = who;
+  const lead = trick[0]?.tile ?? null;
+  const rest = (t: Tile): Tile[] => tiles.filter((x) => x !== t);
+  return (
+    legalPlays(tiles, lead, c, { forceTrumpDouble }).find(
+      (t) => surelyWinning([...trick, { seat, tile: t }], seat, hidden, c) && layDownIsCertain(rest(t), hidden, c),
+    ) ?? null
+  );
+}
+
+/** Before anyone leads: for each suit a hidden tile could lead, the claimant's tile that takes it (first found). */
+function answersTo(hand: HandInPlay, who: Claimant): Answer[] {
+  const found = new Map<Suit, Tile>();
+  for (const lead of who.hidden) {
+    const suit = ledSuit(lead, who.contract);
+    if (found.has(suit)) continue;
+    const unseen = who.hidden.filter((h) => h !== lead);
+    const tile = winner([{ seat: hand.turn, tile: lead }], { ...who, hidden: unseen }, false);
+    if (tile !== null) found.set(suit, tile);
+  }
+  return [...found].map(([suit, tile]) => ({ suit, tile }));
 }
 
 /** Whether the claimant, not on lead, surely takes the trick being played (led or not) and every trick after it. */

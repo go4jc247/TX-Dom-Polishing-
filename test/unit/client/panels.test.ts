@@ -20,7 +20,6 @@ import type { Action } from "../../../src/engine/games.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
 import type { BidMenu, BidStep, ContractMenu, Panel, TeamEnd } from "../../../src/client/ui/panels.ts";
-import { claimWords, layDownOffer, tileWords } from "../../../src/client/ui/claim-words.ts";
 import {
   bidMenu,
   contractMove,
@@ -402,76 +401,13 @@ test("a plain bid's trump card offers the trumps, and Low among them only at all
   }
 });
 
-// John, 2026-12-07: the lay-down card says why the hand is certain and its button names the tile; the hand's end says
-// it again for everyone.
+/** Seat 3 holds the 4-4 and 6-4, the two highest fours, against a 32 in fours (claim-words.test.ts says the rest). */
 const SURE_HANDS = [
   ["00", "10", "20", "30", "50", "60", "11"],
   ["54", "41", "42", "43", "22", "33", "55"],
   ["21", "31", "32", "51", "52", "53", "61"],
   ["44", "64", "62", "63", "65", "66", "40"],
 ] as const;
-
-test("a sure trick that sets the bid is offered by naming its trumps and why (John)", () => {
-  const state = inPlay({
-    hands: SURE_HANDS.map((h) => [...h]),
-    bidder: 0,
-    bid: { points: 32, marks: 1, nello: false },
-    contract: { kind: "pip", pip: 4 },
-  });
-  const mine = fromView(view(state, 3));
-  assert.deepEqual(layDownOffer(mine, null), {
-    head: "Your double four and 6-4 trumps are sure to take 12 points: that sets your opponents' 32.",
-    button: "Lay Down double four and 6-4",
-  });
-});
-
-test("each lay-down says why in plain words, from your seat (John)", () => {
-  const state = inPlay({
-    hands: SURE_HANDS.map((h) => [...h]),
-    bidder: 0,
-    bid: { points: 32, marks: 1, nello: false },
-    contract: { kind: "pip", pip: 4 },
-  });
-  const theirs = fromView(view(state, 0));
-  const claim = { kind: "sure", keys: ["64"], points: 11, outcome: "set" } as const;
-  assert.equal(
-    claimWords(theirs, 3, claim, null),
-    "An opponent's 6-4 trump is sure to take 11 points: that sets your 32.",
-  );
-  assert.equal(
-    claimWords(theirs, 2, { ...claim, outcome: "made" }, null),
-    "Your partner's 6-4 trump is sure to take 11 points: enough to make the 32.",
-  );
-  assert.equal(
-    claimWords(theirs, 0, { kind: "sweep", keys: ["44", "33"] }, null),
-    "Your double four wins the trick, and you'll win every trick after it.",
-  );
-  assert.equal(
-    claimWords(theirs, 3, { kind: "sweep", keys: ["44", "66", "00"], wins: "44" }, null),
-    "An opponent's double four wins this trick, and their double six and double blank win every trick after it.",
-  );
-  const wins = { kind: "sure", keys: ["44", "55"], wins: "44", points: 13, outcome: "set" } as const;
-  assert.equal(
-    claimWords(theirs, 3, wins, null),
-    "An opponent's double four wins this trick and their double five trump wins another, for 13 sure points: that sets your 32.",
-  );
-  const more = {
-    kind: "outnumber",
-    keys: ["43", "42", "41", "40"],
-    against: 3,
-    tricks: 1,
-    points: 1,
-    outcome: "set",
-  } as const;
-  assert.equal(
-    claimWords(theirs, 3, more, null),
-    "An opponent's 4 trumps outnumber the 3 anyone else can hold, so a trick is sure: that sets your 32.",
-  );
-  assert.deepEqual(
-    (["64", "44", "00"] as const).map((t) => tileWords(t)),
-    ["6-4", "double four", "double blank"],
-  );
-});
 
 test("a hand laid down on a sure trick ends saying why (John)", () => {
   const state = inPlay({
@@ -483,8 +419,5 @@ test("a hand laid down on a sure trick ends saying why (John)", () => {
   const ended = apply(state, 3, { type: "layDown" });
   assert.ok(ended.ok);
   const panel = panelOf(fromView(view(ended.state, 0)), null, true);
-  assert.equal(
-    panel?.kind === "teamEnd" ? panel.end.why : null,
-    "An opponent's double four and 6-4 trumps are sure to take 12 points: that sets your 32.",
-  );
+  assert.equal(panel?.kind === "teamEnd" ? panel.end.why?.line : null, "Your team is set.");
 });

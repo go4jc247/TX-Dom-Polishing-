@@ -18,6 +18,7 @@ import type { RoomInfo } from "../../protocol/messages.ts";
 import { moveKey } from "./hint.ts";
 import { bidText, moonBidText, nameOf, teamName } from "./hud.ts";
 import type { MoonTable, PartnershipTable, Table } from "./table.ts";
+import type { ClaimWords } from "./claim-words.ts";
 import { claimWords } from "./claim-words.ts";
 
 /** A step of the bid card's slider: the bid as players say it, and the move that bids it. */
@@ -88,8 +89,8 @@ export interface TeamEnd {
   readonly won: boolean | null;
   /** The team that bid and what became of it ("bid 31 · set"); null when everyone passed. */
   readonly bid: { readonly team: Team; readonly name: string; readonly text: string } | null;
-  /** Why a hand laid down ended it, in plain words (John); null when nobody laid down. */
-  readonly why: string | null;
+  /** Why a hand laid down ended it: a one-line verdict and the reason behind "Why?" (John); null when nobody did. */
+  readonly why: ClaimWords | null;
   readonly teams: readonly TeamMarks[];
 }
 
