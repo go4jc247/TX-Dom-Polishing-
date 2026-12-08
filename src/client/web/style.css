@@ -153,13 +153,13 @@ html.standalone {
     0 0 14px rgba(255, 213, 74, 0.95);
 }
 
-/* The tiles a lay-down rests on (John): the stage grows them together and keeps them on the screen (sprites.ts);
-   here they flip over and shake in the air, and stay lit over the others while the hand's end says why. */
+/* The tiles a lay-down rests on (John): they grow, flip over and shake in the air, then settle back to their size in
+   their places and stay lit, so they cover none of the others for long. */
 .tile.claimed {
   z-index: 900 !important;
 }
 .tile.claimed > .front {
-  animation: claimed 1400ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  animation: claimed 1600ms cubic-bezier(0.2, 0, 0, 1) forwards;
   box-shadow:
     0 0 0 3px rgba(255, 213, 74, 1),
     0 0 22px rgba(255, 213, 74, 1);
@@ -168,23 +168,23 @@ html.standalone {
   0% {
     transform: none;
   }
-  30% {
-    transform: rotateY(360deg);
+  25% {
+    transform: rotateY(360deg) scale(1.5);
   }
-  45% {
-    transform: rotateY(360deg) rotate(-9deg);
+  38% {
+    transform: rotateY(360deg) scale(1.5) rotate(-9deg);
   }
-  55% {
-    transform: rotateY(360deg) rotate(9deg);
+  50% {
+    transform: rotateY(360deg) scale(1.5) rotate(9deg);
   }
-  65% {
-    transform: rotateY(360deg) rotate(-7deg);
+  62% {
+    transform: rotateY(360deg) scale(1.5) rotate(-7deg);
   }
-  75% {
-    transform: rotateY(360deg) rotate(5deg);
+  74% {
+    transform: rotateY(360deg) scale(1.5) rotate(5deg);
   }
   100% {
-    transform: rotateY(360deg);
+    transform: rotateY(360deg) scale(1);
   }
 }
 

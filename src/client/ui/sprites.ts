@@ -10,9 +10,8 @@ import { GAMES } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { handOrder, liesTurned } from "./hand-order.ts";
 import { historySlots } from "./history.ts";
-import type { Box, Geometry, Place, Point, Row } from "./layout/frame.ts";
-import { atPlace, cellAt, TILE_H, TILE_W, tileInRow } from "./layout/frame.ts";
-import { bounds, turnedBox } from "./layout/polygons.ts";
+import type { Geometry, Place, Point, Row } from "./layout/frame.ts";
+import { atPlace, cellAt, tileInRow } from "./layout/frame.ts";
 import type { Table } from "./table.ts";
 
 export interface Sprite extends Point {
@@ -127,7 +126,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
         ]
       : [],
   );
-  return lifted(tiles, row, { geo, slots: GAMES[table.game].handSize });
+  return tiles;
 }
 
 /** Another seat's tiles: face down, or face up once shown. */
@@ -142,130 +141,7 @@ function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
     glow,
     claimed: claimed(tile),
   }));
-  return lifted(tiles, row, { geo, slots: GAMES[table.game].handSize });
-}
-
-/** How much larger a lay-down's claimed tiles grow than their hand's (John). */
-const CLAIM_GROWTH = 1.6;
-
-/**
- * A lay-down's claimed tiles grown together (John): side by side at the middle of their row, at least as large as your
- * own hand's tiles, and kept whole on the screen however near its edge the row lies.
- */
-function lifted(tiles: readonly Sprite[], row: Row, at: { readonly geo: Geometry; readonly slots: number }): Sprite[] {
-  const { geo } = at;
-  const claimed = tiles.filter((t) => t.claimed === true);
-  if (claimed.length === 0) return [...tiles];
-  const wanted = Math.max(row.scale * CLAIM_GROWTH, atPlace(geo.rows, 0).scale);
-  const rot = claimed[0]?.rot ?? row.rot;
-  const most = Math.max(row.scale, Math.min(wanted, fitting(row, rot, claimed.length, geo)));
-  const spots = laidOut(tiles, row, rot, { most, felt: felt(geo), slots: at.slots });
-  return tiles.map((t) => {
-    const spot = spots.get(t);
-    if (spot === undefined) return t;
-    const scale = t.claimed === true ? spot.scale : t.scale;
-    return { ...t, ...onScreen(spot, t.rot, scale, geo), scale };
-  });
-}
-
-/** The room between the grown tiles and the ones slid aside, in pixels. */
-const ASIDE_GAP = 4;
-/** How much the grown tiles' scale steps down while the row doesn't fit. */
-const SHRINK_STEP = 0.05;
-
-/**
- * The row laid out around its grown tiles (John, 2026-12-08): the claimed tiles side by side, as large as fits up to
- * `most`; the row's other tiles slid out past each end of them (those dealt before to the start, the rest to the
- * end), keeping their order and spacing, so the grown tiles cover none of them; the whole moved along the row just
- * enough to stay in the room a full hand takes there (so nothing else is covered) and on the felt. Where there isn't
- * room even at the row's own size, no tile moves (an empty map).
- */
-function laidOut(
-  tiles: readonly Sprite[],
-  row: Row,
-  rot: number,
-  room: { readonly most: number; readonly felt: Box; readonly slots: number },
-): Map<Sprite, Point & { scale: number }> {
-  const step = Math.hypot(row.dx, row.dy);
-  const unit = step === 0 ? { x: 1, y: 0 } : { x: row.dx / step, y: row.dy / step };
-  const half = halfBox(rot);
-  const along = Math.abs(unit.x) * half.x + Math.abs(unit.y) * half.y;
-  const claimedAt = tiles.flatMap((t, i) => (t.claimed === true ? [i] : []));
-  const n = claimedAt.length;
-  const middle = ((claimedAt[0] ?? 0) + (claimedAt.at(-1) ?? 0)) / 2;
-  const others = tiles.filter((t) => t.claimed !== true);
-  const before = others.filter((t) => tiles.indexOf(t) < middle).reverse();
-  const after = others.filter((t) => tiles.indexOf(t) > middle);
-  const corners = [
-    room.felt.x * unit.x + room.felt.y * unit.y,
-    (room.felt.x + room.felt.w) * unit.x + room.felt.y * unit.y,
-    room.felt.x * unit.x + (room.felt.y + room.felt.h) * unit.y,
-    (room.felt.x + room.felt.w) * unit.x + (room.felt.y + room.felt.h) * unit.y,
-  ];
-  // the row's own lane: the room a full hand takes along it (no further, so nothing else is covered), on the felt
-  const centre = row.x * unit.x + row.y * unit.y;
-  const lane = ((room.slots - 1) * step) / 2 + along * row.scale;
-  const [lo, hi] = [Math.max(Math.min(...corners), centre - lane), Math.min(Math.max(...corners), centre + lane)];
-  const side = (count: number): number => (count === 0 ? 0 : ASIDE_GAP + 2 * along * row.scale + (count - 1) * step);
-  const groupHalf = (scale: number): number => ((n - 1) * step * (scale / row.scale)) / 2 + along * scale;
-  const span = (scale: number): number => 2 * groupHalf(scale) + side(before.length) + side(after.length);
-  let scale = room.most;
-  while (scale > row.scale && span(scale) > hi - lo) scale = Math.max(row.scale, scale - SHRINK_STEP);
-  // where even the row's own size doesn't leave room to slide the others aside, everything keeps its place
-  if (span(scale) > hi - lo + 0.5) return new Map();
-  const g = groupHalf(scale);
-  const [left, right] = [g + side(before.length), g + side(after.length)];
-  const shift = clampShift(centre, left, right, lo, hi);
-  const at = (d: number): Point => ({ x: row.x + unit.x * (shift + d), y: row.y + unit.y * (shift + d) });
-  const spots = new Map<Sprite, Point & { scale: number }>();
-  const gap = step * (scale / row.scale);
-  tiles.filter((t) => t.claimed === true).forEach((t, k) => spots.set(t, { ...at((k - (n - 1) / 2) * gap), scale }));
-  const out = g + ASIDE_GAP + along * row.scale;
-  before.forEach((t, k) => spots.set(t, { ...at(-(out + k * step)), scale: row.scale }));
-  after.forEach((t, k) => spots.set(t, { ...at(out + k * step), scale: row.scale }));
-  return spots;
-}
-
-/** How far to move a span reaching `left` before and `right` after `centre` so it lies within [lo, hi], if it can. */
-function clampShift(centre: number, left: number, right: number, lo: number, hi: number): number {
-  if (centre - left < lo) return lo - (centre - left);
-  if (centre + right > hi) return hi - (centre + right);
-  return 0;
-}
-
-/** Half a tile's width and height on the screen at scale 1, turned `rot` degrees (hex seats' rows lie aslant). */
-function halfBox(rot: number): Point {
-  const box = bounds(turnedBox({ x: 0, y: 0 }, TILE_W, TILE_H, rot));
-  return { x: box.w / 2, y: box.h / 2 };
-}
-
-/** The felt, from its top down to the foot of your hand: where a claimed tile may grow. */
-function felt(geo: Geometry): Box {
-  const hand = atPlace(geo.rows, 0);
-  const bottom = Math.max(geo.table.y + geo.table.h, hand.y + (TILE_H * hand.scale) / 2);
-  return { x: geo.table.x, y: geo.table.y, w: geo.table.w, h: bottom - geo.table.y };
-}
-
-/** The largest scale at which `n` tiles turned `rot`, side by side along `row`, fit on the felt. */
-function fitting(row: Row, rot: number, n: number, geo: Geometry): number {
-  const half = halfBox(rot);
-  const step = { x: Math.abs(row.dx) / row.scale, y: Math.abs(row.dy) / row.scale };
-  const room = felt(geo);
-  return Math.min(room.w / ((n - 1) * step.x + 2 * half.x), room.h / ((n - 1) * step.y + 2 * half.y));
-}
-
-/**
- * `p` moved just enough that a tile turned `rot` at `scale` lies wholly on the felt, from its top down to the foot of
- * your hand: on the screen, and clear of the scores and the history.
- */
-function onScreen(p: Point, rot: number, scale: number, geo: Geometry): Point {
-  const half = halfBox(rot);
-  const { x, y, w, h } = felt(geo);
-  const within = (v: number, from: number, to: number): number => Math.min(Math.max(v, from), Math.max(from, to));
-  return {
-    x: within(p.x, x + half.x * scale, x + w - half.x * scale),
-    y: within(p.y, y + half.y * scale, y + h - half.y * scale),
-  };
+  return tiles;
 }
 
 /** The tricks taken, each in its slot of the history (history.ts), one cell per seat, turned as the history says. */
