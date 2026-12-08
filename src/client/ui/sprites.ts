@@ -10,8 +10,9 @@ import { GAMES } from "../../engine/games.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { handOrder, liesTurned } from "./hand-order.ts";
 import { historySlots } from "./history.ts";
-import type { Geometry, Place, Point, Row } from "./layout/frame.ts";
+import type { Box, Geometry, Place, Point, Row } from "./layout/frame.ts";
 import { atPlace, cellAt, TILE_H, TILE_W, tileInRow } from "./layout/frame.ts";
+import { bounds, turnedBox } from "./layout/polygons.ts";
 import type { Table } from "./table.ts";
 
 export interface Sprite extends Point {
@@ -154,7 +155,9 @@ const CLAIM_GROWTH = 1.6;
 function lifted(tiles: readonly Sprite[], row: Row, geo: Geometry): Sprite[] {
   const claimed = tiles.filter((t) => t.claimed === true);
   if (claimed.length === 0) return [...tiles];
-  const scale = Math.max(row.scale * CLAIM_GROWTH, atPlace(geo.rows, 0).scale);
+  const wanted = Math.max(row.scale * CLAIM_GROWTH, atPlace(geo.rows, 0).scale);
+  const rot = claimed[0]?.rot ?? row.rot;
+  const scale = Math.max(row.scale, Math.min(wanted, fitting(row, rot, claimed.length, geo)));
   const grown = scale / row.scale;
   const big = { ...row, dx: row.dx * grown, dy: row.dy * grown };
   return tiles.map((t) => {
@@ -163,18 +166,39 @@ function lifted(tiles: readonly Sprite[], row: Row, geo: Geometry): Sprite[] {
   });
 }
 
+/** Half a tile's width and height on the screen at scale 1, turned `rot` degrees (hex seats' rows lie aslant). */
+function halfBox(rot: number): Point {
+  const box = bounds(turnedBox({ x: 0, y: 0 }, TILE_W, TILE_H, rot));
+  return { x: box.w / 2, y: box.h / 2 };
+}
+
+/** The felt, from its top down to the foot of your hand: where a claimed tile may grow. */
+function felt(geo: Geometry): Box {
+  const hand = atPlace(geo.rows, 0);
+  const bottom = Math.max(geo.table.y + geo.table.h, hand.y + (TILE_H * hand.scale) / 2);
+  return { x: geo.table.x, y: geo.table.y, w: geo.table.w, h: bottom - geo.table.y };
+}
+
+/** The largest scale at which `n` tiles turned `rot`, side by side along `row`, fit on the felt. */
+function fitting(row: Row, rot: number, n: number, geo: Geometry): number {
+  const half = halfBox(rot);
+  const step = { x: Math.abs(row.dx) / row.scale, y: Math.abs(row.dy) / row.scale };
+  const room = felt(geo);
+  return Math.min(room.w / ((n - 1) * step.x + 2 * half.x), room.h / ((n - 1) * step.y + 2 * half.y));
+}
+
 /**
- * `p` moved just enough that a tile turned `rot` at `scale` lies wholly on the felt, from its top down to the bottom
- * of your hand: on the screen, and clear of the scores and the history.
+ * `p` moved just enough that a tile turned `rot` at `scale` lies wholly on the felt, from its top down to the foot of
+ * your hand: on the screen, and clear of the scores and the history.
  */
 function onScreen(p: Point, rot: number, scale: number, geo: Geometry): Point {
-  const flat = Math.abs(rot % 180) === FLAT;
-  const half = { x: ((flat ? TILE_H : TILE_W) * scale) / 2, y: ((flat ? TILE_W : TILE_H) * scale) / 2 };
-  const { x, y, w, h } = geo.table;
-  const hand = atPlace(geo.rows, 0);
-  const bottom = Math.max(y + h, hand.y + (TILE_H * hand.scale) / 2);
+  const half = halfBox(rot);
+  const { x, y, w, h } = felt(geo);
   const within = (v: number, from: number, to: number): number => Math.min(Math.max(v, from), Math.max(from, to));
-  return { x: within(p.x, x + half.x, x + w - half.x), y: within(p.y, y + half.y, bottom - half.y) };
+  return {
+    x: within(p.x, x + half.x * scale, x + w - half.x * scale),
+    y: within(p.y, y + half.y * scale, y + h - half.y * scale),
+  };
 }
 
 /** The tricks taken, each in its slot of the history (history.ts), one cell per seat, turned as the history says. */

@@ -52,12 +52,13 @@ function topOfItsSuit(t: Tile, hidden: readonly Tile[], c: Contract): boolean {
 }
 
 /**
- * Why a lay-down is certain: every trick left from `key` on; sure tricks (`keys`, starting with `wins` when it takes
+ * Why a lay-down is certain: every trick left, its tiles (`keys`, starting with `wins` when it takes the trick on the
+ * table now); sure tricks (`keys`, starting with `wins` when it takes
  * the trick on the table now) whose points decide the bid; or more trumps (`keys`) than are out of sight (`against`),
  * winning `tricks` tricks for sure.
  */
 export type LayDownClaim =
-  | { readonly kind: "sweep"; readonly key: Tile }
+  | { readonly kind: "sweep"; readonly keys: readonly Tile[]; readonly wins?: Tile }
   | {
       readonly kind: "sure";
       readonly keys: readonly Tile[];
@@ -153,10 +154,10 @@ export function bossTrumps(tiles: readonly Tile[], hidden: readonly Tile[], c: C
     .sort((a, b) => rankIn(b, "trump", c) - rankIn(a, "trump", c));
 }
 
-/** The tile a sweeping lay-down rests on, to show: the highest trump in `tiles`, else the highest tile of its suit. */
-export function sweepKey(tiles: readonly Tile[], c: Contract): Tile {
+/** Tiles from the top: trumps high to low, then the rest by their rank in their own suit. */
+function fromTheTop(tiles: readonly Tile[], c: Contract): Tile[] {
   const order = (t: Tile): number => (isTrump(t, c) ? 100 : 0) + rankIn(t, ledSuit(t, c), c);
-  return [...tiles].sort((a, b) => order(b) - order(a))[0] ?? "00";
+  return [...tiles].sort((a, b) => order(b) - order(a));
 }
 
 /** `hidden`: every tile not in the bidder's hand and not yet played. */
@@ -213,6 +214,35 @@ function answers(trick: readonly Play[], who: Claimant, forces: readonly boolean
         ),
     ),
   );
+}
+
+/**
+ * The tiles a sweeping lay-down by `seat` rests on, to show (John): when it is still to play to the trick on the table,
+ * the tile that surely takes it and leaves a hand certain on lead, then every other tile from the top. Seeing the 4-0
+ * led, a hand of 6-6, 4-4 and 0-0 rests on the 4-4 taking this trick, then the 6-6 and 0-0 the rest.
+ */
+export function sweepKeys(hand: HandInPlay, seat: Seat, set: readonly Tile[]): { keys: Tile[]; wins: Tile | null } {
+  const tiles = atSeat(hand.hands, seat);
+  const c = hand.contract;
+  const lead = hand.trick[0]?.tile ?? null;
+  if (c === null || lead === null || hand.trick.some((p) => p.seat === seat))
+    return { keys: fromTheTop(tiles, c ?? { kind: "noTrump" }), wins: null };
+  const unseen = hiddenFrom(hand, seat, set).filter((h) => !hand.trick.some((p) => p.tile === h));
+  const wins =
+    legalPlays(tiles, lead, c, { forceTrumpDouble: hand.doubleCalled }).find(
+      (t) =>
+        surelyWinning([...hand.trick, { seat, tile: t }], seat, unseen, c) &&
+        layDownIsCertain(
+          tiles.filter((x) => x !== t),
+          unseen,
+          c,
+        ),
+    ) ?? null;
+  const rest = fromTheTop(
+    tiles.filter((t) => t !== wins),
+    c,
+  );
+  return { keys: wins === null ? rest : [wins, ...rest], wins };
 }
 
 /** Whether the claimant, not on lead, surely takes the trick being played (led or not) and every trick after it. */

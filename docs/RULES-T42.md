@@ -248,7 +248,8 @@ The bid winner leads the first trick in every contract (game.js:678-680).
    trumps left after it; and a trump count, for each trump lies in its own trick and only the other team's trumps can
    take one from it, so holding more trumps than anyone else can hold wins the difference in tricks (four trumps
    against an 84 set it). In Texas Moon a lay-down still claims every trick left, nothing less.
-8. A lay-down names the tiles it rests on: the button says "Lay Down 6-4", the card and the hand's end say why in plain
+8. A lay-down names the tiles it rests on (a sweep: the tile that takes the trick on the table, then the rest, e.g. the
+   4-4 taking the 4-0 led, then the 6-6 and 0-0): the button says "Lay Down 6-4", the card and the hand's end say why in plain
    words, and the key tiles grow together (staying on the screen), flip and shake. Bots lay down at once; a person gets
    the choice (John).
 

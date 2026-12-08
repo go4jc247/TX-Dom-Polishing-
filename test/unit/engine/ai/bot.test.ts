@@ -162,7 +162,8 @@ test("a bot lays down when its claim is certain", () => {
     ["30", "22", "21", "20", "11", "10", "00"],
   ];
   const state = inPlay({ hands: sure, bidder: 0, bid: bid30, contract: SIXES });
-  assert.deepEqual(botPlays(state), { type: "layDown", claim: { kind: "sweep", key: "66" } });
+  const keys: Tile[] = ["66", "65", "64", "63", "62", "61", "60"];
+  assert.deepEqual(botPlays(state), { type: "layDown", claim: { kind: "sweep", keys } });
 });
 
 // Nello: seat 0 bids with low tiles; seat 2 sits out.

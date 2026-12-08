@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PerSeat } from "../../../../src/engine/seats.ts";
+import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
 import { atSeat } from "../../../../src/engine/seats.ts";
 import { partnerOf, seatAfter } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
@@ -286,7 +286,8 @@ test("a defender holding every trump lays down out of turn, takes every trick an
     ["41", "33", "32", "31", "22", "21", "11"],
   ];
   const state = inPlay({ hands, bidder: 0, bid: BID_30, contract: { kind: "pip", pip: 0 } });
-  assert.deepEqual(legalActions(state, 1), [{ type: "layDown", claim: { kind: "sweep", key: "00" } }]);
+  const keys: Tile[] = ["00", "60", "50", "40", "30", "20", "10"];
+  assert.deepEqual(legalActions(state, 1), [{ type: "layDown", claim: { kind: "sweep", keys } }]);
   assert.deepEqual(legalActions(state, 2), []);
   const end = must(state, 1, { type: "layDown" });
   assert.deepEqual(end.state.points, [0, 42]);
@@ -401,3 +402,36 @@ test("more trumps than anyone else can hold set an 84: one of them wins a trick 
 function bidOf84(): { points: number; marks: number; nello: boolean } {
   return { points: 42, marks: 2, nello: false };
 }
+
+test("a sweep from the trick on the table names the tile that takes it, then the rest (John's game, 2026-12-07)", () => {
+  // No trumps: seat 3 leads the 4-0, and seat 1 holds the 6-6, 4-4 and 0-0. The 4-4 takes this trick; then the 6-6 and
+  // 0-0, each the top of its suit, take the last two. The 6-6 was named alone, as if it took this trick.
+  const hands: Tile[][] = [
+    ["60", "53", "41", "33", "32", "30", "21"],
+    ["66", "44", "42", "31", "20", "10", "00"],
+    ["64", "61", "55", "54", "43", "22", "11"],
+    ["65", "63", "62", "52", "51", "50", "40"],
+  ];
+  let state = inPlay({ hands, bidder: 2, bid: { points: 31, marks: 1, nello: false }, contract: { kind: "noTrump" } });
+  const plays: [Seat, Tile][] = [
+    [2, "22"],
+    [3, "52"],
+    [0, "32"],
+    [1, "20"],
+    [2, "11"],
+    [3, "51"],
+    [0, "41"],
+    [1, "10"],
+    [2, "55"],
+    [3, "50"],
+    [0, "53"],
+    [1, "42"],
+    [2, "54"],
+    [3, "65"],
+    [0, "60"],
+    [1, "31"],
+    [3, "40"],
+  ];
+  for (const [seat, tile] of plays) state = must(state, seat, { type: "play", tile }).state;
+  assert.deepEqual(layDownClaim(state, 1), { kind: "sweep", keys: ["44", "66", "00"], wins: "44" });
+});

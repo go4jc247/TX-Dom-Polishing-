@@ -10,11 +10,13 @@ import { SEATS, partnerOf, seatAfter } from "../../../src/engine/t42/table.ts";
 import { TN51 } from "../../../src/engine/tn51/ruleset.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Sprite } from "../../../src/client/ui/sprites.ts";
-import { atPlace, TILE_H, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, TILE_H, tileInRow } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf, sprites } from "../../../src/client/ui/sprites.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView, step } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, footprint, inside } from "./boxes.ts";
+import { tileShape } from "./table-checks.ts";
+import { bounds } from "../../../src/client/ui/layout/polygons.ts";
 import type { Move } from "./games.ts";
 import { GAMES, opening, randomGame } from "./games.ts";
 import { PHONE as G, SIX_SEAT_PHONE } from "./phone.ts";
@@ -179,22 +181,14 @@ test("Tennessee 51: each of the six seats sits as many places to your left as it
   }
 });
 
-test("a lay-down's claimed tiles grow together and stay whole on the screen (John)", () => {
+test("a lay-down's claimed tiles grow together and stay whole on the felt (John)", () => {
   let seen = 0;
+  const hand = atPlace(G.rows, 0);
+  const felt = { ...G.table, h: Math.max(G.table.h, hand.y + (TILE_H * hand.scale) / 2 - G.table.y) };
   each((_, table, label) => {
     for (const s of sprites(table, G).filter((t) => t.claimed === true)) {
       seen += 1;
-      const flat = Math.abs(s.rot % 180) === 90;
-      const [w, h] = flat ? [TILE_H * s.scale, TILE_W * s.scale] : [TILE_W * s.scale, TILE_H * s.scale];
-      const { x, y, w: aw } = G.table;
-      const hand = atPlace(G.rows, 0);
-      const ah = Math.max(G.table.h, hand.y + (TILE_H * hand.scale) / 2 - y);
-      assert.ok(s.x - w / 2 >= x - 0.01 && s.x + w / 2 <= x + aw + 0.01, `${label}: ${s.key} off the felt's side`);
-      assert.ok(
-        s.y - h / 2 >= y - 0.01 && s.y + h / 2 <= y + ah + 0.01,
-        `${label}: ${s.key} off the felt's top or your hand's bottom`,
-      );
-      assert.ok(s.scale >= atPlace(G.rows, 0).scale, `${label}: ${s.key} grown at least to your hand's size`);
+      assert.ok(inside(bounds(tileShape(s, s.rot, s.scale)), felt), `${label}: ${s.key} off the felt`);
     }
   });
   assert.ok(seen > 0, "the games played lay some hand down");

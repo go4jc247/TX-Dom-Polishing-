@@ -9,7 +9,7 @@ import type { Contract } from "../core/contract.ts";
 import { isTrump, legalPlays } from "../core/contract.ts";
 import type { LayDownClaim } from "../core/laydown.ts";
 import type { SureView } from "../core/laydown.ts";
-import { hiddenFrom, mayLayDown, outnumbers, sureTricks, sweepKey } from "../core/laydown.ts";
+import { hiddenFrom, mayLayDown, outnumbers, sureTricks, sweepKeys } from "../core/laydown.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
@@ -50,12 +50,12 @@ export function canLayDown(state: GameState, seat: Seat): boolean {
  */
 export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null {
   const set = rulesetOf(state.game).tiles;
-  if (mayLayDown(state, seat, set))
-    return { kind: "sweep", key: sweepKey(atSeat(state.hands, seat), state.contract ?? NO_TRUMP) };
+  if (mayLayDown(state, seat, set)) {
+    const { keys, wins } = sweepKeys(state, seat, set);
+    return wins === null ? { kind: "sweep", keys } : { kind: "sweep", keys, wins };
+  }
   return sureClaim(state, seat);
 }
-
-const NO_TRUMP: Contract = { kind: "noTrump" };
 
 /**
  * The sure-tricks claim of `seat` (John): sure tricks (a tile taking the trick on the table now, trumps no hidden tile

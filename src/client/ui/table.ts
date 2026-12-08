@@ -83,7 +83,7 @@ export function fromView(view: SeatView): Table {
 
 /** The tiles a lay-down's claim rests on. */
 export function claimedTiles(claim: LayDownClaim): readonly Tile[] {
-  return claim.kind === "sweep" ? [claim.key] : claim.keys;
+  return claim.keys;
 }
 
 function withSeat<T>(values: PerSeat<T>, seat: Seat, value: T): PerSeat<T> {

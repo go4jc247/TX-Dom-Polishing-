@@ -20,22 +20,20 @@ import type { Action } from "../../../src/engine/games.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo, SeatInfo } from "../../../src/protocol/messages.ts";
 import type { BidMenu, BidStep, ContractMenu, Panel, TeamEnd } from "../../../src/client/ui/panels.ts";
+import { claimWords, layDownOffer, tileWords } from "../../../src/client/ui/claim-words.ts";
 import {
   bidMenu,
   contractMove,
   canBid,
   canLayDown,
-  claimWords,
   currentMarks,
   extraAt,
   extraFor,
   highLine,
-  layDownOffer,
   NO_MARKS,
   panelOf,
   pinnedFrom,
   stepOf,
-  tileWords,
 } from "../../../src/client/ui/panels.ts";
 import { inPlay } from "../engine/t42/fixtures.ts";
 import { bidText } from "../../../src/client/ui/hud.ts";
@@ -425,6 +423,15 @@ test("a sure trick that sets the bid is offered by naming its trumps and why (Jo
     head: "Your double four and 6-4 trumps are sure to take 12 points: that sets your opponents' 32.",
     button: "Lay Down double four and 6-4",
   });
+});
+
+test("each lay-down says why in plain words, from your seat (John)", () => {
+  const state = inPlay({
+    hands: SURE_HANDS.map((h) => [...h]),
+    bidder: 0,
+    bid: { points: 32, marks: 1, nello: false },
+    contract: { kind: "pip", pip: 4 },
+  });
   const theirs = fromView(view(state, 0));
   const claim = { kind: "sure", keys: ["64"], points: 11, outcome: "set" } as const;
   assert.equal(
@@ -436,8 +443,12 @@ test("a sure trick that sets the bid is offered by naming its trumps and why (Jo
     "Your partner's 6-4 trump is sure to take 11 points: enough to make the 32.",
   );
   assert.equal(
-    claimWords(theirs, 0, { kind: "sweep", key: "44" }, null),
+    claimWords(theirs, 0, { kind: "sweep", keys: ["44", "33"] }, null),
     "Your double four wins the trick, and you'll win every trick after it.",
+  );
+  assert.equal(
+    claimWords(theirs, 3, { kind: "sweep", keys: ["44", "66", "00"], wins: "44" }, null),
+    "An opponent's double four wins this trick, and their double six and double blank win every trick after it.",
   );
   const wins = { kind: "sure", keys: ["44", "55"], wins: "44", points: 13, outcome: "set" } as const;
   assert.equal(

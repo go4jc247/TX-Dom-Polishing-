@@ -11,10 +11,10 @@ import { suitSquare } from "../ui/domino.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
 import type { Geometry } from "../ui/layout/frame.ts";
 import type { BidMenu, ContractMenu, Marks, Panel, SitOutChoice } from "../ui/panels.ts";
+import { layDownOffer } from "../ui/claim-words.ts";
 import {
   canBid,
   canLayDown,
-  layDownOffer,
   contractMove,
   currentMarks,
   extraAt,
