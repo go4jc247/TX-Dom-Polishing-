@@ -53,8 +53,7 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  | { readonly kind: "pip"; readonly pip: Pip }
-  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -67,8 +66,7 @@ export interface Hud {
   readonly note: string | null;
   /** Texas Moon's widow caption: WIDOW face down, DISCARD once face up; null in other games. */
   readonly widow: string | null;
-  /** The high bid under the scores, "P4 bid 32", so it stays in sight once tiles cover the bid labels (John); null
-   * before any bid and in Texas Moon. */
+  /** The high bid under the scores ("P4 bid 32"), in sight once tiles cover the bids (John); null without one. */
   readonly bid: string | null;
 }
 
