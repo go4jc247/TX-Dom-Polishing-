@@ -1,0 +1,22 @@
+// The study's worker thread, bundled on its own and started from the study page (runner.ts): plays the games it is
+// asked for and answers with their tally, so the page stays responsive.
+//
+// TypeScript's worker types can't be loaded beside the page's (both define `self`), so the few parts used are typed
+// here.
+
+import { allCombos } from "./combos.ts";
+import type { Job, Done } from "./runner.ts";
+import { playRange } from "./play.ts";
+
+interface WorkerScope {
+  onmessage: ((event: { readonly data: Job }) => void) | null;
+  postMessage(message: Done): void;
+}
+
+const combos = allCombos();
+const scope = self as unknown as WorkerScope;
+scope.onmessage = (event) => {
+  const { id, from, to } = event.data;
+  const combo = combos[id];
+  if (combo !== undefined) scope.postMessage({ id, from, tally: playRange(combo, from, to) });
+};

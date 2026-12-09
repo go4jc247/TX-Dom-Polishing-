@@ -265,6 +265,15 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-079** Under the two teams' scores, the high bid stays in sight for the whole hand ("P4 bid 32", "You bid 31", a
   person's name for a person; a Nel-O reads "Low"), since the bid labels get covered by played tiles. Only the winning
   bid. Texas 42 and Tennessee 51. _(John, 2026-12-09)_
+- **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
+  holding, with a covered off or with doubles only, played many times at all points to measure trump control and
+  overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands
+  are cut into sections shared between phones (odd and even, or fours in turn); each phone shares a results file, and
+  loading any results file marks that work done. _(John, 2026-12-09)_
+  > "do the same thing that we did for 84 where you have whatever combinations of Trump's that are possible and then
+  > doubles and a covered off ... split it up into sections ... one phone does all the odd numbers of the other ones do
+  > even" — "they could report back what has been done and then you could update the completed versions ... I start
+  > out with only 50 games each just to get a general idea and then I go up to save 500 and then I go up to 2000"
   > "when you win or lose, it doesn't switch to the win or lose [song] ... make sure that when you start a new game,
   > the winning or losing song fades out and fades in the regular game song" — "the regular song needs to fade out to
   > silence and then the losing song start, no Crossfade ... then there will be a slight pause before the new song"

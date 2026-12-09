@@ -4,6 +4,8 @@
 //   carries the bot worker's own bundle as a string, which it starts as a Web Worker (src/client/web/bot-thread.ts).
 // - assets/<name>-<hash>.<ext>: images and sounds the client imports, named by content and cached for good. Files
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
+// - study.html: John's Tennessee 51 study page (src/study/), built the same way with its own worker; not linked from
+//   the game.
 // - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
 //
 // Every file is written whole and renamed into place, and the page last, so it never refers to files not yet written.
@@ -95,6 +97,32 @@ async function bundlePage(outDir: string): Promise<{ script: string; style: stri
   return { script: only(outputFiles, outDir, "main.js"), style: only(outputFiles, outDir, "main.css"), assets };
 }
 
+/** One script bundled on its own, as text. */
+async function bundleOne(entry: string, outfile: string, define: Record<string, string> = {}): Promise<string> {
+  const { outputFiles = [] } = await bundle({ ...COMMON, define, entryPoints: [entry], outfile });
+  const code = outputFiles[0]?.text ?? "";
+  if (code === "") throw new Error(`the bundle of ${entry} came out empty`);
+  return code;
+}
+
+/**
+ * The study page (src/study/): its template with the version label filled in and its script, carrying its worker's
+ * bundle as STUDY_WORKER_SOURCE, added just before `</body>`. The template has no marks inside tags, so prettier can
+ * format it.
+ */
+async function buildStudy(outDir: string, label: string): Promise<string> {
+  const study = join(ROOT, "src/study");
+  const worker = await bundleOne(join(study, "worker.ts"), join(outDir, "study-worker.js"));
+  const script = await bundleOne(join(study, "page.ts"), join(outDir, "study.js"), {
+    STUDY_WORKER_SOURCE: JSON.stringify(worker),
+  });
+  if (/<\/script|<!--/i.test(script)) throw new Error("the study page's script would end its element early");
+  const template = readFileSync(join(study, "study.html"), "utf8").replace("{{label}}", label);
+  const [head, tail] = template.split("</body>");
+  if (head === undefined || tail === undefined) throw new Error("the study page's template has no </body>");
+  return `${head}<script>${script}</script>\n  </body>${tail}`;
+}
+
 async function bundleWorker(outDir: string): Promise<string> {
   const { outputFiles = [] } = await bundle({
     ...COMMON,
@@ -136,8 +164,9 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "sw.js", await bundleWorker(outDir));
   write(outDir, "manifest.json", readFileSync(join(WEB, "manifest.json")));
   for (const [from, to] of ICONS) write(outDir, to, readFileSync(join(ROOT, from)));
+  write(outDir, "study.html", await buildStudy(outDir, label));
   write(outDir, "index.html", page.html);
-  files.push("sw.js", "manifest.json", ...ICONS.map(([, to]) => to), "index.html");
+  files.push("study.html", "sw.js", "manifest.json", ...ICONS.map(([, to]) => to), "index.html");
   return { version: page.version, files };
 }
 

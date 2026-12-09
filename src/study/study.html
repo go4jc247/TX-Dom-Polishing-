@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TX-Dom study: Tennessee 51 sweeps</title>
+    <style>
+      body {
+        margin: 0;
+        padding: max(16px, env(safe-area-inset-top)) 16px 32px;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        background: #12301f;
+        color: #f2efe6;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 8px 0;
+      }
+      .small {
+        font-size: 13px;
+        opacity: 0.8;
+      }
+      fieldset {
+        border: 1px solid #ffffff40;
+        border-radius: 10px;
+        margin: 12px 0;
+      }
+      label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 8px 0;
+        gap: 12px;
+      }
+      input[type="number"] {
+        width: 90px;
+        font-size: 16px;
+        padding: 6px;
+        border-radius: 6px;
+        border: 0;
+      }
+      button {
+        font-size: 17px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        border: 0;
+        margin: 4px 4px 4px 0;
+      }
+      #go {
+        background: #e8b931;
+        font-weight: bold;
+        min-width: 120px;
+      }
+      .bar {
+        height: 14px;
+        background: #ffffff25;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .bar div {
+        height: 100%;
+        width: 0;
+        background: #e8b931;
+      }
+      #status {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Tennessee 51 sweep study</h1>
+    <p class="small">
+      Plays all-points hands with the bots: each trump holding, with a covered off or none. Keep this page in front, the
+      phone plugged in. It saves as it goes; Pause and Start again carry on.
+    </p>
+    <fieldset id="settings">
+      <label>Games per hand <input id="games" type="number" min="1" step="1" /></label>
+      <label>Hands per section <input id="size" type="number" min="1" step="1" /></label>
+      <label>Phones sharing the work <input id="phones" type="number" min="1" step="1" /></label>
+      <label>This phone's number <input id="phone" type="number" min="1" step="1" /></label>
+      <p class="small" id="plan"></p>
+    </fieldset>
+    <button id="go">Start</button>
+    <p id="status"></p>
+    <div class="bar"><div id="fill"></div></div>
+    <p id="detail" class="small"></p>
+    <p>
+      <button id="share">Share results</button>
+      <button id="load">Load results</button>
+      <input id="file" type="file" accept=".csv,text/csv,text/plain" hidden />
+    </p>
+    <p class="small">
+      Load another phone's file (or a merged one) to mark its hands done here; each hand keeps whichever has more games.
+    </p>
+    <p class="small">Version {{label}}</p>
+  </body>
+</html>
