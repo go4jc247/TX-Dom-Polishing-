@@ -45,12 +45,13 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
     "Your team is sure to make its 32.",
     "P3's 6-4 is the top trump left, so it takes a trick. Your team already has 25 points, and this makes 36: enough to make the 32.",
   ],
-  // John's screenshot: one trick of no count sets the bid, because of the points won before it
+  // John's screenshot: one trick of no count sets the bid, because of the points won before it; played to a lead of
+  // fives, the 6-5 is "the top five left", not a walker (Winning 42: a walker is a domino led)
   [
     3,
-    { kind: "sure", keys: ["65"], wins: "65", points: 1, before: 11, outcome: "set" },
+    { kind: "sure", keys: ["65"], wins: "65", led: 5, points: 1, before: 11, outcome: "set" },
     "Your team is set.",
-    "P4's 6-5 is a walker, so it takes this trick. Team 2 already has 11 points, and this makes 12: your team can't make the 32.",
+    "P4's 6-5 is the top five left, so it takes this trick. Team 2 already has 11 points, and this makes 12: your team can't make the 32.",
   ],
   [
     3,
@@ -68,7 +69,7 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
     0,
     { kind: "sweep", keys: ["44", "33"], trumpsOut: 2 },
     "You take all remaining tricks.",
-    "You lead the 4-4 to pull the last 2 trumps, and the 3-3 takes the last trick.",
+    "You lead the 4-4 to pull in the last 2 trumps, and the 3-3 takes the last trick.",
   ],
   [
     3,
@@ -80,7 +81,7 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
     3,
     { kind: "sweep", keys: ["64", "54", "11"], answers: [{ suit: "trump", tile: "64" }], trumpsOut: 1 },
     "P4 takes all remaining tricks.",
-    "Whatever you lead, P4 takes it with the 6-4, the top trump left. Then P4 leads the 5-4 to pull the last trump, and the 1-1 takes the last trick.",
+    "Whatever you lead, P4 takes it with the 6-4, the top trump left. Then P4 leads the 5-4 to pull in the last trump, and the 1-1 takes the last trick.",
   ],
   [
     3,

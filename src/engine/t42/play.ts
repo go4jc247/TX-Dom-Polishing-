@@ -5,8 +5,8 @@ import type { PerTeam, Seat } from "../seats.ts";
 import { atSeat, nextSeat, teamOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints, isDouble } from "../tiles.ts";
-import type { Contract } from "../core/contract.ts";
-import { isTrump, legalPlays } from "../core/contract.ts";
+import type { Contract, Suit } from "../core/contract.ts";
+import { isTrump, ledSuit, legalPlays } from "../core/contract.ts";
 import type { LayDownClaim } from "../core/laydown.ts";
 import type { SureView } from "../core/laydown.ts";
 import { hiddenFrom, mayLayDown, outnumbers, sureTricks, sweepKeys } from "../core/laydown.ts";
@@ -54,7 +54,7 @@ export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null 
     const { keys, wins, answers } = sweepKeys(state, seat, set);
     const contract = state.contract ?? { kind: "noTrump" };
     const trumpsOut = hiddenFrom(state, seat, set).filter((t) => isTrump(t, contract)).length;
-    const told = { ...(wins === null ? {} : { wins }), ...(answers === undefined ? {} : { answers }) };
+    const told = { ...(wins === null ? {} : { wins, ...ledOf(state) }), ...(answers === undefined ? {} : { answers }) };
     return { kind: "sweep", keys, ...told, trumpsOut };
   }
   return sureClaim(state, seat);
@@ -75,7 +75,7 @@ function sureTricksClaim(state: GameState, view: SureView): LayDownClaim | null 
   const sure = sureTricks(view);
   const outcome = sure === null ? null : decides(state, view.seat, sure.points);
   if (sure === null || outcome === null) return null;
-  const wins = sure.wins === null ? {} : { wins: sure.wins };
+  const wins = sure.wins === null ? {} : { wins: sure.wins, ...ledOf(state) };
   const counted = sure.counted.length === 0 ? {} : { counted: sure.counted };
   const before = state.points[teamOf(view.seat)];
   return { kind: "sure", keys: sure.keys, ...wins, ...counted, points: sure.points, before, outcome };
@@ -88,6 +88,12 @@ function outnumberClaim(state: GameState, view: SureView): LayDownClaim | null {
   return more === null || outcome === null
     ? null
     : { kind: "outnumber", ...more, points: more.tricks, before, outcome };
+}
+
+/** The suit led to the trick on the table, for a claim's reason; nothing when no trick is led. */
+function ledOf(state: GameState): { led?: Suit } {
+  const lead = state.trick[0]?.tile;
+  return lead === undefined || state.contract === null ? {} : { led: ledSuit(lead, state.contract) };
 }
 
 /** What `seat` sees of the hand being played, for a sure-tricks claim. */

@@ -63,6 +63,8 @@ export type LayDownClaim =
       readonly kind: "sweep";
       readonly keys: readonly Tile[];
       readonly wins?: Tile;
+      /** The suit led to the trick `wins` takes, so the reason can say "the top five left". */
+      readonly led?: Suit;
       /** Before anyone leads to the trick: the tile that takes each suit that may be led. */
       readonly answers?: readonly Answer[];
       /** How many trumps are out of the claimant's sight, so the reason can say how many its trumps pull. */
@@ -72,6 +74,7 @@ export type LayDownClaim =
       readonly kind: "sure";
       readonly keys: readonly Tile[];
       readonly wins?: Tile;
+      readonly led?: Suit;
       /** The tiles with count already on the table that `wins` takes with it, so the reason can name them (John). */
       readonly counted?: readonly Tile[];
       readonly points: number;

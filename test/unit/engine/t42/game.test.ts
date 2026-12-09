@@ -387,6 +387,7 @@ test("a tile sure to take the trick on the table counts with the trumps nobody c
     kind: "sure",
     keys: ["33", "55"],
     wins: "33",
+    led: 3,
     counted: ["32"],
     points: 17,
     before: 0,
@@ -454,6 +455,7 @@ test("a sweep from the trick on the table names the tile that takes it, then the
     kind: "sweep",
     keys: ["44", "66", "00"],
     wins: "44",
+    led: 4,
     trumpsOut: 0,
   });
 });

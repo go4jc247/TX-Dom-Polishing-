@@ -132,14 +132,27 @@ function double(t: Tile): boolean {
 }
 
 /**
- * Why a tile is sure to take its trick, as a 42 player says it: "the top trump left", "the high four" (a double), or
- * "a walker" (a tile nothing left can beat, everything above it gone).
+ * Why a tile is sure to take a trick played to it, as a 42 player says it: "the top trump left", "the high four" (a
+ * double), or "the top five left" for the suit `led`. Never "a walker": that is only a domino led (lead()).
  */
-function standing(table: PartnershipTable, t: Tile): string {
+function standing(table: PartnershipTable, t: Tile, led?: Suit): string {
   if (trump(table, t)) return "the top trump left";
   if (double(t)) return `the high ${PIP_WORDS[Number(t[0])] ?? t[0]}`;
-  return "a walker";
+  const suit = typeof led === "number" ? led : Math.max(Number(t[0]), Number(t[1]));
+  return `the top ${PIP_WORDS[suit] ?? String(suit)} left`;
 }
+
+/**
+ * A non-double, non-trump domino led as the highest of its suit left, as Winning 42 says it (John, 2026-12-08): "a
+ * walker" when it is a mid- to low-level one, five or less in its suit; else "the top six left".
+ */
+function lead(t: Tile): string {
+  const [high, low] = [Math.max(Number(t[0]), Number(t[1])), Math.min(Number(t[0]), Number(t[1]))];
+  return low <= WALKER_MOST ? "a walker" : `the top ${PIP_WORDS[high] ?? String(high)} left`;
+}
+
+/** The highest a domino's number in its suit may be for it to be a walker when led: five (John). */
+const WALKER_MOST = 5;
 
 /** "leads", or "lead" after "You". */
 function leads(name: string): string {
@@ -157,7 +170,7 @@ function inSentence(name: string): string {
 }
 
 /**
- * How the rest of a sweep goes once `name` is on lead (John): "P4 leads the 5-4 to pull the last trump" (or "the
+ * How the rest of a sweep goes once `name` is on lead (John): "P4 leads the 5-4 to pull in the last trump" (or "the
  * last 2 trumps", or "the top trump left" with none to pull), "and the 1-1 and the 2-0 (a walker) take the last
  * tricks."
  */
@@ -177,14 +190,14 @@ function plan(table: PartnershipTable, name: string, tiles: readonly Tile[], how
 /** "the 1-1 and the 2-0 (a walker) take the last tricks", or nothing for no tiles. */
 function lastTricks(tiles: readonly Tile[]): string {
   if (tiles.length === 0) return "";
-  const named = tiles.map((t) => (double(t) ? `the ${tileWords(t)}` : `the ${tileWords(t)} (a walker)`));
+  const named = tiles.map((t) => (double(t) ? `the ${tileWords(t)}` : `the ${tileWords(t)} (${lead(t)})`));
   return `${listedWords(named, "and")} ${tiles.length === 1 ? "takes the last trick" : "take the last tricks"}`;
 }
 
-/** What leading `n` trumps does: " to pull the last 2 trumps", or ", the top trump left" with none out to pull. */
+/** What leading `n` trumps does: " to pull in the last 2 trumps", or ", the top trump left" with none out to pull. */
 function pulling(n: number, trumpsOut: number): string {
   if (trumpsOut === 0) return `, the top ${n === 1 ? "trump" : "trumps"} left`;
-  return ` to pull the last ${trumpsOut === 1 ? "trump" : `${trumpsOut} trumps`}`;
+  return ` to pull in the last ${trumpsOut === 1 ? "trump" : `${trumpsOut} trumps`}`;
 }
 
 /** How a sweep's plan is told: whether it follows a first sentence, and the trumps still out to pull. */
@@ -206,7 +219,7 @@ function sweepWhy(
 ): string {
   if (claim.wins !== undefined) {
     const rest = claim.keys.filter((t) => t !== claim.wins);
-    const now = `${whoseOf(name)} ${tileWords(claim.wins)} is ${standing(table, claim.wins)}, so it takes this trick.`;
+    const now = `${whoseOf(name)} ${tileWords(claim.wins)} is ${standing(table, claim.wins, claim.led)}, so it takes this trick.`;
     return `${now} ${plan(table, name, rest, { after: true, trumpsOut: claim.trumpsOut })}`.trim();
   }
   const answers = claim.answers ?? [];
@@ -217,7 +230,7 @@ function sweepWhy(
   const [only] = tiles;
   if (tiles.length === 1 && only !== undefined) {
     const rest = claim.keys.filter((t) => t !== only);
-    const takes = `${whatever}, ${inSentence(name)} ${name === "You" ? "take" : "takes"} it with the ${tileWords(only)}, ${standing(table, only)}.`;
+    const takes = `${whatever}, ${inSentence(name)} ${name === "You" ? "take" : "takes"} it with the ${tileWords(only)}, ${standing(table, only, answers[0]?.suit)}.`;
     return `${takes} ${plan(table, name, rest, { after: true, trumpsOut: claim.trumpsOut })}`.trim();
   }
   const each = tiles.map((t) => {
@@ -246,7 +259,9 @@ function sureWhy(table: PartnershipTable, name: string, claim: Extract<LayDownCl
   const parts: string[] = [];
   if (claim.wins !== undefined) {
     const taking = `this trick${countedWords(claim.counted ?? [])}`;
-    parts.push(`${whoseOf(name)} ${tileWords(claim.wins)} is ${standing(table, claim.wins)}, so it takes ${taking}.`);
+    parts.push(
+      `${whoseOf(name)} ${tileWords(claim.wins)} is ${standing(table, claim.wins, claim.led)}, so it takes ${taking}.`,
+    );
   }
   const bosses = claim.keys.filter((t) => t !== claim.wins);
   if (bosses.length > 0) {

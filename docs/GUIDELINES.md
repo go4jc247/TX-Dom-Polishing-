@@ -37,6 +37,12 @@ When John makes a new decision, add it here in the same change.
 - **Don't make game decisions for the player; show information instead.** The bid card keeps the grey opening-bid
   safety filter and the "High bid" line rather than raising bids automatically.
 
+- **42 terms come from *Winning 42*** by Dennis Roberson (Texas Tech University Press), John's authority for the
+  game's language (2026-12-08). Words the game shows a player (walker, off, set, count, in the lead, pull in trumps)
+  mean what the book says: a walker is a mid- to low-level domino led as the highest of its suit still unplayed, never
+  a double, and not a domino played to someone else's lead. John has the book; don't copy its text into the repo.
+  John's own choices on top: dominoes by their numbers (4-4, never "double four"), bots by seat ("P4").
+
 ## 3. John's look and feel
 
 - **When John says an older version was right, measure it and match it; don't redesign.** The old app's
