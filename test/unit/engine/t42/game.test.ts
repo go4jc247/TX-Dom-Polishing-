@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
+import type { PerSeat } from "../../../../src/engine/seats.ts";
 import { atSeat } from "../../../../src/engine/seats.ts";
 import { partnerOf, seatAfter } from "../../../../src/engine/t42/table.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
