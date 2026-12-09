@@ -66,11 +66,13 @@ test("the same hand gives the same chance every time", () => {
   assert.equal(sweepChance(h, BLANKS), sweepChance(h, BLANKS));
 });
 
-test("a single covered off is judged by the charts: trump control times the off's rate", () => {
-  // trumps 1, 2 and 4 (86.5%) times the 2-1's 81% with blanks trump: about 70% (100 real games: 67%)
-  const chart = chartSweep(hand("00 60 40 22 21 66 55"), BLANKS) ?? 0;
-  assert.ok(Math.abs(chart - 0.865 * 0.81) < 0.005, `chart ${chart}`);
-  assert.equal(sweepChance(hand("00 60 40 22 21 66 55"), BLANKS), chart);
+test("a single covered off John's study played takes his measured rate; another, trump control times the off's rate", () => {
+  // trumps 1, 2 and 4 of blanks with the 2-1 off: John's study measured 61.0% over 2,000 games (the chart said 70%)
+  assert.equal(chartSweep(hand("00 60 40 22 21 66 55"), BLANKS), 0.61);
+  assert.equal(sweepChance(hand("00 60 40 22 21 66 55"), BLANKS), 0.61);
+  // the top three trumps (98.8%) times the 2-1's 81%: not in the study, so the chart's product
+  const chart = chartSweep(hand("00 60 50 22 21 66 55"), BLANKS) ?? 0;
+  assert.ok(Math.abs(chart - 0.9883 * 0.81) < 0.005, `chart ${chart}`);
   // a sure tile of the off's suit in hand as well: not the charted shape, so played out
   assert.equal(chartSweep(hand("00 60 50 66 65 62 44"), BLANKS), null);
 });

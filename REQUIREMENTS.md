@@ -254,6 +254,11 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   corner: its tiles stand, as big as fit, in John's order (the doubles across the top, highest left; each row below the
   rest of a suit ending with its blank at the right; one tile at the bottom right). Texas 42 and Texas Moon follow once
   Tennessee 51 is right. _(John, 2026-12-09)_
+- **R-077** The bots' 84 bidding uses John's own measured odds: for each of the 212 hands his study played (a trump
+  holding and one covered off, 2,000 games each), the bot takes his measured chance of every trick; other hands keep
+  the bot's estimate. The bid is still weighed by expected marks against passing and the lower bids, seat by seat, with
+  no fixed percentage. Later: judge a hand as a defending hand (high tiles, few tiles to go under, few voids, against a
+  low bid), and why the bots bid 30 to 32 or 84 but never 36. _(John, 2026-12-09)_
   > "when you win or lose, it doesn't switch to the win or lose [song] ... make sure that when you start a new game,
   > the winning or losing song fades out and fades in the regular game song" — "the regular song needs to fade out to
   > silence and then the losing song start, no Crossfade ... then there will be a slight pause before the new song"
