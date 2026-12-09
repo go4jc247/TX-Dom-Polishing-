@@ -238,11 +238,12 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > normally can be beat but is the last of it suit" — "I don't want you to use the word form of any of the dominoes
   > double Four is 4-4" — "I like P4 short hand for player 4. No he"
   > "A walker is only considered a Walker when it's lead" — "let's say it's number five or less in that suit"
-- **R-074** A game's end song takes over from the music (at the louder of the music and effects levels, so it plays
-  even with effects turned down), and a new game fades the song out while the music fades back in. _(John,
-  2026-12-08)_
+- **R-074** At a game's end the music fades to silence, then the end song starts (at the louder of the music and
+  effects levels, so it plays even with effects turned down); a new game fades the song out over two seconds, a short
+  pause, then the music starts again. No crossfades either way. _(John, 2026-12-08)_
   > "when you win or lose, it doesn't switch to the win or lose [song] ... make sure that when you start a new game,
-  > the winning or losing song fades out and fades in the regular game song"
+  > the winning or losing song fades out and fades in the regular game song" — "the regular song needs to fade out to
+  > silence and then the losing song start, no Crossfade ... then there will be a slight pause before the new song"
 - **R-071** Once a game is over, its game log (R-067) also lists every hand's deal, plain to read, for reviewing the
   play for errors; never while the game is played, which would show the other hands. _(John, 2026-12-07)_
   > "game log doesnt log the deal(this should only be logged after game is over to avoid peaking. This is important

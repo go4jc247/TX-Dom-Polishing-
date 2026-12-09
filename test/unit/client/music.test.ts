@@ -5,8 +5,15 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { levelOf, MUSIC_VOLUME, SONG_FADE_S, Sounds } from "../../../src/client/screens/sound.ts";
-import { MUSIC_DROPPED_S, MUSIC_FADE_IN_S } from "../../../src/client/screens/music.ts";
+import {
+  levelOf,
+  MUSIC_OUT_S,
+  MUSIC_VOLUME,
+  NEW_GAME_PAUSE_S,
+  SONG_OUT_S,
+  Sounds,
+} from "../../../src/client/screens/sound.ts";
+import { MUSIC_DROPPED_S } from "../../../src/client/screens/music.ts";
 import { MapStorage } from "./fakes.ts";
 import { FakeOutput, FILES } from "./sound-fakes.ts";
 
@@ -59,7 +66,7 @@ test("music steps aside for a game's end song and comes back after it; sound or 
   const music = out.started.at(-1);
   sounds.book("win", 4);
   assert.equal(music?.stopped, true);
-  assert.equal(music?.fade, SONG_FADE_S);
+  assert.equal(music?.fade, MUSIC_OUT_S);
   sounds.play("click");
   assert.deepEqual(songsPlayed(out), ["bgm1.mp3"], "not over the song");
   out.started.find((s) => s.url === "win.mp3")?.ended();
@@ -115,27 +122,33 @@ test("a kept level that is not a number from 0 to 1 reads as the default", () =>
   assert.equal(levelOf("0.25", 1), 0.25);
 });
 
-test("a new game fades the end song out and the music back in, the two crossing (John, 2026-12-08)", () => {
+test("at a game's end the music fades to silence before the end song starts: no crossing (John, 2026-12-08)", () => {
   const out = new FakeOutput();
   const sounds = new Sounds(new MapStorage(), FILES, out, MUSIC);
   sounds.music = true;
-  sounds.book("win", 4);
+  const music = out.started.at(-1);
+  sounds.book("win", out.time);
   const win = out.started.find((s) => s.url === "win.mp3");
-  assert.deepEqual(songsPlayed(out), ["bgm1.mp3"], "the music stepped aside for the song");
-  sounds.book("shuffle", 30);
-  assert.equal(win?.stopped, true);
-  assert.equal(win?.fade, SONG_FADE_S, "the song fades out");
-  assert.deepEqual(songsPlayed(out), ["bgm1.mp3", "bgm1.mp3"], "the music comes back at once, not after the song");
-  const back =
-    out.started.length -
-    out.started
-      .slice()
-      .reverse()
-      .findIndex((s) => MUSIC.includes(s.url)) -
-    1;
-  assert.deepEqual(out.fades.get(back), [MUSIC_VOLUME, MUSIC_FADE_IN_S], "fading in");
-  win?.ended();
-  assert.equal(songsPlayed(out).length, 2, "the faded song ending doesn't start the music twice");
+  assert.equal(music?.fade, MUSIC_OUT_S, "the music fades out");
+  assert.equal(win?.at, out.time + MUSIC_OUT_S, "the song starts once the music is silent");
+});
+
+test("a new game fades the end song out, pauses, then starts the music: no crossing (John, 2026-12-08)", () => {
+  const out = new FakeOutput();
+  const sounds = new Sounds(new MapStorage(), FILES, out, MUSIC);
+  sounds.music = true;
+  sounds.book("lose", out.time);
+  const lose = out.started.find((s) => s.url === "lose.mp3");
+  out.time += 20;
+  sounds.book("shuffle", out.time);
+  assert.equal(lose?.stopped, true);
+  assert.equal(lose?.fade, SONG_OUT_S, "the song fades out over a couple of seconds");
+  const back = out.started.at(-1)?.url === "shuffle.mp3" ? out.started.at(-2) : out.started.at(-1);
+  assert.ok(back !== undefined && MUSIC.includes(back.url), "the music is booked again");
+  assert.equal(back.at, out.time + SONG_OUT_S + NEW_GAME_PAUSE_S, "after the fade and a short pause");
+  assert.equal(back.volume, MUSIC_VOLUME, "at its level, not faded in");
+  lose?.ended();
+  assert.equal(songsPlayed(out).length, 2, "the faded song ending doesn't book the music twice");
 });
 
 test("a game's end song plays at the louder of the music and the effects (John)", () => {

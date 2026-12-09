@@ -14,7 +14,7 @@ import {
   onsetOf,
   PRE_ROLL_S,
   SCAN_S,
-  SONG_FADE_S,
+  SONG_OUT_S,
   Sounds,
   startOf,
   WebAudioOut,
@@ -50,14 +50,17 @@ test("turning sound off stops every sound booked or playing", () => {
   );
 });
 
-test("a sound that has ended is not stopped again; a cue taken back is stopped", () => {
+test("a sound that has ended is not stopped again; a cue taken back is stopped, but not a game's end song", () => {
   const out = new FakeOutput();
   const sounds = new Sounds(new MapStorage(), FILES, out);
   sounds.book("shuffle", 4);
-  const cancel = sounds.book("win", 5);
+  const cancel = sounds.book("landed", 5);
   out.started[0]?.ended();
   cancel();
   assert.equal(out.started[1]?.stopped, true);
+  // John, 2026-12-08: an end song may wait for the music to fade, so it isn't taken back with the moves
+  sounds.book("win", 6)();
+  assert.equal(out.started[2]?.stopped, false);
   sounds.on = false;
   assert.equal(out.started[0]?.stopped, false);
 });
@@ -88,7 +91,7 @@ test("the song at a game's end fades out when the player moves on, or as the nex
   assert.deepEqual(
     out.started.map((s) => [s.url, s.stopped, s.fade]),
     [
-      ["win.mp3", true, SONG_FADE_S],
+      ["win.mp3", true, SONG_OUT_S],
       ["click.mp3", false, 0],
     ],
     "only the song, and faded",
@@ -98,7 +101,7 @@ test("the song at a game's end fades out when the player moves on, or as the nex
   assert.deepEqual(
     out.started.slice(2).map((s) => [s.url, s.stopped, s.fade]),
     [
-      ["lose.mp3", true, SONG_FADE_S],
+      ["lose.mp3", true, SONG_OUT_S],
       ["shuffle.mp3", false, 0],
     ],
     "a deal fades the song and plays its shuffle",

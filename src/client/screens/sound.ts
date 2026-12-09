@@ -45,6 +45,14 @@ export const PRE_ROLL_S = 0.005;
 const SONGS: ReadonlySet<SoundName> = new Set(["win", "lose"]);
 /** How long a song takes to fade out when the player moves on, in seconds (R-066). */
 export const SONG_FADE_S = 1;
+/**
+ * How the music gives way at a game's end and comes back for the next game (John, 2026-12-08), in seconds: it fades to
+ * silence before the end song starts, no crossing; a new game fades the end song out, a short pause, and the music
+ * starts again.
+ */
+export const MUSIC_OUT_S = 1.5;
+export const SONG_OUT_S = 2;
+export const NEW_GAME_PAUSE_S = 0.8;
 /** How often the HTMLAudio fallback turns a fading sound down, in milliseconds. */
 export const FADE_STEP_MS = 50;
 
@@ -209,14 +217,14 @@ export class Sounds implements Scheduler {
   }
 
   /**
-   * Fades out the song at a game's end, if one is booked or playing (R-066), and fades the music back in at once, the
-   * two crossing (John, 2026-12-08).
+   * Fades out the song at a game's end, if one is booked or playing (R-066); after it, a short pause, and the music
+   * starts again (John, 2026-12-08: no crossing, so a new game feels like one).
    */
   fadeSongs(): void {
     const songs = [...this.#songs];
-    for (const stop of songs) stop(SONG_FADE_S);
+    for (const stop of songs) stop(SONG_OUT_S);
     this.#songs.clear();
-    if (songs.length > 0) this.#loopMusic(true);
+    if (songs.length > 0) this.#loopMusic({ fadeIn: false, at: this.#out.now() + SONG_OUT_S + NEW_GAME_PAUSE_S });
   }
 
   /**
@@ -226,6 +234,11 @@ export class Sounds implements Scheduler {
   book(sound: CueSound, at: number): () => void {
     if (sound === "shuffle") this.fadeSongs();
     this.#loopMusic();
+    // a game's end song is not taken back with the moves: it may wait for the music to fade, and a new game fades it
+    if (sound === "win" || sound === "lose") {
+      this.#start(sound, at);
+      return () => undefined;
+    }
     if (sound !== "landed") return this.#start(sound, at);
     this.#nextPlay = !this.#nextPlay;
     return this.#start(this.#nextPlay ? "play1" : "play3", at);
@@ -236,21 +249,23 @@ export class Sounds implements Scheduler {
     // a game's end song is music as much as an effect: it plays at the louder of the two levels (John)
     const level = song ? Math.max(this.#effectsLevel, this.#musicLevel) : this.#effectsLevel;
     if (!this.#on || level === 0) return () => undefined;
-    if (song) this.#music.stop(SONG_FADE_S);
+    // the music fades to silence first, and only then the end song starts (John: no crossing)
+    const after = song && this.#music.playing ? Math.max(at, this.#out.now() + MUSIC_OUT_S) : at;
+    if (song) this.#music.stop(MUSIC_OUT_S);
     let stop: Stop = () => undefined;
-    stop = this.#out.start(this.#files[name], (VOLUME[name] ?? 1) * level, at, () => {
+    stop = this.#out.start(this.#files[name], (VOLUME[name] ?? 1) * level, after, () => {
       this.#playing.delete(stop);
-      if (song && this.#songs.delete(stop)) this.#loopMusic(true);
+      if (song && this.#songs.delete(stop)) this.#loopMusic({ fadeIn: true });
     });
     this.#playing.add(stop);
     if (song) this.#songs.add(stop);
     return () => stop();
   }
 
-  /** Plays the music, unless it plays, music or sound is off, or a game's end song plays; `fadeIn` from silence. */
-  #loopMusic(fadeIn = false): void {
+  /** Plays the music, unless it plays, music or sound is off, or a game's end song plays; maybe faded in, or later. */
+  #loopMusic(how: { readonly fadeIn?: boolean; readonly at?: number } = {}): void {
     if (!this.#on || !this.music || this.#songs.size > 0) return;
-    this.#music.play(this.#musicLevel, fadeIn);
+    this.#music.play(this.#musicLevel, how);
   }
 }
 
