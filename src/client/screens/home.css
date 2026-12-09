@@ -48,10 +48,11 @@
   margin-bottom: auto;
 }
 
+/* Smaller on a short screen (a phone on its side), so the game choice's logos and its buttons fit it together. */
 .logo {
   display: block;
   flex: none;
-  width: min(75vw, 300px);
+  width: min(75vw, 300px, calc(100vh - 210px));
   height: auto;
   aspect-ratio: 1;
 }

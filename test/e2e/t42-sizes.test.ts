@@ -76,11 +76,25 @@ async function checkPlayAndResume(phone: Phone, moment: string): Promise<void> {
   await assertLayout(phone, `${moment}, resumed`);
 }
 
+/** The game choice: all three logos and its buttons on the screen, sideways too. */
+async function checkGamePick(phone: Phone): Promise<void> {
+  const page = phone.page;
+  await waitUntil("the logos to spread", WAIT_MS, () => page.locator(".gamePick.spread").isVisible());
+  for (const game of ["t42", "tn51", "moon"]) {
+    assert.ok(await onScreen(page, `.pickLogo[data-game="${game}"]`), `${game}'s logo lies on the screen`);
+  }
+  assert.ok(
+    await onScreen(page, ".home .view:not(.off) .btn:last-child"),
+    "the game choice's buttons lie on the screen",
+  );
+}
+
 async function playAtSize(browser: Browser, size: Size, phones: Phone[]): Promise<void> {
   const phone = await openPhone(browser, `${size.width}x${size.height}`, size);
   phones.push(phone);
   await phone.page.goto(rig().server.url);
   await tapOnHome(phone.page.getByRole("button", { name: "New Game" }));
+  await checkGamePick(phone);
   await pickGame(phone.page, "Start");
   const player = new Player(phone);
   const checked = new Set<string>();

@@ -54,10 +54,17 @@
    aligned and scrolling when long, the card's buttons under it and a small Back. */
 .panel.whyBox {
   box-sizing: border-box;
-  overflow-y: auto;
+  overflow: hidden;
   gap: 10px;
 }
-.whyBox .whyText {
+/* Only the reason scrolls: the buttons keep their size and stay in sight (a phone on its side is short). */
+.whyBox > * {
+  flex: none;
+}
+.whyBox > .whyText {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   text-align: left;
   line-height: 1.35;
 }

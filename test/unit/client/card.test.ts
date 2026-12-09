@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { raisedRoom } from "../../../src/client/screens/card.ts";
+import { fitsAcross, raisedRoom, roomTaken } from "../../../src/client/screens/card.ts";
+import { WHY_MAX_W, whyRoom } from "../../../src/client/screens/why-box.ts";
 import { inside, overlap } from "./boxes.ts";
 import { SCREENS, T42_BOARD, TN51_BOARD } from "./phone.ts";
 import { screensFor } from "./table-checks.ts";
@@ -18,4 +19,36 @@ test("a raised card's room is on the screen and clear of the tiles in play, on e
     for (const spot of g.cutouts)
       assert.ok(!overlap(room, spot), `${label}: the raised card covers a played tile's spot`);
   }
+});
+
+test("the Why box sits in the trick history's room, no wider than a readable line and centred (John)", () => {
+  for (const { g } of [...screensFor(T42_BOARD, SCREENS), ...screensFor(TN51_BOARD, SCREENS)]) {
+    const label = `${g.w}x${g.h}`;
+    const room = raisedRoom(g);
+    const box = whyRoom(g);
+    if (room === null || box === null) throw new Error(`${label}: no room for the Why box`);
+    assert.ok(inside(box, room), `${label}: the Why box leaves the history's room`);
+    assert.ok(box.w <= WHY_MAX_W, `${label}: the Why box is too wide`);
+    assert.ok(Math.abs(box.x + box.w / 2 - (room.x + room.w / 2)) < 0.5, `${label}: the Why box is off centre`);
+  }
+});
+
+test("a card fits across only when no line is cut off, its scrolling body's included (Tennessee 51's hand end)", () => {
+  assert.equal(fitsAcross([{ scrollWidth: 130, clientWidth: 130 }]), true);
+  // The body clips its headline while the card itself looks wide enough: too narrow (the headline was cut off).
+  assert.equal(
+    fitsAcross([
+      { scrollWidth: 130, clientWidth: 130 },
+      { scrollWidth: 160, clientWidth: 110 },
+    ]),
+    false,
+  );
+});
+
+test("a hand's end keeps clear of the hands only where it stays readable, else it takes the open middle (John)", () => {
+  assert.equal(roomTaken("end", 1), true);
+  // Tennessee 51 upright: between the slanted hands the card had to shrink to 0.6, too small to read.
+  assert.equal(roomTaken("end", 0.6), false);
+  assert.equal(roomTaken("end", null), false);
+  assert.equal(roomTaken("bid", 0.6), true);
 });

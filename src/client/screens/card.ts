@@ -18,6 +18,11 @@ const MAX_K = 1.45;
 /** How far the card may shrink to fit, and by how much at a time. */
 const FLOOR_K = 0.6;
 const K_STEP = 0.05;
+/**
+ * A hand's end keeps clear of the hands only at this scale or more: smaller is too small to read (Tennessee 51 upright,
+ * between the slanted hands), so it goes in the open middle at full size instead, over the hands' inner ends.
+ */
+const END_MIN_K = 0.85;
 /** A card narrowed to fit beside the bid labels keeps at least this share of its width: room for a usable slider. */
 const NARROWEST = 0.55;
 /**
@@ -32,6 +37,16 @@ function clamp(n: number, lo: number, hi: number): number {
 
 function meets(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Nothing on the card is cut off at the sides: the card, and its scrolling body (which would clip a wide line). */
+export function fitsAcross(boxes: readonly { readonly scrollWidth: number; readonly clientWidth: number }[]): boolean {
+  return boxes.every((box) => box.scrollWidth <= box.clientWidth);
+}
+
+/** Whether a room that holds the card at scale `k` (null: never) is one it may take, for what the card is. */
+export function roomTaken(spot: CardSpot, k: number | null): k is number {
+  return k !== null && (spot !== "end" || k >= END_MIN_K);
 }
 
 function withChildren(node: HTMLElement, children: readonly HTMLElement[]): HTMLElement {
@@ -108,7 +123,7 @@ export class Card {
     const rooms = this.#roomsFor(this.#spot);
     const fitted = rooms.flatMap((room) => {
       const k = this.#shrink(room);
-      if (k === null) return [];
+      if (!roomTaken(this.#spot, k)) return [];
       const covers = this.#tags.filter((tag) => meets(this.#at(room), tag)).length;
       return [{ room, k, cost: covers + TAG_COST * (1 - k / this.#k) }];
     });
@@ -144,7 +159,8 @@ export class Card {
     for (let k = this.#k; ; k = Math.max(FLOOR_K, k - K_STEP)) {
       this.#size(k, room);
       const wideEnough = room.w >= NARROWEST * CARD_W * k;
-      if (wideEnough && card.offsetHeight <= room.h && card.scrollWidth <= card.clientWidth) return k;
+      const across = fitsAcross([card, ...card.querySelectorAll<HTMLElement>(":scope > .body")]);
+      if (wideEnough && card.offsetHeight <= room.h && across) return k;
       if (k <= FLOOR_K) return null;
     }
   }

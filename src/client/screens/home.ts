@@ -298,6 +298,9 @@ export class HomeScreen {
     this.#pickGo.textContent = mode === "solo" ? "Start" : "Create";
     this.#refresh();
     this.#games.paint(this.#rules.game);
+    // The logos lie over the home screen, not in its scrolling body: scrolled down (a short screen), they'd start
+    // above the top of the screen.
+    this.#logo.parentElement?.scrollTo({ top: 0 });
     const layer = this.#layer.getBoundingClientRect();
     const logo = this.#logo.getBoundingClientRect();
     const from = { left: logo.left - layer.left, top: logo.top - layer.top, width: logo.width, height: logo.height };

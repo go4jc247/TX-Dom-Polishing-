@@ -3,9 +3,21 @@
 // reason, at a hand's end), and carries the card's own buttons (Next Hand, or Lay Down and No Thanks), with Back to
 // return to the card. The buttons are the card's: moved here while the box is open, and back again on Back.
 
+import type { Box } from "../ui/layout/frame.ts";
 import type { Geometry } from "../ui/layout/frame.ts";
 import { raisedRoom } from "./card.ts";
 import { button, el, shown } from "./dom.ts";
+
+/** The box at its widest: a tablet's history runs across the whole screen, too wide a line to read. */
+export const WHY_MAX_W = 440;
+
+/** Where the box may go: the trick history's room, no wider than WHY_MAX_W and centred in it. */
+export function whyRoom(geo: Geometry): Box | null {
+  const room = raisedRoom(geo);
+  if (room === null) return null;
+  const w = Math.min(room.w, WHY_MAX_W);
+  return { x: room.x + (room.w - w) / 2, y: room.y, w, h: room.h };
+}
 
 export class WhyBox {
   readonly #node = el("div", "panel whyBox off");
@@ -18,7 +30,7 @@ export class WhyBox {
 
   /** Over the trick history: upright down to above the played tiles, sideways the side panel's history. */
   place(geo: Geometry): void {
-    const room = raisedRoom(geo);
+    const room = whyRoom(geo);
     if (room === null) return;
     const style = this.#node.style;
     style.left = `${Math.round(room.x)}px`;
