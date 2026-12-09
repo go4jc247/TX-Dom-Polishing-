@@ -185,9 +185,10 @@ test("upright the buttons sit 16px under the top safe area, clear of iOS's blur 
 test("held sideways the score boxes are taller, with room for 'Team 1' and the points on one line (R-010, B7)", () => {
   // A box's border, padding, name, gap and two-digit points, at their CSS sizes (screens.css).
   const oneLine = 4 + 14 + 44 + 6 + 22;
+  // Under the two boxes, the high bid's line (John, 2026-12-09): 16px more.
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
-    assert.equal(g.scores.h, g.sideways ? 62 : 44, label);
+    assert.equal(g.scores.h, (g.sideways ? 62 : 44) + 16, label);
     assert.ok((g.scores.w - 6) / 2 >= oneLine, `${label}: a score box ${(g.scores.w - 6) / 2}px wide`);
   }
 });

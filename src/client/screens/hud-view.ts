@@ -220,6 +220,8 @@ export const CAPTION_FADE_MS = 400;
 export class HudView {
   readonly #history = el("div", "history");
   readonly #scores = el("div", "scores");
+  /** The high bid under the score boxes, "P4 bid 32" (John). */
+  readonly #bidLine = el("div", "bidLine");
   /** A box per side, made when the HUD first says how many and of which kind. */
   #boxes: ScoreBox[] = [];
   #boxesKind = "";
@@ -286,6 +288,7 @@ export class HudView {
     let moving = 0;
     this.#makeBoxes(hud.scores);
     hud.scores.forEach((score, side) => this.#score(atPlace(this.#boxes, side), score));
+    this.#bidLine.textContent = hud.bid ?? "";
     shown(this.#widow, hud.widow !== null);
     if (hud.widow !== null) this.#widow.textContent = hud.widow;
     this.#strips.replaceChildren(
@@ -335,7 +338,9 @@ export class HudView {
     if (kind === this.#boxesKind) return;
     this.#boxesKind = kind;
     this.#boxes = scores.map(scoreBox);
-    this.#scores.replaceChildren(...this.#boxes.map((box) => box.root));
+    // Two teams' boxes have the bid line under them; Texas Moon's three have none.
+    const line = scores.length === 3 ? [] : [this.#bidLine];
+    this.#scores.replaceChildren(...this.#boxes.map((box) => box.root), ...line);
     this.#scores.classList.toggle("three", scores.length === 3);
   }
 

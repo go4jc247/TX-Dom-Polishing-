@@ -262,6 +262,9 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-078** A Nello bidder lays down once no tile left in their hand can ever be the highest when following a lead,
   as soon as a defender has the lead (mid-trick too), never at their own first lead (both defenders might be void in
   its suit). RULES-T42 5.3 item 9. _(John, 2026-12-09)_
+- **R-079** Under the two teams' scores, the high bid stays in sight for the whole hand ("P4 bid 32", "You bid 31", a
+  person's name for a person; a Nel-O reads "Low"), since the bid labels get covered by played tiles. Only the winning
+  bid. Texas 42 and Tennessee 51. _(John, 2026-12-09)_
   > "when you win or lose, it doesn't switch to the win or lose [song] ... make sure that when you start a new game,
   > the winning or losing song fades out and fades in the regular game song" — "the regular song needs to fade out to
   > silence and then the losing song start, no Crossfade ... then there will be a slight pause before the new song"

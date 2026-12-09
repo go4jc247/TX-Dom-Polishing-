@@ -125,7 +125,25 @@
 .scores {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
   gap: 6px;
+}
+/* The high bid under the two teams' boxes, "P4 bid 32" (John, 2026-12-09): its own row across both, BID_LINE_H high
+   (layout/panel.ts). */
+.scores:has(.bidLine) {
+  grid-template-rows: minmax(0, 1fr) 14px;
+  row-gap: 2px;
+}
+.bidLine {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .score {
   display: flex;

@@ -6,13 +6,15 @@
 import type { Arrange, Board, Box, History, Side } from "./frame.ts";
 import { cellSize, HISTORY_PAD, MAX_OPPONENT, SCORES_GAP, TEAM_GAP, TILE_W } from "./frame.ts";
 
-const SCORES_H = 44;
+/** The high bid's line under the two teams' score boxes, and the gap above it (screens.css .bidLine). */
+const BID_LINE_H = 16;
+const SCORES_H = 44 + BID_LINE_H;
 /** Sideways a score box holds its name and points on one line and its marks under them (B7). */
-const SCORES_TALL = 62;
+const SCORES_TALL = 62 + BID_LINE_H;
 /** Sideways, the history's tiles stand only at this scale or more: on a phone they lie flat (R-015). */
 const STANDING_MIN = 0.5;
 /** Tennessee 51's score line over its side history: its height, and the least width its two boxes need. */
-const SCORE_LINE_H = 54;
+const SCORE_LINE_H = 54 + BID_LINE_H;
 const SCORE_LINE_W = 188;
 
 /** What a history's size needs from the game: its seats (cells) and its tricks (slots). */

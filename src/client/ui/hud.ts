@@ -53,7 +53,8 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  | { readonly kind: "pip"; readonly pip: Pip }
+  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -66,6 +67,9 @@ export interface Hud {
   readonly note: string | null;
   /** Texas Moon's widow caption: WIDOW face down, DISCARD once face up; null in other games. */
   readonly widow: string | null;
+  /** The high bid under the scores, "P4 bid 32", so it stays in sight once tiles cover the bid labels (John); null
+   * before any bid and in Texas Moon. */
+  readonly bid: string | null;
 }
 
 /** A bid as players say it: points, or marks ("2x"); a Nello has no points, so "Low" (its name at the table, R-065), with its marks when 2 or more. */
@@ -201,7 +205,17 @@ export function hud(table: Table, room: RoomInfo | null): Hud {
     lead: leadOf(table),
     note: noteOf(table, room),
     widow: table.game !== "moon" ? null : table.widowShown ? "DISCARD" : "WIDOW",
+    bid: bidLineOf(table, room),
   };
+}
+
+/** The high bid as the line under the scores says it: "You bid 31", "P4 bid 84", a person's name for a person. */
+function bidLineOf(table: Table, room: RoomInfo | null): string | null {
+  if (table.game === "moon" || table.high === null || table.high.bid === null) return null;
+  const { seat, bid } = table.high;
+  const info = room?.seats[seat];
+  const who = seat === table.seat ? "You" : info?.kind === "human" ? info.name : `P${seat + 1}`;
+  return `${who} bid ${bidText(bid)}`;
 }
 
 /** The events whose bid, pass or trump the HUD shows moving as it lands (R-063, R-064). */

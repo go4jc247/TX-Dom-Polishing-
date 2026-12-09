@@ -119,7 +119,7 @@ const NO_BIDS: readonly (BidLabel | null)[] = [null, null, null, null];
 
 /** A HUD with these bids in the four cutouts and this trump; nothing else. */
 function hudOf(labels: readonly (BidLabel | null)[], trump: Mark | null = null): Hud {
-  return { scores: [], tags: [], labels, trump, lead: null, note: null, widow: null };
+  return { scores: [], tags: [], labels, trump, lead: null, note: null, widow: null, bid: null };
 }
 
 const bid = (text: string): BidLabel => ({ text, kind: "bid" });

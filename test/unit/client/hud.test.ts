@@ -160,3 +160,18 @@ test("the trump marker tells the two Nellos apart: Doubles catch doubles has its
   assert.deepEqual(trumpMark({ kind: "nello", doublesOwnSuit: true }), { kind: "nelloDoubles" });
   assert.deepEqual(trumpMark({ kind: "doubles", followMe: true }), { kind: "doubles" });
 });
+
+test("under the scores the high bid stays in sight, as players say it: P4 bid 32, You bid 31, Low (John)", () => {
+  const base = fromView(view(opening(1).state, 0));
+  const withHigh = (seat: Seat, bid: { points: number; marks: number; nello: boolean } | null): Table => ({
+    ...base,
+    high: bid === null ? null : { seat, bid },
+  });
+  assert.equal(hud(withHigh(0, null), null).bid, null, "no line before any bid");
+  assert.equal(hud(withHigh(3, { points: 32, marks: 1, nello: false }), null).bid, "P4 bid 32");
+  assert.equal(hud(withHigh(0, { points: 31, marks: 1, nello: false }), null).bid, "You bid 31");
+  assert.equal(hud(withHigh(1, { points: 42, marks: 2, nello: false }), null).bid, "P2 bid 2x");
+  assert.equal(hud(withHigh(1, { points: 42, marks: 1, nello: true }), null).bid, "P2 bid Low");
+  // a person by name
+  assert.equal(hud(withHigh(2, { points: 30, marks: 1, nello: false }), ROOM).bid, "Ben bid 30");
+});
