@@ -31,7 +31,8 @@ const CODE = "BCDFG";
 /** The stored seat's proof of who sits there: any 32 hex digits do. */
 const SEAT_PROOF = "e2e0".repeat(8);
 const SONGS = ["win-song", "lose-song"];
-const FADE_S = 1;
+/** A song fades out over two seconds as the player moves on (R-074, John 2026-12-08). */
+const FADE_S = 2;
 /** How far the audio clock may be off from what was asked: a frame or two of the page's work. */
 const SLACK_S = 0.1;
 
@@ -43,7 +44,7 @@ function matchAtTwoAll(): Match {
     seed: FIRST_SEED,
     firstEvent: 0,
   }).match;
-  for (let hand = 1; match.game.phase !== "gameOver";) {
+  for (let hand = 1; match.game.phase !== "gameOver"; ) {
     const game = match.game as {
       phase: string;
       marks: readonly number[];

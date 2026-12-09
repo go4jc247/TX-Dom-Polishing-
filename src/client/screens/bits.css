@@ -102,6 +102,12 @@
   font-weight: 700;
   pointer-events: auto;
 }
+/* A strip down the right edge beside Tennessee 51's side panel (John, 2026-12-09): the word runs down it. */
+.btn.bones-btn.strip {
+  writing-mode: vertical-rl;
+  letter-spacing: 1px;
+  border-radius: 10px;
+}
 .bones-drawer {
   position: absolute;
   z-index: 3;
@@ -145,6 +151,41 @@
   height: 200%;
   transform: translate(-50%, -50%) rotate(-90deg);
   display: block;
+}
+/* Over Tennessee 51's side block (John, 2026-12-09): the tiles stand, as your hand does, in cells as big as the
+   block lets them (--cell, bones-view.ts); the ✕ that closes it sits just outside its top-left corner. */
+.bones-drawer.stands {
+  z-index: 4;
+  grid-template-columns: repeat(var(--rows, 7), var(--cell));
+  grid-auto-rows: calc(2 * var(--cell));
+  justify-content: center;
+  align-content: center;
+}
+.bones-drawer.stands .bone {
+  aspect-ratio: 1 / 2;
+}
+.btn.bones-close {
+  position: absolute;
+  top: 0;
+  left: -42px;
+  border: 2px solid #cbd5e1;
+  background: #111a24;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+.bones-drawer.stands .bone svg {
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+}
+.bones-drawer.stands.off {
+  transform: translateX(8px);
 }
 .bone.played {
   opacity: 0.25;

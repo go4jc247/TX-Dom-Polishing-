@@ -48,6 +48,11 @@ interface ScoreBox {
 }
 
 /** A score box in its side's colour: name, points, and the marks (or Texas Moon's line). */
+/** A score box this high or less holds its name, points and marks on one line. */
+const THIN_SCORES = 48;
+/** Score boxes this wide or less, two to a line (Tennessee 51's side panel), pack their name and points tighter. */
+const NARROW_SCORES = 220;
+
 function scoreBox(score: Score): ScoreBox {
   const root = el("div", `score team${score.side}`);
   const name = el("span", "name", score.name);
@@ -248,7 +253,9 @@ export class HudView {
   place(geo: Geometry): void {
     placeAt(this.#history, geo.history.box);
     placeAt(this.#scores, geo.scores);
-    this.#scores.classList.toggle("stacked", geo.sideways);
+    // Sideways the boxes stack their marks under the name, except in a thin score line (Tennessee 51's).
+    this.#scores.classList.toggle("stacked", geo.sideways && geo.scores.h > THIN_SCORES);
+    this.#scores.classList.toggle("narrow", geo.sideways && geo.scores.w < NARROW_SCORES);
     if (geo.widow !== null) placeAt(this.#widow, geo.widow.caption);
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));

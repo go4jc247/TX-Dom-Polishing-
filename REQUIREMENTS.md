@@ -82,7 +82,7 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
 - **R-014** Changing screen orientation always lays the table out fully for the new shape; fixed by correct design, not patches
   > "Sometimes screen orientation change doesn't load the new properly (do not wackamole this, correct design only)"
-- **R-015** In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying sideways, as before R-015's change); the upright arrangement is worse _(changed 2026-11-29)_
+- **R-015** In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying sideways, as before R-015's change); the upright arrangement is worse _(changed 2026-11-29; Tennessee 51's history now stands, turned with the screen, R-076, 2026-12-09)_
   > "This is not what I meant about the fomioes organization. The other way is better Thant this."
 - **R-016** The BONES drop-down is clearly visible against the table
   > "Bones drop down does not have good visibility"
@@ -241,6 +241,19 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-074** At a game's end the music fades to silence, then the end song starts (at the louder of the music and
   effects levels, so it plays even with effects turned down); a new game fades the song out over two seconds, a short
   pause, then the music starts again. No crossfades either way. _(John, 2026-12-08)_
+- **R-075** Tennessee 51 held sideways is laid out like John's own game (his screenshots, 2026-12-09): the other
+  seats' rows spread to the screen's edges (into a notch's margin on the left), the lower ones running down beside your
+  hand; your hand rests on the bottom edge; your hand, LEAD and your partner's row centred on one line; the played tiles
+  as big as his bid boxes; your partner's row half off the top, enough to count its tiles, coming down into full view
+  over its tag (never over the trick) once shown; the ☰ menu alone in the corner; the trump marker beside your hand.
+  _(John, 2026-12-09)_
+- **R-076** Tennessee 51 held sideways: on the right a thin score line (the two teams side by side, their marks under
+  their points) over the trick history, which is the upright one turned a quarter, its tiles standing and as big as
+  the rest of the height lets them; BONES a strip down the right edge, its word running down it, with the sound button
+  at its foot, both in a notch's margin. BONES opens a drawer over that whole block, an ✕ just outside its top-left
+  corner: its tiles stand, as big as fit, in John's order (the doubles across the top, highest left; each row below the
+  rest of a suit ending with its blank at the right; one tile at the bottom right). Texas 42 and Texas Moon follow once
+  Tennessee 51 is right. _(John, 2026-12-09)_
   > "when you win or lose, it doesn't switch to the win or lose [song] ... make sure that when you start a new game,
   > the winning or losing song fades out and fades in the regular game song" — "the regular song needs to fade out to
   > silence and then the losing song start, no Crossfade ... then there will be a slight pause before the new song"

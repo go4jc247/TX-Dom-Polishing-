@@ -13,7 +13,15 @@ import { DOUBLE_SEVEN, DOUBLE_SIX, high, MOON_SET } from "../../../src/engine/ti
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Contract } from "../../../src/engine/core/contract.ts";
 import { isTrump, trickWinner } from "../../../src/engine/core/contract.ts";
-import { bonePlace, bones, bonesRows, drawerHeight, drawerIn, playedTiles } from "../../../src/client/ui/bones.ts";
+import {
+  bonePlace,
+  bones,
+  bonesRows,
+  drawerHeight,
+  drawerIn,
+  playedTiles,
+  standingCell,
+} from "../../../src/client/ui/bones.ts";
 import type { Table } from "../../../src/client/ui/table.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
@@ -149,5 +157,18 @@ test("the double-seven drawer has eight rows: seven gaps, and cells an eighth of
   for (const w of [232, 594]) {
     const cell = (w - 2 * (2 + 8) - 7 * 4) / 8;
     assert.ok(Math.abs(drawerHeight(w, 8) - (2 * (2 + 8) + 7 * 4 + (8 * cell) / 2)) < 1e-9, `${w}px wide`);
+  }
+});
+
+test("over Tennessee 51's side block the standing tiles fill it: as big as fit its height or its width (John)", () => {
+  // Its 2px border and 8px padding each side and the 4px gaps between its 8 rows or columns.
+  const edges = 2 * (2 + 8) + 7 * 4;
+  for (const box of [
+    { x: 600, y: 4, w: 240, h: 382 },
+    { x: 400, y: 4, w: 120, h: 382 },
+  ]) {
+    const cell = standingCell(box, 8);
+    assert.ok(edges + 8 * cell <= box.w + 1e-9 && edges + 16 * cell <= box.h + 1e-9, `${box.w}x${box.h}: too big`);
+    assert.ok(Math.abs(edges + 8 * cell - box.w) < 1e-9 || Math.abs(edges + 16 * cell - box.h) < 1e-9, "not as big");
   }
 });

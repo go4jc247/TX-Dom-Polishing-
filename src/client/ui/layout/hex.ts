@@ -3,7 +3,9 @@
 // edges, each turned to face the middle, their outer ends on the edge; each seat's tag sits just inside its row, and
 // the six played tiles lie round the LEAD box at the hexagon's centre. Upright the hexagon is regular and centred;
 // sideways its top and bottom edges may grow to use the width, its corners staying 60 degrees, and it may sit to the
-// right to keep clear of the menu. Places: 0 you (bottom, the frame's hand), 1 lower left, 2 upper left, 3 top, 4 upper
+// right to keep clear of the menu, and the top seat's row (your partner's) lies half off the top of the screen, enough
+// to count its tiles, so the middle has more room (John, 2026-12-09); shown face up it comes down into full view, over
+// its tag but clear of the middle. Places: 0 you (bottom, the frame's hand), 1 lower left, 2 upper left, 3 top, 4 upper
 // right, 5 lower right; place p's tiles are turned 60p degrees, their backs toward the seat.
 
 import type { Box, Corner, Found, LeadSize, Point, Row, TablePart, TableRoom, TagSpot } from "./frame.ts";
@@ -29,6 +31,12 @@ import { bounds, boxCorners, near, rowShape, turnedBox } from "./polygons.ts";
  * on a phone; six rows round a phone's hexagon leave them less room than that.
  */
 const READABLE = 0.4;
+/** Sideways, as big as John's game's played tiles (as wide as its bid boxes, about 55px on a phone). */
+const SIDE_READABLE = 0.49;
+
+function readableIn(room: TableRoom): number {
+  return room.menu === null ? READABLE : SIDE_READABLE;
+}
 /**
  * Your tag may be this wide; the other seats' tags, which sit between the rows and the middle, only as wide as a short
  * name (a longer one is cut short with an ellipsis).
@@ -50,6 +58,8 @@ const STEP = 0.003;
 const PLACES = [0, 1, 2, 3, 4, 5] as const;
 /** The other seats' places, whose rows lie on the hexagon's upper edges. */
 const OTHERS = PLACES.slice(1);
+/** Your partner's place, across from you on the top edge. */
+const ACROSS = 3;
 
 /** The hexagon: its centre, half its height, and how much longer than a regular hexagon's its top edge is, each side. */
 interface Hexagon {
@@ -59,10 +69,14 @@ interface Hexagon {
   readonly stretch: number;
 }
 
-/** Where the hexagon may go: how much its top edge grows each side, and how far right of the middle it sits. */
+/**
+ * Where the hexagon may go: how much its top edge grows each side, how far right of the middle it sits, and how far
+ * down it reaches (its floor).
+ */
 interface Placing {
   readonly stretch: number;
   readonly shift: number;
+  readonly floor: number;
 }
 
 /** The frame, with the trump marker in one of its corners and the hexagon's placing. */
@@ -74,6 +88,8 @@ interface Room extends TableRoom {
 /** The table at one size of the seats' rows and of the played tiles. */
 interface Hex {
   readonly scale: number;
+  /** How far above the table's top the hexagon's top edge is: sideways, the margin and half the top row's depth. */
+  readonly lift: number;
   readonly played: number;
   readonly hexagon: Hexagon;
   readonly size: LeadSize;
@@ -124,15 +140,54 @@ function rowAt(hex: Hexagon, place: number, scale: number): Row {
   };
 }
 
-/** The tallest regular hexagon the room holds: from the top to a gap above your hand, unless the width is less. */
-function apothemIn(room: TableRoom): number {
-  return Math.min((room.handTop - GAP - room.top) / 2, ((room.area.w - 2 * room.margin) * ROOT3) / 4);
+/**
+ * How far your partner's row (the top one) is raised off the screen at a scale where the hexagon reaches the top:
+ * sideways half its depth, enough left to count its tiles; upright not at all.
+ */
+function liftAt(room: TableRoom, scale: number): number {
+  return room.menu === null ? 0 : (TILE_H * scale) / 2;
+}
+
+/** Where the hexagon's top edge is: sideways at the very top of the safe area, upright the table's top. */
+function topOf(room: TableRoom): number {
+  return room.menu === null ? room.top : room.area.y;
+}
+
+/** Sideways, the floors tried, as shares of the way from a gap above your hand down to the bottom margin. */
+const FLOORS = [0, 0.25, 0.5, 0.75, 1];
+
+/**
+ * How far down the hexagon may reach: upright to a gap above your hand; sideways each floor from there down to the
+ * bottom margin, so the lower seats' rows may run down beside your hand, as in John's game (2026-12-09), your hand
+ * keeping clear of them.
+ */
+function floorsOf(room: TableRoom): number[] {
+  const above = room.handTop - GAP;
+  if (room.menu === null) return [above];
+  const bottom = room.area.y + room.area.h - room.margin;
+  return FLOORS.map((share) => above + share * (bottom - above));
+}
+
+/**
+ * Across what the rows spread: upright the area inside its margins; sideways the wide table (frame.ts), to the screen's
+ * left margin, centred on your hand.
+ */
+function spanOf(room: TableRoom): Box {
+  const { area, margin } = room;
+  return room.menu === null ? { ...area, x: area.x + margin, w: area.w - 2 * margin } : room.wide;
+}
+
+/** The tallest regular hexagon the room holds: from its top to `floor`, unless the width is less. */
+function apothemIn(room: TableRoom, floor: number): number {
+  return Math.min((floor - topOf(room)) / 2, (spanOf(room).w * ROOT3) / 4);
 }
 
 function hexagonIn(room: Room): Hexagon {
-  const { area, top, placing } = room;
-  const cy = (top + room.handTop - GAP) / 2;
-  return { cx: area.x + area.w / 2 + placing.shift, cy, apothem: apothemIn(room), stretch: placing.stretch };
+  const { placing } = room;
+  const span = spanOf(room);
+  const cy = (topOf(room) + placing.floor) / 2;
+  const apothem = apothemIn(room, placing.floor);
+  return { cx: span.x + span.w / 2 + placing.shift, cy, apothem, stretch: placing.stretch };
 }
 
 /**
@@ -140,17 +195,11 @@ function hexagonIn(room: Room): Hexagon {
  * regular hexagon leaves allows, centred, then pushed right by what is left.
  */
 function placings(room: TableRoom): Placing[] {
-  if (room.menu === null) return [{ stretch: 0, shift: 0 }];
-  const spare = Math.max(0, room.area.w - 2 * room.margin - (4 * apothemIn(room)) / ROOT3);
-  return STRETCHES.flatMap((share) => {
-    const stretch = (share * spare) / 2;
-    const left = spare - 2 * stretch;
-    return left > 0
-      ? [
-          { stretch, shift: 0 },
-          { stretch, shift: left / 2 },
-        ]
-      : [{ stretch, shift: 0 }];
+  return floorsOf(room).flatMap((floor) => {
+    if (room.menu === null) return [{ stretch: 0, shift: 0, floor }];
+    // Centred on your hand always (John: everyone's tiles centred on the middle), so never pushed aside.
+    const spare = Math.max(0, spanOf(room).w - (4 * apothemIn(room, floor)) / ROOT3);
+    return STRETCHES.map((share) => ({ stretch: (share * spare) / 2, shift: 0, floor }));
   });
 }
 
@@ -221,21 +270,37 @@ function tagFor(hex: Hexagon, place: number, row: Row | null, middle: Spread, tr
   return { x, y, minW: SEAT_TAG, maxW, align: "middle" };
 }
 
+/** Sideways your tag sits just above your hand, as in John's game, not on the hexagon's bottom edge. */
+function yourTag(room: TableRoom): TagSpot {
+  return { x: room.hand.x, y: room.handTop - GAP - 1 - TAG_H / 2, minW: SEAT_TAG, maxW: WIDE_TAG, align: "middle" };
+}
+
 function build(scale: number, played: number, room: Room): Hex {
   const hexagon = hexagonIn(room);
+  // Only a hexagon reaching the top of the screen pushes the top row half off it; a roomier one keeps it in view.
+  const lift = hexagon.cy - hexagon.apothem <= topOf(room) + ROUNDING ? liftAt(room, scale) : 0;
   const size = leadAt(played);
   const labelW = Math.max(LABEL_MIN, Math.min(LABEL_W, TILE_H * played));
   const middle = spread(hexagon, size, played, labelW);
-  const rows = OTHERS.map((place) => rowAt(hexagon, place, scale));
+  const raised = (p: Point, place: number): number => (place === ACROSS ? p.y - lift : p.y);
+  const rows = OTHERS.map((place) => {
+    const row = rowAt(hexagon, place, scale);
+    return { ...row, y: raised(row, place) };
+  });
   return {
     scale,
+    lift,
     played,
     hexagon,
     size,
     rows,
     lead: { x: hexagon.cx - size.leadW / 2, y: hexagon.cy - size.leadH / 2, w: size.leadW, h: size.leadH },
     spots: middle.spots,
-    tags: PLACES.map((place) => tagFor(hexagon, place, rows[place - 1] ?? null, middle, room.tricks)),
+    tags: PLACES.map((place) => {
+      if (place === 0 && room.menu !== null) return yourTag(room);
+      const tag = tagFor(hexagon, place, rows[place - 1] ?? null, middle, room.tricks);
+      return { ...tag, y: raised(tag, place) };
+    }),
     labels: middle.spots.map((spot) => labelBox(spot, labelW)),
   };
 }
@@ -265,23 +330,50 @@ function middleOf(hex: Hex): { readonly shapes: Polygon[]; readonly ok: boolean 
   return { shapes: [lead, ...tiles, ...labels], ok: !overlapping([lead, ...tiles]) && !overlapping([lead, ...labels]) };
 }
 
+/** Your partner's row once shown face up: brought down by the lift, into full view at the table's top. */
+function shownAcross(hex: Hex): Row {
+  const row = hex.rows[ACROSS - 1];
+  if (row === undefined) throw new Error("no row across");
+  return { ...row, y: row.y + hex.lift };
+}
+
+/** Whether every shape lies in the table, the top row allowed up off it by its lift. */
+function inTable(hex: Hex, room: Room, rows: readonly Polygon[], others: readonly Polygon[]): boolean {
+  const top = topOf(room);
+  const floor = Math.max(room.placing.floor, room.menu === null ? 0 : room.handTop);
+  const table: Box = { x: room.area.x, y: top, w: room.area.w, h: floor - top };
+  // The rows may spread wider than the safe area sideways (into a notch's margin); the tags and the middle may not.
+  const span = room.menu === null ? table : { ...table, x: room.wide.x, w: room.wide.w };
+  const lifted: Box = { ...span, y: span.y - hex.lift, h: span.h + hex.lift };
+  return (
+    rows.every((shape, i) => within(bounds(shape), i === ACROSS - 1 ? lifted : span)) &&
+    others.every((shape) => within(bounds(shape), table))
+  );
+}
+
+/** Whether the partner's row, come down into view, keeps clear of the middle, the other rows and the menu. */
+function shownClear(hex: Hex, room: Room, rows: readonly Polygon[], middle: readonly Polygon[]): boolean {
+  if (hex.lift === 0) return true;
+  const shown = rowShape(shownAcross(hex), room.tricks);
+  const others = [...rows.filter((_, i) => i !== ACROSS - 1), ...middle, ...(room.menu ? [boxCorners(room.menu)] : [])];
+  return !others.some((shape) => near(shown, shape, GAP));
+}
+
 /**
  * Whether the table fits: every row no longer than its edge, the middle apart within itself, everything inside the
- * table's part of the screen, and no two groups near each other (each row, each tag, the middle, the trump marker, your
- * hand and, sideways, the menu).
+ * table's part of the screen (the top row may reach up off it, sideways), no two groups near each other (each row,
+ * each tag, the middle, the trump marker, your hand and, sideways, the menu), and the top row come down clear too.
  */
 function fits(hex: Hex, room: Room): boolean {
   const length = rowLength(hex.scale, room.tricks);
   if (OTHERS.some((place) => edge(hex.hexagon, place).length < length)) return false;
   const middle = middleOf(hex);
   if (!middle.ok) return false;
-  const seats = [
-    ...hex.rows.map((row) => [rowShape(row, room.tricks)]),
-    ...hex.tags.map((tag) => [boxCorners(tagBox(tag))]),
-    middle.shapes,
-  ];
-  const table: Box = { x: room.area.x, y: room.top, w: room.area.w, h: room.handTop - room.top };
-  if (seats.some((group) => group.some((shape) => !within(bounds(shape), table)))) return false;
+  const rows = hex.rows.map((row) => rowShape(row, room.tricks));
+  const tags = hex.tags.map((tag) => boxCorners(tagBox(tag)));
+  if (!inTable(hex, room, rows, [...tags, ...middle.shapes])) return false;
+  if (!shownClear(hex, room, rows, middle.shapes)) return false;
+  const seats = [...rows.map((row) => [row]), ...tags.map((tag) => [tag]), middle.shapes];
   const fixed = [room.trump(hex.size.leadW), room.handBox, ...(room.menu === null ? [] : [room.menu])];
   const all = [...seats, ...fixed.map((box) => [boxCorners(box)])];
   return !all.some((group, i) =>
@@ -296,9 +388,10 @@ function fits(hex: Hex, room: Room): boolean {
  */
 function biggest(room: Room): Found<Hex> {
   const fitting = (hex: Hex): boolean => fits(hex, room);
-  const readable = biggestFitting((s) => build(s, Math.max(s, READABLE), room), fitting, MIN_OPPONENT, MAX_OPPONENT);
+  const least = readableIn(room);
+  const readable = biggestFitting((s) => build(s, Math.max(s, least), room), fitting, MIN_OPPONENT, MAX_OPPONENT);
   if (readable.ok) return readable;
-  return biggestFitting((p) => build(MIN_OPPONENT, p, room), fitting, MIN_OPPONENT, READABLE);
+  return biggestFitting((p) => build(MIN_OPPONENT, p, room), fitting, MIN_OPPONENT, least);
 }
 
 /** Whether `b` is a better fit than `a`: it fits where `a` doesn't, or has bigger rows, or bigger played tiles. */
@@ -315,9 +408,10 @@ function better(a: Found<Hex>, b: Found<Hex>): boolean {
 function couldBeat(room: Room, best: Found<Hex>): boolean {
   if (!best.ok) return true;
   const { scale, played } = best.table;
-  const readable = played === Math.max(scale, READABLE);
+  const least = readableIn(room);
+  const readable = played === Math.max(scale, least);
   const bigger = readable
-    ? build(scale + STEP, Math.max(scale + STEP, READABLE), room)
+    ? build(scale + STEP, Math.max(scale + STEP, least), room)
     : build(scale, played + STEP, room);
   return fits(bigger, room);
 }
@@ -327,7 +421,9 @@ function couldBeat(room: Room, best: Found<Hex>): boolean {
  * widest stretch, centred).
  */
 export function fitHex(room: TableRoom): TablePart {
-  const rooms = room.corners.flatMap((trump) => placings(room).map((placing): Room => ({ ...room, trump, placing })));
+  // Sideways the trump marker goes beside your hand first, out of the busy top corner (John, 2026-12-09).
+  const corners = room.menu === null ? room.corners : [...room.corners].reverse();
+  const rooms = corners.flatMap((trump) => placings(room).map((placing): Room => ({ ...room, trump, placing })));
   const first = rooms[0];
   if (first === undefined) throw new Error("no trump corner to try");
   let best = { room: first, ...biggest(first) };
@@ -338,8 +434,10 @@ export function fitHex(room: TableRoom): TablePart {
   }
   const { table: hex } = best;
   const { trump } = best.room;
+  const rows = [room.hand, ...hex.rows];
   return {
-    rows: [room.hand, ...hex.rows],
+    rows,
+    shownRows: hex.lift === 0 ? rows : rows.map((row, place) => (place === ACROSS ? shownAcross(hex) : row)),
     spots: hex.spots,
     played: hex.played,
     tags: hex.tags,

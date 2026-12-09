@@ -6,6 +6,10 @@
 
 import type { Team } from "../../../engine/seats.ts";
 import { drawerHeight, sideDrawer } from "../bones.ts";
+import type { Block, Display, Side } from "./side-block.ts";
+import { ownBlock } from "./side-block.ts";
+
+export type { Side } from "./side-block.ts";
 
 /** The screen's safe-area insets: what the notch, the clock and the home bar cover. */
 export interface Insets {
@@ -80,6 +84,8 @@ export interface TagSpot extends Point {
 export interface TablePart {
   /** Each seat's hand; yours (place 0) is the frame's. */
   readonly rows: PerPlace<Row>;
+  /** Each seat's hand once shown face up: where a row partly off the screen comes into view (hex.ts), else `rows`. */
+  readonly shownRows: PerPlace<Row>;
   /** Played tiles' centres; they lie flat at `played` scale. */
   readonly spots: PerPlace<Point>;
   readonly played: number;
@@ -105,11 +111,15 @@ export interface Geometry extends TablePart {
   readonly sideways: boolean;
   readonly menu: Box;
   readonly bones: Box;
+  /** Where the sound button goes when BONES is a strip (under it, or at the foot of the edge), else null. */
+  readonly sound: Box | null;
   /**
    * The BONES drawer: over the history upright; sideways, from under the BONES button down to the bottom margin,
    * reaching left over the table, three quarters of the most that fits there (R-022, R-035). Its height follows.
    */
   readonly drawer: Box;
+  /** The drawer over a game's whole side block (its panel and the BONES strip), its tiles standing, with an ✕. */
+  readonly drawerStands: boolean;
   readonly history: History;
   readonly scores: Box;
   /** The felt, from the scores (or the top) down to your hand. */
@@ -140,6 +150,12 @@ export type Corner = (leadW: number) => Box;
 export interface TableRoom {
   /** The safe area left of the side panel (all of it upright). */
   readonly area: Box;
+  /**
+   * What the other seats' rows may spread across: the area, or with a game's own side panel the screen from its left
+   * margin to a margin short of the panel, a notch's margin included, as in John's game (2026-12-09); your hand and
+   * the middle centre on it.
+   */
+  readonly wide: Box;
   readonly top: number;
   readonly margin: number;
   /** Sideways the menu lies on the table, and no part of the table may come near it. */
@@ -185,6 +201,8 @@ export interface Board {
   readonly historyShare: number | null;
   /** How the history and scores are arranged: the teams' (teamsTop), or the game's own. */
   readonly arrange: Arrange;
+  /** Sideways, the game's own side panel; null for the panel every game had (under the buttons, a third wide). */
+  readonly side: Side | null;
 }
 
 /** A tile at scale 1, upright. */
@@ -201,12 +219,7 @@ export const MAX_OPPONENT = 0.9;
 const BUTTON_H = 40;
 /** Upright, the buttons sit this far under the top safe area, so iOS's blur under the clock clears them (I6). */
 const CLOCK_ROOM = 16;
-const SCORES_H = 44;
-/** Sideways a score box holds its name and points on one line and its marks under them (B7). */
-const SCORES_TALL = 62;
-const HISTORY_PAD = 4;
-/** Sideways, the history's tiles stand only at this scale or more: on a phone they lie flat (R-015). */
-const STANDING_MIN = 0.5;
+export const HISTORY_PAD = 4;
 /**
  * The trump marker at its smallest, when the LEAD box is at its smallest: a square as wide as the marker (John's is
  * 34px, R-009) with its TRUMP caption under it.
@@ -215,7 +228,7 @@ const TRUMP_W = 34;
 const TRUMP_H = 48;
 const LEAD_MIN = 40;
 /** Team 2's slots sit this many slots further along, apart from team 1's. */
-const TEAM_GAP = 0.25;
+export const TEAM_GAP = 0.25;
 /** The gap between the history and the score boxes. */
 export const SCORES_GAP = 4;
 
@@ -345,23 +358,20 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     h: h - insets.top - insets.bottom,
   };
   const sideways = w > h;
-  const buttonsY = sideways ? safe.y : safe.y + CLOCK_ROOM;
-  const top = buttonsY + BUTTON_H + 2;
-  const panelW = sideways ? Math.min(340, Math.max(200, Math.round(0.32 * safe.w))) : 0;
-  const area: Box = { ...safe, w: safe.w - panelW };
+  const side = sideways ? board.side : null;
+  const screen = { w, h, insets, safe, margin };
+  const block = side ? ownBlock(screen, side) : sharedBlock(screen, sideways, board.bonesRows);
+  const { panelTop, panelH, panelW, menu, bones } = block;
+  // With a game's own side panel the table reaches the screen's bottom, your hand resting on it as in John's game.
+  const area: Box = { ...safe, w: safe.w - panelW, h: side ? h - safe.y : safe.h };
   // What sits above the table: across the top upright; sideways, the panel on the right, from its left edge to the
-  // margin, down to the bottom margin.
+  // margin (or the BONES strip), down to the bottom margin.
   const panel: Box = sideways
-    ? { x: area.x + area.w, y: top, w: panelW - margin, h: safe.y + safe.h - margin - top }
-    : { x: safe.x + margin, y: top, w: safe.w - 2 * margin, h: 0 };
+    ? { x: area.x + area.w, y: panelTop, w: panelW - margin - block.strip, h: panelH }
+    : { x: safe.x + margin, y: panelTop, w: safe.w - 2 * margin, h: 0 };
   const tallest = board.historyShare === null ? Infinity : board.historyShare * safe.h;
   const { history, scores } = board.arrange(panel, sideways, board, tallest);
-  // Upright the ☰ Menu button and the square sound button beside it (menu-view.ts, John); sideways the menu alone.
-  const menu: Box = { x: safe.x + margin, y: buttonsY, w: sideways ? 96 : 96 + GAP + BUTTON_H, h: BUTTON_H };
   const tableTop = sideways ? safe.y + margin : scores.y + scores.h + margin;
-  const bones: Box = { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H };
-  // Sideways the drawer may take from under the BONES button to the bottom margin, and left to the left margin (R-022).
-  const room: Box = { x: menu.x, y: top, w: bones.x + bones.w - menu.x, h: safe.y + safe.h - margin - top };
   const table = fitTable(area, tableTop, margin, sideways ? menu : null, board);
   return {
     w,
@@ -369,7 +379,9 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     sideways,
     menu,
     bones,
-    drawer: sideways ? sideDrawer(room, board.bonesRows) : { ...panel, h: drawerHeight(panel.w, board.bonesRows) },
+    sound: block.sound,
+    drawer: block.drawer(panel),
+    drawerStands: side !== null,
     history,
     scores,
     ...table,
@@ -380,66 +392,38 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
 }
 
 /**
- * The teams' arrangement (Texas 42, Tennessee 51): the history, then the two score boxes under it, side by side.
- * Sideways the history has all of the panel's height that the scores under it leave.
+ * The buttons and drawer every game had: upright the ☰ Menu button with the sound button beside it (menu-view.ts,
+ * John), and BONES at the top right, its drawer over the history; sideways the menu alone on the table and the sound
+ * button beside BONES, the panel a third wide under them, and the drawer from under BONES down to the bottom margin,
+ * reaching left to the left margin (R-022, R-035).
  */
-export const teamsTop: Arrange = (panel, sideways, board, tallest) => {
-  const scoresH = sideways ? SCORES_TALL : SCORES_H;
-  const column: Box = sideways ? { ...panel, h: panel.h - scoresH - SCORES_GAP } : panel;
-  const history = sideways ? sideHistory(column, board, TEAM_GAP) : topHistory(column, board, tallest, TEAM_GAP);
-  const scores: Box = { x: column.x, y: history.box.y + history.box.h + SCORES_GAP, w: column.w, h: scoresH };
-  return { history, scores };
-};
-
-/**
- * Upright: a box across the top, a slot (column) of flat tiles per trick, `gap` slots between the teams' (team 2's
- * filled from the right). As wide as the
- * column, unless that makes it taller than `tallest` (six cells to a slot can): then that tall, and centred.
- */
-export function topHistory(column: Box, board: Board, tallest: number, gap: number): History {
-  const { tricks: slots, places: cells } = board;
-  const wide = (column.w - 2 * HISTORY_PAD - (slots - 1)) / (2 * (slots + gap));
-  const unit = Math.min(wide, (tallest - 2 * HISTORY_PAD - (cells - 1)) / cells);
-  const w = unit === wide ? column.w : 2 * (slots + gap) * unit + (slots - 1) + 2 * HISTORY_PAD;
+function sharedBlock(screen: Display, sideways: boolean, rows: number): Block {
+  const { safe, margin } = screen;
+  const buttonsY = sideways ? safe.y : safe.y + CLOCK_ROOM;
+  const top = buttonsY + BUTTON_H + 2;
+  const menu: Box = { x: safe.x + margin, y: buttonsY, w: sideways ? 96 : 96 + GAP + BUTTON_H, h: BUTTON_H };
+  const bones: Box = { x: safe.x + safe.w - margin - 104, y: buttonsY, w: 104, h: BUTTON_H };
+  const room: Box = { x: menu.x, y: top, w: bones.x + bones.w - menu.x, h: safe.y + safe.h - margin - top };
   return {
-    box: { x: column.x + (column.w - w) / 2, y: column.y, w, h: cells * unit + (cells - 1) + 2 * HISTORY_PAD },
-    scale: unit / TILE_W,
-    across: true,
-    rot: 90,
-    slots,
-    cells,
-    groups: null,
+    panelTop: top,
+    panelH: safe.y + safe.h - margin - top,
+    panelW: sideways ? Math.min(340, Math.max(200, Math.round(0.32 * safe.w))) : 0,
+    strip: 0,
+    menu,
+    bones,
+    sound: null,
+    drawer: (panel) => (sideways ? sideDrawer(room, rows) : { ...panel, h: drawerHeight(panel.w, rows) }),
   };
 }
 
 /**
- * Sideways: the box turned a quarter, in the panel on the right: a slot (row) per trick, `gap` slots between the teams'
- * (team 2's filled from the bottom). On a roomy panel (a desktop's) the tiles stand, turned with the box as your hand is, where that keeps them
- * bigger and at least half size; on a phone on its side they lie flat (R-015). Never bigger than the other seats' tiles.
+ * Your hand: as big as fits the width and `share` of the height (at most 1.6), its centre above the bottom margin,
+ * centred at `cx`.
  */
-export function sideHistory(column: Box, board: Board, gap: number): History {
-  const { tricks: slots, places: cells } = board;
-  const fit = (rot: number): History => {
-    const per = cellSize({ scale: 1 / TILE_W, rot });
-    const wide = (column.w - 2 * HISTORY_PAD - (cells - 1)) / (cells * per.w);
-    const tall = (column.h - 2 * HISTORY_PAD - (slots - 1)) / ((slots + gap) * per.h);
-    const unit = Math.min(wide, tall, MAX_OPPONENT * TILE_W);
-    const cell = cellSize({ scale: unit / TILE_W, rot });
-    const w = cells * cell.w + (cells - 1) + 2 * HISTORY_PAD;
-    const h = (slots + gap) * cell.h + slots - 1 + 2 * HISTORY_PAD;
-    const box = { x: column.x + (column.w - w) / 2, y: column.y, w, h };
-    return { box, scale: unit / TILE_W, across: false, rot, slots, cells, groups: null };
-  };
-  const standing = fit(0);
-  const flat = fit(90);
-  return standing.scale >= flat.scale && standing.scale >= STANDING_MIN ? standing : flat;
-}
-
-/** Your hand: as big as fits the width and 22% of the height (at most 1.6), its centre above the bottom margin. */
-function handRow(area: Box, margin: number, tricks: number): Row {
-  const scale = Math.min((area.w - 2 * margin) / rowLength(1, tricks), (0.22 * area.h) / TILE_H, 1.6);
-  const y = area.y + area.h - (margin + 4) - (TILE_H / 2) * scale;
-  return { x: area.x + area.w / 2, y, dx: PITCH * TILE_W * scale, dy: 0, rot: 0, scale };
+function handRow(area: Box, margin: number, tricks: number, at: { cx: number; share: number; rest: number }): Row {
+  const scale = Math.min((area.w - 2 * margin) / rowLength(1, tricks), (at.share * area.h) / TILE_H, 1.6);
+  const y = area.y + area.h - at.rest - (TILE_H / 2) * scale;
+  return { x: at.cx, y, dx: PITCH * TILE_W * scale, dy: 0, rot: 0, scale };
 }
 
 /**
@@ -480,13 +464,18 @@ type TableArea = Pick<Geometry, "table" | "open" | "cutouts" | "bidRooms">;
  * is under it.
  */
 function fitTable(area: Box, top: number, margin: number, menu: Box | null, board: Board): TablePart & TableArea {
-  const hand = handRow(area, margin, board.tricks);
+  // With its own side panel a game's table spreads to the screen's left margin, and your hand, a quarter of the
+  // height as in John's game, centres on it.
+  const own = menu !== null && board.side !== null;
+  const wide: Box = own ? { ...area, x: margin, w: area.x + area.w - 2 * margin } : area;
+  const at = { cx: wide.x + wide.w / 2, share: own ? 0.24 : 0.22, rest: own ? 2 : margin + 4 };
+  const hand = handRow(area, margin, board.tricks, at);
   const handTop = hand.y - (TILE_H / 2) * hand.scale;
   const handLength = rowLength(hand.scale, board.tricks);
   const handBox: Box = { x: hand.x - handLength / 2, y: handTop, w: handLength, h: TILE_H * hand.scale };
   const below = menu === null ? top : menu.y + menu.h + GAP;
   const corners = trumpCorners(area, margin, below, menu !== null);
-  const part = board.fit({ area, top, margin, menu, tricks: board.tricks, hand, handTop, handBox, corners });
+  const part = board.fit({ area, wide, top, margin, menu, tricks: board.tricks, hand, handTop, handBox, corners });
   const openTop = Math.max(top, below);
   const open: Box = { x: area.x + margin, y: openTop, w: area.w - 2 * margin, h: handTop - margin - openTop };
   const cutouts = part.spots.map((spot) => cutoutAt(spot, part.played));

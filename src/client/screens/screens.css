@@ -234,7 +234,7 @@
 /* Sideways the boxes are taller: name and points on the first line, the marks under them (B7, R-010). */
 .scores.stacked .score {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto minmax(0, 1fr);
   column-gap: 6px;
   row-gap: 3px;
@@ -243,6 +243,21 @@
 }
 .scores.stacked .marks {
   grid-column: 1 / -1;
+}
+.scores.stacked .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scores.narrow {
+  gap: 4px;
+}
+.scores.narrow .score {
+  column-gap: 4px;
+  padding: 4px 5px 5px 6px;
+  border-left-width: 3px;
+}
+.scores.narrow .name {
+  font-size: 13px;
 }
 
 /* As wide as the name, within the min and max widths hud-view.ts sets from the layout. */
@@ -762,6 +777,8 @@
   padding: 0 14px;
   font-size: 14px;
   background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  white-space: nowrap;
 }
 /* The sound button beside the menu (John): a drawn speaker, struck through while nothing can be heard, and its card
    of volume sliders (sound-button.ts). */

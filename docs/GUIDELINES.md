@@ -125,3 +125,14 @@ From his old notes: a Hand Analyzer (simulate thousands of hands from any point,
 an advanced option, not for everyday play); a Pure 42 mode; a tutorial; a physics shuffle as an optional extra; a 3D
 table as a separate interface; replacing the compressed sound files with his original high-quality ones. Build any of
 these only when John asks.
+
+Hand sorting modes (John, 2026-12-09; a future update, not started): a game setting with two modes for the tiles in
+your hand.
+- **Manual:** you move your tiles freely to any slot.
+- **Auto:** the hand sorts itself: trumps at the left, then doubles, then the other tiles highest to lowest, the top
+  number first and then the second (so 6-5 before 6-4). The hand closes up the gaps left by played tiles and stays
+  centred.
+- **Trying a trump before bidding (auto):** from the deal until you bid, tapping one of your tiles sorts the hand as
+  if that suit were trump: the first tap tries its top number, a second tap its other number.
+
+Until then your tiles stay where they are when you play one (gaps are not closed).

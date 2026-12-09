@@ -49,7 +49,7 @@ async function tileFace(page: Page): Promise<string | null> {
 
 /** Picks a style in Game Settings' domino picker during play, then closes the settings. */
 async function pickStyle(page: Page, name: string): Promise<void> {
-  await fingerTap(page, page.locator(".menuBtn"));
+  await fingerTap(page, page.locator(".menuBtn:not(.soundBtn)"));
   await fingerTap(page, page.getByRole("button", { name: "Game Settings" }));
   await fingerTap(page, page.getByRole("button", { name: "Dominoes" }));
   await fingerTap(page, page.locator(".pkCard", { hasText: name }));

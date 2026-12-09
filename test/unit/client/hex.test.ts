@@ -109,16 +109,32 @@ test("upright the hexagon is regular: the five rows sit as far from the middle a
   }
 });
 
-test("sideways the top seat's row is at the top of the table beside the menu, never under it", () => {
+test("sideways your partner's row lies half off the top, and comes fully into view once shown (John)", () => {
+  for (const { g, safe } of GEOMETRIES.filter(({ g }) => g.sideways)) {
+    const label = `${g.w}x${g.h}`;
+    const top = rowShape(atPlace(g.rows, 3));
+    const shown = rowShape(atPlace(g.shownRows, 3));
+    // Where the table reaches the top of the safe area (a phone's); a roomier one keeps it all in view.
+    if (top.y < safe.y) {
+      assert.ok(Math.abs(top.y + top.h / 2 - safe.y) < 1e-6, `${label}: the top row is not half off the top`);
+      assert.ok(Math.abs(shown.y - safe.y) < 1e-6, `${label}: shown, the top row is not at the top in full`);
+    } else assert.equal(atPlace(g.rows, 3), atPlace(g.shownRows, 3), `${label}: the top row moves though in view`);
+    if (g.h < 500) assert.ok(top.y < safe.y, `${label}: a phone's top row is not half off the top`);
+    assert.ok(top.x >= g.menu.x + g.menu.w, `${label}: the top row reaches under the menu`);
+    // Only your partner's row moves when shown.
+    g.rows.forEach((row, p) => assert.ok(p === 3 || row === atPlace(g.shownRows, p), `${label}: row ${p} moves`));
+  }
+});
+
+test("sideways your hand, LEAD and your partner's row lie on one line down the middle (John)", () => {
   for (const { g } of GEOMETRIES.filter(({ g }) => g.sideways)) {
     const label = `${g.w}x${g.h}`;
-    const top = atPlace(g.rows, 3);
-    const shape = rowShape(top);
-    assert.ok(shape.x >= g.menu.x + g.menu.w, `${label}: the top row reaches under the menu`);
-    assert.ok(Math.abs(shape.y - g.table.y) < 1e-6, `${label}: the top row is not at the top`);
-    // The top and bottom edges only ever grow: the slanted rows sit at least as far out as a regular hexagon's.
-    const centre = centreOf(g);
-    assert.ok(centre.x - atPlace(g.rows, 2).x >= (centre.y - top.y) * Math.sin(Math.PI / 3) - 1e-6, label);
+    const centre = centreOf(g).x;
+    assert.ok(Math.abs(atPlace(g.rows, 0).x - centre) < 1e-6, `${label}: your hand is off the middle`);
+    assert.ok(Math.abs(atPlace(g.rows, 3).x - centre) < 1e-6, `${label}: your partner's row is off the middle`);
+    // Your hand rests on the bottom edge, as in John's game.
+    const hand = atPlace(g.rows, 0);
+    assert.ok(Math.abs(hand.y + (TILE_H / 2) * hand.scale - (g.h - 2)) < 1e-6, `${label}: your hand is off the edge`);
   }
 });
 
@@ -187,9 +203,11 @@ test("every split of six tricks fits the history; upright it takes at most a fif
   for (const { g, safe } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
     assert.deepEqual([g.history.slots, g.history.cells, g.history.across], [6, 6, !g.sideways], label);
+    assert.ok(g.sideways || g.history.rot === 90, label);
     if (!g.sideways) assert.ok(g.history.box.h <= 0.2 * safe.h + 1e-9, `${label}: history ${g.history.box.h}px tall`);
-    // Sideways its tiles lie flat on a phone (R-015), and stand on a desktop's roomier panel.
-    if (g.sideways) assert.equal(g.history.rot, g.h < 500 ? 90 : 0, label);
+    // Sideways it is the upright one turned a quarter: its tiles stand (John, 2026-12-09), under the score line.
+    if (g.sideways) assert.equal(g.history.rot, 0, label);
+    if (g.sideways) assert.ok(g.scores.y + g.scores.h <= g.history.box.y, `${label}: the scores are not above it`);
     for (let first = 0; first <= 6; first += 1) {
       const counts: readonly [number, number] = [first, 6 - first];
       const cells = teams.flatMap((team) =>
@@ -203,12 +221,13 @@ test("every split of six tricks fits the history; upright it takes at most a fif
   }
 });
 
-test("played tiles stay readable: as big as the seats' rows, and never under 0.4 while the rows can shrink instead", () => {
+test("played tiles stay readable: as big as the seats' rows, and never under 0.4 (sideways John's 0.49) while the rows can shrink instead", () => {
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
     const rows = atPlace(g.rows, 1).scale;
-    assert.ok(g.played >= 0.4 - 1e-9, `${label}: played tiles at ${g.played}`);
-    assert.ok(rows >= 0.15 && (rows === g.played || g.played === 0.4), `${label}: rows ${rows}, played ${g.played}`);
+    const least = g.sideways ? 0.49 : 0.4;
+    assert.ok(g.played >= least - 1e-9, `${label}: played tiles at ${g.played}`);
+    assert.ok(rows >= 0.15 && (rows === g.played || g.played === least), `${label}: rows ${rows}, played ${g.played}`);
   }
   const phone = GEOMETRIES.find(({ g }) => g.w === 390)?.g;
   const tablet = GEOMETRIES.find(({ g }) => g.w === 820)?.g;

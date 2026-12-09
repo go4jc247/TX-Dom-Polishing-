@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOf } from "../../../src/client/ui/boards.ts";
 import { drawerHeight } from "../../../src/client/ui/bones.ts";
-import { atPlace, historyCell, layout, teamsTop, TILE_W } from "../../../src/client/ui/layout/frame.ts";
+import { atPlace, historyCell, layout, TILE_W } from "../../../src/client/ui/layout/frame.ts";
+import { teamsTop } from "../../../src/client/ui/layout/panel.ts";
 import { NOTCH, NOTCH_SIDEWAYS, ring, TN51_BOARD } from "./phone.ts";
 
 const SIZES = [
@@ -81,6 +82,7 @@ test("the hand holds a full hand of the game's tricks: six tiles fit wider than 
     fit: ring(4),
     historyShare: null,
     arrange: teamsTop,
+    side: null,
   });
   const seven = layout(390, 844, NOTCH, boardOf("t42"));
   assert.ok(atPlace(six.rows, 0).scale * TILE_W > atPlace(seven.rows, 0).scale * TILE_W);

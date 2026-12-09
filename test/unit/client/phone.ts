@@ -57,8 +57,10 @@ export function ring(places: number): (room: TableRoom) => TablePart {
       x: cx + 60 * Math.sin((2 * Math.PI * p) / places),
       y: cy + 60 * Math.cos((2 * Math.PI * p) / places),
     }));
+    const rows = spots.map((spot, p) => (p === 0 ? room.hand : { ...spot, dx: 0, dy: 0, rot: 0, scale: 0.3 }));
     return {
-      rows: spots.map((spot, p) => (p === 0 ? room.hand : { ...spot, dx: 0, dy: 0, rot: 0, scale: 0.3 })),
+      rows,
+      shownRows: rows,
       spots,
       played: 0.3,
       tags: spots.map((spot) => ({ ...spot, minW: 40, maxW: 60, align: "middle" as const })),

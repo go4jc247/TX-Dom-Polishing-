@@ -100,17 +100,24 @@ export class Menu {
 
   /**
    * Upright the menu's box holds the Menu button and the sound button beside it; sideways the menu lies on the table,
-   * where a wider box would squeeze it, so the sound button sits in the side panel's top row, left of BONES.
+   * where a wider box would squeeze it, so the sound button sits in the side panel's top row, left of BONES; where
+   * BONES is a strip down the right edge (Tennessee 51), where the layout says (geo.sound).
    */
   place(geo: Geometry): void {
     const { x, y, w, h } = geo.menu;
-    if (geo.sideways) {
+    const { bones } = geo;
+    // As a square, the ☰ alone (John's game, Tennessee 51 sideways).
+    this.#button.textContent = w <= h ? "☰" : "☰ Menu";
+    if (geo.sound !== null) {
       placeAt(this.#button, geo.menu);
-      const side = geo.bones.h;
-      this.#sound.place({ x: geo.bones.x - SOUND_GAP - side, y: geo.bones.y, w: side, h: side }, true, geo.w);
+      this.#sound.place(geo.sound, true, geo.w);
+    } else if (geo.sideways) {
+      placeAt(this.#button, geo.menu);
+      const side = bones.h;
+      this.#sound.place({ x: bones.x - SOUND_GAP - side, y: bones.y, w: side, h: side }, true, geo.w);
     } else {
       placeAt(this.#button, { x, y, w: w - h - SOUND_GAP, h });
-      this.#sound.place({ x: x + w - h, y, w: h, h }, false, geo.w);
+      this.#sound.place({ x: x + w - h, y, w: h, h }, geo.sideways, geo.w);
     }
     for (const card of [this.#sheet, this.#ask]) {
       card.style.left = `${geo.menu.x}px`;

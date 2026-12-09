@@ -131,8 +131,9 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
 
 /** Another seat's tiles: face down, or face up once shown. */
 function theirHand(table: Table, geo: Geometry, seat: Seat): Sprite[] {
-  const row = atPlace(geo.rows, placeOf(seat, table));
   const shown = atSeat(table.shown, seat);
+  // Shown, a row partly off the screen comes into view (Tennessee 51's partner, sideways).
+  const row = atPlace(shown === null ? geo.rows : geo.shownRows, placeOf(seat, table));
   if (shown === null) return faceDown(seat, row, atSeat(table.handCounts, seat));
   const glow = laidDown(table, seat);
   const claimed = (tile: Tile): boolean => glow && table.claimed.includes(tile);

@@ -6,13 +6,15 @@ import type { GameId } from "../../engine/games.ts";
 import { GAMES } from "../../engine/games.ts";
 import { bonesRows } from "./bones.ts";
 import { fitCross } from "./layout/cross.ts";
-import type { Board } from "./layout/frame.ts";
-import { teamsTop } from "./layout/frame.ts";
+import type { Board, Side } from "./layout/frame.ts";
 import { fitHex } from "./layout/hex.ts";
 import { fitMoon, moonTop } from "./layout/moon.ts";
+import { teamsSide, teamsSideOf, teamsTop } from "./layout/panel.ts";
 
 /** What a game's screen looks like: everything on its board but what its rules give. */
-type Look = Pick<Board, "fit" | "historyShare" | "arrange">;
+type Look = Pick<Board, "fit" | "historyShare" | "arrange"> & {
+  readonly side: ((seats: Pick<Board, "places" | "tricks">) => Side) | null;
+};
 
 /**
  * Each game's look: Texas 42's cross, its history as wide as the screen; Tennessee 51's hexagon, its six-by-six
@@ -20,17 +22,14 @@ type Look = Pick<Board, "fit" | "historyShare" | "arrange">;
  * score boxes.
  */
 const LOOKS: { readonly [Id in GameId]: Look } = {
-  t42: { fit: fitCross, historyShare: null, arrange: teamsTop },
-  tn51: { fit: fitHex, historyShare: 0.2, arrange: teamsTop },
-  moon: { fit: fitMoon, historyShare: null, arrange: moonTop },
+  t42: { fit: fitCross, historyShare: null, arrange: teamsTop, side: null },
+  tn51: { fit: fitHex, historyShare: 0.2, arrange: teamsSide, side: teamsSideOf },
+  moon: { fit: fitMoon, historyShare: null, arrange: moonTop, side: null },
 };
 
 export function boardOf(game: GameId): Board {
   const rules = GAMES[game];
-  return {
-    places: rules.seatRing.seats,
-    tricks: rules.handSize,
-    bonesRows: bonesRows(rules.tiles).length,
-    ...LOOKS[game],
-  };
+  const seats = { places: rules.seatRing.seats, tricks: rules.handSize };
+  const { side, ...look } = LOOKS[game];
+  return { ...seats, bonesRows: bonesRows(rules.tiles).length, ...look, side: side === null ? null : side(seats) };
 }

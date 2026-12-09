@@ -5,7 +5,8 @@
 // gather in a group centred on that player's box (history.ts places them).
 
 import type { Arrange, Box, TablePart, TableRoom } from "./frame.ts";
-import { SCORES_GAP, sideHistory, slotAt, TILE_H, TILE_W, topHistory } from "./frame.ts";
+import { SCORES_GAP, slotAt, TILE_H, TILE_W } from "./frame.ts";
+import { sideHistory, topHistory } from "./panel.ts";
 import type { Head } from "./cross.ts";
 import { fitCrossWith } from "./cross.ts";
 
@@ -49,6 +50,7 @@ export function fitMoon(room: TableRoom): TablePart {
   return {
     ...part,
     rows: withoutTop(part.rows),
+    shownRows: withoutTop(part.rows),
     spots: withoutTop(part.spots),
     tags: withoutTop(part.tags),
     widow: {

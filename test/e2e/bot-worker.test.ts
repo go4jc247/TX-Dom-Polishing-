@@ -44,7 +44,7 @@ async function checkWorker(phones: Phone[]): Promise<void> {
   assert.equal(page.workers().length, 1, "the page started its bot worker");
 
   await untilFullTurn(player);
-  await fingerTap(page, page.locator(".menuBtn"));
+  await fingerTap(page, page.locator(".menuBtn:not(.soundBtn)"));
   await fingerTap(page, page.getByRole("button", { name: "Hint" }));
   await waitUntil("the hint's mark", WAIT_MS, async () => (await page.locator(".tile.hint").count()) === 1);
 

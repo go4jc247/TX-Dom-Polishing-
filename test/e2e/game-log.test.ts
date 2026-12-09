@@ -26,7 +26,7 @@ async function checkLog(phones: Phone[]): Promise<void> {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await untilFullTurn(player);
 
-  await fingerTap(page, page.locator(".menuBtn"));
+  await fingerTap(page, page.locator(".menuBtn:not(.soundBtn)"));
   await fingerTap(page, page.getByRole("button", { name: "Game Settings" }));
   await fingerTap(page, page.getByRole("button", { name: "Copy", exact: true }));
   await waitUntil("the button to say Copied", WAIT_MS, async () => {

@@ -243,7 +243,7 @@ test("sideways the BONES drawer runs from under the BONES button to the bottom m
 });
 
 test("sideways, desktops too, the BONES drawer is three quarters as wide as the biggest under the button (R-035)", () => {
-  for (const board of [T42_BOARD, TN51_BOARD]) {
+  for (const board of [T42_BOARD]) {
     const rows = board.bonesRows;
     for (const { g, safe } of screensFor(board, SCREENS).filter(({ g }) => g.sideways)) {
       const label = `${g.w}x${g.h}, ${rows} rows`;
@@ -274,5 +274,20 @@ test("held sideways, a phone's BONES drawer is much larger than the panel-wide b
     // Its tiles at least as big as the played tiles lying flat on the table: 2:1 cells, seven to a row.
     const tileW = (g.drawer.w - 44) / 7;
     assert.ok(tileW >= 2 * g.played * TILE_W, `${w}x${h}: drawer tiles ${tileW}px wide`);
+  }
+});
+
+test("sideways in Tennessee 51 BONES is a strip on the right edge, and its drawer covers the whole side block (John)", () => {
+  for (const { g, safe } of screensFor(TN51_BOARD, SCREENS).filter(({ g }) => g.sideways)) {
+    const label = `${g.w}x${g.h}`;
+    const { bones, sound, drawer, scores } = g;
+    assert.ok(bones.h > bones.w && g.drawerStands, `${label}: BONES is not a strip`);
+    assert.ok(sound !== null && sound.x === bones.x, `${label}: the sound button is not with BONES`);
+    // In a notch's margin where there is one, else beside the panel.
+    const margin = g.w - safe.x - safe.w;
+    if (margin >= bones.w + 4) assert.ok(bones.x >= safe.x + safe.w, `${label}: BONES is not in the margin`);
+    // The drawer: from the score line's left edge to near the right edge, the screen's height.
+    assert.ok(Math.abs(drawer.x - scores.x) < 1e-6 && drawer.x + drawer.w >= bones.x + bones.w, `${label}: drawer`);
+    assert.ok(drawer.h >= safe.h - 8 - 1e-6, `${label}: the drawer is not full height`);
   }
 });

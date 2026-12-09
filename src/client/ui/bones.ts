@@ -59,6 +59,16 @@ export function sideDrawer(room: Rect, rows: number): Rect {
   return { x: room.x + room.w - w, y: room.y, w, h: drawerHeight(w, rows) };
 }
 
+/**
+ * Sideways over Tennessee 51's side block (John, 2026-12-09): the drawer covers the whole block, scores, history and
+ * the BONES and sound buttons, with an ✕ outside its top-left corner to close it; its tiles stand (cells 1:2), in John's order (bonePlace), each
+ * cell as big as the block lets it. The cell's width.
+ */
+export function standingCell(box: Rect, rows: number): number {
+  const edges = drawerEdges(rows);
+  return Math.max(0, Math.min((box.w - edges) / rows, (box.h - edges) / (2 * rows)));
+}
+
 /** The tiles out of play this hand: every won trick's, the trick on the table, and Texas Moon's discard once face up. */
 export function playedTiles(table: Table): ReadonlySet<Tile> {
   const plays = [...table.tricks.flatMap((t) => t.plays), ...table.trick].map((p) => p.tile);

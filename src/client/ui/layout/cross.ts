@@ -178,13 +178,15 @@ export function fitCrossWith(room: TableRoom, head: Head): { readonly part: Tabl
   const { size, columns } = cross;
   const { area, top } = room;
   const step = PITCH * TILE_W * size.scale;
+  const rows = [
+    room.hand,
+    { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },
+    { x: area.x + area.w / 2, y: top + (TILE_H / 2) * size.scale, dx: -step, dy: 0, rot: 180, scale: size.scale },
+    { x: columns[1].x + columns[1].w / 2, y: cross.playY, dx: 0, dy: -step, rot: 90, scale: size.scale },
+  ];
   const part: TablePart = {
-    rows: [
-      room.hand,
-      { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },
-      { x: area.x + area.w / 2, y: top + (TILE_H / 2) * size.scale, dx: -step, dy: 0, rot: 180, scale: size.scale },
-      { x: columns[1].x + columns[1].w / 2, y: cross.playY, dx: 0, dy: -step, rot: 90, scale: size.scale },
-    ],
+    rows,
+    shownRows: rows,
     spots: cross.spots,
     played: size.scale,
     tags: cross.tags,
