@@ -27,10 +27,10 @@ export function layDownOffer(table: Table, room: RoomInfo | null): LayDownOffer 
   const claim = move !== undefined && "claim" in move ? move.claim : undefined;
   if (claim === undefined || table.game === "moon")
     return { head: "Lay down your hand?", why: null, button: "Lay Down" };
-  // a sweep's button names the tile it starts from (the one taking this trick, or its top tile)
-  const named = claim.kind === "sweep" ? claim.keys.slice(0, 1) : claim.keys;
+  // a sweep's button names the tile it starts from (the one taking this trick, or its top tile); a Nello's names none
+  const named = claim.kind === "sweep" ? claim.keys.slice(0, 1) : claim.kind === "nello" ? [] : claim.keys;
   const words = claimWords(table, table.seat, claim, room);
-  return { head: words.line, why: words.why, button: `Lay Down ${listed(named)}` };
+  return { head: words.line, why: words.why, button: named.length === 0 ? "Lay Down" : `Lay Down ${listed(named)}` };
 }
 
 const PIP_WORDS = ["blank", "one", "two", "three", "four", "five", "six", "seven"];
@@ -91,6 +91,14 @@ export function claimWords(
   if (claim.kind === "sweep") {
     const takes = name === "You" ? "You take" : `${name} takes`;
     return { line: `${takes} all remaining tricks.`, why: sweepWhy(table, name, claim, room) };
+  }
+  if (claim.kind === "nello") {
+    const cant = name === "You" ? "You can't" : `${name} can't`;
+    const has = name === "You" ? "you have" : `${name} has`;
+    return {
+      line: `${cant} take a trick: the Nel-O is made.`,
+      why: `Every domino ${has} left is lower than every domino still out of its suit, so whatever is led beats it.`,
+    };
   }
   const bidder = bidderOf(table);
   const bidTeam = bidder === null ? teamOf(seat) : teamOf(bidder);

@@ -4,11 +4,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Seat } from "../../../src/engine/seats.ts";
+import type { Tile } from "../../../src/engine/tiles.ts";
 import type { LayDownClaim } from "../../../src/engine/core/laydown.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { claimWords, layDownOffer, tileWords } from "../../../src/client/ui/claim-words.ts";
-import { inPlay } from "../engine/t42/fixtures.ts";
+import { inPlay, must } from "../engine/t42/fixtures.ts";
 
 const SURE_HANDS = [
   ["00", "10", "20", "30", "50", "60", "11"],
@@ -120,4 +121,24 @@ test("each lay-down says in one line what happens, and why behind it in a 42 pla
     ["6-4", "4-4", "0-0", "6-0"],
     "dominoes by their numbers, never 'double four' (John)",
   );
+});
+
+test("a Nello lay-down says the Nel-O is made and why, its button naming no tile (John, 2026-12-09)", () => {
+  const hands: Tile[][] = [
+    ["54", "53", "52", "51", "44", "43", "42"],
+    ["10", "20", "30", "40", "50", "60", "21"],
+    ["66", "65", "64", "63", "62", "61", "55"],
+    ["41", "33", "32", "31", "22", "11", "00"],
+  ];
+  const nello = { kind: "nello", doublesOwnSuit: false } as const;
+  const start = inPlay({ hands, bidder: 1, bid: { points: 42, marks: 1, nello: true }, contract: nello });
+  // the 6-6 beats the bidder's 6-0 lead: a defender has the lead
+  const state = must(must(start, 1, { type: "play", tile: "60" }).state, 2, { type: "play", tile: "66" }).state;
+  assert.deepEqual(layDownOffer(fromView(view(state, 1)), null), {
+    head: "You can't take a trick: the Nel-O is made.",
+    why: "Every domino you have left is lower than every domino still out of its suit, so whatever is led beats it.",
+    button: "Lay Down",
+  });
+  const claim: LayDownClaim = { kind: "nello", keys: ["10"] };
+  assert.equal(claimWords(fromView(view(state, 0)), 1, claim, null).line, "P2 can't take a trick: the Nel-O is made.");
 });

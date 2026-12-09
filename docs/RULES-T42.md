@@ -258,6 +258,13 @@ The bid winner leads the first trick in every contract (game.js:678-680).
    "the high four" for a double, "a walker" when everything above it is gone); the trumps it pulls, counted; and the
    points won before when a set rests on them ("Team 2 already has 11 points, and this makes 12"). Bots lay down at once; a person gets
    the choice (John).
+9. **Nello lay-down (John, 2026-12-09).** A Nello bidder lays down, and the Nello is made, once none of their tiles can
+   ever be the highest when following a lead: in every suit a tile still out of their sight could be led in, each of
+   their tiles of that suit is lower than every such tile, so whatever is led beats it. Only once a defender has the
+   lead, which can be mid-trick: a defender's tile already beats the bidder's on the table, or a defender led and the
+   bidder hasn't played. Never at the bidder's own first lead before anyone follows: even a perfect Nello hand takes
+   that trick when both defenders are void in its suit (the bidder's partner, sitting out, holding the rest of it).
+   The card reads "P2 can't take a trick: the Nel-O is made." and its button "Lay Down". Bots lay down at once.
 
 ### 5.4 Game end
 1. A team wins when it reaches `marks_to_win` (game.js:893-896). The default is 7.

@@ -184,3 +184,47 @@ test("a sweep before anyone leads says which tile takes each lead (John's game, 
     "the 6-4 takes whatever is led",
   );
 });
+
+// John, 2026-12-09: a Nello bidder whose every tile is below every tile still out of its suit can never take a trick,
+// so lays down, as soon as a defender has the lead, mid-trick too; never at the bidder's own first lead, when both
+// defenders might be void in its suit.
+const NELLO: Contract = { kind: "nello", doublesOwnSuit: false };
+const NELLO_BID = { points: 42, marks: 1, nello: true };
+/** Seat 1 bids the Nello with the lowest tile of every suit; seat 3, its partner, sits out. */
+function nelloHands(bidder: Tile[]): Tile[][] {
+  return [
+    ["54", "53", "52", "51", "44", "43", "42"],
+    bidder,
+    ["66", "65", "64", "63", "62", "61", "55"],
+    (["41", "33", "32", "31", "22", "11", "00"] as Tile[]).map((t): Tile => (bidder.includes(t) ? "21" : t)),
+  ];
+}
+
+test("a Nello bidder who can never take a trick lays down once a defender has the lead, mid-trick too (John)", () => {
+  const start = inPlay({
+    hands: nelloHands(["10", "20", "30", "40", "50", "60", "21"]),
+    bidder: 1,
+    bid: NELLO_BID,
+    contract: NELLO,
+  });
+  // its own first lead: the defenders might both be void in sixes, and the bidder would take the trick
+  assert.equal(layDownClaim(start, 1), null);
+  const led = must(start, 1, { type: "play", tile: "60" }).state;
+  assert.equal(layDownClaim(led, 1), null, "nobody has beaten the 6-0 yet");
+  // the 6-6 beats it: from here a defender leads every trick, and whatever is led outranks the bidder's tiles
+  const beaten = must(led, 2, { type: "play", tile: "66" }).state;
+  assert.deepEqual(layDownClaim(beaten, 1), { kind: "nello", keys: ["10", "20", "30", "40", "50", "21"] });
+  assert.equal(must(beaten, 1, { type: "layDown" }).state.result?.outcome, "nelloMade");
+});
+
+test("a Nello bidder with a tile above one still out of its suit doesn't lay down (John)", () => {
+  // the 3-2 is above the 3-1 still out: a defender leading the 3-1 makes the bidder follow with the 3-2 and win
+  const start = inPlay({
+    hands: nelloHands(["10", "20", "30", "40", "50", "60", "32"]),
+    bidder: 1,
+    bid: NELLO_BID,
+    contract: NELLO,
+  });
+  const led = must(start, 1, { type: "play", tile: "60" }).state;
+  assert.equal(layDownClaim(must(led, 2, { type: "play", tile: "66" }).state, 1), null);
+});

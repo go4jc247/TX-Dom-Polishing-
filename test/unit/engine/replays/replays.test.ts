@@ -53,6 +53,9 @@ const CHANGED_ON_PURPOSE: ReadonlyMap<string, Action> = new Map([
   // R-033: a Nello defender whose every lead is the top of its suit, so none can catch the bidder, now leads the one
   // with the fewest tiles the bidder might hold below it (the 5-5) rather than the lowest (the 6-6).
   ["0/34", { type: "play", tile: "55" }],
+  // R-078 (John, 2026-12-09): a Nello bidder none of whose tiles can take a trick lays down, from game 3's twelfth move
+  // on, rather than playing the hand out (each time it is offered, the recorded game playing on as it was)
+  ...["3/12", "3/16", "3/18", "3/22", "3/24"].map((at): [string, Action] => [at, { type: "layDown" }]),
 ]);
 
 /**

@@ -83,6 +83,11 @@ export type LayDownClaim =
       readonly outcome: "made" | "set";
     }
   | {
+      /** A Nello bidder who can take no trick whatever is led (John, 2026-12-09): `keys` is the bidder's hand. */
+      readonly kind: "nello";
+      readonly keys: readonly Tile[];
+    }
+  | {
       readonly kind: "outnumber";
       readonly keys: readonly Tile[];
       readonly against: number;
@@ -332,4 +337,19 @@ export function mayLayDown(hand: HandInPlay, seat: Seat, set: readonly Tile[], s
 export function hiddenFrom(hand: HandInPlay, seat: Seat, set: readonly Tile[], shown: readonly Tile[] = []): Tile[] {
   const seen = new Set([...atSeat(hand.hands, seat), ...playedTiles(hand.tricks, hand.trick), ...shown]);
   return set.filter((t) => !seen.has(t));
+}
+
+/**
+ * Whether a Nello bidder's `hand` can never be the highest tile when following a lead (John, 2026-12-09): in every
+ * suit a tile in `out` could be led in, each of the bidder's tiles of that suit ranks below every such tile, so
+ * whatever is led to a trick outranks the bidder's. `out` is every tile the bidder can't see, with the lead on the
+ * table. The caller makes sure a defender leads (never the bidder's own lead: both defenders might be void in it).
+ */
+export function nelloSafe(hand: readonly Tile[], out: readonly Tile[], c: Contract): boolean {
+  return hand.every((t) =>
+    out.every((u) => {
+      const suit = ledSuit(u, c);
+      return !follows(t, suit, c) || rankIn(t, suit, c) < rankIn(u, suit, c);
+    }),
+  );
 }

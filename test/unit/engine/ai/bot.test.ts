@@ -180,7 +180,14 @@ test("a Nello bidder that can't follow throws its most dangerous tile", () => {
   const start = inPlay({ hands: NELLO_DEAL, bidder: 0, bid: nelloBid, contract: NELLO });
   // Seat 1 takes the 1s with the 6-1, then leads a six, which the bidder can't follow.
   const state = playAll(start, ["10", "61", "31", "63", "43"]).state;
-  assert.deepEqual(botPlays(state), { type: "play", tile: "00" });
+  // Nothing the bidder has left can take a trick now, so it lays down (R-078, John 2026-12-09) ...
+  assert.equal(botPlays(state)?.type, "layDown");
+  // ... and without that choice, it throws its most dangerous tile
+  const seen = view(state, state.turn);
+  assert.deepEqual(chooseAction({ ...seen, legal: seen.legal.filter((a) => a.type !== "layDown") }), {
+    type: "play",
+    tile: "00",
+  });
 });
 
 test("a Nello defender that can't follow sheds a high tile and keeps its low ones", () => {

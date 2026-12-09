@@ -6,10 +6,10 @@ import { atSeat, nextSeat, teamOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { countPoints, isDouble } from "../tiles.ts";
 import type { Contract, Suit } from "../core/contract.ts";
-import { isTrump, ledSuit, legalPlays } from "../core/contract.ts";
+import { isTrump, ledSuit, legalPlays, trickWinner } from "../core/contract.ts";
 import type { LayDownClaim } from "../core/laydown.ts";
 import type { SureView } from "../core/laydown.ts";
-import { hiddenFrom, mayLayDown, outnumbers, sureTricks, sweepKeys } from "../core/laydown.ts";
+import { hiddenFrom, mayLayDown, nelloSafe, outnumbers, sureTricks, sweepKeys } from "../core/laydown.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import type { Bid } from "./bidding.ts";
 import type { Options } from "./options.ts";
@@ -49,6 +49,8 @@ export function canLayDown(state: GameState, seat: Seat): boolean {
  * alone make the bid for the bidder's side or set it for the other side (John, 2026-12-07).
  */
 export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null {
+  const nello = nelloClaim(state, seat);
+  if (nello !== null) return nello;
   const set = rulesetOf(state.game).tiles;
   if (mayLayDown(state, seat, set)) {
     const { keys, wins, answers } = sweepKeys(state, seat, set);
@@ -58,6 +60,29 @@ export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null 
     return { kind: "sweep", keys, ...told, trumpsOut };
   }
   return sureClaim(state, seat);
+}
+
+/**
+ * A Nello bidder's lay-down (John, 2026-12-09): as soon as a defender has the lead, the trick on the table not the
+ * bidder's to win (a defender's tile beats theirs, or a defender led and the bidder hasn't played yet), and none of
+ * the bidder's tiles can ever take a trick (core/laydown.ts nelloSafe). Never at the bidder's own first lead, before
+ * anyone follows: both defenders might be void in its suit, and the bidder would take it.
+ */
+function nelloClaim(state: GameState, seat: Seat): LayDownClaim | null {
+  const { contract, trick } = state;
+  if (contract?.kind !== "nello" || !defenderLeads(state, seat, contract)) return null;
+  const hand = atSeat(state.hands, seat);
+  const lead = trick.some((p) => p.seat === seat) ? [] : trick.slice(0, 1).map((p) => p.tile);
+  const out = [...hiddenFrom(state, seat, rulesetOf(state.game).tiles), ...lead];
+  return hand.length > 0 && nelloSafe(hand, out, contract) ? { kind: "nello", keys: hand } : null;
+}
+
+/** Whether `seat` bid the Nello being played and a defender has the lead now (see nelloClaim). */
+function defenderLeads(state: GameState, seat: Seat, contract: Contract): boolean {
+  const { trick } = state;
+  if (state.phase !== "play" || state.high?.seat !== seat) return false;
+  if (trick.some((p) => p.seat === seat)) return trickWinner(trick, contract).seat !== seat;
+  return trick.length > 0 || state.turn !== seat;
 }
 
 /**
@@ -214,6 +239,8 @@ export function layDown(state: GameState, seat: Seat): ApplyResult {
   if (claim === null) return fail("illegal", "A lay-down isn't certain to win every trick or decide the bid");
   const rules = rulesetOf(state.game);
   const events: GameEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat), claim }];
+  // A Nello bidder who can take no trick has made the Nello; there are no points to share.
+  if (claim.kind === "nello") return endHand(state, "nelloMade", seat, events, claim);
   if (claim.kind !== "sweep") {
     // the sure tricks' points go to the seat's team; the bid is decided, so the rest isn't played
     const after = { ...state, points: addPoints(state.points, seat, claim.points) };

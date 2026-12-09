@@ -108,14 +108,14 @@ interface Run {
 
 /**
  * The points a hand's teams hold: every point after a sweeping lay-down, the tricks plus the claimed trumps' points
- * after a sure claim (John), else just the tricks.
+ * after a sure claim (John), else (a Nello lay-down too) just the tricks.
  */
 function expectedTotal(rules: Ruleset, state: GameState, trickPoints: number): number {
   const result = state.result;
   if (result === null || result.laidDown === null) return trickPoints;
-  return result.claim !== undefined && result.claim.kind !== "sweep"
-    ? trickPoints + result.claim.points
-    : rules.allPoints;
+  const claim = result.claim;
+  if (claim?.kind === "nello") return trickPoints;
+  return claim !== undefined && claim.kind !== "sweep" ? trickPoints + claim.points : rules.allPoints;
 }
 
 function checkTiles({ rules }: Run, state: GameState): void {
@@ -287,8 +287,7 @@ function checkLayDownSound(rules: Ruleset, start: GameState, dice: Dice): void {
   const seats = seatsOf(rules.seatRing);
   const claimant = seats.find((s) => legalActions(start, s).some((a) => a.type === "layDown"));
   if (claimant === undefined) return;
-  const claim = layDownClaim(start, claimant);
-  if (claim !== null && claim.kind !== "sweep") return checkSureClaim(start, claimant, claim, dice);
+  if (checkedOtherClaim(start, claimant, dice)) return;
   const laid = accepted(apply(start, claimant, { type: "layDown" }), "a lay-down").state.result;
   const bidder = start.high?.seat ?? claimant;
   assert.equal(laid?.outcome, teamOf(claimant) === teamOf(bidder) ? "made" : "set");
@@ -296,7 +295,33 @@ function checkLayDownSound(rules: Ruleset, start: GameState, dice: Dice): void {
   assert.equal(end.result?.outcome, laid?.outcome, "playing it out ends the hand as the lay-down did");
 }
 
-type SureClaim = Exclude<LayDownClaim, { kind: "sweep" }>;
+type SureClaim = Exclude<LayDownClaim, { kind: "sweep" | "nello" }>;
+
+/** A claim other than a sweep (a Nello's, a sure claim's) checked its own way; false for a sweep. */
+function checkedOtherClaim(start: GameState, claimant: Seat, dice: Dice): boolean {
+  const claim = layDownClaim(start, claimant);
+  if (claim === null || claim.kind === "sweep") return false;
+  if (claim.kind === "nello") checkNelloClaim(start, claimant, dice);
+  else checkSureClaim(start, claimant, claim, dice);
+  return true;
+}
+
+/**
+ * A Nello bidder's lay-down (John, 2026-12-09) makes the Nello, and playing it out at random instead, the bidder's
+ * plays at random too, never gives the bidder a trick.
+ */
+function checkNelloClaim(start: GameState, bidder: Seat, dice: Dice): void {
+  const laid = accepted(apply(start, bidder, { type: "layDown" }), "a Nello lay-down").state.result;
+  assert.equal(laid?.outcome, "nelloMade");
+  for (let run = 0; run < SURE_PLAYOUTS; run += 1) {
+    let state = start;
+    while (state.phase === "play") {
+      const legal = legalActions(state, state.turn).filter((a) => a.type !== "layDown");
+      state = accepted(apply(state, state.turn, dice.pick(legal))).state;
+    }
+    assert.equal(state.result?.outcome, "nelloMade", "a Nello bidder who laid down never takes a trick");
+  }
+}
 
 /** How many random play-outs check each sure claim. */
 const SURE_PLAYOUTS = 4;
