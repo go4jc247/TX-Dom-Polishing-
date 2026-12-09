@@ -5,7 +5,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { levelOf, MUSIC_DROPPED_S, MUSIC_VOLUME, SONG_FADE_S, Sounds } from "../../../src/client/screens/sound.ts";
+import { levelOf, MUSIC_VOLUME, SONG_FADE_S, Sounds } from "../../../src/client/screens/sound.ts";
+import { MUSIC_DROPPED_S, MUSIC_FADE_IN_S } from "../../../src/client/screens/music.ts";
 import { MapStorage } from "./fakes.ts";
 import { FakeOutput, FILES } from "./sound-fakes.ts";
 
@@ -98,8 +99,7 @@ test("music and sound effects each have a level, kept; a playing song turns to i
   sounds.effectsLevel = 0;
   const before = out.started.length;
   sounds.play("click");
-  sounds.book("win", 4);
-  assert.equal(out.started.length, before, "effects at nothing: no clicks, no songs at a game's end");
+  assert.equal(out.started.length, before, "effects at nothing: no clicks");
   sounds.musicLevel = 0;
   sounds.music = true;
   assert.equal(sounds.musicLevel, 0.2, "music on comes back at its last level");
@@ -113,4 +113,40 @@ test("a kept level that is not a number from 0 to 1 reads as the default", () =>
   assert.equal(levelOf("loud", 0), 0);
   assert.equal(levelOf("2", 1), 1);
   assert.equal(levelOf("0.25", 1), 0.25);
+});
+
+test("a new game fades the end song out and the music back in, the two crossing (John, 2026-12-08)", () => {
+  const out = new FakeOutput();
+  const sounds = new Sounds(new MapStorage(), FILES, out, MUSIC);
+  sounds.music = true;
+  sounds.book("win", 4);
+  const win = out.started.find((s) => s.url === "win.mp3");
+  assert.deepEqual(songsPlayed(out), ["bgm1.mp3"], "the music stepped aside for the song");
+  sounds.book("shuffle", 30);
+  assert.equal(win?.stopped, true);
+  assert.equal(win?.fade, SONG_FADE_S, "the song fades out");
+  assert.deepEqual(songsPlayed(out), ["bgm1.mp3", "bgm1.mp3"], "the music comes back at once, not after the song");
+  const back =
+    out.started.length -
+    out.started
+      .slice()
+      .reverse()
+      .findIndex((s) => MUSIC.includes(s.url)) -
+    1;
+  assert.deepEqual(out.fades.get(back), [MUSIC_VOLUME, MUSIC_FADE_IN_S], "fading in");
+  win?.ended();
+  assert.equal(songsPlayed(out).length, 2, "the faded song ending doesn't start the music twice");
+});
+
+test("a game's end song plays at the louder of the music and the effects (John)", () => {
+  const out = new FakeOutput();
+  const sounds = new Sounds(new MapStorage(), FILES, out, MUSIC);
+  sounds.musicLevel = 0.6;
+  sounds.effectsLevel = 0;
+  sounds.book("lose", 4);
+  assert.equal(
+    out.started.find((s) => s.url === "lose.mp3")?.volume,
+    0.6,
+    "effects off, music on: the song still plays",
+  );
 });

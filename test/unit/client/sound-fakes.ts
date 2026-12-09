@@ -32,8 +32,13 @@ export class FakeOutput implements Output {
   readonly levels = new Map<number, number>();
   readonly #stops: Stop[] = [];
 
-  level(stop: Stop, volume: number): void {
-    this.levels.set(this.#stops.indexOf(stop), volume);
+  /** The level and length of each fade asked for, by its sound's index in `started`. */
+  readonly fades = new Map<number, [number, number]>();
+
+  level(stop: Stop, volume: number, overS = 0): void {
+    const i = this.#stops.indexOf(stop);
+    this.levels.set(i, volume);
+    if (overS > 0) this.fades.set(i, [volume, overS]);
   }
 
   start(url: string, volume: number, at: number, ended: () => void): Stop {
