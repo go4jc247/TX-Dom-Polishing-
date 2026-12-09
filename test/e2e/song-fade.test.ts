@@ -44,7 +44,7 @@ function matchAtTwoAll(): Match {
     seed: FIRST_SEED,
     firstEvent: 0,
   }).match;
-  for (let hand = 1; match.game.phase !== "gameOver"; ) {
+  for (let hand = 1; match.game.phase !== "gameOver";) {
     const game = match.game as {
       phase: string;
       marks: readonly number[];
