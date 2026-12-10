@@ -106,3 +106,8 @@ export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> => KITS[mode];
 /** A mode from what a select or saved setting holds; the sweep study when it is none. */
 export const modeOf = (value: string | null): Mode =>
   value === "deep" || value === "deep42" || value === "moon" || value === "moonx" ? value : "sweep";
+
+/** The version number in the study page's text ("Version 15.76"), for Check for updates; "" if it has none. */
+export function versionIn(text: string): string {
+  return /Version (\d+(?:\.\d+)*)/.exec(text)?.[1] ?? "";
+}

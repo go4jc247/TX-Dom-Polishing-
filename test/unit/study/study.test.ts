@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { allCombos, handOf, holdings, idsFor, idsOf, inShare, trumpOrder } from "../../../src/study/combos.ts";
 import { addDeep, DEEP_T42, deepHand, LEVELS, NO_DEEP, playDeep, runnerUp } from "../../../src/study/deep.ts";
 import { MOON_LEVELS, moonHand, moonWidows, playDeepMoon, WIDOWS } from "../../../src/study/deep-moon.ts";
-import { kitOf, modeOf } from "../../../src/study/modes.ts";
+import { kitOf, modeOf, versionIn } from "../../../src/study/modes.ts";
 import { DISCARDS, OPTIONS, optionNames, optionOf, playMoonCheck } from "../../../src/study/moon-check.ts";
 import { deepCsv, fromDeepCsv } from "../../../src/study/deep-results.ts";
 import { dealFor, playRange } from "../../../src/study/play.ts";
@@ -305,4 +305,9 @@ test("the Moon discard check plays all 120 widow and discard options on the main
   const back = kit.read(kit.write(new Map([[15, check]]) as never)).get(15);
   assert.deepEqual(back, check);
   assert.equal(DISCARDS, 8);
+});
+
+test("Check for updates reads the version from the study page's text", () => {
+  assert.equal(versionIn('<p id="version">Version 15.77</p>'), "15.77");
+  assert.equal(versionIn("no version here"), "");
 });

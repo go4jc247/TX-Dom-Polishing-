@@ -6,7 +6,7 @@
 import type { Share } from "./combos.ts";
 import { idsOf, inShare } from "./combos.ts";
 import type { Kit } from "./modes.ts";
-import { kitOf, modeOf } from "./modes.ts";
+import { kitOf, modeOf, versionIn } from "./modes.ts";
 import type { Counted, Done, Mode, StudyThread } from "./runner.ts";
 import { Runner } from "./runner.ts";
 import { readSetting, readText, writeSetting, writeText } from "./store.ts";
@@ -191,6 +191,7 @@ class StudyPage {
     for (const input of Object.values(inputs())) input.addEventListener("change", () => this.#changeSettings());
     el("go").addEventListener("click", () => this.#toggle());
     el("share").addEventListener("click", () => void this.#share());
+    el("update").addEventListener("click", () => void this.#update());
     el("load").addEventListener("click", () => el<HTMLInputElement>("file").click());
     el<HTMLInputElement>("file").addEventListener("change", () => void this.#load());
     this.#fill();
@@ -270,6 +271,32 @@ class StudyPage {
     el("fill").style.width = `${100 * fill}%`;
     el("detail").textContent =
       `All results here (every phone's you loaded): ${n(s.doneAll())} hands at ${n(games)} games${s.pace()}.`;
+  }
+
+  /**
+   * Fetches the page from the site, past every cache, and compares its version with this one's. A newer one is loaded
+   * at once, the work paused and saved first, so nothing is lost: Start carries on from there.
+   */
+  async #update(): Promise<void> {
+    const note = el("updateNote");
+    note.textContent = "Checking…";
+    const here = versionIn(el("version").textContent ?? "");
+    let latest = "";
+    try {
+      const response = await fetch(`study.html?check=${Date.now()}`, { cache: "no-store" });
+      latest = versionIn(await response.text());
+    } catch {
+      note.textContent = "Couldn't reach the site. Check the connection and try again.";
+      return;
+    }
+    if (latest === "" || latest === here) {
+      note.textContent = `You have the latest version (${here || "unknown"}).`;
+      return;
+    }
+    note.textContent = `Updating to ${latest}…`;
+    if (this.#s.running) this.#s.runner?.stop();
+    await this.#save();
+    location.reload();
   }
 
   async #share(): Promise<void> {
