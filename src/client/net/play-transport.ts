@@ -139,17 +139,20 @@ export class PlayTransport implements PacedTransport {
     this.#emit({ t: "update", n: this.#n, events: step.events as never, view: step.view });
     this.#n += step.events.length;
     const ended = step.events.find((e) => e.type === "handEnded");
+    if (ended?.type === "handEnded") this.#result = ended.result;
     if (ended?.type === "handEnded")
       this.#made = "outcome" in ended.result ? ended.result.outcome === "made" : ended.result.made;
   }
 
   #made = false;
+  #result: unknown = null;
 
   /** Keeps the hand you just played, once. */
   #keep(hand: LiveHand<unknown>): void {
     if (this.#kept === hand) return;
     this.#kept = hand;
-    const play: MyPlay = { spec: this.#spec, moves: hand.yours, made: this.#made, at: new Date().toISOString() };
+    const at = new Date().toISOString();
+    const play: MyPlay = { spec: this.#spec, moves: hand.yours, made: this.#made, result: this.#result, at };
     try {
       const list = JSON.parse(this.#store?.getItem(MY_PLAYS_KEY) ?? "[]") as MyPlay[];
       this.#store?.setItem(MY_PLAYS_KEY, JSON.stringify([...list, play]));

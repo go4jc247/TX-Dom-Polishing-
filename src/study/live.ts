@@ -23,6 +23,8 @@ export interface MyPlay {
   readonly spec: ReplaySpec;
   readonly moves: readonly unknown[];
   readonly made: boolean;
+  /** The hand's result as the game gives it: with every trick played, all the points (or tricks) each side took. */
+  readonly result?: unknown;
   readonly at: string;
 }
 

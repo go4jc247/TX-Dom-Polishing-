@@ -293,6 +293,10 @@ How each setting applies:
   - `player_chooses` asks the bidder.
 - For AI bidders, DFM is active when `trump === 'DOUBLES' && doublesFollowMe !== 'off'` (game.js:8525, 8578, 5890, 5917). So under Player Picks the AI always says yes.
 
+Not a setting: **play every trick** (`playEveryTrick`, John, 2026-12-10), for the bot analysis's study deals only. The
+hand goes on to its last trick even once the bid is made or set, and nobody may lay down; the result is decided after
+the last trick, as it would have been. It is not in Game Settings and a client cannot ask for it.
+
 ## 7. Ambiguities and differences from standard 42
 
 Each item gives what the code does and how that differs from common tournament/house 42. For the rebuild, keep the owners' behavior unless marked "bug".

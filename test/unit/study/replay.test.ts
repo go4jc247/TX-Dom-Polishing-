@@ -52,6 +52,21 @@ test("every baked-in game replays as listed: the bot's choice set, the better on
   }
 });
 
+test("every baked-in game ends as listed on the table too: every trick played, no lay-downs", () => {
+  for (const c of CASES)
+    for (const [choice, want] of [
+      [c.bot, "set"],
+      [c.better, "made"],
+    ] as const) {
+      const end = feedOf({ game: c.game, id: c.id, deal: c.deal, level: c.level, choice })
+        .flatMap((s) => s.events)
+        .find((e) => e.type === "handEnded");
+      const made =
+        end?.type === "handEnded" && ("outcome" in end.result ? end.result.outcome === "made" : end.result.made);
+      assert.equal(made ? "made" : "set", want, `${c.cat} hand ${c.id}: ${choice}`);
+    }
+});
+
 test("contracts read from the study's words and name themselves", () => {
   assert.equal(contractName(contractFrom("5")), "fives");
   assert.equal(contractName(contractFrom("noTrump")), "no-trump");

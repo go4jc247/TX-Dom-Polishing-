@@ -14,6 +14,12 @@ export interface Options {
   readonly nelloDoubles: NelloDoubles;
   /** With doubles as trump, a follower with no double must play a tile with the led double's pip. */
   readonly doublesFollowMe: DoublesFollowMe;
+  /**
+   * Play every trick, even once the bid is made or set, so the hand shows all it would have taken; no lay-downs (John,
+   * 2026-12-10). For the bot analysis's study deals only: not a house rule, not in the defaults, and refused from a
+   * client (parseOptions keeps only the house rules).
+   */
+  readonly playEveryTrick?: boolean;
 }
 
 export const MARKS_TO_WIN_CHOICES: readonly number[] = [3, 7, 15];

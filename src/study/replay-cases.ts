@@ -2,7 +2,9 @@
 // bot mistake, the clearest hands (the bot's choice furthest behind the better one, over the same deals), each with one
 // deal where the bot's choice failed and the better one made the bid. `bot` and `better` are a Tennessee 51 trump
 // in the study's words, or a Moon widow move (0 keeps the hand, 1 to 7 throw away that tile of the hand). The
-// percentages are how often each made the bid in the study. Made by a script outside the repo from the study files.
+// percentages are how often each made the bid in the study. Made by a script outside the repo from the study files;
+// three games were dropped where, played to the last trick with no lay-downs (as the table plays them), the bots
+// misplayed a hand someone could have laid down and the result changed.
 
 export interface ReplayCase {
   readonly cat: string;
@@ -28,7 +30,6 @@ export const CASES: readonly ReplayCase[] = [
   { cat: "tn51-double", game: "tn51", id: 4718, deal: 2, level: 51, bot: "7", better: "6", botPct: 10, betterPct: 32 },
   { cat: "tn51-double", game: "tn51", id: 2943, deal: 2, level: 34, bot: "7", better: "6", botPct: 34, betterPct: 56 },
   { cat: "tn51-double", game: "tn51", id: 2003, deal: 0, level: 51, bot: "1", better: "6", botPct: 17, betterPct: 39 },
-  { cat: "tn51-double", game: "tn51", id: 4823, deal: 1, level: 51, bot: "6", better: "1", botPct: 8, betterPct: 30 },
   { cat: "tn51-double", game: "tn51", id: 1419, deal: 0, level: 51, bot: "7", better: "2", botPct: 10, betterPct: 31 },
   { cat: "tn51-double", game: "tn51", id: 1489, deal: 1, level: 34, bot: "1", better: "6", botPct: 39, betterPct: 60 },
   { cat: "tn51-double", game: "tn51", id: 6220, deal: 2, level: 51, bot: "7", better: "5", botPct: 13, betterPct: 33 },
@@ -364,17 +365,6 @@ export const CASES: readonly ReplayCase[] = [
     better: "0",
     botPct: 40,
     betterPct: 67,
-  },
-  {
-    cat: "tn51-nt-suit",
-    game: "tn51",
-    id: 7329,
-    deal: 2,
-    level: 43,
-    bot: "noTrump",
-    better: "1",
-    botPct: 40,
-    betterPct: 66,
   },
   {
     cat: "tn51-nt-suit",
@@ -760,17 +750,6 @@ export const CASES: readonly ReplayCase[] = [
     better: "doubles",
     botPct: 43,
     betterPct: 59,
-  },
-  {
-    cat: "tn51-suit-dbl",
-    game: "tn51",
-    id: 7094,
-    deal: 6,
-    level: 34,
-    bot: "6",
-    better: "doubles",
-    botPct: 46,
-    betterPct: 57,
   },
   {
     cat: "tn51-suit-dbl",

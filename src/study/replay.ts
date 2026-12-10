@@ -225,8 +225,8 @@ export function botMoonOption(id: number, deal: number, tricks: number): number 
 /** Moon deals per hand in the discard check: game G of widow W is deal 15G + W. */
 export const moonDeal = (game: number, widow: number): number => WIDOWS * game + widow;
 
-/** The rules a watched study game is played under: the study's. */
-export const REPLAY_OPTIONS = DEFAULT_OPTIONS;
+/** The rules a study deal is played under on the table: the study's, with every trick played (John, 2026-12-10). */
+export const REPLAY_OPTIONS = { ...DEFAULT_OPTIONS, playEveryTrick: true };
 
 /** A study game to watch on the game's own table: which game, hand and deal, the bid, and the choice to make. */
 export interface ReplaySpec {
@@ -255,10 +255,13 @@ export function specOf(text: string): ReplaySpec | null {
 
 export const specText = (s: ReplaySpec): string => [s.game, s.id, s.deal, s.level, s.choice].join(".");
 
-/** A Tennessee 51 study deal before the bidding, seat 0 to bid first (the dealer is seat 5). */
+/**
+ * A Tennessee 51 study deal before the bidding, seat 0 to bid first (the dealer is seat 5), every trick played: the
+ * bid's result is the study's, and the hand goes on to show all it would have taken.
+ */
 export function tn51Start(spec: ReplaySpec): GameState {
   const table = tableFor(DEEP_TN51, deepHand(spec.id), spec.id, spec.deal, spec.level);
-  return { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 5 };
+  return { ...table, options: REPLAY_OPTIONS, phase: "bidding", bids: [], high: null, turn: 0, dealer: 5 };
 }
 
 /** A Texas Moon study deal (its widow set aside) before the bidding, seat 0 to bid first. */

@@ -49,6 +49,7 @@ export function canLayDown(state: GameState, seat: Seat): boolean {
  * alone make the bid for the bidder's side or set it for the other side (John, 2026-12-07).
  */
 export function layDownClaim(state: GameState, seat: Seat): LayDownClaim | null {
+  if (state.options.playEveryTrick === true) return null;
   const nello = nelloClaim(state, seat);
   if (nello !== null) return nello;
   const set = rulesetOf(state.game).tiles;
@@ -221,9 +222,10 @@ function takeTrick(state: GameState, events: GameEvent[]): ApplyResult {
   return outcome === null ? ok(after, withTrick) : endHand(after, outcome, null, withTrick);
 }
 
-/** The hand's result once nothing left to play can change it, else null. */
+/** The hand's result once nothing left to play can change it (with every trick played: after the last), else null. */
 function decided(rules: Ruleset, state: GameState): HandOutcome | null {
   const { bidder, bid, contract } = bidding(state);
+  if (state.options.playEveryTrick === true && state.tricks.length < rules.handSize) return null;
   if (contract.kind === "nello") {
     if (state.tricks.some((t) => t.winner === bidder)) return "nelloCaught";
     return state.tricks.length === rules.handSize ? "nelloMade" : null;
