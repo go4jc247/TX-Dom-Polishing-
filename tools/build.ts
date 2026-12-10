@@ -5,7 +5,7 @@
 // - assets/<name>-<hash>.<ext>: images and sounds the client imports, named by content and cached for good. Files
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
 // - study.html: John's Tennessee 51 study page (src/study/), built the same way with its own worker; not linked from
-//   the game.
+//   the game. Installable: study.webmanifest and its own service worker, study-sw.js, for that page only.
 // - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
 //
 // Every file is written whole and renamed into place, and the page last, so it never refers to files not yet written.
@@ -164,9 +164,19 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "sw.js", await bundleWorker(outDir));
   write(outDir, "manifest.json", readFileSync(join(WEB, "manifest.json")));
   for (const [from, to] of ICONS) write(outDir, to, readFileSync(join(ROOT, from)));
+  write(outDir, "study-sw.js", await bundleOne(join(ROOT, "src/study/sw.ts"), join(outDir, "study-sw.js")));
+  write(outDir, "study.webmanifest", readFileSync(join(ROOT, "src/study/study.webmanifest")));
   write(outDir, "study.html", await buildStudy(outDir, label));
   write(outDir, "index.html", page.html);
-  files.push("study.html", "sw.js", "manifest.json", ...ICONS.map(([, to]) => to), "index.html");
+  files.push(
+    "study-sw.js",
+    "study.webmanifest",
+    "study.html",
+    "sw.js",
+    "manifest.json",
+    ...ICONS.map(([, to]) => to),
+    "index.html",
+  );
   return { version: page.version, files };
 }
 

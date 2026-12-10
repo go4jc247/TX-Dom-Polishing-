@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="TX-Dom Study" />
+    <meta name="theme-color" content="#12301f" />
+    <link rel="manifest" href="study.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <title>TX-Dom study: Tennessee 51 sweeps</title>
     <style>
       body {
@@ -67,6 +72,11 @@
         width: 0;
         background: #e8b931;
       }
+      #version {
+        margin: 0 0 8px;
+        font-weight: bold;
+        color: #e8b931;
+      }
       #status {
         font-weight: bold;
       }
@@ -74,6 +84,7 @@
   </head>
   <body>
     <h1>Tennessee 51 sweep study</h1>
+    <p id="version">Version {{label}}</p>
     <p class="small">
       Plays all-points hands with the bots: each trump holding, with a covered off or none. Keep this page in front, the
       phone plugged in. It saves as it goes; Pause and Start again carry on.
@@ -97,6 +108,5 @@
     <p class="small">
       Load another phone's file (or a merged one) to mark its hands done here; each hand keeps whichever has more games.
     </p>
-    <p class="small">Version {{label}}</p>
   </body>
 </html>

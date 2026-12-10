@@ -264,3 +264,6 @@ class StudyPage {
 }
 
 new StudyPage();
+
+// Installable to the home screen, opening in its own window; the worker's scope is this page only, never the game.
+navigator.serviceWorker?.register("study-sw.js", { scope: "./study.html" }).catch(() => undefined);
