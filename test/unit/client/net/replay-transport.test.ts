@@ -55,3 +55,28 @@ test("a stopped replay sends nothing more", async () => {
   while (queue.length > 0) queue.shift()?.();
   assert.equal(got.length, before);
 });
+
+test("the replay's speed button cycles Slow, Normal and Fast, which scale the waits", async () => {
+  const waits: number[] = [];
+  const queue: (() => void)[] = [];
+  const t = new ReplayTransport({ game: "tn51", id: 2693, deal: 5, level: 34, choice: "3" }, (ms, run) => {
+    waits.push(ms);
+    queue.push(run);
+    return () => undefined;
+  });
+  assert.equal(t.speedName, "Normal");
+  t.start({
+    open: () => t.send({ t: "create", game: "tn51", name: "You", options: {} as never }),
+    message: () => undefined,
+    down: () => undefined,
+  });
+  await new Promise((r) => setTimeout(r, 10));
+  t.cycleSpeed();
+  assert.equal(t.speedName, "Fast");
+  queue.shift()?.();
+  assert.equal(waits.at(-1), PACING.botMs / 2);
+  t.cycleSpeed();
+  assert.equal(t.speedName, "Slow");
+  queue.shift()?.();
+  assert.equal(waits.at(-1), PACING.botMs * 2);
+});

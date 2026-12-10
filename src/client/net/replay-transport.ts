@@ -11,6 +11,13 @@ import { PACING } from "../../host/pacing.ts";
 import type { Later, Transport, TransportEvents } from "./transport.ts";
 import { timerLater } from "./transport.ts";
 
+/** The replay's speeds (John): each scales the waits between moves. */
+export const REPLAY_SPEEDS: readonly (readonly [string, number])[] = [
+  ["Slow", 2],
+  ["Normal", 1],
+  ["Fast", 0.5],
+];
+
 /** The room code a replay shows. */
 export const REPLAY_CODE = "REPLAY";
 
@@ -20,6 +27,7 @@ export class ReplayTransport implements Transport {
   #events: TransportEvents | null = null;
   #stopped = false;
   #cancel: () => void = () => undefined;
+  #speed = 1;
 
   constructor(spec: ReplaySpec, later: Later = timerLater) {
     this.#spec = spec;
@@ -38,6 +46,16 @@ export class ReplayTransport implements Transport {
   }
 
   reconnect(): void {}
+
+  /** The speed's name, for the button beside the sound button. */
+  get speedName(): string {
+    return REPLAY_SPEEDS[this.#speed]?.[0] ?? "Normal";
+  }
+
+  /** The next speed, from the next wait on. */
+  cycleSpeed(): void {
+    this.#speed = (this.#speed + 1) % REPLAY_SPEEDS.length;
+  }
 
   stop(): void {
     this.#stopped = true;
@@ -71,7 +89,7 @@ export class ReplayTransport implements Transport {
     if (this.#stopped || step === undefined) return;
     this.#events?.message({ t: "update", n, events: step.events as never, view: step.view });
     const trick = step.events.some((e) => e.type === "trickWon");
-    const wait = trick ? PACING.afterTrickMs : PACING.botMs;
+    const wait = (trick ? PACING.afterTrickMs : PACING.botMs) * (REPLAY_SPEEDS[this.#speed]?.[1] ?? 1);
     this.#cancel = this.#later(wait, () => this.#send(feed, at + 1, n + step.events.length));
   }
 }

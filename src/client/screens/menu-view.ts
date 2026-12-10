@@ -24,6 +24,9 @@ export interface MenuActions {
   readonly canRestart: boolean;
   newGame(): void;
   checkForUpdate(): Promise<UpdateResult>;
+  /** Watching a study game (bot analysis): its speed's name, shown on a button beside the sound button; else null. */
+  readonly replaySpeed: string | null;
+  cycleReplaySpeed(): void;
 }
 
 /** What the menu's own items open on the table: the hint and the settings sheet. */
@@ -35,6 +38,8 @@ export interface MenuItems {
 export class Menu {
   readonly #button: HTMLButtonElement;
   readonly #sound: SoundButton;
+  /** The replay's speed, beside the sound button, while a study game is watched. */
+  readonly #speed: HTMLButtonElement;
   readonly #sheet = el("div", "menuSheet off");
   readonly #ask = el("div", "menuSheet off");
   readonly #exit: HTMLButtonElement;
@@ -50,6 +55,11 @@ export class Menu {
     this.#sounds = sounds;
     this.#button = this.#item("☰ Menu", "menuBtn", () => this.#menu.toggle());
     this.#sound = new SoundButton(root, sounds, layers);
+    this.#speed = this.#item("Normal", "menuBtn speedBtn", () => {
+      actions.cycleReplaySpeed();
+      this.#speed.textContent = actions.replaySpeed ?? "";
+    });
+    this.#speed.hidden = true;
     const leave = (): void => {
       this.close();
       actions.exit();
@@ -70,7 +80,7 @@ export class Menu {
       button("Stay", "plain", () => this.#asking.close()),
     );
     this.#sheet.append(this.#exit, this.#newGame, this.#hint, settings, analysis, updates);
-    root.append(this.#button, this.#sheet, this.#ask);
+    root.append(this.#button, this.#speed, this.#sheet, this.#ask);
     this.#menu = layers.add({
       parts: [this.#sheet],
       toggle: this.#button,
@@ -121,6 +131,9 @@ export class Menu {
       placeAt(this.#button, { x, y, w: w - h - SOUND_GAP, h });
       this.#sound.place({ x: x + w - h, y, w: h, h }, geo.sideways, geo.w);
     }
+    // Upright, the replay's speed button sits just right of the sound button (portrait only, John).
+    placeAt(this.#speed, { x: x + w + SOUND_GAP, y, w: 2 * h, h });
+    this.#speed.style.visibility = geo.sideways ? "hidden" : "";
     for (const card of [this.#sheet, this.#ask]) {
       card.style.left = `${geo.menu.x}px`;
       card.style.top = `${geo.menu.y + geo.menu.h + 6}px`;
@@ -137,6 +150,8 @@ export class Menu {
   refresh(): void {
     this.#exit.textContent = this.#actions.exitLabel;
     this.#newGame.hidden = !this.#actions.canRestart;
+    this.#speed.hidden = this.#actions.replaySpeed === null;
+    this.#speed.textContent = this.#actions.replaySpeed ?? "";
   }
 
   /** Hint works only on your move. */

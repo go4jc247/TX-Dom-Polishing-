@@ -9,6 +9,7 @@ import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
 import { LocalTransport } from "./net/local-transport.ts";
+import type { ReplayTransport } from "./net/replay-transport.ts";
 import type { Transport } from "./net/transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
@@ -75,6 +76,8 @@ export class App {
   readonly #thinker = pageThinker(() => {});
   #mode: Mode = "home";
   #solo: Play | null = null;
+  /** The study game being watched (bot analysis), for its speed button; null otherwise. */
+  #replay: ReplayTransport | null = null;
   #online: Play | null = null;
   readonly #prefs: DevicePrefs;
 
@@ -148,6 +151,10 @@ export class App {
       },
       newGame: () => this.#restart(),
       checkForUpdate: () => site.checkForUpdate(),
+      get replaySpeed() {
+        return app.#replay?.speedName ?? null;
+      },
+      cycleReplaySpeed: () => this.#replay?.cycleSpeed(),
       get speed() {
         return app.#prefs.speed;
       },
@@ -175,7 +182,8 @@ export class App {
    * Watches a study game on the table (the bot analysis page): `transport` plays it in place of single player's host,
    * as seat 0, the bidder. Its seat is kept under its own key, so the single-player game stays as it was.
    */
-  replay(transport: Transport, game: GameId, options: Options): void {
+  replay(transport: ReplayTransport, game: GameId, options: Options): void {
+    this.#replay = transport;
     this.#solo = this.#play(transport, REPLAY_SEAT, "solo");
     this.#solo.client.create(SOLO_NAME, game, options);
     this.#show("solo");
