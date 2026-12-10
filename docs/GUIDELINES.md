@@ -136,3 +136,17 @@ your hand.
   if that suit were trump: the first tap tries its top number, a second tap its other number.
 
 Until then your tiles stay where they are when you play one (gaps are not closed).
+
+**Bot play: keep the last trump while the offs aren't winners (John, 2026-12-10, from a study replay).** A Tennessee
+51 bot held three high sixes as trump; the first two pulled every trump out, and it led its third anyway, giving up
+control with offs that couldn't win. John's rule of thumb: don't play your last trump while your offs aren't good
+winners. Lead an off instead and keep the trump: if a trick then comes with no points on it and no chance of the
+opponents getting real points, throw an off away; if it carries a lot of points, trump it to win it and take back the
+lead, then lead a different off. By then you know more about what your partners hold, so you can pick the off most
+likely to find your partner's double or the highest tile of that suit. For the bot fixes after the trump choice.
+
+**Signalling to a partner through play (John, 2026-12-09; a side quest for later).** Not real signals (the
+tournament rules ban them): the choice of which off to throw says something. Throwing a low tile whose high end is a
+number you hold the double of; throwing a tile you hold neither double of; playing the highest off (in Texas 42 the
+6-5) or its double early to show you hold it. A partner notices an odd play, such as a 2-1 thrown when a 6-6 was
+led, when that tile could have been kept.
