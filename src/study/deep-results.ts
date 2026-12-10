@@ -10,12 +10,14 @@ import { deepHand, LEVELS } from "./deep.ts";
 export interface DeepFile {
   readonly levels: readonly number[];
   hand(id: number): readonly Tile[];
-  /** Moon: the hand's widows in the order its counts are kept; each gets its made counts, level by level. */
-  widows?: (id: number) => readonly Tile[];
+  /** Moon: the hand's widows (or widow and discard options) in the order their made counts are kept, level by level. */
+  widows?: (id: number) => readonly string[];
+  /** How many of them there are: Moon's 15 widows, or the discard check's 120 options. */
+  readonly slots?: number;
 }
 
-/** Widows per hand in a file that keeps them (Moon's 15), else none. */
-const widowCount = (file: DeepFile): number => (file.widows === undefined ? 0 : 15);
+/** Widows (or options) per hand in a file that keeps them, else none. */
+const widowCount = (file: DeepFile): number => (file.widows === undefined ? 0 : (file.slots ?? 0));
 
 const TN51_FILE: DeepFile = { levels: LEVELS, hand: (id) => deepHand(id) };
 

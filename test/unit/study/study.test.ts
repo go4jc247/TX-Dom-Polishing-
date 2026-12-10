@@ -8,6 +8,7 @@ import { allCombos, handOf, holdings, idsFor, idsOf, inShare, trumpOrder } from 
 import { addDeep, DEEP_T42, deepHand, LEVELS, NO_DEEP, playDeep, runnerUp } from "../../../src/study/deep.ts";
 import { MOON_LEVELS, moonHand, moonWidows, playDeepMoon, WIDOWS } from "../../../src/study/deep-moon.ts";
 import { kitOf, modeOf } from "../../../src/study/modes.ts";
+import { DISCARDS, OPTIONS, optionNames, optionOf, playMoonCheck } from "../../../src/study/moon-check.ts";
 import { deepCsv, fromDeepCsv } from "../../../src/study/deep-results.ts";
 import { dealFor, playRange } from "../../../src/study/play.ts";
 import { doneCount, fromCsv, merge, toCsv } from "../../../src/study/results.ts";
@@ -226,8 +227,8 @@ test("Deep mode for Texas 42 and Texas Moon: their own hands, and a Moon hand's 
 });
 
 test("each mode has its own results file, and a mode is read back from a setting", () => {
-  const keys = (["sweep", "deep", "deep42", "moon"] as const).map((m) => kitOf(m).key);
-  assert.equal(new Set(keys).size, 4);
+  const keys = (["sweep", "deep", "deep42", "moon", "moonx"] as const).map((m) => kitOf(m).key);
+  assert.equal(new Set(keys).size, 5);
   assert.equal(modeOf("moon"), "moon");
   assert.equal(modeOf(null), "sweep");
   const moon = kitOf("moon");
@@ -280,4 +281,28 @@ test("Moon's widow is systematic: game G has the hand's (G mod 15)th unseen tile
       t.made[i],
     );
   });
+});
+
+test("the Moon discard check plays all 120 widow and discard options on the main study's deals", () => {
+  assert.equal(OPTIONS, 120);
+  const names = optionNames(15);
+  assert.equal(names.length, 120);
+  assert.deepEqual(names.slice(0, 2), [`${moonWidows(15)[0]}-keep`, `${moonWidows(15)[0]}-x${moonHand(15)[0]}`]);
+  assert.equal(optionOf(moonHand(15), "keep/4"), 0);
+  assert.equal(optionOf(moonHand(15), `${moonHand(15)[2]}/noTrump`), 3);
+  const check = playMoonCheck(15, 0, 1);
+  assert.equal(check.widows.length, 120 * MOON_LEVELS.length);
+  // The bot's own choice is one of the options, on the same deal as the main study's game (game 0 of widow W = W).
+  const main = playDeepMoon(15, 0, 15);
+  MOON_LEVELS.forEach((_, i) => {
+    let own = 0;
+    for (let w = 0; w < 15; w++)
+      own += check.widows[(w * 8 + optionOf(moonHand(15), check.choices[w * 4 + i] ?? "")) * 4 + i] ?? 0;
+    assert.equal(own, main.made[i]);
+  });
+  // And its results file reads back.
+  const kit = kitOf("moonx");
+  const back = kit.read(kit.write(new Map([[15, check]]) as never)).get(15);
+  assert.deepEqual(back, check);
+  assert.equal(DISCARDS, 8);
 });

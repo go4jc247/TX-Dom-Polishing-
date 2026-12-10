@@ -6,6 +6,7 @@ import { allCombos } from "./combos.ts";
 import type { DeepTally } from "./deep.ts";
 import { addDeep, DEEP_HANDS, DEEP_T42, DEEP_TN51, deepHand, noDeep } from "./deep.ts";
 import { MOON_LEVELS, moonHand, moonWidows, WIDOWS } from "./deep-moon.ts";
+import { OPTIONS, optionNames } from "./moon-check.ts";
 import type { DeepFile } from "./deep-results.ts";
 import { deepCsv, fromDeepCsv } from "./deep-results.ts";
 import type { Tally } from "./play.ts";
@@ -51,7 +52,7 @@ function deepKit(mode: Mode, title: string, games: number, key: string, file: De
     total: DEEP_HANDS,
     finite: false,
     defaultGames: games,
-    none: noDeep(file.levels, file.widows === undefined ? 0 : WIDOWS),
+    none: noDeep(file.levels, file.slots ?? 0),
     add: addDeep,
     key,
     file: key,
@@ -81,7 +82,15 @@ export const MOON = deepKit(
   "Texas Moon Deep: random hands, each of the 15 widows in turn (games per hand: a multiple of 15), each deal played at 4, 5, 6 and 7 tricks (7 = a shoot)",
   300,
   "moon-widow",
-  { levels: MOON_LEVELS, hand: moonHand, widows: moonWidows },
+  { levels: MOON_LEVELS, hand: moonHand, widows: moonWidows, slots: WIDOWS },
+);
+
+export const MOON_CHECK = deepKit(
+  "moonx",
+  "Texas Moon discard check: random hands; for each of the 15 widows, every discard (the widow back, or any of your 7), the bot naming trump, at 4, 5, 6 and 7 tricks. Games per hand = deals per option.",
+  10,
+  "moon-discards",
+  { levels: MOON_LEVELS, hand: moonHand, widows: optionNames, slots: OPTIONS },
 );
 
 const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally>>> = {
@@ -89,10 +98,11 @@ const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally>>> = {
   deep: DEEP,
   deep42: DEEP42,
   moon: MOON,
+  moonx: MOON_CHECK,
 };
 
 export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> => KITS[mode];
 
 /** A mode from what a select or saved setting holds; the sweep study when it is none. */
 export const modeOf = (value: string | null): Mode =>
-  value === "deep" || value === "deep42" || value === "moon" ? value : "sweep";
+  value === "deep" || value === "deep42" || value === "moon" || value === "moonx" ? value : "sweep";

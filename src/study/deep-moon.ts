@@ -46,7 +46,7 @@ export function moonWidows(id: number): Tile[] {
 const bidAt = (level: number): MoonBid => ({ tricks: level, shoot: false });
 
 /** Game `game` of hand `id` with seat 0 holding the bid at `level`, about to swap or keep. */
-function tableFor(hand: readonly Tile[], id: number, game: number, level: number): MoonState {
+export function tableFor(hand: readonly Tile[], id: number, game: number, level: number): MoonState {
   const unseen = moonWidows(id);
   const widow = unseen[game % WIDOWS] ?? unseen[0] ?? "00";
   const [others] = shuffle(
@@ -68,7 +68,7 @@ function tableFor(hand: readonly Tile[], id: number, game: number, level: number
 }
 
 /** Plays on with the bots until the hand ends or reaches `until`. */
-function playOn(start: MoonState, until: MoonState["phase"] | null): MoonState {
+export function playOn(start: MoonState, until: MoonState["phase"] | null): MoonState {
   let state = start;
   while (state.phase !== until && (state.phase === "widow" || state.phase === "contract" || state.phase === "play")) {
     const seen = moonView(state, state.turn);
