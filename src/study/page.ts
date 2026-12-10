@@ -269,8 +269,9 @@ class StudyPage {
     el("status").textContent = `This phone: ${n(here)}${ofHere} hands have ${n(games)} games`;
     const fill = s.kit.finite ? s.played() / Math.max(1, s.shareSize() * games) : 0;
     el("fill").style.width = `${100 * fill}%`;
+    const score = s.kit.summary === undefined ? "" : ` ${s.kit.summary(s.results)}`;
     el("detail").textContent =
-      `All results here (every phone's you loaded): ${n(s.doneAll())} hands at ${n(games)} games${s.pace()}.`;
+      `All results here (every phone's you loaded): ${n(s.doneAll())} hands at ${n(games)} games${s.pace()}.${score}`;
   }
 
   /**

@@ -1,0 +1,53 @@
+// The off check (John, 2026-12-10): with trump control the bidder pulls trumps, keeps the last, and at its first off
+// lead reading the table is set against a random off and the best one.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { deepHand } from "../../../src/study/deep.ts";
+import { addOffs, fromOffsCsv, hasControl, NO_OFFS, offsCsv, offsSummary, playOffs } from "../../../src/study/offs.ts";
+
+const SIXES = { kind: "pip", pip: 6 } as const;
+
+test("trump control is the trump double and two more trumps", () => {
+  assert.ok(hasControl(["66", "76", "65", "40", "73", "75"], SIXES));
+  assert.ok(!hasControl(["76", "65", "64", "40", "73", "75"], SIXES), "no double");
+  assert.ok(!hasControl(["66", "76", "40", "73", "75", "11"], SIXES), "only two trumps");
+  assert.ok(!hasControl(["66", "76", "65"], { kind: "noTrump" }));
+});
+
+/** The first hand with off decisions and the first without, among the study's hands. */
+function firstHands(): { control: number; without: number } {
+  const ids = Array.from({ length: 300 }, (_, id) => id);
+  const decided = (id: number): boolean => playOffs(id, 0, 6).decisions > 0;
+  return { control: ids.find(decided) ?? -1, without: ids.find((id) => !decided(id)) ?? -1 };
+}
+
+test("a hand without control has no decisions; one with control has, each a choice of offs", () => {
+  const { control, without } = firstHands();
+  assert.ok(control >= 0 && without >= 0);
+  assert.equal(playOffs(without, 0, 6).games, 6);
+  const t = playOffs(control, 0, 6);
+  assert.ok(t.decisions <= 6 && t.offs >= 2 * t.decisions);
+  assert.ok(t.readSafe <= t.decisions && t.bestSafe <= t.decisions && t.readSafe <= t.bestSafe);
+  assert.ok(t.randomSafe <= t.offs && t.readPartner <= t.readSafe);
+  assert.deepEqual(addOffs(playOffs(control, 0, 2), playOffs(control, 2, 6)), t, "the same in pieces");
+  assert.ok(deepHand(control).includes(`${t.trump}${t.trump}` as never));
+});
+
+test("the results file reads back, and the score sums every hand", () => {
+  const one = {
+    ...NO_OFFS,
+    trump: "6",
+    games: 4,
+    decisions: 3,
+    offs: 7,
+    readSafe: 2,
+    randomSafe: 3,
+    bestSafe: 3,
+    readSure: 210,
+  };
+  const results = new Map([[12, one]]);
+  assert.deepEqual(fromOffsCsv(offsCsv(results)), results);
+  assert.match(offsSummary(results), /^3 off decisions\. Our side took the trick: reading 67%, random 43%, best 100%/);
+  assert.equal(offsSummary(new Map()), "No off decisions yet.");
+});

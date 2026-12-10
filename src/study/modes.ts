@@ -7,6 +7,8 @@ import type { DeepTally } from "./deep.ts";
 import { addDeep, DEEP_HANDS, DEEP_T42, DEEP_TN51, deepHand, noDeep } from "./deep.ts";
 import { MOON_LEVELS, moonHand, moonWidows, WIDOWS } from "./deep-moon.ts";
 import { OPTIONS, optionNames } from "./moon-check.ts";
+import type { OffTally } from "./offs.ts";
+import { addOffs, fromOffsCsv, NO_OFFS, offsCsv, offsSummary } from "./offs.ts";
 import type { DeepFile } from "./deep-results.ts";
 import { deepCsv, fromDeepCsv } from "./deep-results.ts";
 import type { Tally } from "./play.ts";
@@ -26,6 +28,8 @@ export interface Kit<T extends Counted> extends Tallies<T> {
   readonly file: string;
   read(text: string): Map<number, T>;
   write(results: ReadonlyMap<number, T>): string;
+  /** A line of the results so far, shown under the progress (the off check's score); none in other modes. */
+  summary?(results: ReadonlyMap<number, T>): string;
 }
 
 const combos = allCombos();
@@ -93,19 +97,36 @@ export const MOON_CHECK = deepKit(
   { levels: MOON_LEVELS, hand: moonHand, widows: optionNames, slots: OPTIONS },
 );
 
-const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally>>> = {
+export const OFFS: Kit<OffTally> = {
+  mode: "offs",
+  title:
+    "Tennessee 51 off check: with trump control, pull trumps, keep the last, then at the first off compare reading the table, a random off and the best off. Games per hand = deals.",
+  total: DEEP_HANDS,
+  finite: false,
+  defaultGames: 20,
+  none: NO_OFFS,
+  add: addOffs,
+  key: "tn51-offs",
+  file: "tn51-offs",
+  read: fromOffsCsv,
+  write: offsCsv,
+  summary: offsSummary,
+};
+
+const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally> | Kit<OffTally>>> = {
   sweep: SWEEP,
   deep: DEEP,
   deep42: DEEP42,
   moon: MOON,
   moonx: MOON_CHECK,
+  offs: OFFS,
 };
 
-export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> => KITS[mode];
+export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> | Kit<OffTally> => KITS[mode];
 
 /** A mode from what a select or saved setting holds; the sweep study when it is none. */
 export const modeOf = (value: string | null): Mode =>
-  value === "deep" || value === "deep42" || value === "moon" || value === "moonx" ? value : "sweep";
+  value === "deep" || value === "deep42" || value === "moon" || value === "moonx" || value === "offs" ? value : "sweep";
 
 /** The version number in the study page's text ("Version 15.76"), for Check for updates; "" if it has none. */
 export function versionIn(text: string): string {
