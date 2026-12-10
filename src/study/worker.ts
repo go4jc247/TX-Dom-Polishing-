@@ -5,7 +5,8 @@
 // here.
 
 import { allCombos } from "./combos.ts";
-import { playDeep } from "./deep.ts";
+import { DEEP_T42, playDeep } from "./deep.ts";
+import { playDeepMoon } from "./deep-moon.ts";
 import type { Done, Job } from "./runner.ts";
 import { playRange } from "./play.ts";
 
@@ -19,6 +20,8 @@ const scope = self as unknown as WorkerScope;
 scope.onmessage = (event) => {
   const { mode, id, from, to } = event.data;
   if (mode === "deep") return scope.postMessage({ id, from, tally: playDeep(id, from, to) });
+  if (mode === "deep42") return scope.postMessage({ id, from, tally: playDeep(id, from, to, DEEP_T42) });
+  if (mode === "moon") return scope.postMessage({ id, from, tally: playDeepMoon(id, from, to) });
   const combo = combos[id];
   if (combo !== undefined) scope.postMessage({ id, from, tally: playRange(combo, from, to) });
 };

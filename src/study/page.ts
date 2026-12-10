@@ -1,4 +1,4 @@
-// The study page (study.html on the site, not linked from the game; John, 2026-12-09): two modes (modes.ts), each with
+// The study page (study.html on the site, not linked from the game; John, 2026-12-09): its modes (modes.ts), each with
 // settings for how many games each hand gets and which share of the hands this phone plays, Start and Pause,
 // progress, and its results file to share or load. Results and settings are kept on the phone, so the page carries
 // on where it stopped.
@@ -6,7 +6,7 @@
 import type { Share } from "./combos.ts";
 import { idsOf, inShare } from "./combos.ts";
 import type { Kit } from "./modes.ts";
-import { kitOf } from "./modes.ts";
+import { kitOf, modeOf } from "./modes.ts";
 import type { Counted, Done, Mode, StudyThread } from "./runner.ts";
 import { Runner } from "./runner.ts";
 import { readSetting, readText, writeSetting, writeText } from "./store.ts";
@@ -198,7 +198,7 @@ class StudyPage {
 
   async #switch(): Promise<void> {
     if (this.#s.running) return;
-    const mode = el<HTMLSelectElement>("mode").value === "deep" ? "deep" : "sweep";
+    const mode = modeOf(el<HTMLSelectElement>("mode").value);
     writeSetting(MODE_KEY, mode);
     this.#s = await sessionOf(mode);
     this.#fill();
@@ -302,7 +302,7 @@ class StudyPage {
   }
 }
 
-void sessionOf(readSetting(MODE_KEY) === "deep" ? "deep" : "sweep").then((session) => new StudyPage(session));
+void sessionOf(modeOf(readSetting(MODE_KEY))).then((session) => new StudyPage(session));
 
 // Installable to the home screen, opening in its own window; the worker's scope is this page only, never the game.
 navigator.serviceWorker?.register("study-sw.js", { scope: "./study.html" }).catch(() => undefined);

@@ -4,7 +4,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allCombos, handOf, holdings, idsFor, idsOf, inShare, trumpOrder } from "../../../src/study/combos.ts";
-import { addDeep, deepHand, LEVELS, NO_DEEP, playDeep } from "../../../src/study/deep.ts";
+import { addDeep, DEEP_T42, deepHand, LEVELS, NO_DEEP, playDeep } from "../../../src/study/deep.ts";
+import { MOON_LEVELS, moonHand, playDeepMoon } from "../../../src/study/deep-moon.ts";
+import { kitOf, modeOf } from "../../../src/study/modes.ts";
 import { deepCsv, fromDeepCsv } from "../../../src/study/deep-results.ts";
 import { dealFor, playRange } from "../../../src/study/play.ts";
 import { doneCount, fromCsv, merge, toCsv } from "../../../src/study/results.ts";
@@ -171,4 +173,31 @@ test("a Deep results file reads back, and a bad line is skipped", () => {
   assert.deepEqual(fromDeepCsv(csv), results);
   assert.ok(csv.split("\n")[1]?.startsWith(`2,${deepHand(2).join(" ")},noTrump,4,`));
   assert.equal(fromDeepCsv("header\n1,a b,5,3,4,0,0,0,0,0\n").size, 0, "more made than games");
+});
+
+test("Deep mode for Texas 42 and Texas Moon: their own hands, and a Moon hand's games made at most as often as bid", () => {
+  assert.equal(deepHand(5, DEEP_T42).length, 7);
+  assert.ok(
+    deepHand(5, DEEP_T42).every((t) => !t.includes("7")),
+    "the double-six set",
+  );
+  assert.deepEqual(moonHand(9), moonHand(9));
+  assert.equal(new Set(moonHand(9)).size, 7);
+  const moon = playDeepMoon(9, 0, 3);
+  assert.equal(moon.made.length, MOON_LEVELS.length);
+  assert.ok(
+    moon.made.every((m, i) => m <= moon.games && m <= (moon.made[i - 1] ?? moon.games)),
+    "more tricks, fewer made",
+  );
+});
+
+test("each mode has its own results file, and a mode is read back from a setting", () => {
+  const keys = (["sweep", "deep", "deep42", "moon"] as const).map((m) => kitOf(m).key);
+  assert.equal(new Set(keys).size, 4);
+  assert.equal(modeOf("moon"), "moon");
+  assert.equal(modeOf(null), "sweep");
+  const moon = kitOf("moon");
+  const csv = moon.write(new Map([[3, { trump: "widow", games: 5, made: [5, 4, 2, 1] }]]) as never);
+  assert.equal(csv.split("\n")[0], "id,hand,trump,games,made_4,made_5,made_6,made_7");
+  assert.equal(moon.read(csv).get(3)?.games, 5);
 });

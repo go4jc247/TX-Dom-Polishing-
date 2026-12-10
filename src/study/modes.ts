@@ -1,9 +1,12 @@
-// The study page's two modes (John, 2026-12-09): the sweep study of chosen hand shapes, and Deep mode's random hands.
+// The study page's modes (John, 2026-12-09): the sweep study of chosen Tennessee 51 hand shapes, and Deep mode's random hands
+// for Tennessee 51, Texas 42 and Texas Moon.
 // Each has its own hands, tallies, results file, storage and starting settings.
 
 import { allCombos } from "./combos.ts";
 import type { DeepTally } from "./deep.ts";
-import { addDeep, DEEP_HANDS, NO_DEEP } from "./deep.ts";
+import { addDeep, DEEP_HANDS, DEEP_T42, DEEP_TN51, deepHand, noDeep } from "./deep.ts";
+import { MOON_LEVELS, moonHand } from "./deep-moon.ts";
+import type { DeepFile } from "./deep-results.ts";
 import { deepCsv, fromDeepCsv } from "./deep-results.ts";
 import type { Tally } from "./play.ts";
 import { addTally, NO_GAMES } from "./play.ts";
@@ -40,18 +43,56 @@ export const SWEEP: Kit<Tally> = {
   write: (results) => toCsv(combos, results),
 };
 
-export const DEEP: Kit<DeepTally> = {
-  mode: "deep",
-  title: "Deep: random hands, the bot's trump, each deal played at 34, 37, 40, 43, 46 and 51",
-  total: DEEP_HANDS,
-  finite: false,
-  defaultGames: 500,
-  none: NO_DEEP,
-  add: addDeep,
-  key: "tn51-deep",
-  file: "tn51-deep",
-  read: fromDeepCsv,
-  write: deepCsv,
+/** A Deep mode kit for one game. */
+function deepKit(mode: Mode, title: string, games: number, key: string, file: DeepFile): Kit<DeepTally> {
+  return {
+    mode,
+    title,
+    total: DEEP_HANDS,
+    finite: false,
+    defaultGames: games,
+    none: noDeep(file.levels),
+    add: addDeep,
+    key,
+    file: key,
+    read: (text) => fromDeepCsv(text, file.levels),
+    write: (results) => deepCsv(results, file),
+  };
+}
+
+export const DEEP = deepKit(
+  "deep",
+  "Tennessee 51 Deep: random hands, the bot's trump, each deal played at 34, 37, 40, 43, 46 and 51",
+  500,
+  "tn51-deep",
+  { levels: DEEP_TN51.levels, hand: (id) => deepHand(id) },
+);
+
+export const DEEP42 = deepKit(
+  "deep42",
+  "Texas 42 Deep: random hands, the bot's trump, each deal played at 30, 32, 35, 38 and 84. Slow: its bots search ahead.",
+  20,
+  "t42-deep",
+  { levels: DEEP_T42.levels, hand: (id) => deepHand(id, DEEP_T42) },
+);
+
+export const MOON = deepKit(
+  "moon",
+  "Texas Moon Deep: random hands, a fresh widow every game, each deal played at 4, 5, 6 and 7 tricks (7 = a shoot)",
+  300,
+  "moon-deep",
+  { levels: MOON_LEVELS, hand: moonHand },
+);
+
+const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally>>> = {
+  sweep: SWEEP,
+  deep: DEEP,
+  deep42: DEEP42,
+  moon: MOON,
 };
 
-export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> => (mode === "deep" ? DEEP : SWEEP);
+export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> => KITS[mode];
+
+/** A mode from what a select or saved setting holds; the sweep study when it is none. */
+export const modeOf = (value: string | null): Mode =>
+  value === "deep" || value === "deep42" || value === "moon" ? value : "sweep";
