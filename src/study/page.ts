@@ -1,27 +1,25 @@
-// The study page (study.html on the site, not linked from the game; John, 2026-12-09): settings for how many games
-// each hand gets and which share of the hands this phone plays, Start and Pause, progress, and the results file to
-// share or load. Results and settings are kept on the phone, so the page carries on where it stopped.
+// The study page (study.html on the site, not linked from the game; John, 2026-12-09): two modes (modes.ts), each with
+// settings for how many games each hand gets and which share of the hands this phone plays, Start and Pause,
+// progress, and its results file to share or load. Results and settings are kept on the phone, so the page carries
+// on where it stopped.
 
 import type { Share } from "./combos.ts";
-import { allCombos, idsFor } from "./combos.ts";
-import type { Tally } from "./play.ts";
-import { doneCount, fromCsv, merge, toCsv } from "./results.ts";
-import type { Done, StudyThread } from "./runner.ts";
+import { idsOf, inShare } from "./combos.ts";
+import type { Kit } from "./modes.ts";
+import { kitOf } from "./modes.ts";
+import type { Counted, Done, Mode, StudyThread } from "./runner.ts";
 import { Runner } from "./runner.ts";
+import { readSetting, readText, writeSetting, writeText } from "./store.ts";
 
 declare const STUDY_WORKER_SOURCE: string | undefined;
 
-const RESULTS_KEY = "tn51-study-results";
-const SETTINGS_KEY = "tn51-study-settings";
-/** How often the results are written to the phone's storage while running. */
-const SAVE_EVERY_MS = 5000;
+const MODE_KEY = "tn51-study-mode";
+/** How often the results are written to the phone while running. */
+const SAVE_EVERY_MS = 15_000;
 
 interface Settings extends Share {
   readonly games: number;
 }
-
-const DEFAULTS: Settings = { games: 50, size: 4, phones: 1, phone: 1 };
-const combos = allCombos();
 
 function el<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -29,39 +27,25 @@ function el<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-function stored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function store(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    el("detail").textContent = "This phone wouldn't save the results: share them now so they aren't lost.";
-  }
-}
-
 const whole = (value: unknown, least: number, fallback: number): number =>
   typeof value === "number" && Number.isInteger(value) && value >= least ? value : fallback;
 
-function readSettings(): Settings {
-  let saved: Partial<Record<keyof Settings, unknown>> = {};
-  try {
-    saved = JSON.parse(stored(SETTINGS_KEY) ?? "{}") as typeof saved;
-  } catch {
-    saved = {};
-  }
-  const phones = whole(saved.phones, 1, DEFAULTS.phones);
+function settingsFrom(saved: Partial<Record<keyof Settings, unknown>>, games: number): Settings {
+  const phones = whole(saved.phones, 1, 1);
   return {
-    games: whole(saved.games, 1, DEFAULTS.games),
-    size: whole(saved.size, 1, DEFAULTS.size),
+    games: whole(saved.games, 1, games),
+    size: whole(saved.size, 1, 4),
     phones,
-    phone: Math.min(phones, whole(saved.phone, 1, DEFAULTS.phone)),
+    phone: Math.min(phones, whole(saved.phone, 1, 1)),
   };
+}
+
+function savedSettings(key: string, games: number): Settings {
+  try {
+    return settingsFrom(JSON.parse(readSetting(`${key}-settings`) ?? "{}") as Record<string, unknown>, games);
+  } catch {
+    return settingsFrom({}, games);
+  }
 }
 
 const inputs = (): Record<keyof Settings, HTMLInputElement> => ({
@@ -71,26 +55,19 @@ const inputs = (): Record<keyof Settings, HTMLInputElement> => ({
   phone: el("phone"),
 });
 
-function settingsFromInputs(): Settings {
-  const i = inputs();
-  const n = (input: HTMLInputElement, fallback: number): number => whole(Number(input.value), 1, fallback);
-  const phones = n(i.phones, 1);
-  return { games: n(i.games, 50), size: n(i.size, 4), phones, phone: Math.min(phones, n(i.phone, 1)) };
-}
-
-function workerThread(source: string): StudyThread {
+function workerThread<T extends Counted>(source: string): StudyThread<T> {
   const worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
   return {
     post: (job) => worker.postMessage(job),
-    listen: (done) => worker.addEventListener("message", (e: MessageEvent<Done>) => done(e.data)),
+    listen: (done) => worker.addEventListener("message", (e: MessageEvent<Done<T>>) => done(e.data)),
     stop: () => worker.terminate(),
   };
 }
 
-function threads(): StudyThread[] {
+function threads<T extends Counted>(): StudyThread<T>[] {
   if (typeof STUDY_WORKER_SOURCE !== "string") return [];
   const count = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
-  return Array.from({ length: count }, () => workerThread(STUDY_WORKER_SOURCE));
+  return Array.from({ length: count }, () => workerThread<T>(STUDY_WORKER_SOURCE));
 }
 
 /** Keeps the screen on while running, asking again when the page comes back to the front. */
@@ -119,10 +96,7 @@ class Awake {
   }
 }
 
-const sections = (s: Settings): string => {
-  const first = [0, 1, 2].map((k) => s.phone + k * s.phones);
-  return `${first.join(", ")} …`;
-};
+const sections = (s: Settings): string => `${[0, 1, 2].map((k) => s.phone + k * s.phones).join(", ")} …`;
 
 const duration = (ms: number): string => {
   const min = ms / 60000;
@@ -130,114 +104,179 @@ const duration = (ms: number): string => {
   return min < 90 ? `about ${Math.round(min)} min` : `about ${(min / 60).toFixed(1)} hours`;
 };
 
-class StudyPage {
-  readonly #results: Map<number, Tally>;
-  #settings: Settings;
-  #runner: Runner | null = null;
-  readonly #awake = new Awake();
-  #savedAt = 0;
+const n = (x: number): string => x.toLocaleString();
+
+/** One mode's results, settings and running state. */
+class Session<T extends Counted> {
+  readonly kit: Kit<T>;
+  readonly results: Map<number, T>;
+  settings: Settings;
+  runner: Runner<T> | null = null;
   #startedAt = 0;
   #startGames = 0;
 
-  constructor() {
-    this.#results = fromCsv(stored(RESULTS_KEY) ?? "");
-    this.#settings = readSettings();
-    const i = inputs();
-    for (const key of Object.keys(i) as (keyof Settings)[]) {
-      i[key].value = String(this.#settings[key]);
-      i[key].addEventListener("change", () => this.#changeSettings());
-    }
+  constructor(kit: Kit<T>, results: Map<number, T>) {
+    this.kit = kit;
+    this.results = results;
+    this.settings = savedSettings(kit.key, kit.defaultGames);
+  }
+
+  get running(): boolean {
+    return this.runner?.running === true;
+  }
+
+  /** Games played toward the target in this phone's share. */
+  played(): number {
+    let sum = 0;
+    for (const [id, t] of this.results) if (inShare(id, this.settings)) sum += Math.min(this.settings.games, t.games);
+    return sum;
+  }
+
+  /** Hands in this phone's share that have the target's games. */
+  doneHere(): number {
+    let count = 0;
+    for (const [id, t] of this.results) if (t.games >= this.settings.games && inShare(id, this.settings)) count++;
+    return count;
+  }
+
+  doneAll(): number {
+    let count = 0;
+    for (const t of this.results.values()) if (t.games >= this.settings.games) count++;
+    return count;
+  }
+
+  shareSize(): number {
+    const { size, phones, phone } = this.settings;
+    const full = Math.floor(this.kit.total / (size * phones)) * size;
+    const left = this.kit.total % (size * phones);
+    return full + Math.max(0, Math.min(size, left - (phone - 1) * size));
+  }
+
+  start(changed: () => void): void {
+    const total = this.kit.total;
+    const share = this.settings;
+    this.runner = new Runner(this.kit, this.results, () => idsOf(total, share), this.settings.games, changed);
+    this.#startedAt = Date.now();
+    this.#startGames = this.played();
+    this.runner.start(threads<T>());
+  }
+
+  /** Games a minute since Start, and for a mode that ends, the time left. */
+  pace(): string {
+    const played = this.played() - this.#startGames;
+    if (!this.running || played <= 0) return "";
+    const perGame = (Date.now() - this.#startedAt) / played;
+    const rate = ` · ${n(Math.round(60000 / perGame))} games a minute`;
+    if (!this.kit.finite) return `${rate}; runs until you pause`;
+    return `${rate}, ${duration(perGame * (this.shareSize() * this.settings.games - this.played()))} left`;
+  }
+}
+
+type AnySession = Session<Counted>;
+
+async function sessionOf(mode: Mode): Promise<AnySession> {
+  const kit = kitOf(mode) as unknown as Kit<Counted>;
+  return new Session(kit, kit.read((await readText(`${kit.key}-results`)) ?? ""));
+}
+
+class StudyPage {
+  #s: AnySession;
+  readonly #awake = new Awake();
+  #savedAt = 0;
+
+  constructor(session: AnySession) {
+    this.#s = session;
+    el<HTMLSelectElement>("mode").value = session.kit.mode;
+    el<HTMLSelectElement>("mode").addEventListener("change", () => void this.#switch());
+    for (const input of Object.values(inputs())) input.addEventListener("change", () => this.#changeSettings());
     el("go").addEventListener("click", () => this.#toggle());
     el("share").addEventListener("click", () => void this.#share());
     el("load").addEventListener("click", () => el<HTMLInputElement>("file").click());
     el<HTMLInputElement>("file").addEventListener("change", () => void this.#load());
-    this.#show();
+    this.#fill();
   }
 
-  #ids(): number[] {
-    return idsFor(combos.length, this.#settings);
+  async #switch(): Promise<void> {
+    if (this.#s.running) return;
+    const mode = el<HTMLSelectElement>("mode").value === "deep" ? "deep" : "sweep";
+    writeSetting(MODE_KEY, mode);
+    this.#s = await sessionOf(mode);
+    this.#fill();
+  }
+
+  /** The inputs from the session's settings. */
+  #fill(): void {
+    const i = inputs();
+    for (const key of Object.keys(i) as (keyof Settings)[]) i[key].value = String(this.#s.settings[key]);
+    this.#show();
   }
 
   #changeSettings(): void {
-    this.#settings = settingsFromInputs();
-    store(SETTINGS_KEY, JSON.stringify(this.#settings));
+    const i = inputs();
+    const read = (input: HTMLInputElement, fallback: number): number => whole(Number(input.value), 1, fallback);
+    const phones = read(i.phones, 1);
+    const games = read(i.games, this.#s.kit.defaultGames);
+    this.#s.settings = { games, size: read(i.size, 4), phones, phone: Math.min(phones, read(i.phone, 1)) };
+    writeSetting(`${this.#s.kit.key}-settings`, JSON.stringify(this.#s.settings));
     this.#show();
   }
 
-  #gamesPlayed(ids: readonly number[]): number {
-    return ids.reduce((sum, id) => sum + Math.min(this.#settings.games, this.#results.get(id)?.games ?? 0), 0);
-  }
-
   #toggle(): void {
-    if (this.#runner?.running === true) {
-      this.#runner.stop();
+    if (this.#s.running) {
+      this.#s.runner?.stop();
       this.#finish();
       return;
     }
-    const ids = this.#ids();
-    this.#runner = new Runner(this.#results, ids, this.#settings.games, () => this.#progress());
-    this.#startedAt = Date.now();
-    this.#startGames = this.#gamesPlayed(ids);
     el<HTMLFieldSetElement>("settings").disabled = true;
+    el<HTMLSelectElement>("mode").disabled = true;
     this.#awake.wanted = true;
-    this.#runner.start(threads());
-    if (!this.#runner.running) this.#finish();
+    this.#s.start(() => this.#progress());
+    if (!this.#s.running) this.#finish();
     this.#show();
   }
 
   #finish(): void {
     this.#awake.wanted = false;
     el<HTMLFieldSetElement>("settings").disabled = false;
-    this.#save();
+    el<HTMLSelectElement>("mode").disabled = false;
+    void this.#save();
     this.#show();
   }
 
   #progress(): void {
-    if (Date.now() - this.#savedAt > SAVE_EVERY_MS) this.#save();
-    if (this.#runner?.running !== true) this.#finish();
+    if (Date.now() - this.#savedAt > SAVE_EVERY_MS) void this.#save();
+    if (!this.#s.running) this.#finish();
     else this.#show();
   }
 
-  #save(): void {
+  async #save(): Promise<void> {
     this.#savedAt = Date.now();
-    store(RESULTS_KEY, toCsv(combos, this.#results));
-  }
-
-  #timeLeft(ids: readonly number[]): string {
-    const played = this.#gamesPlayed(ids) - this.#startGames;
-    const left = ids.length * this.#settings.games - this.#gamesPlayed(ids);
-    if (played <= 0) return "";
-    const perGame = (Date.now() - this.#startedAt) / played;
-    return ` · ${Math.round(60000 / perGame).toLocaleString()} games a minute, ${duration(perGame * left)} left`;
+    const kept = await writeText(`${this.#s.kit.key}-results`, this.#s.kit.write(this.#s.results));
+    if (!kept) el("detail").textContent = "This phone wouldn't save the results: share them now so they aren't lost.";
   }
 
   #show(): void {
-    const s = this.#settings;
-    const ids = this.#ids();
-    const running = this.#runner?.running === true;
-    const done = doneCount(ids, this.#results, s.games);
-    const all = doneCount(
-      combos.map((c) => c.id),
-      this.#results,
-      s.games,
-    );
+    const s = this.#s;
+    const { games, size } = s.settings;
+    const here = s.doneHere();
+    const ofHere = s.kit.finite ? ` of ${n(s.shareSize())}` : "";
+    el("about").textContent = s.kit.title;
     el("plan").textContent =
-      `${combos.length.toLocaleString()} hands in sections of ${s.size}. This phone plays sections ` +
-      `${sections(s)} (${ids.length.toLocaleString()} hands).`;
-    el("go").textContent = running ? "Pause" : done === ids.length ? "Done" : "Start";
-    el("status").textContent =
-      `This phone: ${done.toLocaleString()} of ${ids.length.toLocaleString()} hands have ${s.games} games`;
-    el("fill").style.width = `${(100 * this.#gamesPlayed(ids)) / Math.max(1, ids.length * s.games)}%`;
+      `${n(s.kit.total)} hands in sections of ${size}. This phone plays sections ${sections(s.settings)}` +
+      (s.kit.finite ? ` (${n(s.shareSize())} hands).` : ", until you pause.");
+    el("go").textContent = s.running ? "Pause" : s.kit.finite && here === s.shareSize() ? "Done" : "Start";
+    el("status").textContent = `This phone: ${n(here)}${ofHere} hands have ${n(games)} games`;
+    const fill = s.kit.finite ? s.played() / Math.max(1, s.shareSize() * games) : 0;
+    el("fill").style.width = `${100 * fill}%`;
     el("detail").textContent =
-      `All results here (every phone's you loaded): ${all.toLocaleString()} of ${combos.length.toLocaleString()} ` +
-      `hands at ${s.games} games${running ? this.#timeLeft(ids) : ""}.`;
+      `All results here (every phone's you loaded): ${n(s.doneAll())} hands at ${n(games)} games${s.pace()}.`;
   }
 
   async #share(): Promise<void> {
-    this.#save();
-    const s = this.#settings;
-    const name = `tn51-study-phone${s.phone}-of${s.phones}.csv`;
-    const file = new File([toCsv(combos, this.#results)], name, { type: "text/csv" });
+    await this.#save();
+    const { phone, phones } = this.#s.settings;
+    const name = `${this.#s.kit.file}-phone${phone}-of${phones}.csv`;
+    const file = new File([this.#s.kit.write(this.#s.results)], name, { type: "text/csv" });
     try {
       if (navigator.canShare?.({ files: [file] }) === true) return await navigator.share({ files: [file] });
     } catch {
@@ -254,16 +293,16 @@ class StudyPage {
     const file = input.files?.[0];
     input.value = "";
     if (file === undefined) return;
-    const loaded = fromCsv(await file.text());
+    const loaded = this.#s.kit.read(await file.text());
     // In place: a running runner adds to the same results, and drops its own games where a loaded hand got further.
-    for (const [id, t] of merge(this.#results, loaded)) this.#results.set(id, t);
-    this.#save();
+    for (const [id, t] of loaded) if (t.games > (this.#s.results.get(id)?.games ?? 0)) this.#s.results.set(id, t);
+    await this.#save();
     this.#show();
-    el("detail").textContent += ` Loaded ${loaded.size.toLocaleString()} hands from ${file.name}.`;
+    el("detail").textContent += ` Loaded ${n(loaded.size)} hands from ${file.name}.`;
   }
 }
 
-new StudyPage();
+void sessionOf(readSetting(MODE_KEY) === "deep" ? "deep" : "sweep").then((session) => new StudyPage(session));
 
 // Installable to the home screen, opening in its own window; the worker's scope is this page only, never the game.
 navigator.serviceWorker?.register("study-sw.js", { scope: "./study.html" }).catch(() => undefined);

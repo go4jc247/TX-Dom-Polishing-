@@ -6,6 +6,7 @@
 import type { Tile } from "../engine/tiles.ts";
 import type { Combo } from "./combos.ts";
 import type { Tally } from "./play.ts";
+import type { Counted } from "./runner.ts";
 
 export type Results = ReadonlyMap<number, Tally>;
 
@@ -48,13 +49,13 @@ export function fromCsv(text: string): Map<number, Tally> {
 }
 
 /** Two sets of results together: for each hand, whichever got further. */
-export function merge(a: Results, b: Results): Map<number, Tally> {
+export function merge<T extends Counted>(a: ReadonlyMap<number, T>, b: ReadonlyMap<number, T>): Map<number, T> {
   const out = new Map(a);
   for (const [id, t] of b) if (t.games > (out.get(id)?.games ?? 0)) out.set(id, t);
   return out;
 }
 
 /** How many of `ids` have at least `games` games. */
-export function doneCount(ids: readonly number[], results: Results, games: number): number {
+export function doneCount(ids: readonly number[], results: ReadonlyMap<number, Counted>, games: number): number {
   return ids.filter((id) => (results.get(id)?.games ?? 0) >= games).length;
 }

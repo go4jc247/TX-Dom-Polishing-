@@ -5,7 +5,8 @@
 // here.
 
 import { allCombos } from "./combos.ts";
-import type { Job, Done } from "./runner.ts";
+import { playDeep } from "./deep.ts";
+import type { Done, Job } from "./runner.ts";
 import { playRange } from "./play.ts";
 
 interface WorkerScope {
@@ -16,7 +17,8 @@ interface WorkerScope {
 const combos = allCombos();
 const scope = self as unknown as WorkerScope;
 scope.onmessage = (event) => {
-  const { id, from, to } = event.data;
+  const { mode, id, from, to } = event.data;
+  if (mode === "deep") return scope.postMessage({ id, from, tally: playDeep(id, from, to) });
   const combo = combos[id];
   if (combo !== undefined) scope.postMessage({ id, from, tally: playRange(combo, from, to) });
 };

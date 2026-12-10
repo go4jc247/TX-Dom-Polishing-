@@ -3,12 +3,15 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allCombos, handOf, holdings, idsFor, trumpOrder } from "../../../src/study/combos.ts";
+import { allCombos, handOf, holdings, idsFor, idsOf, inShare, trumpOrder } from "../../../src/study/combos.ts";
+import { addDeep, deepHand, LEVELS, NO_DEEP, playDeep } from "../../../src/study/deep.ts";
+import { deepCsv, fromDeepCsv } from "../../../src/study/deep-results.ts";
 import { dealFor, playRange } from "../../../src/study/play.ts";
 import { doneCount, fromCsv, merge, toCsv } from "../../../src/study/results.ts";
-import type { Done, Job, StudyThread } from "../../../src/study/runner.ts";
+import type { Done, Job, StudyThread, Tallies } from "../../../src/study/runner.ts";
 import { CHUNK, Runner } from "../../../src/study/runner.ts";
 import type { Tally } from "../../../src/study/play.ts";
+import { addTally, NO_GAMES } from "../../../src/study/play.ts";
 
 const combos = allCombos();
 
@@ -101,9 +104,9 @@ test("a results file reads back, and merging keeps whichever got further", () =>
 });
 
 /** Threads that answer at once from a fake game: each game a sweep. */
-function fakeThreads(count: number, jobs: Job[]): StudyThread[] {
+function fakeThreads(count: number, jobs: Job[]): StudyThread<Tally>[] {
   return Array.from({ length: count }, () => {
-    let reply: (d: Done) => void = () => undefined;
+    let reply: (d: Done<Tally>) => void = () => undefined;
     let stopped = false;
     return {
       post: (job) => {
@@ -123,7 +126,14 @@ test("the scheduler plays each hand from where it stopped up to the target, in c
   const results = new Map([[2, tally(10, 10)]]);
   const jobs: Job[] = [];
   let finished = false;
-  const runner = new Runner(results, [1, 2, 3], 60, () => (finished = !runner.running));
+  const kind: Tallies<Tally> = { mode: "sweep", none: NO_GAMES, add: addTally };
+  const runner = new Runner(
+    kind,
+    results,
+    () => [1, 2, 3],
+    60,
+    () => (finished = !runner.running),
+  );
   runner.start(fakeThreads(2, jobs));
   while (!finished) await new Promise((r) => setImmediate(r));
   for (const id of [1, 2, 3]) assert.equal(results.get(id)?.games, 60);
@@ -132,4 +142,33 @@ test("the scheduler plays each hand from where it stopped up to the target, in c
     jobs.filter((j) => j.id === 2).map((j) => j.from),
     [10, 35],
   );
+});
+
+test("hand lists are made as needed, and a hand is in exactly one phone's share", () => {
+  const share = { size: 4, phones: 3, phone: 2 };
+  assert.deepEqual(idsFor(30, share), [4, 5, 6, 7, 16, 17, 18, 19, 28, 29]);
+  const first = idsOf(10_000_000, share).next().value;
+  assert.equal(first, 4);
+  for (let id = 0; id < 50; id++) assert.equal([1, 2, 3].filter((phone) => inShare(id, { ...share, phone })).length, 1);
+});
+
+test("Deep mode: a hand is the same six tiles every time, and its games add up the same in pieces", () => {
+  assert.deepEqual(deepHand(12), deepHand(12));
+  assert.equal(new Set(deepHand(12)).size, 6);
+  const whole = playDeep(3, 0, 6);
+  const parts = addDeep(playDeep(3, 0, 2), playDeep(3, 2, 6));
+  assert.deepEqual(parts, whole);
+  assert.equal(whole.made.length, LEVELS.length);
+  assert.ok(whole.made.every((m, i) => m <= whole.games && (i === 0 || m <= (whole.made[i - 1] ?? 0) + whole.games)));
+});
+
+test("a Deep results file reads back, and a bad line is skipped", () => {
+  const results = new Map([
+    [7, { trump: "5", games: 10, made: [9, 8, 6, 4, 2, 1] }],
+    [2, { ...NO_DEEP, trump: "noTrump", games: 4, made: [1, 1, 0, 0, 0, 0] }],
+  ]);
+  const csv = deepCsv(results);
+  assert.deepEqual(fromDeepCsv(csv), results);
+  assert.ok(csv.split("\n")[1]?.startsWith(`2,${deepHand(2).join(" ")},noTrump,4,`));
+  assert.equal(fromDeepCsv("header\n1,a b,5,3,4,0,0,0,0,0\n").size, 0, "more made than games");
 });

@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#12301f" />
     <link rel="manifest" href="study.webmanifest" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <title>TX-Dom study: Tennessee 51 sweeps</title>
+    <title>TX-Dom study: Tennessee 51</title>
     <style>
       body {
         margin: 0;
@@ -77,17 +77,29 @@
         font-weight: bold;
         color: #e8b931;
       }
+      select {
+        font-size: 16px;
+        padding: 6px;
+        border-radius: 6px;
+      }
       #status {
         font-weight: bold;
       }
     </style>
   </head>
   <body>
-    <h1>Tennessee 51 sweep study</h1>
+    <h1>Tennessee 51 study</h1>
     <p id="version">Version {{label}}</p>
+    <label
+      >Mode
+      <select id="mode">
+        <option value="sweep">Sweep study</option>
+        <option value="deep">Deep: random hands</option>
+      </select></label
+    >
+    <p class="small" id="about"></p>
     <p class="small">
-      Plays all-points hands with the bots: each trump holding, with a covered off or none. Keep this page in front, the
-      phone plugged in. It saves as it goes; Pause and Start again carry on.
+      Keep this page in front, the phone plugged in. It saves as it goes; Pause and Start again carry on.
     </p>
     <fieldset id="settings">
       <label>Games per hand <input id="games" type="number" min="1" step="1" /></label>

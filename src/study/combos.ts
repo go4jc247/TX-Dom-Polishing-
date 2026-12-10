@@ -93,12 +93,18 @@ export interface Share {
   readonly phone: number;
 }
 
-/** The hand numbers this phone plays: sections phone, phone + phones, ... of `size` hands each. */
+/** Whether hand `id` is in this phone's share: its section is phone, phone + phones, ... */
+export function inShare(id: number, share: Share): boolean {
+  return Math.floor(id / share.size) % share.phones === share.phone - 1;
+}
+
+/** The hand numbers this phone plays, in order, made as they are needed (Deep mode numbers millions). */
+export function* idsOf(total: number, share: Share): Generator<number> {
+  for (let start = (share.phone - 1) * share.size; start < total; start += share.phones * share.size)
+    for (let id = start; id < Math.min(total, start + share.size); id++) yield id;
+}
+
+/** The hand numbers this phone plays, all at once. */
 export function idsFor(total: number, share: Share): number[] {
-  const out: number[] = [];
-  for (let id = 0; id < total; id++) {
-    const section = Math.floor(id / share.size);
-    if (section % share.phones === share.phone - 1) out.push(id);
-  }
-  return out;
+  return [...idsOf(total, share)];
 }
