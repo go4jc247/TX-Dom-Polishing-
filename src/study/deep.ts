@@ -5,7 +5,11 @@
 // made. The hand's shape (trumps, doubles, offs, voids, count) is worked out later from its tiles and trump.
 
 import type { Contract } from "../engine/core/contract.ts";
+import type { BiddingModel } from "../engine/ai/bidding.ts";
+import { chanceWith } from "../engine/ai/bidding.ts";
 import { chooseAction } from "../engine/ai/bot.ts";
+import { T42_BIDDING } from "../engine/ai/t42/weights.ts";
+import { TN51_BIDDING } from "../engine/ai/tn51/weights.ts";
 import { seedRng, shuffle } from "../engine/rng.ts";
 import type { PerSeat } from "../engine/seats.ts";
 import type { Tile } from "../engine/tiles.ts";
@@ -22,14 +26,28 @@ import { TN51 } from "../engine/tn51/ruleset.ts";
  * marks), and a seed word that keeps its hands apart from the other games'. */
 export interface DeepGame {
   readonly rules: Ruleset;
+  /** The fitted model the bots judge hands by, for ranking the runner-up trump. */
+  readonly model: BiddingModel;
   readonly levels: readonly number[];
   readonly mark: number;
   /** The seed word for each game's deal of the other tiles. */
   readonly dealMark: number;
 }
 
-export const DEEP_TN51: DeepGame = { rules: TN51, levels: [34, 37, 40, 43, 46, 51], mark: 0xd1, dealMark: 0xd2 };
-export const DEEP_T42: DeepGame = { rules: T42, levels: [30, 32, 35, 38, 42], mark: 0x42, dealMark: 0x43 };
+export const DEEP_TN51: DeepGame = {
+  rules: TN51,
+  model: TN51_BIDDING,
+  levels: [34, 37, 40, 43, 46, 51],
+  mark: 0xd1,
+  dealMark: 0xd2,
+};
+export const DEEP_T42: DeepGame = {
+  rules: T42,
+  model: T42_BIDDING,
+  levels: [30, 32, 35, 38, 42],
+  mark: 0x42,
+  dealMark: 0x43,
+};
 
 /** Tennessee 51's levels, for the tests and the results file's default. */
 export const LEVELS: readonly number[] = DEEP_TN51.levels;
@@ -39,20 +57,45 @@ export const DEEP_HANDS = 10_000_000;
 export interface DeepTally {
   /** The bot's trump for the hand, in a word (`contractWord`). */
   readonly trump: string;
+  /** The runner-up trump also tried, or "" when none came close (Moon: varies with the widow, so "widow"). */
+  readonly trump2: string;
   readonly games: number;
-  /** Games made at each of `LEVELS`, in order. */
+  /** Games made at each of the game's levels with the bot's trump. */
   readonly made: readonly number[];
+  /** At each level, the games where a runner-up trump was also played on the same deal ... */
+  readonly split: readonly number[];
+  /** ... how many of those the bot's trump made ... */
+  readonly top: readonly number[];
+  /** ... and how many the runner-up made. */
+  readonly second: readonly number[];
 }
 
-export const NO_DEEP: DeepTally = { trump: "", games: 0, made: [] };
+export const noDeep = (levels: readonly number[]): DeepTally => {
+  const zero = levels.map(() => 0);
+  return { trump: "", trump2: "", games: 0, made: zero, split: zero, top: zero, second: zero };
+};
 
-export const noDeep = (levels: readonly number[]): DeepTally => ({ trump: "", games: 0, made: levels.map(() => 0) });
+export const NO_DEEP: DeepTally = noDeep([]);
+
+const sum = (a: readonly number[], b: readonly number[]): number[] =>
+  (a.length >= b.length ? a : b).map((_, i) => (a[i] ?? 0) + (b[i] ?? 0));
 
 export function addDeep(a: DeepTally, b: DeepTally): DeepTally {
-  const longer = a.made.length >= b.made.length ? a.made : b.made;
-  const made = longer.map((_, i) => (a.made[i] ?? 0) + (b.made[i] ?? 0));
-  return { trump: b.trump === "" ? a.trump : b.trump, games: a.games + b.games, made };
+  return {
+    trump: b.trump === "" ? a.trump : b.trump,
+    trump2: b.trump2 === "" ? a.trump2 : b.trump2,
+    games: a.games + b.games,
+    made: sum(a.made, b.made),
+    split: sum(a.split, b.split),
+    top: sum(a.top, b.top),
+    second: sum(a.second, b.second),
+  };
 }
+
+/** A runner-up trump is tried when the bot judges its chance within this much of its pick's (John, 2026-12-09). */
+export const CLOSE = 0.15;
+/** ... and at least this. */
+export const WORTH_TRYING = 0.1;
 
 /** Hand `id` of a game: its hand size of tiles from the hand's own shuffle of the set. */
 export function deepHand(id: number, game: DeepGame = DEEP_TN51): Tile[] {
@@ -86,13 +129,38 @@ function tableFor(dg: DeepGame, hand: readonly Tile[], id: number, game: number,
 
 /** The contract the bot names for this hand after winning the lowest bid (it sees only its own tiles). */
 export function deepContract(id: number, dg: DeepGame = DEEP_TN51): Contract {
-  const state = tableFor(dg, deepHand(id, dg), id, 0, dg.rules.minBid);
-  const action = chooseAction(view(state, 0));
-  return action?.type === "contract" ? action.contract : { kind: "pip", pip: 7 };
+  return contractsFor(id, dg)[0] ?? { kind: "pip", pip: 7 };
+}
+
+/**
+ * The contracts tried for hand `id`: the bot's own pick, then the runner-up of every other contract the game allows
+ * (each trump, doubles and no trump), by the bot's judged chance at the lowest bid, when it comes close.
+ */
+export function contractsFor(id: number, dg: DeepGame = DEEP_TN51): Contract[] {
+  const hand = deepHand(id, dg);
+  const seen = view(tableFor(dg, hand, id, 0, dg.rules.minBid), 0);
+  const action = chooseAction(seen);
+  const pick: Contract = action?.type === "contract" ? action.contract : { kind: "pip", pip: 7 };
+  const choices = seen.legal.flatMap((a) => (a.type === "contract" && a.contract.kind !== "nello" ? [a.contract] : []));
+  return [pick, ...runnerUp(choices, pick, (c) => chanceWith(dg, hand, c, dg.rules.minBid))];
+}
+
+/** Of `choices` other than `pick`, the one judged likeliest, if it is close enough to `pick` to try. */
+export function runnerUp(choices: readonly Contract[], pick: Contract, chance: (c: Contract) => number): Contract[] {
+  const named = JSON.stringify(pick);
+  let best: Contract | null = null;
+  let bestChance = -1;
+  for (const c of choices) {
+    const p = JSON.stringify(c) === named ? -1 : chance(c);
+    if (p > bestChance) [best, bestChance] = [c, p];
+  }
+  const close = bestChance >= Math.max(WORTH_TRYING, chance(pick) - CLOSE);
+  return best !== null && close ? [best] : [];
 }
 
 /** The contract in a word: the trump pip, or the contract's kind. */
 export function contractWord(c: Contract): string {
+  if (c.kind === "doubles") return c.followMe ? "doubles" : "doubles-high";
   return c.kind === "pip" ? String(c.pip) : c.kind;
 }
 
@@ -111,13 +179,27 @@ function madeAt(dg: DeepGame, id: number, game: number, points: number, contract
   return state.result?.outcome === "made";
 }
 
-/** Games `from` up to (not including) `to` of hand `id`, each played at every level. */
+/** Games `from` up to (not including) `to` of hand `id`, each played at every level with the bot's trump, and with
+ * the runner-up on the same deal when there is one. */
 export function playDeep(id: number, from: number, to: number, dg: DeepGame = DEEP_TN51): DeepTally {
-  const contract = deepContract(id, dg);
-  const made = dg.levels.map(() => 0);
+  const [pick = { kind: "pip", pip: 7 }, second] = contractsFor(id, dg);
+  const zero = dg.levels.map(() => 0);
+  const made = [...zero];
+  const other = [...zero];
   for (let g = from; g < to; g++)
     dg.levels.forEach((points, i) => {
-      if (madeAt(dg, id, g, points, contract)) made[i] = (made[i] ?? 0) + 1;
+      if (madeAt(dg, id, g, points, pick)) made[i] = (made[i] ?? 0) + 1;
+      if (second !== undefined && madeAt(dg, id, g, points, second)) other[i] = (other[i] ?? 0) + 1;
     });
-  return { trump: contractWord(contract), games: to - from, made };
+  const tried = second === undefined ? zero : dg.levels.map(() => to - from);
+  const trump2 = second === undefined ? "" : contractWord(second);
+  return {
+    trump: contractWord(pick),
+    trump2,
+    games: to - from,
+    made,
+    split: tried,
+    top: second ? made : zero,
+    second: other,
+  };
 }

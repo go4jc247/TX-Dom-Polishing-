@@ -2,9 +2,10 @@
 // game on every phone, results files that merge, and the scheduler keeping each hand's games in order.
 
 import assert from "node:assert/strict";
+import type { Contract } from "../../../src/engine/core/contract.ts";
 import { test } from "node:test";
 import { allCombos, handOf, holdings, idsFor, idsOf, inShare, trumpOrder } from "../../../src/study/combos.ts";
-import { addDeep, DEEP_T42, deepHand, LEVELS, NO_DEEP, playDeep } from "../../../src/study/deep.ts";
+import { addDeep, DEEP_T42, deepHand, LEVELS, NO_DEEP, playDeep, runnerUp } from "../../../src/study/deep.ts";
 import { MOON_LEVELS, moonHand, playDeepMoon } from "../../../src/study/deep-moon.ts";
 import { kitOf, modeOf } from "../../../src/study/modes.ts";
 import { deepCsv, fromDeepCsv } from "../../../src/study/deep-results.ts";
@@ -161,18 +162,49 @@ test("Deep mode: a hand is the same six tiles every time, and its games add up t
   const parts = addDeep(playDeep(3, 0, 2), playDeep(3, 2, 6));
   assert.deepEqual(parts, whole);
   assert.equal(whole.made.length, LEVELS.length);
+  if (whole.trump2 !== "")
+    assert.deepEqual(
+      whole.split,
+      LEVELS.map(() => 6),
+      "a runner-up plays every game",
+    );
   assert.ok(whole.made.every((m, i) => m <= whole.games && (i === 0 || m <= (whole.made[i - 1] ?? 0) + whole.games)));
 });
 
-test("a Deep results file reads back, and a bad line is skipped", () => {
+test("a Deep results file reads back with its runner-up columns, reads 15.71's files, and skips a bad line", () => {
+  const z = [0, 0, 0, 0, 0, 0];
   const results = new Map([
-    [7, { trump: "5", games: 10, made: [9, 8, 6, 4, 2, 1] }],
-    [2, { ...NO_DEEP, trump: "noTrump", games: 4, made: [1, 1, 0, 0, 0, 0] }],
+    [
+      7,
+      {
+        trump: "5",
+        trump2: "noTrump",
+        games: 10,
+        made: [9, 8, 6, 4, 2, 1],
+        split: [10, 10, 10, 10, 10, 10],
+        top: [9, 8, 6, 4, 2, 1],
+        second: [8, 8, 7, 3, 1, 0],
+      },
+    ],
+    [2, { ...NO_DEEP, trump: "doubles", games: 4, made: [1, 1, 0, 0, 0, 0], split: z, top: z, second: z }],
   ]);
   const csv = deepCsv(results);
   assert.deepEqual(fromDeepCsv(csv), results);
-  assert.ok(csv.split("\n")[1]?.startsWith(`2,${deepHand(2).join(" ")},noTrump,4,`));
+  assert.ok(csv.split("\n")[1]?.startsWith(`2,${deepHand(2).join(" ")},doubles,4,`));
+  const old = fromDeepCsv(`header\n3,${deepHand(3).join(" ")},6,50,40,30,20,10,5,1\n`);
+  assert.deepEqual(old.get(3)?.made, [40, 30, 20, 10, 5, 1]);
+  assert.deepEqual(old.get(3)?.split, z);
   assert.equal(fromDeepCsv("header\n1,a b,5,3,4,0,0,0,0,0\n").size, 0, "more made than games");
+});
+
+test("the runner-up trump is tried only when the bot judges it close to its pick, doubles and no trump included", () => {
+  const choices: Contract[] = [{ kind: "pip", pip: 5 }, { kind: "doubles", followMe: true }, { kind: "noTrump" }];
+  const pick = choices[0] ?? { kind: "noTrump" };
+  const odds = (a: number, b: number, c: number) => (x: Contract) =>
+    x.kind === "pip" ? a : x.kind === "doubles" ? b : c;
+  assert.deepEqual(runnerUp(choices, pick, odds(0.8, 0.7, 0.2)), [choices[1]]);
+  assert.deepEqual(runnerUp(choices, pick, odds(0.8, 0.5, 0.6)), [], "both too far below the pick");
+  assert.deepEqual(runnerUp(choices, pick, odds(0.6, 0.2, 0.7)), [choices[2]], "the bot's model may even prefer it");
 });
 
 test("Deep mode for Texas 42 and Texas Moon: their own hands, and a Moon hand's games made at most as often as bid", () => {
@@ -197,7 +229,16 @@ test("each mode has its own results file, and a mode is read back from a setting
   assert.equal(modeOf("moon"), "moon");
   assert.equal(modeOf(null), "sweep");
   const moon = kitOf("moon");
-  const csv = moon.write(new Map([[3, { trump: "widow", games: 5, made: [5, 4, 2, 1] }]]) as never);
-  assert.equal(csv.split("\n")[0], "id,hand,trump,games,made_4,made_5,made_6,made_7");
+  const row = {
+    trump: "widow",
+    trump2: "widow",
+    games: 5,
+    made: [5, 4, 2, 1],
+    split: [2, 2, 1, 0],
+    top: [2, 1, 1, 0],
+    second: [1, 1, 0, 0],
+  };
+  const csv = moon.write(new Map([[3, row]]) as never);
+  assert.ok(csv.split("\n")[0]?.startsWith("id,hand,trump,games,made_4,made_5,made_6,made_7,trump2,tried_4"));
   assert.equal(moon.read(csv).get(3)?.games, 5);
 });
