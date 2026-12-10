@@ -6,6 +6,8 @@
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
 // - study.html: John's Tennessee 51 study page (src/study/), built the same way with its own worker; not linked from
 //   the game. Installable: study.webmanifest and its own service worker, study-sw.js, for that page only.
+// - analyze.html: the bot analysis page (src/study/analyze-page.ts), replays of the study's games; opened from the
+//   game's menu.
 // - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
 //
 // Every file is written whole and renamed into place, and the page last, so it never refers to files not yet written.
@@ -110,6 +112,17 @@ async function bundleOne(entry: string, outfile: string, define: Record<string, 
  * bundle as STUDY_WORKER_SOURCE, added just before `</body>`. The template has no marks inside tags, so prettier can
  * format it.
  */
+/** A study page of its own (src/study/<name>.html and <name>-page.ts): the template with its label and script. */
+async function buildPage(outDir: string, label: string, name: string): Promise<string> {
+  const study = join(ROOT, "src/study");
+  const script = await bundleOne(join(study, `${name}-page.ts`), join(outDir, `${name}.js`));
+  if (/<\/script|<!--/i.test(script)) throw new Error(`the ${name} page's script would end its element early`);
+  const template = readFileSync(join(study, `${name}.html`), "utf8").replace("{{label}}", label);
+  const [head, tail] = template.split("</body>");
+  if (head === undefined || tail === undefined) throw new Error(`the ${name} page's template has no </body>`);
+  return `${head}<script>${script}</script>\n  </body>${tail}`;
+}
+
 async function buildStudy(outDir: string, label: string): Promise<string> {
   const study = join(ROOT, "src/study");
   const worker = await bundleOne(join(study, "worker.ts"), join(outDir, "study-worker.js"));
@@ -167,6 +180,7 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "study-sw.js", await bundleOne(join(ROOT, "src/study/sw.ts"), join(outDir, "study-sw.js")));
   write(outDir, "study.webmanifest", readFileSync(join(ROOT, "src/study/study.webmanifest")));
   write(outDir, "study.html", await buildStudy(outDir, label));
+  write(outDir, "analyze.html", await buildPage(outDir, label, "analyze"));
   write(outDir, "index.html", page.html);
   files.push(
     "study-sw.js",

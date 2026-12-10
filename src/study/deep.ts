@@ -130,7 +130,7 @@ const entryAt = (rules: Ruleset, points: number): BidEntry => ({
 });
 
 /** The table for hand `id`, game `game`: the hand at seat 0, which won the bid at `points`; the rest dealt. */
-function tableFor(dg: DeepGame, hand: readonly Tile[], id: number, game: number, points: number): GameState {
+export function tableFor(dg: DeepGame, hand: readonly Tile[], id: number, game: number, points: number): GameState {
   const { rules } = dg;
   const size = rules.handSize;
   const rest = rules.tiles.filter((t) => !hand.includes(t));

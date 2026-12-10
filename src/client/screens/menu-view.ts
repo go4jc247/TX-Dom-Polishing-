@@ -62,12 +62,14 @@ export class Menu {
     this.#hint = this.#item("Hint", "plain", () => this.#closing(() => items.hint()));
     const settings = this.#item("Game Settings", "plain", () => items.settings());
     const updates = updateButton("plain", () => actions.checkForUpdate(), sounds);
+    // The bot analysis page: replays of the study games where the bots chose badly (John, 2026-12-10).
+    const analysis = this.#item("Bot Analysis", "plain", () => location.assign("analyze.html"));
     this.#ask.append(
       el("div", "menuQ", "Leave this game? A bot takes your seat."),
       button("Leave", "no", leave),
       button("Stay", "plain", () => this.#asking.close()),
     );
-    this.#sheet.append(this.#exit, this.#newGame, this.#hint, settings, updates);
+    this.#sheet.append(this.#exit, this.#newGame, this.#hint, settings, analysis, updates);
     root.append(this.#button, this.#sheet, this.#ask);
     this.#menu = layers.add({
       parts: [this.#sheet],

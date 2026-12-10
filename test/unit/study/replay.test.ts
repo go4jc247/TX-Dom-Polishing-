@@ -1,0 +1,51 @@
+// The bot analysis page's replays (John, 2026-12-10): a study game played again move by move, and the baked-in games.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { contractFrom, contractName, replayMoon, replayTn51 } from "../../../src/study/replay.ts";
+import { CASES } from "../../../src/study/replay-cases.ts";
+import { playDeep } from "../../../src/study/deep.ts";
+
+const ending = (r: { frames: readonly { done: string | null }[] }): string | null | undefined => r.frames.at(-1)?.done;
+
+test("a replay is the same every time, starts with the bid and ends made or set", () => {
+  const a = replayTn51(2693, 5, 34, contractFrom("3"));
+  assert.deepEqual(a, replayTn51(2693, 5, 34, contractFrom("3")));
+  assert.equal(a.frames[0]?.note, "P1 bid 34 and names threes");
+  assert.equal(a.frames[0]?.hands.length, 6);
+  assert.ok(ending(a) === "made" || ending(a) === "set");
+  assert.ok(a.frames.slice(0, -1).every((f) => f.done === null));
+});
+
+test("a Tennessee 51 replay of the bot's trump gives the study's result for that deal", () => {
+  // Study game 7 of hand 40 at 34, played by the study and by the replay with the bot's trump.
+  const study = playDeep(40, 7, 8);
+  const replay = replayTn51(40, 7, 34, contractFrom(study.trump));
+  assert.equal(ending(replay) === "made" ? 1 : 0, study.made[0]);
+});
+
+test("a Moon replay shows the widow, the bidder's move, then the play", () => {
+  const m = replayMoon(15, 5, 4, 0);
+  assert.ok(m.frames[0]?.note.startsWith("P1 bid 4 tricks. The widow is "));
+  assert.notEqual(m.frames[0]?.widow, null);
+  assert.equal(m.frames[1]?.note, "P1 keeps the hand: the widow goes back");
+  assert.equal(m.seats, 3);
+});
+
+test("every baked-in game replays as listed: the bot's choice set, the better one made", () => {
+  assert.ok(CASES.length >= 100);
+  for (const c of CASES) {
+    const play = (choice: string) =>
+      c.game === "tn51"
+        ? replayTn51(c.id, c.deal, c.level, contractFrom(choice))
+        : replayMoon(c.id, c.deal, c.level, Number(choice));
+    assert.equal(ending(play(c.bot)), "set", `${c.cat} hand ${c.id}: the bot's choice`);
+    assert.equal(ending(play(c.better)), "made", `${c.cat} hand ${c.id}: the better choice`);
+  }
+});
+
+test("contracts read from the study's words and name themselves", () => {
+  assert.equal(contractName(contractFrom("5")), "fives");
+  assert.equal(contractName(contractFrom("noTrump")), "no-trump");
+  assert.equal(contractName(contractFrom("doubles")), "doubles");
+});
