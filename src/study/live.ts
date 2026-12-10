@@ -28,6 +28,18 @@ export interface MyPlay {
   readonly at: string;
 }
 
+/** The deals whose latest try was set, newest first: what to replay when you meant to play them differently. */
+export function lostDeals(mine: readonly MyPlay[]): MyPlay[] {
+  const latest = new Map<string, MyPlay>();
+  for (const p of mine) {
+    const { game, id, deal, level } = p.spec;
+    const key = [game, id, deal, level].join(".");
+    latest.delete(key);
+    latest.set(key, p);
+  }
+  return [...latest.values()].filter((p) => !p.made).reverse();
+}
+
 /** A move: whose, and what. */
 export interface Move {
   readonly seat: number;

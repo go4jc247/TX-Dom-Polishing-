@@ -76,6 +76,10 @@
         background: #0c2416;
         border: 2px solid transparent;
       }
+      .lost {
+        border-top: 1px solid #ffffff20;
+        padding: 6px 0;
+      }
       .watch.mine {
         color: #e8b931;
       }
@@ -184,6 +188,8 @@
           The deals you played yourself, with every move. Share them to compare your play with the bot's.
         </p>
         <button id="mineShare">Share my games</button>
+        <p class="small">Deals you lost (your latest try at each), to play again the way you meant to:</p>
+        <div id="mineLost"></div>
       </fieldset>
       <fieldset>
         <legend>Any study game</legend>

@@ -12,6 +12,7 @@ import {
   specText,
 } from "../../../src/study/replay.ts";
 import { CASES } from "../../../src/study/replay-cases.ts";
+import { lostDeals } from "../../../src/study/live.ts";
 import { playDeep } from "../../../src/study/deep.ts";
 
 const ending = (r: { frames: readonly { done: string | null }[] }): string | null | undefined => r.frames.at(-1)?.done;
@@ -83,4 +84,14 @@ test("watching a game on the table: its address reads back, it starts with the d
   const simple = replayTn51(2693, 5, 34, contractFrom("3"));
   assert.ok(ended?.type === "handEnded" && "outcome" in ended.result);
   assert.equal(ended.result.outcome === "made" ? "made" : "set", simple.frames.at(-1)?.done);
+});
+
+test("the lost deals to replay: each deal's latest try, when it was set, newest first", () => {
+  const spec = (deal: number) => ({ game: "tn51", id: 7951, deal, level: 37, choice: "6" }) as const;
+  const play = (deal: number, made: boolean, at: string) => ({ spec: spec(deal), moves: [], made, at });
+  const mine = [play(0, true, "a"), play(1, false, "b"), play(2, false, "c"), play(2, true, "d"), play(3, false, "e")];
+  assert.deepEqual(
+    lostDeals(mine).map((p) => p.spec.deal),
+    [3, 1],
+  );
 });

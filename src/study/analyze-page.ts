@@ -7,7 +7,7 @@ import { dominoDefs, face } from "../client/ui/domino.ts";
 import type { Tile } from "../engine/tiles.ts";
 import { contractsFor } from "./deep.ts";
 import type { MyPlay } from "./live.ts";
-import { MY_PLAYS_KEY } from "./live.ts";
+import { lostDeals, MY_PLAYS_KEY } from "./live.ts";
 import { moonHand } from "./deep-moon.ts";
 import type { Frame, Replay } from "./replay.ts";
 import { botMoonOption, contractFrom, contractName, replayMoon, replayTn51, specText } from "./replay.ts";
@@ -234,6 +234,7 @@ function fillMine(): void {
   }
   const made = mine.filter((p) => p.made).length;
   el("mineCount").textContent = `${mine.length} played on this device, ${made} made.`;
+  fillLost(mine);
   el("mineShare").addEventListener("click", () => {
     const file = new File([JSON.stringify(mine, null, 1)], "tx-dom-my-games.json", { type: "application/json" });
     if (navigator.canShare?.({ files: [file] }) === true)
@@ -243,6 +244,31 @@ function fillMine(): void {
     link.download = file.name;
     link.click();
   });
+}
+
+/** Each lost deal with a link that deals it again, exactly, to play yourself. */
+function fillLost(mine: readonly MyPlay[]): void {
+  const list = el("mineLost");
+  list.replaceChildren();
+  const lost = lostDeals(mine);
+  if (lost.length === 0) list.append(make("p", "small", "No lost deals to replay."));
+  for (const p of lost) {
+    const { game, id, deal, level } = p.spec;
+    const trump = p.moves[0] as { contract?: Parameters<typeof contractName>[0] } | undefined;
+    const named = game === "tn51" && trump?.contract !== undefined ? `, ${contractName(trump.contract)}` : "";
+    const row = make("div", "lost");
+    row.append(
+      make(
+        "div",
+        "said",
+        `${game === "tn51" ? "Tennessee 51" : "Texas Moon"} hand ${id}, deal ${deal}, bid ${level}${named}: set`,
+      ),
+    );
+    const again = make("a", "watch mine", "▶ Replay this deal");
+    again.setAttribute("href", `./?play=${encodeURIComponent(specText(p.spec))}`);
+    row.append(again);
+    list.append(row);
+  }
 }
 
 function start(): void {
