@@ -76,6 +76,9 @@
         background: #0c2416;
         border: 2px solid transparent;
       }
+      .watch.mine {
+        color: #e8b931;
+      }
       .watch {
         display: block;
         margin: -2px 0 10px 8px;
@@ -174,6 +177,14 @@
       </p>
       <select id="category"></select>
       <div id="games"></div>
+      <fieldset>
+        <legend>My games</legend>
+        <p class="small" id="mineCount"></p>
+        <p class="small">
+          The deals you played yourself, with every move. Share them to compare your play with the bot's.
+        </p>
+        <button id="mineShare">Share my games</button>
+      </fieldset>
       <fieldset>
         <legend>Any study game</legend>
         <label

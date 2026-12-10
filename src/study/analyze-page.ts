@@ -6,6 +6,8 @@
 import { dominoDefs, face } from "../client/ui/domino.ts";
 import type { Tile } from "../engine/tiles.ts";
 import { contractsFor } from "./deep.ts";
+import type { MyPlay } from "./live.ts";
+import { MY_PLAYS_KEY } from "./live.ts";
 import { moonHand } from "./deep-moon.ts";
 import type { Frame, Replay } from "./replay.ts";
 import { botMoonOption, contractFrom, contractName, replayMoon, replayTn51, specText } from "./replay.ts";
@@ -107,6 +109,9 @@ class Viewer {
       watch.setAttribute("href", `./?replay=${encodeURIComponent(spec)}`);
       choices.append(b, watch);
     }
+    const yours = make("a", "watch mine", "▶ Play this deal yourself on the game table");
+    yours.setAttribute("href", `./?play=${encodeURIComponent(specText({ ...c, choice: c.bot }))}`);
+    choices.append(yours);
     this.#show(c.bot, choices.firstElementChild as HTMLElement);
     scrollTo(0, 0);
   }
@@ -219,6 +224,27 @@ function fillAny(viewer: Viewer): void {
   });
 }
 
+/** The hands you played yourself on this device: how many, and a button to share them as a file. */
+function fillMine(): void {
+  let mine: MyPlay[] = [];
+  try {
+    mine = JSON.parse(localStorage.getItem(MY_PLAYS_KEY) ?? "[]") as MyPlay[];
+  } catch {
+    mine = [];
+  }
+  const made = mine.filter((p) => p.made).length;
+  el("mineCount").textContent = `${mine.length} played on this device, ${made} made.`;
+  el("mineShare").addEventListener("click", () => {
+    const file = new File([JSON.stringify(mine, null, 1)], "tx-dom-my-games.json", { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] }) === true)
+      return void navigator.share({ files: [file] }).catch(() => undefined);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+  });
+}
+
 function start(): void {
   const defs = document.createElement("div");
   defs.innerHTML = `<svg width="0" height="0" style="position:absolute">${dominoDefs({})}</svg>`;
@@ -226,6 +252,7 @@ function start(): void {
   const viewer = new Viewer();
   fillList(viewer);
   fillAny(viewer);
+  fillMine();
 }
 
 start();

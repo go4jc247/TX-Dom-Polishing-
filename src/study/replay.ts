@@ -255,6 +255,18 @@ export function specOf(text: string): ReplaySpec | null {
 
 export const specText = (s: ReplaySpec): string => [s.game, s.id, s.deal, s.level, s.choice].join(".");
 
+/** A Tennessee 51 study deal before the bidding, seat 0 to bid first (the dealer is seat 5). */
+export function tn51Start(spec: ReplaySpec): GameState {
+  const table = tableFor(DEEP_TN51, deepHand(spec.id), spec.id, spec.deal, spec.level);
+  return { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 5 };
+}
+
+/** A Texas Moon study deal (its widow set aside) before the bidding, seat 0 to bid first. */
+export function moonStart(spec: ReplaySpec): MoonState {
+  const table = moonTable(moonHand(spec.id), spec.id, spec.deal, spec.level);
+  return { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 2 };
+}
+
 /** Runs `next` from `start` until it gives no move, collecting what seat 0 sees after each. */
 function feedFrom<S>(start: S, next: (s: S) => { seat: number; action: unknown } | null, step: Stepper<S>): FeedStep[] {
   const out: FeedStep[] = [];
@@ -274,8 +286,7 @@ type Stepper<S> = (s: S, seat: number, action: unknown) => { state: S; events: F
  * as seat 0 sees it. The first step is the deal itself.
  */
 function feedTn51(spec: ReplaySpec): FeedStep[] {
-  const table = tableFor(DEEP_TN51, deepHand(spec.id), spec.id, spec.deal, spec.level);
-  const start: GameState = { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 5 };
+  const start = tn51Start(spec);
   const bid: Action = { type: "bid", bid: { points: spec.level, marks: spec.level === 51 ? 2 : 1, nello: false } };
   const trump = contractFrom(spec.choice);
   const next = (s: GameState): { seat: number; action: unknown } | null => {
@@ -297,8 +308,7 @@ function feedTn51(spec: ReplaySpec): FeedStep[] {
 /** Texas Moon: the deal, seat 0 bids the level and the others pass, seat 0's widow move, then the bots. */
 function feedMoon(spec: ReplaySpec): FeedStep[] {
   const hand = moonHand(spec.id);
-  const table = moonTable(hand, spec.id, spec.deal, spec.level);
-  const start: MoonState = { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 2 };
+  const start = moonStart(spec);
   const move = moonMove(hand, Number(spec.choice));
   const next = (s: MoonState): { seat: number; action: unknown } | null => {
     const bid = { type: "bid", bid: { tricks: spec.level, shoot: false } };

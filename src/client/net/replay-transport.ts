@@ -18,10 +18,16 @@ export const REPLAY_SPEEDS: readonly (readonly [string, number])[] = [
   ["Fast", 0.5],
 ];
 
+/** A study game on the table, watched or played yourself: its speed shows on the button beside the sound button. */
+export interface PacedTransport extends Transport {
+  readonly speedName: string;
+  cycleSpeed(): void;
+}
+
 /** The room code a replay shows. */
 export const REPLAY_CODE = "REPLAY";
 
-export class ReplayTransport implements Transport {
+export class ReplayTransport implements PacedTransport {
   readonly #spec: ReplaySpec;
   readonly #later: Later;
   #events: TransportEvents | null = null;
