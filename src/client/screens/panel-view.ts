@@ -43,6 +43,12 @@ export interface PanelActions {
   /** The way out once a game is over: "Home" alone, "Leave" online. */
   readonly exitLabel: string;
   exit(): void;
+  /**
+   * A study deal on the table (bot analysis): what Next Hand becomes ("New Shuffle" when you play it yourself, null when
+   * watching), with Bot Analysis beside it to go back; null in an ordinary game.
+   */
+  readonly study: { readonly next: string | null } | null;
+  openAnalysis(): void;
 }
 
 type Content = Panel | { readonly kind: "layDown" };
@@ -393,9 +399,22 @@ export class PanelView {
       next.disabled = true;
     });
     next.disabled = waiting;
-    const foot = row([next]);
+    const foot = row(this.#studyFoot(next));
     foot.classList.add("foot");
     return [...nodes, foot];
+  }
+
+  /** In a study deal: New Shuffle in place of Next Hand (or nothing, watching), and Bot Analysis to go back. */
+  #studyFoot(next: HTMLButtonElement): HTMLButtonElement[] {
+    const study = this.#actions.study;
+    if (study === null) return [next];
+    const back = this.#tap("Bot Analysis", "plain", () => {
+      this.#sounds.play("click");
+      this.#actions.openAnalysis();
+    });
+    if (study.next === null) return [back];
+    next.textContent = study.next;
+    return [next, back];
   }
 
   #gameEnd(end: Extract<Panel, { kind: "gameEnd" }>, table: Table, room: RoomInfo | null, latest: boolean) {

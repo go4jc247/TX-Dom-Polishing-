@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PlayTransport } from "../../../../src/client/net/play-transport.ts";
+import { nextDeal, PlayTransport } from "../../../../src/client/net/play-transport.ts";
 import type { ServerMessage } from "../../../../src/protocol/messages.ts";
 import type { MyPlay } from "../../../../src/study/live.ts";
 import { MY_PLAYS_KEY } from "../../../../src/study/live.ts";
@@ -59,13 +59,21 @@ test("You play a Tennessee 51 deal: dealt, your bid made for you, your moves tak
   assert.deepEqual(kept[0]?.spec.id, 2693);
 });
 
-test("Next Hand deals the same Moon hand again", async () => {
+test("New Shuffle keeps your hand and moves to the study's next deal of it (Moon: the same widow)", () => {
+  assert.equal(nextDeal({ game: "tn51", id: 1, deal: 5, level: 34, choice: "3" }), 6);
+  assert.equal(nextDeal({ game: "tn51", id: 1, deal: 499, level: 34, choice: "3" }), 0);
+  assert.equal(nextDeal({ game: "moon", id: 1, deal: 5, level: 4, choice: "0" }), 20);
+  assert.equal(nextDeal({ game: "moon", id: 1, deal: 740, level: 4, choice: "0" }), 5);
+});
+
+test("New Shuffle deals the same Moon hand again, the others afresh", async () => {
   const { got, t, store } = await playHand("moon", "0");
   const firstDeal = got.find((m) => m.t === "update");
   t.send({ t: "ready" });
   const deals = got.filter((m) => m.t === "update" && m.events.some((e) => e.type === "dealt"));
   assert.equal(deals.length, 2);
   assert.ok(firstDeal?.t === "update" && deals[1]?.t === "update");
-  assert.deepEqual(deals[1].view.hand, firstDeal.view.hand);
+  assert.deepEqual([...deals[1].view.hand].sort(), [...firstDeal.view.hand].sort());
+  assert.equal(t.nextLabel, "New Shuffle");
   assert.equal((JSON.parse(store.getItem(MY_PLAYS_KEY) ?? "[]") as MyPlay[]).length, 1);
 });

@@ -1,7 +1,8 @@
 // Playing a study deal yourself on the game's table (bot analysis; John, 2026-12-10). In place of a room host it plays
 // the deal live (study/live.ts): your bid is made for you, then the table offers you the trump (or Moon's widow) and
-// your plays as in any game, and the bots play the other seats, paced as single player's are. Next Hand deals the same
-// hand again. Each hand you finish is kept on this device with your moves and the result, for the analysis page to
+// your plays as in any game, and the bots play the other seats, paced as single player's are. New Shuffle (Next Hand)
+// keeps your hand and deals the others afresh: the study's next deal of the same hand (Moon: with the same widow), so
+// each can be compared with the bot's play of that deal. Each hand you finish is kept on this device with your moves and the result, for the analysis page to
 // share and compare with the bot's own play of the deal.
 
 import { PACING } from "../../host/pacing.ts";
@@ -15,11 +16,22 @@ import { REPLAY_CODE, REPLAY_SPEEDS } from "./replay-transport.ts";
 import type { Later, TransportEvents } from "./transport.ts";
 import { timerLater } from "./transport.ts";
 
+/** The study's deals per hand: Tennessee 51 Deep plays 500; Moon's discard check 50 per widow, 15 widows apart. */
+const TN51_DEALS = 500;
+const MOON_DEALS = 750;
+const MOON_WIDOWS = 15;
+
+/** The next deal of the same hand: the study's next (Moon: the next with the same widow), round again at the end. */
+export function nextDeal(spec: ReplaySpec): number {
+  return spec.game === "moon" ? (spec.deal + MOON_WIDOWS) % MOON_DEALS : (spec.deal + 1) % TN51_DEALS;
+}
+
 /** The bidding goes quicker than the play: your bid and the others' passes are only a lead-in. */
 const BID_MS = 400;
 
 export class PlayTransport implements PacedTransport {
-  readonly #spec: ReplaySpec;
+  #spec: ReplaySpec;
+  readonly nextLabel = "New Shuffle";
   readonly #later: Later;
   readonly #store: Pick<Storage, "getItem" | "setItem"> | null;
   #events: TransportEvents | null = null;
@@ -54,7 +66,10 @@ export class PlayTransport implements PacedTransport {
   send(message: ClientMessage): void {
     if (message.t === "create" || message.t === "resume") queueMicrotask(() => this.#open());
     if (message.t === "act") this.#yours(message.action);
-    if (message.t === "ready" && this.#hand?.over === true) this.#deal();
+    if (message.t === "ready" && this.#hand?.over === true) {
+      this.#spec = { ...this.#spec, deal: nextDeal(this.#spec) };
+      this.#deal();
+    }
   }
 
   reconnect(): void {}

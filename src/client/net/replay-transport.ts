@@ -22,6 +22,8 @@ export const REPLAY_SPEEDS: readonly (readonly [string, number])[] = [
 export interface PacedTransport extends Transport {
   readonly speedName: string;
   cycleSpeed(): void;
+  /** What Next Hand does at a hand's end, as its label ("New Shuffle"), or null where it does nothing (watching). */
+  readonly nextLabel: string | null;
 }
 
 /** The room code a replay shows. */
@@ -52,6 +54,8 @@ export class ReplayTransport implements PacedTransport {
   }
 
   reconnect(): void {}
+
+  readonly nextLabel = null;
 
   /** The speed's name, for the button beside the sound button. */
   get speedName(): string {

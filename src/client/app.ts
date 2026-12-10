@@ -155,6 +155,10 @@ export class App {
         return app.#replay?.speedName ?? null;
       },
       cycleReplaySpeed: () => this.#replay?.cycleSpeed(),
+      get study() {
+        return app.#replay === null ? null : { next: app.#replay.nextLabel };
+      },
+      openAnalysis: () => location.assign("analyze.html"),
       get speed() {
         return app.#prefs.speed;
       },
