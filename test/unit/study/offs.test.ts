@@ -30,6 +30,8 @@ test("a hand without control has no decisions; one with control has, each a choi
   assert.ok(t.decisions <= 6 && t.offs >= 2 * t.decisions);
   assert.ok(t.readSafe <= t.decisions && t.bestSafe <= t.decisions && t.readSafe <= t.bestSafe);
   assert.ok(t.randomSafe <= t.offs && t.readPartner <= t.readSafe);
+  assert.ok(t.tellSafe <= t.decisions && t.tellSafe <= t.bestSafe && t.tellPartner <= t.tellSafe);
+  assert.ok(t.botSafe + t.botTrump <= t.decisions, "the bot leads an off or its last trump");
   assert.deepEqual(addOffs(playOffs(control, 0, 2), playOffs(control, 2, 6)), t, "the same in pieces");
   assert.ok(deepHand(control).includes(`${t.trump}${t.trump}` as never));
 });
@@ -48,6 +50,9 @@ test("the results file reads back, and the score sums every hand", () => {
   };
   const results = new Map([[12, one]]);
   assert.deepEqual(fromOffsCsv(offsCsv(results)), results);
-  assert.match(offsSummary(results), /^3 off decisions\. Our side took the trick: reading 67%, random 43%, best 100%/);
+  assert.match(
+    offsSummary(results),
+    /^3 off decisions\. Our side took the trick: bot 0% .*reading voids 67%, .*random 43%, best 100%/,
+  );
   assert.equal(offsSummary(new Map()), "No off decisions yet.");
 });

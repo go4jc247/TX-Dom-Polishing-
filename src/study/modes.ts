@@ -100,14 +100,14 @@ export const MOON_CHECK = deepKit(
 export const OFFS: Kit<OffTally> = {
   mode: "offs",
   title:
-    "Tennessee 51 off check: with trump control, pull trumps, keep the last, then at the first off compare reading the table, a random off and the best off. Games per hand = deals.",
+    "Tennessee 51 off check: with trump control, pull trumps, keep the last, then at the first off compare the bot's own lead, reading the table by voids, by how everyone played, a random off and the best off. Games per hand = deals.",
   total: DEEP_HANDS,
   finite: false,
   defaultGames: 20,
   none: NO_OFFS,
   add: addOffs,
-  key: "tn51-offs",
-  file: "tn51-offs",
+  key: "tn51-offs2",
+  file: "tn51-offs2",
   read: fromOffsCsv,
   write: offsCsv,
   summary: offsSummary,
