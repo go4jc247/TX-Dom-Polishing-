@@ -5,7 +5,7 @@
 import { allCombos } from "./combos.ts";
 import type { DeepTally } from "./deep.ts";
 import { addDeep, DEEP_HANDS, DEEP_T42, DEEP_TN51, deepHand, noDeep } from "./deep.ts";
-import { MOON_LEVELS, moonHand } from "./deep-moon.ts";
+import { MOON_LEVELS, moonHand, moonWidows, WIDOWS } from "./deep-moon.ts";
 import type { DeepFile } from "./deep-results.ts";
 import { deepCsv, fromDeepCsv } from "./deep-results.ts";
 import type { Tally } from "./play.ts";
@@ -51,11 +51,11 @@ function deepKit(mode: Mode, title: string, games: number, key: string, file: De
     total: DEEP_HANDS,
     finite: false,
     defaultGames: games,
-    none: noDeep(file.levels),
+    none: noDeep(file.levels, file.widows === undefined ? 0 : WIDOWS),
     add: addDeep,
     key,
     file: key,
-    read: (text) => fromDeepCsv(text, file.levels),
+    read: (text) => fromDeepCsv(text, file),
     write: (results) => deepCsv(results, file),
   };
 }
@@ -78,10 +78,10 @@ export const DEEP42 = deepKit(
 
 export const MOON = deepKit(
   "moon",
-  "Texas Moon Deep: random hands, a fresh widow every game, each deal played at 4, 5, 6 and 7 tricks (7 = a shoot)",
+  "Texas Moon Deep: random hands, each of the 15 widows in turn (games per hand: a multiple of 15), each deal played at 4, 5, 6 and 7 tricks (7 = a shoot)",
   300,
-  "moon-deep",
-  { levels: MOON_LEVELS, hand: moonHand },
+  "moon-widow",
+  { levels: MOON_LEVELS, hand: moonHand, widows: moonWidows },
 );
 
 const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally>>> = {

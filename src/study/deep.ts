@@ -68,11 +68,14 @@ export interface DeepTally {
   readonly top: readonly number[];
   /** ... and how many the runner-up made. */
   readonly second: readonly number[];
+  /** Moon only: games made with each widow, widow by widow, each level in turn (slot * levels + level); else empty. */
+  readonly widows: readonly number[];
 }
 
-export const noDeep = (levels: readonly number[]): DeepTally => {
+export const noDeep = (levels: readonly number[], widows = 0): DeepTally => {
   const zero = levels.map(() => 0);
-  return { trump: "", trump2: "", games: 0, made: zero, split: zero, top: zero, second: zero };
+  const slots = Array.from({ length: widows * levels.length }, () => 0);
+  return { trump: "", trump2: "", games: 0, made: zero, split: zero, top: zero, second: zero, widows: slots };
 };
 
 export const NO_DEEP: DeepTally = noDeep([]);
@@ -89,6 +92,7 @@ export function addDeep(a: DeepTally, b: DeepTally): DeepTally {
     split: sum(a.split, b.split),
     top: sum(a.top, b.top),
     second: sum(a.second, b.second),
+    widows: sum(a.widows, b.widows),
   };
 }
 
@@ -193,13 +197,6 @@ export function playDeep(id: number, from: number, to: number, dg: DeepGame = DE
     });
   const tried = second === undefined ? zero : dg.levels.map(() => to - from);
   const trump2 = second === undefined ? "" : contractWord(second);
-  return {
-    trump: contractWord(pick),
-    trump2,
-    games: to - from,
-    made,
-    split: tried,
-    top: second ? made : zero,
-    second: other,
-  };
+  const top = second ? made : zero;
+  return { trump: contractWord(pick), trump2, games: to - from, made, split: tried, top, second: other, widows: [] };
 }

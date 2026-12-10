@@ -10,7 +10,12 @@ import { deepHand, LEVELS } from "./deep.ts";
 export interface DeepFile {
   readonly levels: readonly number[];
   hand(id: number): readonly Tile[];
+  /** Moon: the hand's widows in the order its counts are kept; each gets its made counts, level by level. */
+  widows?: (id: number) => readonly Tile[];
 }
+
+/** Widows per hand in a file that keeps them (Moon's 15), else none. */
+const widowCount = (file: DeepFile): number => (file.widows === undefined ? 0 : 15);
 
 const TN51_FILE: DeepFile = { levels: LEVELS, hand: (id) => deepHand(id) };
 
@@ -21,14 +26,21 @@ const columns = (name: string, levels: readonly number[]): string[] => levels.ma
 export function deepCsv(results: ReadonlyMap<number, DeepTally>, file: DeepFile = TN51_FILE): string {
   const l = file.levels;
   const header = ["id", "hand", "trump", "games", ...columns("made", l), "trump2"];
-  const extra = [...columns("tried", l), ...columns("top", l), ...columns("second", l)];
+  const slots = Array.from({ length: widowCount(file) }, (_, w) => columns(`w${w + 1}`, l)).flat();
+  const extra = [
+    ...columns("tried", l),
+    ...columns("top", l),
+    ...columns("second", l),
+    ...(slots.length ? ["widows", ...slots] : []),
+  ];
   const ids = [...results.keys()].sort((a, b) => a - b);
   const lines = ids.flatMap((id) => {
     const t = results.get(id);
     if (t === undefined || t.games === 0) return [];
     const runner = l.map((_, i) => [t.split[i] ?? 0, t.top[i] ?? 0, t.second[i] ?? 0]);
     const cells = [...runner.map((r) => r[0]), ...runner.map((r) => r[1]), ...runner.map((r) => r[2])];
-    return [[id, file.hand(id).join(" "), t.trump, t.games, ...t.made, t.trump2, ...cells].join(",")];
+    const widows = file.widows === undefined ? [] : [file.widows(id).join(" "), ...t.widows];
+    return [[id, file.hand(id).join(" "), t.trump, t.games, ...t.made, t.trump2, ...cells, ...widows].join(",")];
   });
   return [[...header, ...extra].join(","), ...lines].join("\n") + "\n";
 }
@@ -41,7 +53,14 @@ const counts = (cells: readonly string[]): number[] | null => {
 /** The runner-up counts of a line, zero in 15.71's layout (which has none); null if they can't be read. */
 function runnerCells(cells: readonly string[], k: number): number[] | null {
   if (cells.length === 4 + k) return Array.from({ length: 3 * k }, () => 0);
-  return cells.length === 5 + 4 * k ? counts(cells.slice(5 + k)) : null;
+  return cells.length >= 5 + 4 * k ? counts(cells.slice(5 + k, 5 + 4 * k)) : null;
+}
+
+/** A line's per-widow counts: after the runner-up's and the widows' names, `slots` of them; null if they don't fit. */
+function widowCells(cells: readonly string[], k: number, slots: number): number[] | null {
+  const from = 5 + 4 * k + (slots > 0 ? 1 : 0);
+  if (slots === 0) return cells.length === 5 + 4 * k || cells.length === 4 + k ? [] : null;
+  return cells.length === from + slots * k ? counts(cells.slice(from)) : null;
 }
 
 /** Whether a tally's counts are possible: no more made than played. */
@@ -52,30 +71,30 @@ function fits(t: DeepTally): boolean {
 }
 
 /** One line of a Deep CSV, in this version's layout or 15.71's; null if it can't be read. */
-function lineOf(cells: readonly string[], levels: readonly number[]): [number, DeepTally] | null {
-  const k = levels.length;
-  const [idCell = "", , trump = "", gamesCell = ""] = cells;
-  const head = counts([idCell, gamesCell, ...cells.slice(4, 4 + k)]);
-  const runner = runnerCells(cells, k);
-  if (head === null || runner === null) return null;
+function lineOf(cells: readonly string[], file: DeepFile): [number, DeepTally] | null {
+  const k = file.levels.length;
+  const head = counts([cells[0], cells[3], ...cells.slice(4, 4 + k)].map(String));
+  const [runner, widows] = [runnerCells(cells, k), widowCells(cells, k, widowCount(file))];
+  if (head === null || runner === null || widows === null) return null;
   const [id = 0, games = 0, ...made] = head;
   const t: DeepTally = {
-    trump,
-    trump2: cells.length === 4 + k ? "" : String(cells[4 + k]),
+    trump: String(cells[2]),
+    trump2: cells.length > 4 + k ? String(cells[4 + k]) : "",
     games,
     made,
     split: runner.slice(0, k),
     top: runner.slice(k, 2 * k),
     second: runner.slice(2 * k),
+    widows,
   };
   return fits(t) ? [id, t] : null;
 }
 
 /** The results in a Deep CSV this page wrote; lines it can't read are skipped. */
-export function fromDeepCsv(text: string, levels: readonly number[] = LEVELS): Map<number, DeepTally> {
+export function fromDeepCsv(text: string, file: DeepFile = TN51_FILE): Map<number, DeepTally> {
   const out = new Map<number, DeepTally>();
   for (const row of text.split(/\r?\n/).slice(1)) {
-    const line = lineOf(row.split(","), levels);
+    const line = lineOf(row.split(","), file);
     if (line !== null) out.set(...line);
   }
   return out;

@@ -6,7 +6,7 @@ import type { Contract } from "../../../src/engine/core/contract.ts";
 import { test } from "node:test";
 import { allCombos, handOf, holdings, idsFor, idsOf, inShare, trumpOrder } from "../../../src/study/combos.ts";
 import { addDeep, DEEP_T42, deepHand, LEVELS, NO_DEEP, playDeep, runnerUp } from "../../../src/study/deep.ts";
-import { MOON_LEVELS, moonHand, playDeepMoon } from "../../../src/study/deep-moon.ts";
+import { MOON_LEVELS, moonHand, moonWidows, playDeepMoon, WIDOWS } from "../../../src/study/deep-moon.ts";
 import { kitOf, modeOf } from "../../../src/study/modes.ts";
 import { deepCsv, fromDeepCsv } from "../../../src/study/deep-results.ts";
 import { dealFor, playRange } from "../../../src/study/play.ts";
@@ -184,6 +184,7 @@ test("a Deep results file reads back with its runner-up columns, reads 15.71's f
         split: [10, 10, 10, 10, 10, 10],
         top: [9, 8, 6, 4, 2, 1],
         second: [8, 8, 7, 3, 1, 0],
+        widows: [],
       },
     ],
     [2, { ...NO_DEEP, trump: "doubles", games: 4, made: [1, 1, 0, 0, 0, 0], split: z, top: z, second: z }],
@@ -229,6 +230,7 @@ test("each mode has its own results file, and a mode is read back from a setting
   assert.equal(modeOf("moon"), "moon");
   assert.equal(modeOf(null), "sweep");
   const moon = kitOf("moon");
+  const widows = Array.from({ length: 60 }, (_, i) => (i < 3 ? 1 : 0));
   const row = {
     trump: "widow",
     trump2: "widow",
@@ -237,8 +239,30 @@ test("each mode has its own results file, and a mode is read back from a setting
     split: [2, 2, 1, 0],
     top: [2, 1, 1, 0],
     second: [1, 1, 0, 0],
+    widows,
   };
   const csv = moon.write(new Map([[3, row]]) as never);
   assert.ok(csv.split("\n")[0]?.startsWith("id,hand,trump,games,made_4,made_5,made_6,made_7,trump2,tried_4"));
-  assert.equal(moon.read(csv).get(3)?.games, 5);
+  assert.deepEqual(moon.read(csv).get(3), row);
+  assert.ok(csv.split("\n")[1]?.includes(`,${moonWidows(3).join(" ")},1,1,1,0,0`), "the widows, then each one's makes");
+});
+
+test("Moon's widow is systematic: game G has the hand's (G mod 15)th unseen tile, so 15 games play every widow once", () => {
+  assert.equal(WIDOWS, 15);
+  const widows = moonWidows(4);
+  assert.equal(widows.length, 15);
+  assert.ok(widows.every((w) => !moonHand(4).includes(w)));
+  const t = playDeepMoon(4, 0, 15);
+  assert.equal(t.widows.length, 15 * MOON_LEVELS.length);
+  MOON_LEVELS.forEach((_, i) => {
+    const each = widows.map((_, w) => t.widows[w * MOON_LEVELS.length + i] ?? 0);
+    assert.ok(
+      each.every((m) => m <= 1),
+      "one game per widow",
+    );
+    assert.equal(
+      each.reduce((a, b) => a + b, 0),
+      t.made[i],
+    );
+  });
 });
