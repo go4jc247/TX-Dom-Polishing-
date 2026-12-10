@@ -21,7 +21,7 @@ import { MOON_HAND_SIZE } from "../engine/moon/state.ts";
 import { moonView } from "../engine/moon/view.ts";
 import { DEFAULT_OPTIONS } from "../engine/t42/options.ts";
 import type { DeepTally } from "./deep.ts";
-import { runnerUp } from "./deep.ts";
+import { contractWord, runnerUp } from "./deep.ts";
 
 /** The bids each deal is played at, in tricks. */
 export const MOON_LEVELS: readonly number[] = [4, 5, 6, 7];
@@ -111,6 +111,24 @@ function playLevel(hand: readonly Tile[], id: number, game: number, level: numbe
   return [madeWith(settled, pick), second === undefined ? null : madeWith(settled, second)];
 }
 
+/** What the bot does at the widow and trump with `widow` at `level`: "keep" or the tile thrown away, then the trump. */
+function choiceAt(hand: readonly Tile[], id: number, slot: number, level: number): string {
+  const start = tableFor(hand, id, slot, level);
+  const move = chooseAction(moonView(start, 0));
+  const settled = playOn(start, "contract");
+  const named = chooseAction(moonView(settled, 0));
+  const kept = move?.type === "swap" ? move.tile : "keep";
+  return `${kept}/${named?.type === "contract" ? contractWord(named.contract) : "?"}`;
+}
+
+/** The bot's widow and trump choices for every widow at every level, widow by widow (`DeepTally.choices`). */
+export function moonChoices(id: number): string[] {
+  const hand = moonHand(id);
+  return Array.from({ length: WIDOWS }, (_, slot) =>
+    MOON_LEVELS.map((level) => choiceAt(hand, id, slot, level)),
+  ).flat();
+}
+
 /** Games `from` up to (not including) `to` of Moon hand `id`, each played at every bid. */
 export function playDeepMoon(id: number, from: number, to: number): DeepTally {
   const hand = moonHand(id);
@@ -130,5 +148,6 @@ export function playDeepMoon(id: number, from: number, to: number): DeepTally {
       add(top, i, mine);
       add(second, i, other);
     });
-  return { trump: "widow", trump2: "widow", games: to - from, made, split, top, second, widows };
+  const choices = from === 0 ? moonChoices(id) : [];
+  return { trump: "widow", trump2: "widow", games: to - from, made, split, top, second, widows, choices };
 }

@@ -31,7 +31,7 @@ export function deepCsv(results: ReadonlyMap<number, DeepTally>, file: DeepFile 
     ...columns("tried", l),
     ...columns("top", l),
     ...columns("second", l),
-    ...(slots.length ? ["widows", ...slots] : []),
+    ...(slots.length ? ["widows", ...slots, "choices"] : []),
   ];
   const ids = [...results.keys()].sort((a, b) => a - b);
   const lines = ids.flatMap((id) => {
@@ -39,7 +39,7 @@ export function deepCsv(results: ReadonlyMap<number, DeepTally>, file: DeepFile 
     if (t === undefined || t.games === 0) return [];
     const runner = l.map((_, i) => [t.split[i] ?? 0, t.top[i] ?? 0, t.second[i] ?? 0]);
     const cells = [...runner.map((r) => r[0]), ...runner.map((r) => r[1]), ...runner.map((r) => r[2])];
-    const widows = file.widows === undefined ? [] : [file.widows(id).join(" "), ...t.widows];
+    const widows = file.widows === undefined ? [] : [file.widows(id).join(" "), ...t.widows, t.choices.join(" ")];
     return [[id, file.hand(id).join(" "), t.trump, t.games, ...t.made, t.trump2, ...cells, ...widows].join(",")];
   });
   return [[...header, ...extra].join(","), ...lines].join("\n") + "\n";
@@ -56,11 +56,18 @@ function runnerCells(cells: readonly string[], k: number): number[] | null {
   return cells.length >= 5 + 4 * k ? counts(cells.slice(5 + k, 5 + 4 * k)) : null;
 }
 
-/** A line's per-widow counts: after the runner-up's and the widows' names, `slots` of them; null if they don't fit. */
-function widowCells(cells: readonly string[], k: number, slots: number): number[] | null {
+/**
+ * A line's per-widow counts, after the runner-up's columns and the widows' names, and the bot's choices after them
+ * (missing in 15.74's files); null if they don't fit.
+ */
+function widowCells(cells: readonly string[], k: number, slots: number): [number[], string[]] | null {
   const from = 5 + 4 * k + (slots > 0 ? 1 : 0);
-  if (slots === 0) return cells.length === 5 + 4 * k || cells.length === 4 + k ? [] : null;
-  return cells.length === from + slots * k ? counts(cells.slice(from)) : null;
+  if (slots === 0) return cells.length === 5 + 4 * k || cells.length === 4 + k ? [[], []] : null;
+  const end = from + slots * k;
+  if (cells.length !== end && cells.length !== end + 1) return null;
+  const numbers = counts(cells.slice(from, end));
+  const choices = cells[end] === undefined || cells[end] === "" ? [] : cells[end].split(" ");
+  return numbers === null ? null : [numbers, choices];
 }
 
 /** Whether a tally's counts are possible: no more made than played. */
@@ -85,7 +92,8 @@ function lineOf(cells: readonly string[], file: DeepFile): [number, DeepTally] |
     split: runner.slice(0, k),
     top: runner.slice(k, 2 * k),
     second: runner.slice(2 * k),
-    widows,
+    widows: widows[0],
+    choices: widows[1],
   };
   return fits(t) ? [id, t] : null;
 }

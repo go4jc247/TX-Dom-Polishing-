@@ -185,6 +185,7 @@ test("a Deep results file reads back with its runner-up columns, reads 15.71's f
         top: [9, 8, 6, 4, 2, 1],
         second: [8, 8, 7, 3, 1, 0],
         widows: [],
+        choices: [],
       },
     ],
     [2, { ...NO_DEEP, trump: "doubles", games: 4, made: [1, 1, 0, 0, 0, 0], split: z, top: z, second: z }],
@@ -240,11 +241,22 @@ test("each mode has its own results file, and a mode is read back from a setting
     top: [2, 1, 1, 0],
     second: [1, 1, 0, 0],
     widows,
+    choices: Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? "keep/5" : "64/noTrump")),
   };
   const csv = moon.write(new Map([[3, row]]) as never);
   assert.ok(csv.split("\n")[0]?.startsWith("id,hand,trump,games,made_4,made_5,made_6,made_7,trump2,tried_4"));
   assert.deepEqual(moon.read(csv).get(3), row);
   assert.ok(csv.split("\n")[1]?.includes(`,${moonWidows(3).join(" ")},1,1,1,0,0`), "the widows, then each one's makes");
+  assert.ok(csv.trimEnd().endsWith(`,${row.choices.join(" ")}`), "then the bot's choices");
+  const older = csv
+    .split("\n")
+    .map((line) => line.replace(/,[^,]*$/, ""))
+    .join("\n");
+  const back = moon.read(older).get(3);
+  assert.ok(
+    back !== undefined && "choices" in back && back.choices.length === 0,
+    "15.74's files, without choices, still read",
+  );
 });
 
 test("Moon's widow is systematic: game G has the hand's (G mod 15)th unseen tile, so 15 games play every widow once", () => {
@@ -254,6 +266,9 @@ test("Moon's widow is systematic: game G has the hand's (G mod 15)th unseen tile
   assert.ok(widows.every((w) => !moonHand(4).includes(w)));
   const t = playDeepMoon(4, 0, 15);
   assert.equal(t.widows.length, 15 * MOON_LEVELS.length);
+  assert.equal(t.choices.length, 15 * MOON_LEVELS.length, "a choice for every widow at every bid");
+  assert.ok(t.choices.every((c) => /^(keep|[0-6]{2})\/\w+$/.test(c)));
+  assert.deepEqual(playDeepMoon(4, 15, 16).choices, [], "worked out once, with a hand's first games");
   MOON_LEVELS.forEach((_, i) => {
     const each = widows.map((_, w) => t.widows[w * MOON_LEVELS.length + i] ?? 0);
     assert.ok(

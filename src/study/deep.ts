@@ -70,12 +70,28 @@ export interface DeepTally {
   readonly second: readonly number[];
   /** Moon only: games made with each widow, widow by widow, each level in turn (slot * levels + level); else empty. */
   readonly widows: readonly number[];
+  /**
+   * Moon only: what the bot did with each widow at each level, in the same order as `widows`: "keep" (the widow goes
+   * back) or the tile it threw away, then the trump it named, as "54/noTrump". Its choice rests only on its own tiles
+   * and the widow, so it is the same every game with that widow. Empty where not recorded.
+   */
+  readonly choices: readonly string[];
 }
 
 export const noDeep = (levels: readonly number[], widows = 0): DeepTally => {
   const zero = levels.map(() => 0);
   const slots = Array.from({ length: widows * levels.length }, () => 0);
-  return { trump: "", trump2: "", games: 0, made: zero, split: zero, top: zero, second: zero, widows: slots };
+  return {
+    trump: "",
+    trump2: "",
+    games: 0,
+    made: zero,
+    split: zero,
+    top: zero,
+    second: zero,
+    widows: slots,
+    choices: [],
+  };
 };
 
 export const NO_DEEP: DeepTally = noDeep([]);
@@ -93,6 +109,7 @@ export function addDeep(a: DeepTally, b: DeepTally): DeepTally {
     top: sum(a.top, b.top),
     second: sum(a.second, b.second),
     widows: sum(a.widows, b.widows),
+    choices: b.choices.length > 0 ? b.choices : a.choices,
   };
 }
 
@@ -198,5 +215,15 @@ export function playDeep(id: number, from: number, to: number, dg: DeepGame = DE
   const tried = second === undefined ? zero : dg.levels.map(() => to - from);
   const trump2 = second === undefined ? "" : contractWord(second);
   const top = second ? made : zero;
-  return { trump: contractWord(pick), trump2, games: to - from, made, split: tried, top, second: other, widows: [] };
+  return {
+    trump: contractWord(pick),
+    trump2,
+    games: to - from,
+    made,
+    split: tried,
+    top,
+    second: other,
+    widows: [],
+    choices: [],
+  };
 }
