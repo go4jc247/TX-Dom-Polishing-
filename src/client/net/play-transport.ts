@@ -1,6 +1,7 @@
 // Playing a study deal yourself on the game's table (bot analysis; John, 2026-12-10). In place of a room host it plays
 // the deal live (study/live.ts): your bid is made for you, then the table offers you the trump (or Moon's widow) and
-// your plays as in any game, and the bots play the other seats, paced as single player's are. New Shuffle (Next Hand)
+// your plays as in any game, and the bots play the other seats, paced as single player's are. Replay Deal plays the
+// same deal again; New Shuffle (Next Hand)
 // keeps your hand and deals the others afresh: the study's next deal of the same hand (Moon: with the same widow), so
 // each can be compared with the bot's play of that deal. Each hand you finish is kept on this device with your moves and the result, for the analysis page to
 // share and compare with the bot's own play of the deal.
@@ -70,6 +71,11 @@ export class PlayTransport implements PacedTransport {
       this.#spec = { ...this.#spec, deal: nextDeal(this.#spec) };
       this.#deal();
     }
+  }
+
+  /** The same deal again, to play it another way (Replay Deal at the hand's end). */
+  replayDeal(): void {
+    if (this.#hand?.over === true) this.#deal();
   }
 
   reconnect(): void {}

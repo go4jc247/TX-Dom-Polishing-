@@ -77,3 +77,15 @@ test("New Shuffle deals the same Moon hand again, the others afresh", async () =
   assert.equal(t.nextLabel, "New Shuffle");
   assert.equal((JSON.parse(store.getItem(MY_PLAYS_KEY) ?? "[]") as MyPlay[]).length, 1);
 });
+
+test("Replay Deal deals the very same deal again", async () => {
+  const { got, t, store } = await playHand("tn51", "3");
+  const first = got.find((m) => m.t === "update" && m.events.some((e) => e.type === "dealt"));
+  t.replayDeal();
+  const deals = got.filter((m) => m.t === "update" && m.events.some((e) => e.type === "dealt"));
+  assert.equal(deals.length, 2);
+  assert.ok(first?.t === "update" && deals[1]?.t === "update");
+  assert.deepEqual(deals[1].view.hand, first.view.hand);
+  // The study deal, not the next one: the kept hand's deal number is the same.
+  assert.equal((JSON.parse(store.getItem(MY_PLAYS_KEY) ?? "[]") as MyPlay[])[0]?.spec.deal, 5);
+});

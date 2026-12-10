@@ -24,6 +24,8 @@ export interface PacedTransport extends Transport {
   cycleSpeed(): void;
   /** What Next Hand does at a hand's end, as its label ("New Shuffle"), or null where it does nothing (watching). */
   readonly nextLabel: string | null;
+  /** The same deal again, once the hand is over (playing it yourself); nothing when watching. */
+  replayDeal(): void;
 }
 
 /** The room code a replay shows. */
@@ -56,6 +58,8 @@ export class ReplayTransport implements PacedTransport {
   reconnect(): void {}
 
   readonly nextLabel = null;
+
+  replayDeal(): void {}
 
   /** The speed's name, for the button beside the sound button. */
   get speedName(): string {

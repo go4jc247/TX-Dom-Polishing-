@@ -49,6 +49,8 @@ export interface PanelActions {
    */
   readonly study: { readonly next: string | null } | null;
   openAnalysis(): void;
+  /** Playing a study deal yourself: the same deal again, to play it another way. */
+  replayDeal(): void;
 }
 
 type Content = Panel | { readonly kind: "layDown" };
@@ -404,7 +406,10 @@ export class PanelView {
     return [...nodes, foot];
   }
 
-  /** In a study deal: New Shuffle in place of Next Hand (or nothing, watching), and Bot Analysis to go back. */
+  /**
+   * In a study deal: Replay Deal (the same deal again) and New Shuffle in place of Next Hand when you play it yourself
+   * (neither when watching), and Bot Analysis to go back.
+   */
   #studyFoot(next: HTMLButtonElement): HTMLButtonElement[] {
     const study = this.#actions.study;
     if (study === null) return [next];
@@ -414,7 +419,11 @@ export class PanelView {
     });
     if (study.next === null) return [back];
     next.textContent = study.next;
-    return [next, back];
+    const again = this.#tap("Replay Deal", "plain", () => {
+      this.#sounds.play("click");
+      this.#actions.replayDeal();
+    });
+    return [again, next, back];
   }
 
   #gameEnd(end: Extract<Panel, { kind: "gameEnd" }>, table: Table, room: RoomInfo | null, latest: boolean) {

@@ -159,6 +159,7 @@ export class App {
         return app.#replay === null ? null : { next: app.#replay.nextLabel };
       },
       openAnalysis: () => location.assign("analyze.html"),
+      replayDeal: () => this.#replay?.replayDeal(),
       get speed() {
         return app.#prefs.speed;
       },
