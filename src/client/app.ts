@@ -9,6 +9,7 @@ import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
 import { LocalTransport } from "./net/local-transport.ts";
+import type { Transport } from "./net/transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
 import { pageThinker } from "./web/bot-thread.ts";
@@ -41,6 +42,8 @@ const SOLO_ROOM = "tx42.solo.room";
 const SOLO_SEAT = "tx42.solo.seat";
 const ONLINE_SEAT = "tx42.online.seat";
 const SOLO_NAME = "You";
+/** The seat a replay of a study game keeps (never resumed: a replay starts again from its address). */
+const REPLAY_SEAT = "tx42.replay.seat";
 
 /** What the page gives the app from outside it: its version stamp, and the check for a newer one. */
 export interface Site {
@@ -168,6 +171,16 @@ export class App {
     return text === null ? null : { text, fileName: `${room.game}-${room.code}.json` };
   }
 
+  /**
+   * Watches a study game on the table (the bot analysis page): `transport` plays it in place of single player's host,
+   * as seat 0, the bidder. Its seat is kept under its own key, so the single-player game stays as it was.
+   */
+  replay(transport: Transport, game: GameId, options: Options): void {
+    this.#solo = this.#play(transport, REPLAY_SEAT, "solo");
+    this.#solo.client.create(SOLO_NAME, game, options);
+    this.#show("solo");
+  }
+
   /** Opens where the player left off: an online seat first, else home; John's loading screen shows over it first. */
   start(): void {
     if (storedSeat(this.#storage, ONLINE_SEAT).load() !== null) {
@@ -185,7 +198,7 @@ export class App {
     return this.#mode === "online" ? this.#online : null;
   }
 
-  #play(transport: SocketTransport | LocalTransport, seatKey: string, mode: Mode): Play {
+  #play(transport: Transport, seatKey: string, mode: Mode): Play {
     const client = new GameClient(transport, storedSeat(this.#storage, seatKey));
     const playback = new Playback(this.#game, timerLater);
     playback.pace = paceOf(this.#prefs.speed);

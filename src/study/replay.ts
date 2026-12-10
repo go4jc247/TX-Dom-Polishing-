@@ -12,7 +12,9 @@ import { moonView } from "../engine/moon/view.ts";
 import type { Tile } from "../engine/tiles.ts";
 import { apply } from "../engine/t42/game.ts";
 import type { Action, GameEvent, GameState } from "../engine/t42/state.ts";
+import { DEFAULT_OPTIONS } from "../engine/t42/options.ts";
 import { view } from "../engine/t42/view.ts";
+import type { SeatView } from "../engine/games.ts";
 import { contractWord, DEEP_TN51, deepHand, tableFor } from "./deep.ts";
 import { moonHand, tableFor as moonTable, WIDOWS } from "./deep-moon.ts";
 
@@ -222,3 +224,100 @@ export function botMoonOption(id: number, deal: number, tricks: number): number 
 
 /** Moon deals per hand in the discard check: game G of widow W is deal 15G + W. */
 export const moonDeal = (game: number, widow: number): number => WIDOWS * game + widow;
+
+/** The rules a watched study game is played under: the study's. */
+export const REPLAY_OPTIONS = DEFAULT_OPTIONS;
+
+/** A study game to watch on the game's own table: which game, hand and deal, the bid, and the choice to make. */
+export interface ReplaySpec {
+  readonly game: "tn51" | "moon";
+  readonly id: number;
+  readonly deal: number;
+  readonly level: number;
+  /** A Tennessee 51 trump in the study's words, or a Moon widow move (0 keeps, 1 to 7 throw that tile). */
+  readonly choice: string;
+}
+
+/** What seat 0 sees after each move: the events and its view, as the game's table is sent them. */
+export interface FeedStep {
+  readonly events: readonly (GameEvent | MoonEvent)[];
+  readonly view: SeatView;
+}
+
+/** A replay spec in a page address: "tn51.2693.5.34.noTrump". */
+export function specOf(text: string): ReplaySpec | null {
+  const [game, id, deal, level, ...choice] = text.split(".");
+  const numbers = [id, deal, level].map(Number);
+  if ((game !== "tn51" && game !== "moon") || !numbers.every((n) => Number.isInteger(n) && n >= 0)) return null;
+  const [i = 0, d = 0, l = 0] = numbers;
+  return { game, id: i, deal: d, level: l, choice: choice.join(".") };
+}
+
+export const specText = (s: ReplaySpec): string => [s.game, s.id, s.deal, s.level, s.choice].join(".");
+
+/** Runs `next` from `start` until it gives no move, collecting what seat 0 sees after each. */
+function feedFrom<S>(start: S, next: (s: S) => { seat: number; action: unknown } | null, step: Stepper<S>): FeedStep[] {
+  const out: FeedStep[] = [];
+  let state = start;
+  for (let move = next(state); move !== null; move = next(state)) {
+    const done = step(state, move.seat, move.action);
+    out.push({ events: done.events, view: done.view });
+    state = done.state;
+  }
+  return out;
+}
+
+type Stepper<S> = (s: S, seat: number, action: unknown) => { state: S; events: FeedStep["events"]; view: SeatView };
+
+/**
+ * Tennessee 51: the deal, seat 0 bids the level and the others pass, seat 0 names `trump`, and the bots play it out,
+ * as seat 0 sees it. The first step is the deal itself.
+ */
+function feedTn51(spec: ReplaySpec): FeedStep[] {
+  const table = tableFor(DEEP_TN51, deepHand(spec.id), spec.id, spec.deal, spec.level);
+  const start: GameState = { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 5 };
+  const bid: Action = { type: "bid", bid: { points: spec.level, marks: spec.level === 51 ? 2 : 1, nello: false } };
+  const trump = contractFrom(spec.choice);
+  const next = (s: GameState): { seat: number; action: unknown } | null => {
+    if (s.phase === "bidding") return { seat: s.turn, action: s.turn === 0 ? bid : { type: "pass" } };
+    if (s.phase === "contract") return { seat: 0, action: { type: "contract", contract: trump } };
+    if (s.phase !== "play") return null;
+    const action = chooseAction(view(s, s.turn)) ?? view(s, s.turn).legal[0];
+    return action === undefined ? null : { seat: s.turn, action };
+  };
+  const step: Stepper<GameState> = (s, seat, action) => {
+    const r = apply(s, seat as never, action as Action);
+    if (!r.ok) throw new Error(`the replay's move was refused: ${r.message}`);
+    return { state: r.state, events: r.events, view: view(r.state, 0) };
+  };
+  const dealt: FeedStep = { events: [{ type: "dealt", handNo: start.handNo, dealer: 5 }], view: view(start, 0) };
+  return [dealt, ...feedFrom(start, next, step)];
+}
+
+/** Texas Moon: the deal, seat 0 bids the level and the others pass, seat 0's widow move, then the bots. */
+function feedMoon(spec: ReplaySpec): FeedStep[] {
+  const hand = moonHand(spec.id);
+  const table = moonTable(hand, spec.id, spec.deal, spec.level);
+  const start: MoonState = { ...table, phase: "bidding", bids: [], high: null, turn: 0, dealer: 2 };
+  const move = moonMove(hand, Number(spec.choice));
+  const next = (s: MoonState): { seat: number; action: unknown } | null => {
+    const bid = { type: "bid", bid: { tricks: spec.level, shoot: false } };
+    if (s.phase === "bidding") return { seat: s.turn, action: s.turn === 0 ? bid : { type: "pass" } };
+    if (s.phase === "widow") return { seat: 0, action: move };
+    if (s.phase !== "contract" && s.phase !== "play") return null;
+    const action = chooseAction(moonView(s, s.turn)) ?? moonView(s, s.turn).legal[0];
+    return action === undefined ? null : { seat: s.turn, action };
+  };
+  const step: Stepper<MoonState> = (s, seat, action) => {
+    const r = applyMoon(s, seat as never, action as MoonAction);
+    if (!r.ok) throw new Error(`the replay's Moon move was refused: ${r.message}`);
+    return { state: r.state, events: r.events, view: moonView(r.state, 0) };
+  };
+  const dealt: FeedStep = { events: [{ type: "dealt", handNo: start.handNo, dealer: 2 }], view: moonView(start, 0) };
+  return [dealt, ...feedFrom(start, next, step)];
+}
+
+/** Everything seat 0 is sent while watching `spec`: the deal, then each move. */
+export function feedOf(spec: ReplaySpec): FeedStep[] {
+  return spec.game === "tn51" ? feedTn51(spec) : feedMoon(spec);
+}

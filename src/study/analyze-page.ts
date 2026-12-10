@@ -8,7 +8,7 @@ import type { Tile } from "../engine/tiles.ts";
 import { contractsFor } from "./deep.ts";
 import { moonHand } from "./deep-moon.ts";
 import type { Frame, Replay } from "./replay.ts";
-import { botMoonOption, contractFrom, contractName, replayMoon, replayTn51 } from "./replay.ts";
+import { botMoonOption, contractFrom, contractName, replayMoon, replayTn51, specText } from "./replay.ts";
 import type { ReplayCase } from "./replay-cases.ts";
 import { CASES } from "./replay-cases.ts";
 
@@ -98,7 +98,14 @@ class Viewer {
     ] as const) {
       const b = make("button", `choice ${cls}`, `${label}: ${choiceName(c, choice)} (made ${pct}% in the study)`);
       b.addEventListener("click", () => this.#show(choice, b));
-      choices.append(b);
+      const spec = specText({ game: c.game, id: c.id, deal: c.deal, level: c.level, choice });
+      const watch = make(
+        "a",
+        `watch ${cls}`,
+        `▶ Watch ${label === "Bot" ? "the bot's choice" : "the better choice"} on the game table`,
+      );
+      watch.setAttribute("href", `./?replay=${encodeURIComponent(spec)}`);
+      choices.append(b, watch);
     }
     this.#show(c.bot, choices.firstElementChild as HTMLElement);
     scrollTo(0, 0);
@@ -112,7 +119,7 @@ class Viewer {
 
   #show(choice: string, button: HTMLElement): void {
     if (this.#case === null) return;
-    for (const b of el("choices").children) b.classList.toggle("on", b === button);
+    for (const b of el("choices").querySelectorAll(".choice")) b.classList.toggle("on", b === button);
     this.#replay = replayOf(this.#case, choice);
     this.#go(0);
   }

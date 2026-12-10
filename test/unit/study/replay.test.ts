@@ -2,7 +2,15 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contractFrom, contractName, replayMoon, replayTn51 } from "../../../src/study/replay.ts";
+import {
+  contractFrom,
+  contractName,
+  feedOf,
+  replayMoon,
+  replayTn51,
+  specOf,
+  specText,
+} from "../../../src/study/replay.ts";
 import { CASES } from "../../../src/study/replay-cases.ts";
 import { playDeep } from "../../../src/study/deep.ts";
 
@@ -48,4 +56,16 @@ test("contracts read from the study's words and name themselves", () => {
   assert.equal(contractName(contractFrom("5")), "fives");
   assert.equal(contractName(contractFrom("noTrump")), "no-trump");
   assert.equal(contractName(contractFrom("doubles")), "doubles");
+});
+
+test("watching a game on the table: its address reads back, it starts with the deal, and ends as the study's replay", () => {
+  const spec = { game: "tn51", id: 2693, deal: 5, level: 34, choice: "noTrump" } as const;
+  assert.deepEqual(specOf(specText(spec)), spec);
+  assert.equal(specOf("chess.1.2.3.x"), null);
+  const feed = feedOf({ ...spec, choice: "3" });
+  assert.equal(feed[0]?.events[0]?.type, "dealt");
+  const ended = feed.flatMap((s) => s.events).find((e) => e.type === "handEnded");
+  const simple = replayTn51(2693, 5, 34, contractFrom("3"));
+  assert.ok(ended?.type === "handEnded" && "outcome" in ended.result);
+  assert.equal(ended.result.outcome === "made" ? "made" : "set", simple.frames.at(-1)?.done);
 });
