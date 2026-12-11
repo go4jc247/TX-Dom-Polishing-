@@ -31,6 +31,8 @@ const ROOM: RoomInfo = {
     { kind: "human", name: "Ben", connected: false, covered: false },
     { kind: "human", name: "Cy", connected: true, covered: true },
   ],
+  series: null,
+  offer: null,
 };
 
 /** Every seat's table after every move of a few games. */

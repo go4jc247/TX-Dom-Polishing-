@@ -133,6 +133,8 @@ export class App {
       act: (action) => this.#front()?.client.act(action) ?? false,
       ready: () => this.#front()?.client.ready() ?? false,
       start: () => this.#front()?.client.start() ?? false,
+      bestOf: () => this.#front()?.client.bestOf() ?? false,
+      noBestOf: () => this.#front()?.client.noBestOf() ?? false,
       get exitLabel() {
         return app.#mode === "online" ? "Leave" : "Home";
       },

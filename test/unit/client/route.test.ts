@@ -20,6 +20,8 @@ function room(phase: RoomPhase): RoomInfo {
     leader: 0,
     options: DEFAULT_OPTIONS,
     seats: [{ kind: "human", name: "Ann", connected: true, covered: false }, bot, bot, bot],
+    series: null,
+    offer: null,
   };
 }
 

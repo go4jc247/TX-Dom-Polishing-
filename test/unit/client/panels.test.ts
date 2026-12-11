@@ -267,7 +267,10 @@ test("the Low button is named for the one Nello: its marks only when 2 or more, 
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
   const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
   const seats: RoomInfo["seats"] = [player("Ann"), { kind: "bot" }, player("Ben"), { kind: "bot" }];
-  const room: RoomInfo = { code: "WXYZ", game: "t42", phase: "playing", leader: null, options: DEFAULT_OPTIONS, seats };
+  const room: RoomInfo = {
+    ...{ code: "WXYZ", game: "t42", phase: "playing", leader: null, options: DEFAULT_OPTIONS, seats },
+    ...{ series: null, offer: null },
+  };
   assert.equal(highLine({ high: null, seat: 0 }, room), "No bids yet");
   assert.equal(highLine({ high: { seat: 2, bid: one(34) }, seat: 0 }, room), "High bid: 34 by Ben");
   assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by Bot");
@@ -304,6 +307,8 @@ test("a declared Nello asks only what is left of it; a Tennessee 51 Nello offers
     leader: null,
     options: DEFAULT_OPTIONS,
     seats: names.map(player),
+    series: null,
+    offer: null,
   };
   let asked = 0;
   let declaredT42 = 0;

@@ -12,10 +12,12 @@ import { JOIN_CODE_PATTERN, NAME_MAX, TOKEN_PATTERN } from "../protocol/parse.ts
 import type { Match, SavedMove } from "./match.ts";
 import { firstEventOf, replayMatch } from "./match.ts";
 import type { Player, RoomRecord } from "./room-record.ts";
+import type { Series, SeriesOffer } from "./series.ts";
 
 /**
  * Bumped when the saved form changes. Format 2 names the room's game; a format-1 file is a Texas 42 room. Format 2
  * later gained `emptySince`, which older code ignores: a file without it loads as a room someone was connected to.
+ * It later gained Texas Moon's best-of match and offer (`series`, `offer`): a file without them has none.
  */
 export const SAVED_FORMAT = 2;
 const TEXAS_42_ONLY_FORMAT = 1;
@@ -27,14 +29,17 @@ export interface SavedMatch {
 }
 
 /**
- * Who sits where in a room, and since when nobody has been connected: the part of the record that is not the game,
- * its options or the match.
+ * Who sits where in a room, since when nobody has been connected, and any best-of match: the part of the record that
+ * is not the game, its options or the match.
  */
 interface Seating {
   readonly leader: Seat | null;
   readonly players: PerSeat<Player | null>;
   readonly ready: readonly Seat[];
   readonly emptySince: number | null;
+  /** Texas Moon's best-of match and offer. */
+  readonly series: Series | null;
+  readonly offer: SeriesOffer | null;
 }
 
 export interface SavedRoom extends Seating {
@@ -56,9 +61,9 @@ function saveMatch(match: Match): SavedMatch {
 }
 
 export function toSaved(rec: RoomRecord): SavedRoom {
-  const { code, game, options, leader, players, ready, emptySince } = rec;
+  const { code, game, options, leader, players, ready, emptySince, series, offer } = rec;
   const match = rec.match && saveMatch(rec.match);
-  return { format: SAVED_FORMAT, code, game, options, leader, players, ready, match, emptySince };
+  return { format: SAVED_FORMAT, code, game, options, leader, players, ready, match, emptySince, series, offer };
 }
 
 /** Since when nobody was connected: null when the file doesn't say (it was written before rooms kept it). */
@@ -98,7 +103,8 @@ function loadSeating(raw: Fields, ring: SeatRing): Seating | string {
   if (ready === null) return "the ready seats are wrong";
   const emptySince = loadEmptySince(raw.emptySince);
   if (emptySince === undefined) return "the time the room emptied is wrong";
-  return { leader, players, ready, emptySince };
+  const best = loadSeries(raw, ring);
+  return typeof best === "string" ? best : { leader, players, ready, emptySince, ...best };
 }
 
 function loadMove(value: unknown, ring: SeatRing): SavedMove | null {
@@ -127,6 +133,29 @@ function loadMatch(value: unknown, game: GameId, options: Options): Match | null
 /** The game a saved room plays: the one it names, or Texas 42 for a file from before there was a choice. */
 function gameOf(raw: Fields): unknown {
   return raw.format === TEXAS_42_ONLY_FORMAT ? "t42" : raw.game;
+}
+
+const isCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+
+function isSeries(value: unknown, seats: number): value is Series {
+  if (!isFields(value) || !isCount(value.target)) return false;
+  const { wins } = value;
+  return Array.isArray(wins) && wins.length === seats && wins.every(isCount);
+}
+
+function loadOffer(value: unknown, ring: SeatRing): SeriesOffer | null | string {
+  if (value === undefined || value === null) return null;
+  const agreed = isFields(value) ? loadSeats(value.agreed, ring) : null;
+  if (!isFields(value) || !isCount(value.target) || agreed === null) return "the best-of offer is wrong";
+  return { target: value.target, agreed };
+}
+
+/** The best-of match and offer saved with a room: none when the file has none (written before rooms kept them). */
+function loadSeries(raw: Fields, ring: SeatRing): Pick<RoomRecord, "series" | "offer"> | string {
+  const series = raw.series ?? null;
+  if (series !== null && !isSeries(series, ring.seats)) return "the best-of match is wrong";
+  const offer = loadOffer(raw.offer, ring);
+  return typeof offer === "string" ? offer : { series, offer };
 }
 
 /** A room from its saved JSON, or why it can't be loaded. */

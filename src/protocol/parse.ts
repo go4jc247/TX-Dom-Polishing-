@@ -67,6 +67,8 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
     return typeof text === "string" ? { t: "chat", text } : text.error;
   },
   leave: () => ({ t: "leave" }),
+  bestOf: () => ({ t: "bestOf" }),
+  noBestOf: () => ({ t: "noBestOf" }),
 };
 
 function isMessageType(t: unknown): t is ClientMessage["t"] {

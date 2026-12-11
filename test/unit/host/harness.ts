@@ -173,8 +173,8 @@ export class Client extends Inbox implements Connection {
   takeTurn(): boolean {
     if (this.all("update").length === 0) return false;
     const v = this.view;
-    if (v.phase === "handOver" && !this.#readyFor(v)) {
-      this.#readyHand = v.handNo;
+    if (v.phase === "handOver" && !this.#readyFor()) {
+      this.#readyAt = this.last("update").n;
       this.say({ t: "ready" });
       return true;
     }
@@ -184,10 +184,11 @@ export class Client extends Inbox implements Connection {
     return true;
   }
 
-  #readyHand = -1;
+  /** The update this client said it was ready after: hand numbers start again with every game, update numbers don't. */
+  #readyAt = -1;
 
-  #readyFor(v: SeatView): boolean {
-    return this.#readyHand === v.handNo;
+  #readyFor(): boolean {
+    return this.#readyAt === this.last("update").n;
   }
 }
 
