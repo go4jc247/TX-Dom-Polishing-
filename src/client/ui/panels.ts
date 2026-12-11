@@ -159,7 +159,7 @@ export function bidMenu(game: PartnershipGameId, legal: readonly Action[]): BidM
 
 /**
  * Texas Moon's bid card: every bid from 4 to 7 tricks on the slider, those over the high bid legal, and Shoot the Moon
- * beside them while a shoot may be bid (over a plain 7 or an earlier shoot, when no plain bid is left).
+ * beside them while a shoot may be bid (over a plain 7, when no plain bid is left; never over a shoot).
  */
 export function moonBidMenu(legal: readonly Action[]): BidMenu {
   const bids = legal.flatMap((a) => (a.type === "bid" && isMoonBid(a.bid) ? [a.bid] : []));
