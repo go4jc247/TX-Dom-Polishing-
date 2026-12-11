@@ -6,6 +6,8 @@
 import type { Tile } from "../../tiles.ts";
 import { moonContractChoices } from "../../moon/bidding.ts";
 import type { MoonAction, MoonBid } from "../../moon/state.ts";
+import { GAME_POINTS, MOON_HAND_SIZE, MOON_SEAT_RING } from "../../moon/state.ts";
+import { atSeat } from "../../seats.ts";
 import type { MoonView } from "../../moon/view.ts";
 import { chooseMoonBid } from "./bidding.ts";
 import type { MoonHand } from "./judge.ts";
@@ -15,10 +17,24 @@ import { bestPlan, SHORTLIST } from "./odds.ts";
 import { moonPlayMove } from "./play.ts";
 import { MOON_BIDDING } from "./weights.ts";
 
+/**
+ * Last to bid, with a plain bid that would win the game, the bot bids the lowest such instead of shooting (John,
+ * 2026-12-11): nobody is left to shoot over it, it needs no more tricks than the shoot, and failing it costs far less.
+ * A plain bid wins when its points reach 21 above everyone else, even if they took every other trick.
+ */
+export function safeWin(view: MoonView, bid: MoonBid, choices: readonly MoonBid[]): MoonBid {
+  if (!bid.shoot || view.bids.length !== MOON_SEAT_RING.seats - 1) return bid;
+  const mine = atSeat(view.scores, view.seat);
+  const others = view.scores.filter((_, seat) => seat !== view.seat);
+  const wins = (b: MoonBid): boolean =>
+    !b.shoot && mine + b.tricks >= GAME_POINTS && others.every((o) => mine + b.tricks > o + MOON_HAND_SIZE - b.tricks);
+  return choices.find(wins) ?? bid;
+}
+
 function bidMove(view: MoonView): MoonAction | null {
   const choices = view.legal.flatMap((a): MoonBid[] => (a.type === "bid" ? [a.bid] : []));
   const bid = chooseMoonBid(MOON_BIDDING, view.hand, moonContractChoices(view.options), choices);
-  if (bid !== null) return { type: "bid", bid };
+  if (bid !== null) return { type: "bid", bid: safeWin(view, bid, choices) };
   return view.legal.find((a) => a.type === "pass") ?? null;
 }
 

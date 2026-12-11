@@ -244,3 +244,31 @@ test("at no trump the bidder leads its doubles first, lowest first; with none, i
   const plain = moonInPlay({ hands: noDoubles, widow: "32", bidder: 0, bid: tricks(4), contract: NO_TRUMP });
   assert.deepEqual(chooseAction(moonView({ ...plain, turn: 0 }, 0)), { type: "play", tile: "21" });
 });
+
+test("last to bid, the bot bids the plain bid that wins the game rather than shoot (John)", () => {
+  // A hand the bot shoots with; seat 2 deals, so it bids last, after two passes.
+  const strong: readonly Tile[] = ["66", "65", "64", "63", "62", "61", "55"];
+  const others: readonly Tile[] = ["54", "53", "52", "51", "44", "22", "21", "43", "42", "41", "33", "32", "31", "11"];
+  const hands: PerSeat<readonly Tile[]> = [others.slice(0, 7), others.slice(7), strong];
+  const passes = [
+    { seat: 0, bid: null },
+    { seat: 1, bid: null },
+  ] as const;
+  const at = (scores: PerSeat<number>, bids: MoonState["bids"]): MoonState => ({
+    ...newMoon(1),
+    phase: "bidding",
+    hands,
+    widow: "00",
+    dealer: 2,
+    turn: 2,
+    bids,
+    high: null,
+    scores,
+  });
+  const bidOf = (state: MoonState): unknown => chooseAction(moonView(state, 2));
+  assert.deepEqual(bidOf(at([0, 0, 0], passes)), { type: "bid", bid: SHOOT }, "7 wouldn't win: it shoots");
+  assert.deepEqual(bidOf(at([0, 0, 14], passes)), { type: "bid", bid: tricks(7) }, "7 wins: it bids 7");
+  assert.deepEqual(bidOf(at([0, 0, 16], passes)), { type: "bid", bid: tricks(5) }, "5 wins: it bids 5");
+  const notLast = { ...at([0, 0, 14], []), dealer: 1 as const };
+  assert.deepEqual(bidOf(notLast), { type: "bid", bid: SHOOT }, "with others still to bid, a 7 could be shot over");
+});
