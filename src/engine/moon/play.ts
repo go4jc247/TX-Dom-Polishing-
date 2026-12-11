@@ -7,8 +7,9 @@ import { atSeat, nextSeat, seatsOf } from "../seats.ts";
 import type { Tile } from "../tiles.ts";
 import { MOON_SET } from "../tiles.ts";
 import type { Contract } from "../core/contract.ts";
-import { legalPlays } from "../core/contract.ts";
-import { mayLayDown } from "../core/laydown.ts";
+import { isTrump, ledSuit, legalPlays } from "../core/contract.ts";
+import type { LayDownClaim } from "../core/laydown.ts";
+import { hiddenFrom, mayLayDown, sweepKeys } from "../core/laydown.ts";
 import type { Trick } from "../core/trick.ts";
 import { takenTrick, trickIsComplete, withPlay } from "../core/trick.ts";
 import { offersCall } from "../t42/play.ts";
@@ -44,6 +45,22 @@ export function playableTiles(state: MoonState, seat: Seat): Tile[] {
  */
 export function canLayDown(state: MoonState, seat: Seat): boolean {
   return mayLayDown(state, seat, MOON_SET, [state.widow]);
+}
+
+/**
+ * Why `seat` may lay down now, or null if it may not: every trick left, and the tiles that rest on, said as the
+ * partnership games say a sweep (so "Why?" can explain it, John 2026-12-11). The face-up widow tile is known to all.
+ */
+export function moonLayDownClaim(state: MoonState, seat: Seat): LayDownClaim | null {
+  if (!canLayDown(state, seat) || state.contract === null) return null;
+  const set = MOON_SET.filter((t) => t !== state.widow);
+  const { keys, wins, answers } = sweepKeys(state, seat, set);
+  const contract = state.contract;
+  const trumpsOut = hiddenFrom(state, seat, set).filter((t) => isTrump(t, contract)).length;
+  const lead = state.trick[0]?.tile;
+  const led = lead === undefined ? {} : { led: ledSuit(lead, contract) };
+  const told = { ...(wins === null ? {} : { wins, ...led }), ...(answers === undefined ? {} : { answers }) };
+  return { kind: "sweep", keys, ...told, trumpsOut };
 }
 
 // The moves below come from the listed legal moves, so they are already known to be legal.
@@ -82,8 +99,11 @@ export function tricksTaken(tricks: readonly Trick[]): PerSeat<number> {
 export function layDown(state: MoonState, seat: Seat): MoonApplied {
   const taken = tricksTaken(state.tricks);
   taken[seat] = atSeat(taken, seat) + MOON_HAND_SIZE - state.tricks.length;
-  const events: MoonEvent[] = [{ type: "laidDown", seat, hand: atSeat(state.hands, seat) }];
-  return endHand(state, taken, seat, events);
+  const claim = moonLayDownClaim(state, seat) ?? undefined;
+  const events: MoonEvent[] = [
+    { type: "laidDown", seat, hand: atSeat(state.hands, seat), ...(claim === undefined ? {} : { claim }) },
+  ];
+  return endHand(state, taken, { seat, claim }, events);
 }
 
 /**
@@ -111,10 +131,25 @@ export function gameWinner(scores: PerSeat<number>): Seat | null {
   return top >= GAME_POINTS && leaders.length === 1 && leader !== undefined ? leader : null;
 }
 
-function endHand(state: MoonState, tricks: PerSeat<number>, laidDown: Seat | null, events: MoonEvent[]): MoonApplied {
+/** Who laid down to end a hand, and why it was certain; null when every trick was played. */
+type LaidDown = { readonly seat: Seat; readonly claim: LayDownClaim | undefined } | null;
+
+function endHand(state: MoonState, tricks: PerSeat<number>, down: LaidDown, events: MoonEvent[]): MoonApplied {
   const { bidder, bid, contract } = bidding(state);
   const { made, scored } = handScores(bid, bidder, tricks);
-  const result: MoonHandResult = { bidder, bid, contract, made, tricks, scored, laidDown, unplayed: state.hands };
+  const laidDown = down?.seat ?? null;
+  const claim = down?.claim === undefined ? {} : { claim: down.claim };
+  const result: MoonHandResult = {
+    bidder,
+    bid,
+    contract,
+    made,
+    tricks,
+    scored,
+    laidDown,
+    ...claim,
+    unplayed: state.hands,
+  };
   const scores = seatsOf(MOON_SEAT_RING).map((seat) => atSeat(state.scores, seat) + atSeat(scored, seat));
   const ended: MoonEvent[] = [...events, { type: "handEnded", result }];
   const winner = gameWinner(scores);

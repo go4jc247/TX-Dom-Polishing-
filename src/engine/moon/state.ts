@@ -54,6 +54,8 @@ export interface MoonHandResult {
   readonly scored: PerSeat<number>;
   /** The seat that laid its hand down to end the hand (R-068), or null. */
   readonly laidDown: Seat | null;
+  /** Why that lay-down was certain: every trick left, and the tiles it rested on. */
+  readonly claim?: LayDownClaim;
   /** Every seat's unplayed tiles when the hand ended. */
   readonly unplayed: PerSeat<readonly Tile[]>;
 }

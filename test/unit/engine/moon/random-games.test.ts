@@ -149,7 +149,8 @@ function randomMove(state: MoonState, legal: readonly MoonAction[], dice: Dice):
 }
 
 type Move =
-  { readonly seat: Seat; readonly action: MoonAction } | { readonly seat: "host"; readonly action: MoonHostAction };
+  | { readonly seat: Seat; readonly action: MoonAction }
+  | { readonly seat: "host"; readonly action: MoonHostAction };
 
 function step(state: MoonState, dice: Dice, seen: Set<string>): [MoonState, Move] {
   if (state.phase === "handOver") {
@@ -158,7 +159,11 @@ function step(state: MoonState, dice: Dice, seen: Set<string>): [MoonState, Move
   }
   const outOfTurn = SEATS.filter((s) => s !== state.turn && legalMoonActions(state, s).length > 0);
   for (const seat of outOfTurn) {
-    assert.deepEqual(legalMoonActions(state, seat), [{ type: "layDown" }], "out of turn, only a lay-down (R-068)");
+    const moves = legalMoonActions(state, seat);
+    assert.ok(
+      moves.length === 1 && moves[0]?.type === "layDown" && moves[0].claim?.kind === "sweep",
+      "out of turn, only a lay-down (R-068), saying why",
+    );
   }
   assert.ok(legalMoonActions(state, state.turn).length > 0, `seat ${state.turn} has no move in ${state.phase}`);
   // A seat that may lay down out of turn does, as the turn's seat does when it may.

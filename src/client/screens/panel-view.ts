@@ -215,7 +215,8 @@ export class PanelView {
         this.#whyIntro = `${content.end.title} because:`;
         return this.#handEnd(teamEndParts(content.end, this.#onWhy), table.handNo, latest);
       case "handEnd":
-        return this.#handEnd(handEndParts(content.end), table.handNo, latest);
+        this.#whyIntro = "";
+        return this.#handEnd(handEndParts(content.end, this.#onWhy), table.handNo, latest);
       case "gameEnd":
         return this.#gameEnd(content, table, room, latest);
     }
@@ -420,8 +421,10 @@ export class PanelView {
     const nodes = [
       el("div", `head big ${end.won ? "good" : "bad"}`, end.won ? "You won!" : "You lost"),
       el("div", "line", end.line),
+      ...(end.why === null ? [] : [explained(end.why.line, end.why.why, this.#onWhy)]),
       ...(series?.lines ?? []).map((line) => el("div", "line", line)),
     ];
+    this.#whyIntro = end.intro;
     if (!latest) return nodes;
     const leader = leaderName(room, table.seat);
     const fresh = series?.nextGame === true ? "Next Game" : "New Game";

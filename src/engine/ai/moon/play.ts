@@ -98,7 +98,8 @@ function follow(k: Knowledge, legal: readonly Tile[]): Tile {
 
 /** The bot's move in the play: a certain lay-down, the call for the trump double, or a tile. */
 export function moonPlayMove(view: MoonView): MoonAction | null {
-  if (view.legal.some((a) => a.type === "layDown")) return { type: "layDown" };
+  const down = view.legal.find((a) => a.type === "layDown");
+  if (down !== undefined) return down;
   if (view.legal.some((a) => a.type === "callDouble"))
     return { type: "callDouble", call: callsForDouble(view.hand, view.contract) };
   const legal = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));

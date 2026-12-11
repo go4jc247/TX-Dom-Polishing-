@@ -86,7 +86,9 @@ As in Texas 42 (RULES-T42.md section 4; game.js:301-367, 384-479), with 3 seats.
    and its value is never used (`marks_to_win` is read only for teams, game.js:862).
 5. Lay-down: offered to the bidder at their lead as in Texas 42 (`checkLayDown`, game.js:907); on accept the bidder
    takes every remaining trick (`acceptLayDown` Moon branch, game.js:1143-1156). The rebuild's certain-only lay-down
-   applies (RULES-T42.md 7.14), with the face-up widow tile counted as out of play.
+   applies (RULES-T42.md 7.14), with the face-up widow tile counted as out of play. Like a Texas 42 sweep, the
+   lay-down says why it is certain (the tiles it rests on), and the hand's result keeps that, so "Why?" can be asked
+   at the hand's end and at the game's end (John, 2026-12-11).
 
 ## 7. Settings
 

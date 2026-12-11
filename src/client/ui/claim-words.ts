@@ -1,5 +1,5 @@
-// A lay-down in plain words (John, R-069), said from your seat for the lay-down card (its button naming the tile) and
-// the hand's end: a one-line verdict to accept at a glance ("P4 takes all remaining tricks", "Team 2 is set"),
+// A lay-down in plain words (John, R-069), said from your seat for the lay-down card (its button naming the tile), the
+// hand's end, and the game's end when its last hand was laid down (John, 2026-12-11), in every game: a one-line verdict to accept at a glance ("P4 takes all remaining tricks", "Team 2 is set"),
 // and behind "Why?" the reason, domino by domino: the tile taking this trick or each lead, the trumps nobody can beat,
 // the plan for the rest, or more trumps than are out.
 
@@ -17,7 +17,7 @@ import type { PartnershipTable, Table } from "./table.ts";
 /** The lay-down card's words: why the hand is certain, and its button naming the tiles it rests on (John). */
 export interface LayDownOffer {
   readonly head: string;
-  /** Why the hand is certain, behind a "Why?" (John); null where the game gives no claim (Texas Moon). */
+  /** Why the hand is certain, behind a "Why?" (John); null where the move carries no claim. */
   readonly why: string | null;
   readonly button: string;
 }
@@ -25,8 +25,7 @@ export interface LayDownOffer {
 export function layDownOffer(table: Table, room: RoomInfo | null): LayDownOffer {
   const move = table.legal.find((a) => a.type === "layDown");
   const claim = move !== undefined && "claim" in move ? move.claim : undefined;
-  if (claim === undefined || table.game === "moon")
-    return { head: "Lay down your hand?", why: null, button: "Lay Down" };
+  if (claim === undefined) return { head: "Lay down your hand?", why: null, button: "Lay Down" };
   // a sweep's button names the tile it starts from (the one taking this trick, or its top tile); a Nello's names none
   const named = claim.kind === "sweep" ? claim.keys.slice(0, 1) : claim.kind === "nello" ? [] : claim.keys;
   const words = claimWords(table, table.seat, claim, room);
@@ -60,7 +59,7 @@ export interface ClaimWords {
 }
 
 /** A seat by name, from your seat: "You", a person's name, or "P4" for a bot (the seat's number, John). */
-function who(table: PartnershipTable, seat: Seat, room: RoomInfo | null): string {
+function who(table: Table, seat: Seat, room: RoomInfo | null): string {
   if (seat === table.seat) return "You";
   const info = room?.seats[seat];
   return info?.kind === "human" ? info.name : `P${seat + 1}`;
@@ -81,12 +80,7 @@ function bidderOf(table: PartnershipTable): Seat | null {
  * A lay-down in plain words (John): a verdict ("P4 takes all remaining tricks", "Team 2 is set", "Your team is sure
  * to make its 32"), and why, domino by domino, in a 42 player's words.
  */
-export function claimWords(
-  table: PartnershipTable,
-  seat: Seat,
-  claim: LayDownClaim,
-  room: RoomInfo | null,
-): ClaimWords {
+export function claimWords(table: Table, seat: Seat, claim: LayDownClaim, room: RoomInfo | null): ClaimWords {
   const name = who(table, seat, room);
   if (claim.kind === "sweep") {
     const takes = name === "You" ? "You take" : `${name} takes`;
@@ -100,6 +94,8 @@ export function claimWords(
       why: `Every domino ${has} left is lower than every domino still out of its suit, so whatever is led beats it.`,
     };
   }
+  // Texas Moon lays down only to take every trick left: a sweep, said above.
+  if (table.game === "moon") return { line: "", why: "" };
   const bidder = bidderOf(table);
   const bidTeam = bidder === null ? teamOf(seat) : teamOf(bidder);
   const bid = bidWords(table);
@@ -130,7 +126,7 @@ function tally(
 }
 
 /** Whether `t` is a trump of the hand being played. */
-function trump(table: PartnershipTable, t: Tile): boolean {
+function trump(table: Table, t: Tile): boolean {
   return table.contract !== null && isTrump(t, table.contract);
 }
 
@@ -143,7 +139,7 @@ function double(t: Tile): boolean {
  * Why a tile is sure to take a trick played to it, as a 42 player says it: "the top trump left", "the high four" (a
  * double), or "the top five left" for the suit `led`. Never "a walker": that is only a domino led (lead()).
  */
-function standing(table: PartnershipTable, t: Tile, led?: Suit): string {
+function standing(table: Table, t: Tile, led?: Suit): string {
   if (trump(table, t)) return "the top trump left";
   if (double(t)) return `the high ${PIP_WORDS[Number(t[0])] ?? t[0]}`;
   const suit = typeof led === "number" ? led : Math.max(Number(t[0]), Number(t[1]));
@@ -182,7 +178,7 @@ function inSentence(name: string): string {
  * last 2 trumps", or "the top trump left" with none to pull), "and the 1-1 and the 2-0 (a walker) take the last
  * tricks."
  */
-function plan(table: PartnershipTable, name: string, tiles: readonly Tile[], how: Plan): string {
+function plan(table: Table, name: string, tiles: readonly Tile[], how: Plan): string {
   const trumps = tiles.filter((t) => trump(table, t));
   const others = tiles.filter((t) => !trump(table, t));
   const rest = lastTricks(others);
@@ -220,7 +216,7 @@ function capital(text: string): string {
 
 /** Why a sweep is certain: the tile taking this trick (or each lead), then the plan for the rest. */
 function sweepWhy(
-  table: PartnershipTable,
+  table: Table,
   name: string,
   claim: Extract<LayDownClaim, { kind: "sweep" }>,
   room: RoomInfo | null,

@@ -400,11 +400,14 @@ test("6.4 and decision 6: a tie for the top score at 21 or more plays another ha
 
 test("6.5 lay-down: offered to the bidder at their lead when certain; the bidder then takes every remaining trick", () => {
   const state = moonInPlay({ hands: ALL_SEVEN, widow: "00", bidder: 0, bid: tricks(5), contract: SIXES });
-  assert.ok(legalMoonActions(state, 0).some((a) => a.type === "layDown"));
+  const offered = legalMoonActions(state, 0).find((a) => a.type === "layDown");
+  assert.ok(offered !== undefined && "claim" in offered && offered.claim?.kind === "sweep", "it says why: a sweep");
   const applied = must(state, 0, { type: "layDown" });
-  assert.deepEqual(applied.events[0], { type: "laidDown", seat: 0, hand: ALL_SEVEN[0] });
+  const claim = offered.claim;
+  assert.deepEqual(applied.events[0], { type: "laidDown", seat: 0, hand: ALL_SEVEN[0], claim });
   const ended = handEnded(applied.events);
   assert.equal(ended.result.laidDown, 0);
+  assert.deepEqual(ended.result.claim, claim, "the hand's result keeps why, to ask after the hand or game ends (John)");
   assert.deepEqual(ended.result.tricks, [7, 0, 0]);
   assert.deepEqual(ended.result.scored, [5, 0, 0]);
   assert.ok(!legalMoonActions(sixTricks(), 0).some((a) => a.type === "layDown"), "the 2-1 can lose to the 2-2");

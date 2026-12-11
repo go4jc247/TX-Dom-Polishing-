@@ -134,6 +134,19 @@ test("an earlier frame offers no move, but still shows how a hand or game ended"
   }
 });
 
+test("a game that ends on a laid-down hand still says why on its end card, in every game (John)", () => {
+  let laidDown = 0;
+  for (const table of tables()) {
+    if (table.phase !== "gameOver") continue;
+    const panel = panelOf(table, null, true);
+    const claimed = table.result !== null && table.result.laidDown !== null && table.result.claim !== undefined;
+    assert.ok(panel?.kind === "gameEnd");
+    assert.equal(panel.why !== null, claimed, "the last hand's reason, exactly when it was laid down");
+    if (claimed) laidDown += 1;
+  }
+  assert.ok(laidDown > 0, "some games end on a laid-down hand");
+});
+
 test("a hand's and a game's end read the right way round for each team", () => {
   let thrown = 0;
   const outcomes = new Set<string>();
