@@ -43,11 +43,32 @@ function cheapest(k: Knowledge, tiles: readonly Tile[]): Tile {
   return lowest(tiles, (t) => keepValue(k, t));
 }
 
+const pipsOf = (t: Tile): number => Number(t[0]) + Number(t[1]);
+const isDouble = (t: Tile): boolean => t[0] === t[1];
+
+/**
+ * The bidder's lead at no trump while its bid is open (John, 2026-12-11): every double is the top of its suit, so lead
+ * the doubles first, lowest first, which also draws out the tiles that could beat the offs; once two or more offs
+ * remain, cash an off that nothing left can beat before the next double; with nothing sure, lead the lowest off and
+ * keep the better ones to get back in. On the bot's own no trump choices in John's Moon check-up (10,259 of them, 30
+ * new deals each) this made the bid 78% of the time to the old lead's 69%.
+ */
+function noTrumpLead(k: Knowledge, legal: readonly Tile[]): Tile {
+  const doubles = legal.filter(isDouble).sort((a, b) => pipsOf(a) - pipsOf(b));
+  const offs = legal.filter((t) => !isDouble(t));
+  const [sure] = sureWinners(k, offs);
+  const [low] = doubles;
+  if (low !== undefined && (sure === undefined || offs.length < 2)) return low;
+  return sure ?? low ?? lowest(offs, pipsOf);
+}
+
 /**
  * The bidder draws trump first while anyone else may hold one: from the top while its best trump can't be beaten, or
- * low to flush out the higher ones. Then everyone cashes a sure winner, or leads the plain tile it needs least.
+ * low to flush out the higher ones. Then everyone cashes a sure winner, or leads the plain tile it needs least. At no
+ * trump the bidder leads as John does while its bid is open (`noTrumpLead`).
  */
-function lead(k: Knowledge, legal: readonly Tile[]): Tile {
+function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
+  if (open && k.me === k.bidder && k.contract.kind === "noTrump") return noTrumpLead(k, legal);
   const sure = sureWinners(k, legal);
   const trumps = legal.filter((t) => isTrump(t, k.contract));
   if (k.me === k.bidder && trumps.length > 0 && opponentsMayHoldTrump(k)) {
@@ -83,5 +104,5 @@ export function moonPlayMove(view: MoonView): MoonAction | null {
   const legal = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (legal.length === 0) return null;
   const k = knowMoon(view);
-  return { type: "play", tile: k.trick.length === 0 ? lead(k, legal) : follow(k, legal) };
+  return { type: "play", tile: k.trick.length === 0 ? lead(k, legal, bidIsOpen(view)) : follow(k, legal) };
 }

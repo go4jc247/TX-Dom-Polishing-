@@ -226,3 +226,21 @@ test("once the bid is beaten, a Moon bot plays for its own tricks and trumps the
   const action = seat2Over22({ ...lost, tricks: [{ winner: 1, points: 1, plays: [] }] });
   assert.ok(action?.type === "play" && isTrump(action.tile, SIXES), `seat 2 played ${JSON.stringify(action)}`);
 });
+
+test("at no trump the bidder leads its doubles first, lowest first; with none, its lowest off (John)", () => {
+  const NO_TRUMP = { kind: "noTrump" } as const;
+  const hands: PerSeat<readonly Tile[]> = [
+    ["64", "00", "54", "55", "33", "41", "66"],
+    ["65", "63", "62", "61", "53", "52", "51"],
+    ["44", "43", "42", "31", "22", "21", "11"],
+  ];
+  const opened = moonInPlay({ hands, widow: "32", bidder: 0, bid: tricks(5), contract: NO_TRUMP });
+  assert.deepEqual(chooseAction(moonView({ ...opened, turn: 0 }, 0)), { type: "play", tile: "00" });
+  const noDoubles: PerSeat<readonly Tile[]> = [
+    ["64", "54", "41", "62", "53", "43", "21"],
+    ["65", "63", "61", "52", "51", "42", "31"],
+    ["66", "55", "44", "33", "22", "11", "00"],
+  ];
+  const plain = moonInPlay({ hands: noDoubles, widow: "32", bidder: 0, bid: tricks(4), contract: NO_TRUMP });
+  assert.deepEqual(chooseAction(moonView({ ...plain, turn: 0 }, 0)), { type: "play", tile: "21" });
+});
