@@ -53,9 +53,13 @@ export interface PanelActions {
 
 type Content = Panel | { readonly kind: "layDown" };
 
-/** Where a card goes: a bid beside the bid labels, a hand's end clear of the hands (R-051), the rest in the middle. */
+/**
+ * Where a card goes: a bid beside the bid labels, a hand's end clear of the hands (R-051), a lay-down offer as a bar
+ * between the trick and your hand (John), the rest in the middle.
+ */
 function spotOf(kind: Content["kind"]): CardSpot {
   if (kind === "bid") return "bid";
+  if (kind === "layDown") return "bar";
   return kind === "teamEnd" || kind === "handEnd" ? "end" : "open";
 }
 
@@ -394,9 +398,11 @@ export class PanelView {
       this.#card.show(false);
     });
     const offer = layDownOffer(table, room);
-    this.#whyIntro = "";
+    // As a bar (card.ts) it says only "Lay down?" beside "Why?", so the reason opens with the verdict.
+    this.#whyIntro = offer.why === null ? "" : offer.head;
     const head = offer.why === null ? el("div", "head", offer.head) : explained(offer.head, offer.why, this.#onWhy);
-    return [head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
+    const ask = el("div", "barAsk", "Lay down?");
+    return [ask, head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
   }
 
   /** The hand's end (hand-end.ts draws it), with Next Hand under it on the latest frame. */

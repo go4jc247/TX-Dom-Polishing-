@@ -7,11 +7,16 @@ import { clearOfRows } from "../ui/layout/polygons.ts";
 import { pinnedFrom } from "../ui/panels.ts";
 import { el, shown } from "./dom.ts";
 
-/** Where the card may go: a bid keeps to the bid rooms, a hand's end clear of the hands (R-051), the rest anywhere open. */
-export type CardSpot = "bid" | "end" | "open";
+/**
+ * Where the card may go: a bid keeps to the bid rooms, a hand's end clear of the hands (R-051), a lay-down offer is a
+ * bar between the trick and your hand (John, 2026-12-11), the rest anywhere open.
+ */
+export type CardSpot = "bid" | "end" | "bar" | "open";
 
 /** The card is CARD_W wide at scale 1; the scale follows the screen's short side, within [MIN_K, MAX_K]. */
 const CARD_W = 300;
+/** A bar is at most BAR_W wide at scale 1, and as wide as its room under that. */
+const BAR_W = 440;
 const BASE_SIDE = 390;
 const MIN_K = 0.9;
 const MAX_K = 1.45;
@@ -66,6 +71,20 @@ export function raisedRoom(geo: Geometry): Box | null {
   return h > 0 ? { x: history.x, y: history.y, w: history.w, h } : null;
 }
 
+/**
+ * The lay-down bar's room (John, 2026-12-11: "a small bar over your dominoes, between your dominoes and the current
+ * trick, so it doesn't cover up anything"): across the open middle, from a gap under the lowest played-tile spot to a
+ * gap over your own tag and hand. Null where there is no room; where the bar doesn't fit (sideways, where the trick
+ * sits just over your hand), the offer is a card in the open middle as before.
+ */
+export function barRoom(geo: Geometry): Box | null {
+  const top = Math.max(...geo.cutouts.map((box) => box.y + box.h)) + GAP;
+  const handTop = geo.open.y + geo.open.h;
+  const mine = geo.tags[0];
+  const bottom = Math.min(handTop, mine === undefined ? handTop : tagBox(mine, mine.maxW).y) - GAP;
+  return bottom > top ? { x: geo.open.x, y: top, w: geo.open.w, h: bottom - top } : null;
+}
+
 export class Card {
   readonly node = el("div", "panel off");
   #open: Box | null = null;
@@ -73,6 +92,8 @@ export class Card {
   #bidRooms: readonly Box[] = [];
   /** Where a hand's end may go: the open middle clear of the other seats' hands. */
   #endRoom: Box | null = null;
+  /** Where the lay-down bar goes: between the trick and your hand. */
+  #barRoom: Box | null = null;
   #spot: CardSpot = "open";
   /** The seats' tags at their shortest: a bid card keeps off them where it can (R-026). */
   #tags: readonly Box[] = [];
@@ -87,6 +108,7 @@ export class Card {
     this.#open = geo.open;
     this.#bidRooms = geo.bidRooms;
     this.#endRoom = clearOfRows(geo.open, geo.rows, tricks, GAP);
+    this.#barRoom = barRoom(geo);
     this.#tags = geo.tags.map((spot) => tagBox(spot, spot.minW));
     this.#k = clamp(Math.min(geo.w, geo.h) / BASE_SIDE, MIN_K, MAX_K);
     this.#fit();
@@ -120,6 +142,7 @@ export class Card {
   #fit(): void {
     const open = this.#open;
     if (open === null) return;
+    this.node.classList.toggle("bar", this.#spot === "bar" && this.#barFits());
     const rooms = this.#roomsFor(this.#spot);
     const fitted = rooms.flatMap((room) => {
       const k = this.#shrink(room);
@@ -140,9 +163,18 @@ export class Card {
     card.style.top = `${Math.round(at.y)}px`;
   }
 
+  /** Whether the lay-down bar fits its room: where it doesn't (sideways), it is a card in the open middle as before. */
+  #barFits(): boolean {
+    const room = this.#barRoom;
+    if (room === null) return false;
+    this.node.classList.add("bar");
+    return roomTaken("bar", this.#shrink(room));
+  }
+
   /** The rooms the card tries, best first; none means the open middle. */
   #roomsFor(spot: CardSpot): readonly Box[] {
     if (spot === "bid") return this.#bidRooms;
+    if (spot === "bar") return this.#barRoom === null || !this.node.classList.contains("bar") ? [] : [this.#barRoom];
     return spot === "end" && this.#endRoom !== null ? [this.#endRoom] : [];
   }
 
@@ -169,6 +201,7 @@ export class Card {
   #size(k: number, room: Box): void {
     this.node.style.maxHeight = "";
     this.node.style.setProperty("--k", String(k));
-    this.node.style.width = `${Math.min(Math.round(CARD_W * k), Math.floor(room.w))}px`;
+    const wide = this.node.classList.contains("bar") ? BAR_W : CARD_W;
+    this.node.style.width = `${Math.min(Math.round(wide * k), Math.floor(room.w))}px`;
   }
 }
