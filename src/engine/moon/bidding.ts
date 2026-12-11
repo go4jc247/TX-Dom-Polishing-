@@ -1,6 +1,6 @@
 // Texas Moon's auction and what its winner may name (docs/RULES-MOON.md sections 2 and 4). One bid or pass per seat,
 // the dealer's left first and the dealer last. A bid is tricks, 4 to 7, and must beat the high bid; Shoot the Moon
-// beats any plain bid, and once someone has shot nobody may bid over it, not even another shoot (John, 2026-12-11).
+// beats any plain bid, and a shoot ends the auction: nobody after it bids or passes (John, 2026-12-11).
 // The shoot is part of the bid, so it belongs to the winning bid only.
 
 import type { Contract } from "../core/contract.ts";

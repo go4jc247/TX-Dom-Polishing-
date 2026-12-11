@@ -35,11 +35,10 @@ Words: **seat** 0 to 2; **widow** the one undealt tile; **score** a player's gam
 2. Bids are **tricks, 4 to 7** (game.js:3855-3858). A bid must beat the high bid (game.js:9088).
 3. **Shoot the Moon** is offered in place of the 2x button (game.js:3904-3913, 3932-3934). It is a bid of 7 flagged
    as a shoot (game.js:9071-9074, 9086).
-   - A shoot beats any plain bid, a plain 7 included. **Once someone has shot, nobody may bid over it, not even
-     another shoot: the rest may only pass** (John, 2026-12-11). John's old code let a later player shoot over a
-     shoot, the last shooter winning (game.js:9088).
-   - Once the high bid is 7 the number slider is disabled; only Pass or Shoot remain (game.js:3943-3952), and once
-     it is a shoot only Pass.
+   - A shoot beats any plain bid, a plain 7 included. **A shoot ends the auction: nobody after the shooter bids, shoots
+     or passes, and the shooter goes straight on to the widow** (John, 2026-12-11). John's old code let a later player
+     shoot over a shoot, the last shooter winning (game.js:9088).
+   - Once the high bid is 7 the number slider is disabled; only Pass or Shoot remain (game.js:3943-3952).
 4. No mark bids and no Nello in Moon: the Nello button is hidden (game.js:4180-4190) and `set_trump` refuses Nello in
    Moon (game.js:652).
 5. All pass: the hand is thrown in and the next dealer deals (game.js:8668-8682).
@@ -117,7 +116,7 @@ DFM (game.js:12775-12797). Shown: Call for the Double (**On** / Off).
 
 1. **Bid order.** The seat before the dealer bids first and the dealer second (game.js:3826). Recommended: as the T42
    rebuild, dealer's left first, dealer last.
-2. **Shoot over a shoot.** Decided (John, 2026-12-11): no. Once someone shoots, nobody may shoot over them (2.3).
+2. **Shoot over a shoot.** Decided (John, 2026-12-11): no. A shoot ends the auction; nobody after it bids or passes (2.3).
 3. **The face-up discard** tells the others what the bidder threw away (3.3). Recommended: keep it (John's design).
 4. **Doubles Follow Me in Moon** is hidden but still applied from the saved setting (4.4). Recommended: Moon shows
    the same Call for the Double and DFM options as 42, with the same defaults.

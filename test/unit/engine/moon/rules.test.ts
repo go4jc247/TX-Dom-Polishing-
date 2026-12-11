@@ -138,16 +138,18 @@ test("2.3 Shoot the Moon is offered over any plain bid, beats a plain 7, and onl
   assert.deepEqual(legalMoonActions(after7, after7.turn), [bid(SHOOT), PASS]);
 });
 
-test("2.3 once someone shoots nobody may bid over it, not even another shoot (John): the rest may only pass", () => {
+test("2.3 a shoot ends the auction (John): nobody after the shooter bids, shoots or passes; the shooter sees the widow", () => {
   assert.deepEqual(moonBidChoices(SHOOT), []);
-  const shot = inTurn(newMoon(5), [bid(SHOOT)]).state;
-  assert.deepEqual(legalMoonActions(shot, shot.turn), [PASS]);
-  assert.equal(applyMoon(shot, shot.turn, bid(SHOOT)).ok, false, "a shoot over a shoot is refused");
-  assert.equal(applyMoon(shot, shot.turn, bid(tricks(7))).ok, false, "so is a 7");
-  const { state } = inTurn(newMoon(5), [bid(SHOOT), PASS, PASS]);
-  const first = nextSeat(MOON_SEAT_RING, state.dealer);
-  assert.deepEqual(state.high, { seat: first, bid: SHOOT });
-  assert.equal(state.turn, first);
+  for (const before of [[], [bid(tricks(5))], [PASS, bid(tricks(7))]]) {
+    const { state } = inTurn(newMoon(5), [...before, bid(SHOOT)]);
+    const shooter = state.bids.at(-1)?.seat;
+    assert.equal(state.phase, "widow");
+    assert.deepEqual(state.high, { seat: shooter, bid: SHOOT });
+    assert.equal(state.turn, shooter);
+    const others = MOON_SEAT_RING.seats;
+    for (let seat = 0; seat < others; seat++)
+      assert.equal(applyMoon(state, seat as 0, PASS).ok, false, "no pass after a shoot");
+  }
 });
 
 /** The hand from a new game: the auction's moves, the widow kept, sixes named, then played out; its result. */
@@ -164,7 +166,7 @@ test("9.1 a shoot belongs to the winning bid only: the hand is played and scored
       plain.scored.every((s) => Math.abs(s) < 21),
       "no seat plays a shoot nobody won with",
     );
-    const shot = handAfter(n, [bid(tricks(5)), bid(SHOOT), PASS]);
+    const shot = handAfter(n, [bid(tricks(5)), bid(SHOOT)]);
     assert.deepEqual(shot.bid, SHOOT);
     assert.equal(Math.abs(shot.scored[shot.bidder] ?? 0), 21, "the shooter plays the shoot");
   }
