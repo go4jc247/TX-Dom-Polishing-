@@ -20,7 +20,7 @@ export interface Job {
 
 /** The study's modes: the sweep study, and Deep mode for Tennessee 51, Texas 42 and Texas Moon, and
  * the Moon discard check. */
-export type Mode = "sweep" | "deep" | "deep42" | "moon" | "moonx" | "offs";
+export type Mode = "sweep" | "deep" | "deep42" | "moon" | "moonx" | "offs" | "moonfix";
 
 export interface Done<T extends Counted = Counted> {
   readonly id: number;

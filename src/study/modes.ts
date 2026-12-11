@@ -7,6 +7,8 @@ import type { DeepTally } from "./deep.ts";
 import { addDeep, DEEP_HANDS, DEEP_T42, DEEP_TN51, deepHand, noDeep } from "./deep.ts";
 import { MOON_LEVELS, moonHand, moonWidows, WIDOWS } from "./deep-moon.ts";
 import { OPTIONS, optionNames } from "./moon-check.ts";
+import type { CheckupTally } from "./moon-checkup.ts";
+import { addCheckup, checkupCsv, checkupSummary, fromCheckupCsv, NO_CHECKUP } from "./moon-checkup.ts";
 import type { OffTally } from "./offs.ts";
 import { addOffs, fromOffsCsv, NO_OFFS, offsCsv, offsSummary } from "./offs.ts";
 import type { DeepFile } from "./deep-results.ts";
@@ -113,20 +115,46 @@ export const OFFS: Kit<OffTally> = {
   summary: offsSummary,
 };
 
-const KITS: Readonly<Record<Mode, Kit<Tally> | Kit<DeepTally> | Kit<OffTally>>> = {
+export const CHECKUP: Kit<CheckupTally> = {
+  mode: "moonfix",
+  title:
+    "Texas Moon check-up: on new deals, every widow and bid where the bot names no trump, and one widow per hand at 5 and 6 tricks in a suit; each played with all 8 discards and with the bot's second trump. Games per hand = deals.",
+  total: DEEP_HANDS,
+  finite: false,
+  defaultGames: 40,
+  none: NO_CHECKUP,
+  add: addCheckup,
+  key: "moon-checkup",
+  file: "moon-checkup",
+  read: fromCheckupCsv,
+  write: checkupCsv,
+  summary: checkupSummary,
+};
+
+type AnyKit = Kit<Tally> | Kit<DeepTally> | Kit<OffTally> | Kit<CheckupTally>;
+
+const KITS: Readonly<Record<Mode, AnyKit>> = {
   sweep: SWEEP,
   deep: DEEP,
   deep42: DEEP42,
   moon: MOON,
   moonx: MOON_CHECK,
   offs: OFFS,
+  moonfix: CHECKUP,
 };
 
-export const kitOf = (mode: Mode): Kit<Tally> | Kit<DeepTally> | Kit<OffTally> => KITS[mode];
+export const kitOf = (mode: Mode): AnyKit => KITS[mode];
 
 /** A mode from what a select or saved setting holds; the sweep study when it is none. */
 export const modeOf = (value: string | null): Mode =>
-  value === "deep" || value === "deep42" || value === "moon" || value === "moonx" || value === "offs" ? value : "sweep";
+  value === "deep" ||
+  value === "deep42" ||
+  value === "moon" ||
+  value === "moonx" ||
+  value === "offs" ||
+  value === "moonfix"
+    ? value
+    : "sweep";
 
 /** The version number in the study page's text ("Version 15.76"), for Check for updates; "" if it has none. */
 export function versionIn(text: string): string {

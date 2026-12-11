@@ -8,6 +8,7 @@ import { allCombos } from "./combos.ts";
 import { DEEP_T42, playDeep } from "./deep.ts";
 import { playDeepMoon } from "./deep-moon.ts";
 import { playMoonCheck } from "./moon-check.ts";
+import { playCheckup } from "./moon-checkup.ts";
 import { playOffs } from "./offs.ts";
 import type { Done, Job } from "./runner.ts";
 import { playRange } from "./play.ts";
@@ -25,6 +26,7 @@ scope.onmessage = (event) => {
   if (mode === "deep42") return scope.postMessage({ id, from, tally: playDeep(id, from, to, DEEP_T42) });
   if (mode === "moon") return scope.postMessage({ id, from, tally: playDeepMoon(id, from, to) });
   if (mode === "moonx") return scope.postMessage({ id, from, tally: playMoonCheck(id, from, to) });
+  if (mode === "moonfix") return scope.postMessage({ id, from, tally: playCheckup(id, from, to) });
   if (mode === "offs") return scope.postMessage({ id, from, tally: playOffs(id, from, to) });
   const combo = combos[id];
   if (combo !== undefined) scope.postMessage({ id, from, tally: playRange(combo, from, to) });
