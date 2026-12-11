@@ -1,5 +1,5 @@
 // Texas Moon bots: whole games of three bots, every move legal and the same for the same view; a bot against random
-// players and against the placeholder that played before it; the widow trade by the bot's own measure; and small
+// players and against the placeholder that played before it; the widow trade and trump played out; and small
 // positions: bidding and shooting, trump, the face-up widow tile read as out of play, leaving a sure trick to the other
 // player against the bidder.
 
@@ -12,9 +12,9 @@ import { isTrump } from "../../../../src/engine/core/contract.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { chooseMoonBid } from "../../../../src/engine/ai/moon/bidding.ts";
 import type { MoonHand } from "../../../../src/engine/ai/moon/judge.ts";
-import { bidsBetter, handsWithWidow, prospects, standingOf } from "../../../../src/engine/ai/moon/judge.ts";
+import { handsWithWidow } from "../../../../src/engine/ai/moon/judge.ts";
 import { knowMoon } from "../../../../src/engine/ai/moon/play.ts";
-import { widowTrade } from "../../../../src/engine/ai/moon/player.ts";
+import { shortlist, widowTrade } from "../../../../src/engine/ai/moon/player.ts";
 import { opponentsMayHoldTrump } from "../../../../src/engine/ai/play.ts";
 import { MOON_BIDDING } from "../../../../src/engine/ai/moon/weights.ts";
 import { moonContractChoices } from "../../../../src/engine/moon/bidding.ts";
@@ -111,30 +111,50 @@ function widowView(seed: number, bid: MoonBid): MoonView {
 const CONTRACTS = moonContractChoices(DEFAULT_OPTIONS);
 
 /**
- * Checks the bot's widow choice in game `seed` for `bid`: neither keeping nor any other trade bids better than the
- * hand it chose, and its move is that choice. Returns whether it traded.
+ * Checks the bot's widow choice in game `seed` for `bid`: it is one of the plans its formula shortlisted (keeping, or a
+ * trade), which are then played out (odds.ts), and its move is that choice. Returns whether it traded.
  */
 function checkWidowChoice(seed: number, bid: MoonBid): boolean {
   const view = widowView(seed, bid);
   if (view.widow === null) throw new Error("the bid winner should see the widow");
-  const [kept, ...traded] = handsWithWidow(view.hand, view.widow);
-  if (kept === undefined) throw new Error("no hand to keep");
+  const hands = handsWithWidow(view.hand, view.widow);
+  const gives = hands.map((hand, i) => (i === 0 ? null : hand.shown));
   const given = widowTrade(view);
-  const chosen = traded.find((h) => h.shown === given) ?? kept;
-  const standing = (hand: MoonHand) => standingOf(MOON_BIDDING, prospects(MOON_BIDDING, hand, CONTRACTS), bid);
-  assert.ok(!bidsBetter(standing(kept), standing(chosen)), `deal ${seed}: trading ${given} bids worse`);
-  for (const other of traded) assert.ok(!bidsBetter(standing(other), standing(chosen)), "a better trade was left");
+  const listed = shortlist(view, hands, gives).map((plan) => plan.give);
+  assert.ok(listed.includes(given), `deal ${seed}: trading ${given} wasn't shortlisted`);
   assert.deepEqual(chooseAction(view), given === null ? { type: "keep" } : { type: "swap", tile: given });
   return given !== null;
 }
 
-test("the widow trade never leaves a hand that bids worse, by the bot's own measure, than keeping it", () => {
+test("the widow trade is one the formula shortlisted, and both keeping and trading happen", () => {
   const deals = games(30, 300);
   const choices = Array.from({ length: deals }, (_, d) =>
     [tricks(4), tricks(6), SHOOT].map((b) => [d + 1, b] as const),
   );
   const trades = choices.flat().filter(([seed, bid]) => checkWidowChoice(seed, bid)).length;
   assert.ok(trades > 0 && trades < deals * 3, `traded ${trades} times in ${deals * 3}`);
+});
+
+test("the bid winner plays its plans out: it keeps its fours rather than break them for no trump (John)", () => {
+  // 64 00 54 55 33 41 32 with the 6-6 in the widow, bid 5: the formula alone threw the 4-1 for no trump, which made
+  // 55% of new deals; throwing the 3-2 and naming fours made 97%.
+  const others: readonly Tile[] = ["65", "63", "62", "61", "53", "52", "51", "44", "43", "42", "31", "22", "21", "11"];
+  const entry = { seat: 0 as const, bid: tricks(5) };
+  const hands: PerSeat<readonly Tile[]> = [
+    ["64", "00", "54", "55", "33", "41", "32"],
+    others.slice(0, 7),
+    others.slice(7),
+  ];
+  const state: MoonState = { ...newMoon(1), phase: "widow", hands, widow: "66", bids: [entry], high: entry, turn: 0 };
+  assert.deepEqual(chooseAction(moonView(state, 0)), { type: "swap", tile: "32" });
+  const traded = {
+    ...state,
+    phase: "contract",
+    hands: [["64", "00", "54", "55", "33", "41", "66"], hands[1], hands[2]],
+    widow: "32",
+    widowShown: true,
+  } as MoonState;
+  assert.deepEqual(chooseAction(moonView(traded, 0)), { type: "contract", contract: { kind: "pip", pip: 4 } });
 });
 
 const OPENING: readonly MoonBid[] = [tricks(4), tricks(5), tricks(6), tricks(7), SHOOT];

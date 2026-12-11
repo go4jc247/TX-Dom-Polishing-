@@ -9,7 +9,9 @@ import type { MoonAction, MoonBid } from "../../moon/state.ts";
 import type { MoonView } from "../../moon/view.ts";
 import { chooseMoonBid } from "./bidding.ts";
 import type { MoonHand } from "./judge.ts";
-import { bestHand, bestProspect, handsWithWidow, prospects } from "./judge.ts";
+import { chanceOf, handsWithWidow, prospects } from "./judge.ts";
+import type { Plan } from "./odds.ts";
+import { bestPlan, SHORTLIST } from "./odds.ts";
 import { moonPlayMove } from "./play.ts";
 import { MOON_BIDDING } from "./weights.ts";
 
@@ -20,21 +22,38 @@ function bidMove(view: MoonView): MoonAction | null {
   return view.legal.find((a) => a.type === "pass") ?? null;
 }
 
+/** The plans worth playing out, best by the formula first: its top few, and its best no trump and best suit if not. */
+export function shortlist(view: MoonView, hands: readonly MoonHand[], gives: readonly (Tile | null)[]): Plan[] {
+  const bid = view.high?.bid ?? null;
+  if (bid === null) return [];
+  const contracts = view.legal.some((a) => a.type === "contract")
+    ? view.legal.flatMap((a) => (a.type === "contract" ? [a.contract] : []))
+    : moonContractChoices(view.options);
+  const rated = hands.flatMap((hand, i) =>
+    prospects(MOON_BIDDING, hand, contracts).map((p) => ({
+      plan: { give: gives[i] ?? null, contract: p.contract },
+      chance: chanceOf(MOON_BIDDING, p, bid),
+      expected: p.expected,
+    })),
+  );
+  rated.sort((a, b) => b.chance - a.chance || b.expected - a.expected);
+  const top = rated.slice(0, SHORTLIST);
+  for (const noTrump of [true, false]) {
+    const best = rated.find((r) => (r.plan.contract.kind === "noTrump") === noTrump);
+    if (best !== undefined && !top.includes(best)) top.push(best);
+  }
+  return top.map((r) => r.plan);
+}
+
 /**
- * Which tile, if any, the bid winner trades for the widow: the trade that leaves the hand that bids best, by its
- * chance of making the bid with its best trump; keeping the hand on a tie.
+ * Which tile, if any, the bid winner trades for the widow, with the trump it means to name: the shortlisted plan
+ * that makes the bid most often when played out (odds.ts).
  */
 export function widowTrade(view: MoonView): Tile | null {
-  const bid = view.high?.bid ?? null;
-  if (view.widow === null || bid === null) return null;
-  const contracts = moonContractChoices(view.options);
+  if (view.widow === null || view.high?.bid == null) return null;
   const hands: MoonHand[] = handsWithWidow(view.hand, view.widow);
-  const { index } = bestHand(
-    MOON_BIDDING,
-    hands.map((hand) => prospects(MOON_BIDDING, hand, contracts)),
-    bid,
-  );
-  return index === 0 ? null : (hands[index]?.shown ?? null);
+  const gives = hands.map((hand, i) => (i === 0 ? null : hand.shown));
+  return bestPlan(view, shortlist(view, hands, gives))?.give ?? null;
 }
 
 function widowMove(view: MoonView): MoonAction | null {
@@ -43,13 +62,11 @@ function widowMove(view: MoonView): MoonAction | null {
   return given === null ? { type: "keep" } : { type: "swap", tile: given };
 }
 
-/** The trump most likely to make the bid with the hand kept, the widow spot's tile now out of play. */
+/** The trump that makes the bid most often with the hand kept, played out (odds.ts); the widow spot's tile now out. */
 function contractMove(view: MoonView): MoonAction | null {
-  const bid = view.high?.bid ?? null;
-  const contracts = view.legal.flatMap((a) => (a.type === "contract" ? [a.contract] : []));
-  if (view.widow === null || bid === null || contracts.length === 0) return null;
-  const choices = prospects(MOON_BIDDING, { tiles: view.hand, shown: view.widow }, contracts);
-  return { type: "contract", contract: bestProspect(MOON_BIDDING, choices, bid).contract };
+  if (view.widow === null || view.high?.bid == null || !view.legal.some((a) => a.type === "contract")) return null;
+  const plan = bestPlan(view, shortlist(view, [{ tiles: view.hand, shown: view.widow }], [null]));
+  return plan === undefined ? null : { type: "contract", contract: plan.contract };
 }
 
 /** The bot's move for a Texas Moon `view`; null in a phase where nobody moves. */
