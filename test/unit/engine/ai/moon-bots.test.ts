@@ -5,7 +5,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PerSeat } from "../../../../src/engine/seats.ts";
+import type { PerSeat, Seat } from "../../../../src/engine/seats.ts";
+import type { Trick } from "../../../../src/engine/core/trick.ts";
 import { seatsOf } from "../../../../src/engine/seats.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { isTrump } from "../../../../src/engine/core/contract.ts";
@@ -271,4 +272,62 @@ test("last to bid, the bot bids the plain bid that wins the game rather than sho
   assert.deepEqual(bidOf(at([0, 0, 16], passes)), { type: "bid", bid: tricks(5) }, "5 wins: it bids 5");
   const notLast = { ...at([0, 0, 14], []), dealer: 1 as const };
   assert.deepEqual(bidOf(notLast), { type: "bid", bid: SHOOT }, "with others still to bid, a 7 could be shot over");
+});
+
+test("against a shoot, a player who can't follow keeps the tile that beats the bidder's off, not a useless double", () => {
+  // John's hand: the bidder (seat 0) led its doubles and now the 2-1, holding the 6-3. Seat 2, void in twos with the
+  // 6-5 and 5-5, used to throw the 6-5 and let the 6-3 walk; the 6-5 is the guard, the 5-5 meets nothing.
+  const shown = (tiles: readonly string[]): Trick => ({
+    plays: tiles.map((tile, seat) => ({ seat: seat as Seat, tile: tile as Tile })),
+    winner: 0,
+    points: 1,
+  });
+  const played = [
+    ["11", "41", "31"],
+    ["33", "43", "32"],
+    ["44", "64", "42"],
+    ["22", "51", "52"],
+    ["66", "53", "61"],
+  ].map(shown);
+  const hands: PerSeat<readonly Tile[]> = [["63"], ["54"], ["65", "55"]];
+  const base = moonInPlay({ hands, widow: "62", bidder: 0, bid: SHOOT, contract: { kind: "noTrump" } });
+  const state: MoonState = {
+    ...base,
+    tricks: played,
+    trick: [
+      { seat: 0, tile: "21" },
+      { seat: 1, tile: "00" },
+    ],
+    turn: 2,
+  };
+  assert.deepEqual(chooseAction(moonView(state, 2)), { type: "play", tile: "55" });
+});
+
+test("at no trump the bidder saves the doubles that cover its offs for late (John)", () => {
+  // 6-3 and 2-1 are the offs: the 6-6 and 2-2 cover them, so the 1-1, 3-3 and 4-4 go first.
+  const hands: PerSeat<readonly Tile[]> = [
+    ["11", "22", "33", "44", "66", "63", "21"],
+    ["00", "43", "41", "51", "64", "54", "53"],
+    ["32", "31", "52", "55", "61", "65", "42"],
+  ];
+  const state = moonInPlay({ hands, widow: "62", bidder: 0, bid: SHOOT, contract: { kind: "noTrump" } });
+  assert.deepEqual(chooseAction(moonView(state, 0)), { type: "play", tile: "11" });
+  const later = { ...state, hands: [["22", "66", "63", "21"], hands[1], hands[2]] } as MoonState;
+  // Two sixes played (the 6-4, 6-1) and no twos: the 6-6 goes before the 2-2, though the 2-2 is lower.
+  const sixesGone = {
+    ...later,
+    tricks: [
+      {
+        plays: [
+          { seat: 1, tile: "64" },
+          { seat: 2, tile: "61" },
+          { seat: 0, tile: "11" },
+        ],
+        winner: 0,
+        points: 1,
+      },
+    ],
+  } as unknown as MoonState;
+  const first = chooseAction(moonView(sixesGone, 0));
+  assert.deepEqual(first, { type: "play", tile: "66" }, "the covering double whose suit has more played goes first");
 });

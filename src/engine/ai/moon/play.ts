@@ -8,12 +8,12 @@
 import type { Seat, SeatRing } from "../../seats.ts";
 import type { Tile } from "../../tiles.ts";
 import { MOON_SET } from "../../tiles.ts";
-import { isTrump } from "../../core/contract.ts";
+import { follows, isTrump, ledSuit, rankIn } from "../../core/contract.ts";
 import type { MoonAction } from "../../moon/state.ts";
 import { MOON_HAND_SIZE, MOON_SEAT_RING } from "../../moon/state.ts";
 import type { MoonView } from "../../moon/view.ts";
 import type { Knowledge } from "../knowledge.ts";
-import { knowFrom, onMyTeam, seatsAfterMe, winningSoFar } from "../knowledge.ts";
+import { knowFrom, onMyTeam, possibleTiles, seatsAfterMe, winningSoFar } from "../knowledge.ts";
 import { callsForDouble, opponentsMayHoldTrump, sureWinners } from "../play.ts";
 import { couldBeTaken, keepValue, lowest, wouldLead } from "../reading.ts";
 
@@ -46,20 +46,48 @@ function cheapest(k: Knowledge, tiles: readonly Tile[]): Tile {
 const pipsOf = (t: Tile): number => Number(t[0]) + Number(t[1]);
 const isDouble = (t: Tile): boolean => t[0] === t[1];
 
+/** How many tiles of `t`'s suit have been played: the more gone, the likelier its off walks. */
+function playedInSuit(k: Knowledge, t: Tile): number {
+  const suit = ledSuit(t, k.contract);
+  return [...k.played].filter((p) => follows(p, suit, k.contract)).length;
+}
+
 /**
- * The bidder's lead at no trump while its bid is open (John, 2026-12-11): every double is the top of its suit, so lead
- * the doubles first, lowest first, which also draws out the tiles that could beat the offs; once two or more offs
- * remain, cash an off that nothing left can beat before the next double; with nothing sure, lead the lowest off and
- * keep the better ones to get back in. On the bot's own no trump choices in John's Moon check-up (10,259 of them, 30
- * new deals each) this made the bid 78% of the time to the old lead's 69%.
+ * The bidder's lead at no trump while its bid is open (John, 2026-12-11). Every double is the top of its suit and wins.
+ * Lead first the doubles that cover none of the offs (an off of the double's suit), lowest first: they run the others
+ * short, so a guard over an off is more likely to fall. An off that nothing left can beat is led at once. Then the
+ * doubles that cover an off, the one whose suit has the most played first, as a walker after each double draws the
+ * suit further; with nothing sure, the lowest off, keeping the better ones to get back in.
  */
 function noTrumpLead(k: Knowledge, legal: readonly Tile[]): Tile {
-  const doubles = legal.filter(isDouble).sort((a, b) => pipsOf(a) - pipsOf(b));
   const offs = legal.filter((t) => !isDouble(t));
+  const covers = (d: Tile): boolean => offs.some((o) => ledSuit(o, k.contract) === ledSuit(d, k.contract));
+  const doubles = legal.filter(isDouble).sort((a, b) => pipsOf(a) - pipsOf(b));
+  const [quiet] = doubles.filter((d) => !covers(d));
+  if (quiet !== undefined) return quiet;
   const [sure] = sureWinners(k, offs);
-  const [low] = doubles;
-  if (low !== undefined && (sure === undefined || offs.length < 2)) return low;
-  return sure ?? low ?? lowest(offs, pipsOf);
+  if (sure !== undefined) return sure;
+  const [covering] = [...doubles].sort((a, b) => playedInSuit(k, b) - playedInSuit(k, a));
+  return covering ?? lowest(offs, pipsOf);
+}
+
+/**
+ * A tile's worth to a player against the bidder while the bid is open: how many tiles the bidder may still hold that
+ * it would beat when the bidder leads them, then its usual worth. A 6-5 kept against a bidder who may hold the 6-3
+ * outweighs a 5-5 that no five of the bidder's is left to meet (John, 2026-12-11: the bots threw the 6-5 and lost
+ * the set).
+ */
+function guardValue(k: Knowledge, t: Tile): number {
+  const beats = possibleTiles(k, k.bidder).filter((u) => {
+    const suit = ledSuit(u, k.contract);
+    return follows(t, suit, k.contract) && rankIn(t, suit, k.contract) > rankIn(u, suit, k.contract);
+  });
+  return 100 * beats.length + keepValue(k, t);
+}
+
+/** The tile to give up: against an open bid, the one guarding least; else the one needed least. */
+function spare(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
+  return open && k.me !== k.bidder ? lowest(legal, (t) => guardValue(k, t)) : cheapest(k, legal);
 }
 
 /**
@@ -82,18 +110,19 @@ function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
 
 /**
  * Following: leave the trick to the side when the side surely has it; take it with the cheapest sure winner; with no
- * help still to come against a rival's tile, try the strongest tile that wins for now; else throw the least needed.
+ * help still to come against a rival's tile, try the strongest tile that wins for now; else throw the least needed,
+ * which against an open bid is the one that guards least against the bidder's tiles (`spare`).
  */
-function follow(k: Knowledge, legal: readonly Tile[]): Tile {
+function follow(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
   const winning = winningSoFar(k);
   const sideHasIt = winning !== null && onMyTeam(k, winning.seat);
-  if (sideHasIt && !couldBeTaken(k, k.trick)) return cheapest(k, legal);
+  if (sideHasIt && !couldBeTaken(k, k.trick)) return spare(k, legal, open);
   const sure = sureWinners(k, legal);
   if (sure.length > 0) return cheapest(k, sure);
   const helpToCome = seatsAfterMe(k).some((s) => onMyTeam(k, s));
   const winners = legal.filter((t) => wouldLead(k, t));
   if (!sideHasIt && !helpToCome && winners.length > 0) return lowest(winners, (t) => -keepValue(k, t));
-  return cheapest(k, legal);
+  return spare(k, legal, open);
 }
 
 /** The bot's move in the play: a certain lay-down, the call for the trump double, or a tile. */
@@ -105,5 +134,6 @@ export function moonPlayMove(view: MoonView): MoonAction | null {
   const legal = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (legal.length === 0) return null;
   const k = knowMoon(view);
-  return { type: "play", tile: k.trick.length === 0 ? lead(k, legal, bidIsOpen(view)) : follow(k, legal) };
+  const open = bidIsOpen(view);
+  return { type: "play", tile: k.trick.length === 0 ? lead(k, legal, open) : follow(k, legal, open) };
 }
