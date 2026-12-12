@@ -4,19 +4,23 @@
 import type { Seat } from "../seats.ts";
 import { findListed, outOfTurnMoves, playMoves } from "../core/moves.ts";
 import { moonBidChoices, moonContractChoices } from "./bidding.ts";
-import { canLayDown, playableTiles } from "./play.ts";
+import { moonLayDownClaim, playableTiles } from "./play.ts";
 import type { MoonAction, MoonState } from "./state.ts";
 import { widowMoves } from "./widow.ts";
 
 function playActions(state: MoonState, seat: Seat): MoonAction[] {
   const { callPending } = state;
-  return playMoves({ callPending, playable: playableTiles(state, seat), canLayDown: canLayDown(state, seat) });
+  const claim = moonLayDownClaim(state, seat);
+  return playMoves({ callPending, playable: playableTiles(state, seat), canLayDown: claim !== null, claim });
 }
 
 /** Every move `seat` may make now, each one accepted by `apply`. */
 export function legalMoonActions(state: MoonState, seat: Seat): MoonAction[] {
   // Out of turn, a seat may only lay down (R-068).
-  if (seat !== state.turn) return outOfTurnMoves(state.phase, () => canLayDown(state, seat));
+  if (seat !== state.turn) {
+    const claim = (): ReturnType<typeof moonLayDownClaim> => moonLayDownClaim(state, seat);
+    return outOfTurnMoves(state.phase, () => claim() !== null, claim);
+  }
   switch (state.phase) {
     case "bidding": {
       const bids: MoonAction[] = moonBidChoices(state.high?.bid ?? null).map((bid) => ({ type: "bid", bid }));

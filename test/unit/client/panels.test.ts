@@ -134,6 +134,19 @@ test("an earlier frame offers no move, but still shows how a hand or game ended"
   }
 });
 
+test("a game that ends on a laid-down hand still says why on its end card, in every game (John)", () => {
+  let laidDown = 0;
+  for (const table of tables()) {
+    if (table.phase !== "gameOver") continue;
+    const panel = panelOf(table, null, true);
+    const claimed = table.result !== null && table.result.laidDown !== null && table.result.claim !== undefined;
+    assert.ok(panel?.kind === "gameEnd");
+    assert.equal(panel.why !== null, claimed, "the last hand's reason, exactly when it was laid down");
+    if (claimed) laidDown += 1;
+  }
+  assert.ok(laidDown > 0, "some games end on a laid-down hand");
+});
+
 test("a hand's and a game's end read the right way round for each team", () => {
   let thrown = 0;
   const outcomes = new Set<string>();
@@ -267,7 +280,10 @@ test("the Low button is named for the one Nello: its marks only when 2 or more, 
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
   const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
   const seats: RoomInfo["seats"] = [player("Ann"), { kind: "bot" }, player("Ben"), { kind: "bot" }];
-  const room: RoomInfo = { code: "WXYZ", game: "t42", phase: "playing", leader: null, options: DEFAULT_OPTIONS, seats };
+  const room: RoomInfo = {
+    ...{ code: "WXYZ", game: "t42", phase: "playing", leader: null, options: DEFAULT_OPTIONS, seats },
+    ...{ series: null, offer: null },
+  };
   assert.equal(highLine({ high: null, seat: 0 }, room), "No bids yet");
   assert.equal(highLine({ high: { seat: 2, bid: one(34) }, seat: 0 }, room), "High bid: 34 by Ben");
   assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by Bot");
@@ -304,6 +320,8 @@ test("a declared Nello asks only what is left of it; a Tennessee 51 Nello offers
     leader: null,
     options: DEFAULT_OPTIONS,
     seats: names.map(player),
+    series: null,
+    offer: null,
   };
   let asked = 0;
   let declaredT42 = 0;

@@ -101,6 +101,16 @@ export class GameClient {
     return this.#send({ t: "ready" });
   }
 
+  /** Offers the next best-of match after a Texas Moon game, or agrees to the one on offer. */
+  bestOf(): boolean {
+    return this.#send({ t: "bestOf" });
+  }
+
+  /** Turns down the best-of on offer. */
+  noBestOf(): boolean {
+    return this.#send({ t: "noBestOf" });
+  }
+
   chat(text: string): boolean {
     return this.#send({ t: "chat", text });
   }

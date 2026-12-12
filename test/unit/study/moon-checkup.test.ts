@@ -14,7 +14,7 @@ import {
 } from "../../../src/study/moon-checkup.ts";
 
 test("every hand rechecks one suit widow at 5 and 6, and adds every widow and bid where the bot names no trump", () => {
-  assert.deepEqual(casesOf(0), ["0.5.suit.3", "0.6.suit.3"]);
+  assert.deepEqual(casesOf(0), ["0.5.suit.3", "0.6.suit.7"]);
   const nt = casesOf(2).filter((c) => c.includes(".nt."));
   assert.ok(nt.length > 0 && nt.every((c) => /^\d+\.[4-7]\.nt\.[0-7]$/.test(c)));
 });

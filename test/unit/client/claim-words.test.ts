@@ -3,13 +3,17 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Seat } from "../../../src/engine/seats.ts";
+import type { PerSeat, Seat } from "../../../src/engine/seats.ts";
 import type { Tile } from "../../../src/engine/tiles.ts";
 import type { LayDownClaim } from "../../../src/engine/core/laydown.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { claimWords, layDownOffer, tileWords } from "../../../src/client/ui/claim-words.ts";
 import { inPlay, must } from "../engine/t42/fixtures.ts";
+import { applyMoon } from "../../../src/engine/moon/game.ts";
+import { moonView } from "../../../src/engine/moon/view.ts";
+import { panelOf } from "../../../src/client/ui/panels.ts";
+import { moonInPlay } from "../engine/moon/fixtures.ts";
 
 const SURE_HANDS = [
   ["00", "10", "20", "30", "50", "60", "11"],
@@ -141,4 +145,42 @@ test("a Nello lay-down says the Nel-O is made and why, its button naming no tile
   });
   const claim: LayDownClaim = { kind: "nello", keys: ["10"] };
   assert.equal(claimWords(fromView(view(state, 0)), 1, claim, null).line, "P2 can't take a trick: the Nel-O is made.");
+});
+
+// Texas Moon (John, 2026-12-11): a lay-down says why there too, on the lay-down card and at the hand's end, and the
+// last hand's reason can still be asked once the game is over, as when a shoot is laid down to win it.
+const MOON_HANDS: PerSeat<readonly Tile[]> = [
+  ["66", "65", "64", "63", "62", "61", "55"],
+  ["54", "53", "52", "51", "44", "22", "21"],
+  ["43", "42", "41", "33", "32", "31", "11"],
+];
+const MOON_SIXES = { kind: "pip", pip: 6 } as const;
+
+test("a Texas Moon lay-down says why on its card, at the hand's end, and at the game's end it won", () => {
+  const five = moonInPlay({
+    hands: MOON_HANDS,
+    widow: "00",
+    bidder: 0,
+    bid: { tricks: 5, shoot: false },
+    contract: MOON_SIXES,
+  });
+  const offer = layDownOffer(fromView(moonView(five, 0)), null);
+  assert.equal(offer.head, "You take all remaining tricks.");
+  assert.ok(offer.why !== null && offer.why.length > 0);
+  const handOver = applyMoon(five, 0, { type: "layDown" });
+  assert.ok(handOver.ok && handOver.state.phase === "handOver");
+  const end = panelOf(fromView(moonView(handOver.state, 1)), null, true);
+  assert.ok(end?.kind === "handEnd" && end.end.why?.line === "P1 takes all remaining tricks.");
+  const shoot = moonInPlay({
+    hands: MOON_HANDS,
+    widow: "00",
+    bidder: 0,
+    bid: { tricks: 7, shoot: true },
+    contract: MOON_SIXES,
+  });
+  const won = applyMoon(shoot, 0, { type: "layDown" });
+  assert.ok(won.ok && won.state.phase === "gameOver", "a made shoot wins the game");
+  const over = panelOf(fromView(moonView(won.state, 1)), null, true);
+  assert.ok(over?.kind === "gameEnd" && over.why?.line === "P1 takes all remaining tricks.", JSON.stringify(over));
+  assert.ok(over.why.why.length > 0, "and why, behind Why?");
 });

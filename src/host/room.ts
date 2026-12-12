@@ -30,6 +30,7 @@ import {
   withoutCovered,
   withPlayer,
 } from "./room-record.ts";
+import { afterGame, agreed, allAgreed, hasSeries, nextTarget, seriesWinner } from "./series.ts";
 import type { Cancel, Log, Randomness, RoomStore, Thinker, Timers } from "./sources.ts";
 
 /**
@@ -182,6 +183,10 @@ export class Room {
         return this.#chat(seat, message.text);
       case "leave":
         return this.#leave(seat);
+      case "bestOf":
+        return this.#bestOf(conn, seat);
+      case "noBestOf":
+        return this.#noBestOf(conn);
     }
   }
 
@@ -211,7 +216,8 @@ export class Room {
     if (this.#rec.leader !== seat) return refuse(conn, "notLeader", "only the room's leader can start a game");
     if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "a game is already on");
     const firstEvent = this.#rec.match?.nextEvent ?? 0;
-    this.#update({ ...this.#rec, ready: [] });
+    const series = seriesWinner(this.#rec.series) === null ? this.#rec.series : null;
+    this.#update({ ...this.#rec, ready: [], series, offer: null });
     const { game, options } = this.#rec;
     this.#commit(startMatch({ game, options, seed: this.#deps.random.seed(), firstEvent }));
   }
@@ -222,6 +228,40 @@ export class Room {
     const result = playMove(match, seat, action);
     if ("ok" in result) return refuse(conn, result.code, result.message);
     this.#commit(result);
+  }
+
+  /** The winner of the last game, when the room plays best-of matches (Texas Moon); null on a tie or with none. */
+  #lastWinner(): Seat | null {
+    const game = this.#rec.match?.game;
+    if (!hasSeries(this.#rec.game) || game === undefined || !("winner" in game)) return null;
+    return typeof game.winner === "number" ? game.winner : null;
+  }
+
+  /** Offers the next best-of match after a game, or agrees to the one on offer; it starts once everyone agrees. */
+  #bestOf(conn: Connection, seat: Seat): void {
+    if (!hasSeries(this.#rec.game) || phaseOf(this.#rec) !== "over")
+      return refuse(conn, "wrongPhase", "a best-of match is offered after a Texas Moon game");
+    const target = this.#rec.offer?.target ?? nextTarget(this.#rec.series);
+    if (target === null) return refuse(conn, "wrongPhase", "a best-of match is being played");
+    const agreedSoFar = this.#rec.offer?.agreed ?? [];
+    const offer = { target, agreed: agreedSoFar.includes(seat) ? agreedSoFar : [...agreedSoFar, seat] };
+    this.#update({ ...this.#rec, offer });
+    this.#refreshRoom();
+  }
+
+  #noBestOf(conn: Connection): void {
+    if (this.#rec.offer === null) return refuse(conn, "wrongPhase", "no best-of match is on offer");
+    this.#update({ ...this.#rec, offer: null });
+    this.#refreshRoom();
+  }
+
+  /** Starts the best-of on offer once every player at the table who is connected and not covered has agreed. */
+  #settleOffer(connected: ReadonlySet<Seat>): void {
+    const { offer } = this.#rec;
+    const players = seatsOfRoom(this.#rec).filter((s) => connected.has(s) && playerAt(this.#rec, s)?.covered === false);
+    if (offer === null || !allAgreed(offer, players)) return;
+    const series = agreed(this.#rec.series, offer, seatsOfRoom(this.#rec).length, this.#lastWinner());
+    this.#update({ ...this.#rec, series, offer: null });
   }
 
   #ready(conn: Connection, seat: Seat): void {
@@ -249,7 +289,8 @@ export class Room {
     for (const [seat, conn] of this.#presence.entries()) sendUpdate(conn, seat, step.match, step.events);
     const after = phaseOf(this.#rec);
     if (after !== before) {
-      if (after === "over") this.#update(withoutCovered(this.#rec));
+      if (after === "over")
+        this.#update({ ...withoutCovered(this.#rec), series: afterGame(this.#rec.series, this.#lastWinner()) });
       this.#settle();
     }
     this.#schedule();
@@ -346,6 +387,7 @@ export class Room {
   #refreshRoom(): void {
     const connected = this.#presence.connectedSeats();
     this.#update(withEmptySince(withConnectedLeader(this.#rec, connected), connected, this.#deps.timers.now()));
+    this.#settleOffer(connected);
     const info = roomInfo(this.#rec, connected);
     for (const [, conn] of this.#presence.entries()) conn.send({ t: "room", room: info });
   }

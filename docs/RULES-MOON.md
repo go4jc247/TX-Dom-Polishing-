@@ -35,8 +35,9 @@ Words: **seat** 0 to 2; **widow** the one undealt tile; **score** a player's gam
 2. Bids are **tricks, 4 to 7** (game.js:3855-3858). A bid must beat the high bid (game.js:9088).
 3. **Shoot the Moon** is offered in place of the 2x button (game.js:3904-3913, 3932-3934). It is a bid of 7 flagged
    as a shoot (game.js:9071-9074, 9086).
-   - A human may shoot at any time: the must-beat check is skipped for a shoot (game.js:9088). So a shoot beats a
-     plain 7, and a later player may shoot over an earlier shoot; the last shooter wins.
+   - A shoot beats any plain bid, a plain 7 included. **A shoot ends the auction: nobody after the shooter bids, shoots
+     or passes, and the shooter goes straight on to the widow** (John, 2026-12-11). John's old code let a later player
+     shoot over a shoot, the last shooter winning (game.js:9088).
    - Once the high bid is 7 the number slider is disabled; only Pass or Shoot remain (game.js:3943-3952).
 4. No mark bids and no Nello in Moon: the Nello button is hidden (game.js:4180-4190) and `set_trump` refuses Nello in
    Moon (game.js:652).
@@ -85,7 +86,9 @@ As in Texas 42 (RULES-T42.md section 4; game.js:301-367, 384-479), with 3 seats.
    and its value is never used (`marks_to_win` is read only for teams, game.js:862).
 5. Lay-down: offered to the bidder at their lead as in Texas 42 (`checkLayDown`, game.js:907); on accept the bidder
    takes every remaining trick (`acceptLayDown` Moon branch, game.js:1143-1156). The rebuild's certain-only lay-down
-   applies (RULES-T42.md 7.14), with the face-up widow tile counted as out of play.
+   applies (RULES-T42.md 7.14), with the face-up widow tile counted as out of play. Like a Texas 42 sweep, the
+   lay-down says why it is certain (the tiles it rests on), and the hand's result keeps that, so "Why?" can be asked
+   at the hand's end and at the game's end (John, 2026-12-11).
 
 ## 7. Settings
 
@@ -115,7 +118,7 @@ DFM (game.js:12775-12797). Shown: Call for the Double (**On** / Off).
 
 1. **Bid order.** The seat before the dealer bids first and the dealer second (game.js:3826). Recommended: as the T42
    rebuild, dealer's left first, dealer last.
-2. **Shoot over a shoot.** John's code lets a later player shoot over a shoot (2.3). Recommended: keep it.
+2. **Shoot over a shoot.** Decided (John, 2026-12-11): no. A shoot ends the auction; nobody after it bids or passes (2.3).
 3. **The face-up discard** tells the others what the bidder threw away (3.3). Recommended: keep it (John's design).
 4. **Doubles Follow Me in Moon** is hidden but still applied from the saved setting (4.4). Recommended: Moon shows
    the same Call for the Double and DFM options as 42, with the same defaults.

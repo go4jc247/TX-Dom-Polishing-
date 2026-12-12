@@ -132,18 +132,24 @@ test("2.2 bids are tricks, 4 to 7, and each must beat the high bid", () => {
   assert.ok(applyMoon(state, state.turn, bid(tricks(6))).ok);
 });
 
-test("2.3 Shoot the Moon is always offered, beats a plain 7, and only a shoot or a pass follows a 7 or a shoot", () => {
+test("2.3 Shoot the Moon is offered over any plain bid, beats a plain 7, and only a shoot or a pass follows a 7", () => {
   assert.deepEqual(moonBidChoices(tricks(7)), [SHOOT]);
-  assert.deepEqual(moonBidChoices(SHOOT), [SHOOT]);
   const after7 = inTurn(newMoon(3), [bid(tricks(7))]).state;
   assert.deepEqual(legalMoonActions(after7, after7.turn), [bid(SHOOT), PASS]);
 });
 
-test("2.3 and decision 3: a later player may shoot over an earlier shoot, and the last shooter plays it", () => {
-  const { state } = inTurn(newMoon(5), [bid(SHOOT), bid(SHOOT), PASS]);
-  const second = nextSeat(MOON_SEAT_RING, nextSeat(MOON_SEAT_RING, state.dealer));
-  assert.deepEqual(state.high, { seat: second, bid: SHOOT });
-  assert.equal(state.turn, second);
+test("2.3 a shoot ends the auction (John): nobody after the shooter bids, shoots or passes; the shooter sees the widow", () => {
+  assert.deepEqual(moonBidChoices(SHOOT), []);
+  for (const before of [[], [bid(tricks(5))], [PASS, bid(tricks(7))]]) {
+    const { state } = inTurn(newMoon(5), [...before, bid(SHOOT)]);
+    const shooter = state.bids.at(-1)?.seat;
+    assert.equal(state.phase, "widow");
+    assert.deepEqual(state.high, { seat: shooter, bid: SHOOT });
+    assert.equal(state.turn, shooter);
+    const others = MOON_SEAT_RING.seats;
+    for (let seat = 0; seat < others; seat++)
+      assert.equal(applyMoon(state, seat as 0, PASS).ok, false, "no pass after a shoot");
+  }
 });
 
 /** The hand from a new game: the auction's moves, the widow kept, sixes named, then played out; its result. */
@@ -160,9 +166,9 @@ test("9.1 a shoot belongs to the winning bid only: the hand is played and scored
       plain.scored.every((s) => Math.abs(s) < 21),
       "no seat plays a shoot nobody won with",
     );
-    const shot = handAfter(n, [bid(SHOOT), bid(SHOOT), PASS]);
+    const shot = handAfter(n, [bid(tricks(5)), bid(SHOOT)]);
     assert.deepEqual(shot.bid, SHOOT);
-    assert.equal(Math.abs(shot.scored[shot.bidder] ?? 0), 21, "the last shooter plays the shoot");
+    assert.equal(Math.abs(shot.scored[shot.bidder] ?? 0), 21, "the shooter plays the shoot");
   }
   assert.deepEqual(handScores(tricks(6), 0, [6, 1, 0]).scored, [6, 1, 0]);
 });
@@ -394,11 +400,14 @@ test("6.4 and decision 6: a tie for the top score at 21 or more plays another ha
 
 test("6.5 lay-down: offered to the bidder at their lead when certain; the bidder then takes every remaining trick", () => {
   const state = moonInPlay({ hands: ALL_SEVEN, widow: "00", bidder: 0, bid: tricks(5), contract: SIXES });
-  assert.ok(legalMoonActions(state, 0).some((a) => a.type === "layDown"));
+  const offered = legalMoonActions(state, 0).find((a) => a.type === "layDown");
+  assert.ok(offered !== undefined && "claim" in offered && offered.claim?.kind === "sweep", "it says why: a sweep");
   const applied = must(state, 0, { type: "layDown" });
-  assert.deepEqual(applied.events[0], { type: "laidDown", seat: 0, hand: ALL_SEVEN[0] });
+  const claim = offered.claim;
+  assert.deepEqual(applied.events[0], { type: "laidDown", seat: 0, hand: ALL_SEVEN[0], claim });
   const ended = handEnded(applied.events);
   assert.equal(ended.result.laidDown, 0);
+  assert.deepEqual(ended.result.claim, claim, "the hand's result keeps why, to ask after the hand or game ends (John)");
   assert.deepEqual(ended.result.tricks, [7, 0, 0]);
   assert.deepEqual(ended.result.scored, [5, 0, 0]);
   assert.ok(!legalMoonActions(sixTricks(), 0).some((a) => a.type === "layDown"), "the 2-1 can lose to the 2-2");

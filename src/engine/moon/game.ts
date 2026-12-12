@@ -56,7 +56,10 @@ export function newMoonGame(options: Options, seed: Seed): MoonApplied {
   return deal(blank, seatAt(MOON_SEAT_RING, draw), rng);
 }
 
-/** After the last bid: throw the hand in if everyone passed (the host deals the next), else the winner sees the widow. */
+/**
+ * After the last bid, or a shoot (nobody may bid or pass after one: John, 2026-12-11): throw the hand in if everyone
+ * passed (the host deals the next), else the winner sees the widow.
+ */
 function endAuction(state: MoonState, events: MoonEvent[]): MoonApplied {
   const high = state.high;
   if (high === null) return ok({ ...state, phase: "handOver" }, [...events, { type: "thrownIn" }]);
@@ -68,7 +71,7 @@ function bidOrPass(state: MoonState, seat: Seat, bid: MoonBid | null): MoonAppli
   const bids = [...state.bids, entry];
   const high = bid === null ? state.high : entry;
   const event: MoonEvent = bid === null ? { type: "passed", seat } : { type: "bid", seat, bid };
-  if (bids.length < MOON_SEAT_RING.seats)
+  if (bids.length < MOON_SEAT_RING.seats && bid?.shoot !== true)
     return ok({ ...state, bids, high, turn: nextSeat(MOON_SEAT_RING, seat) }, [event]);
   return endAuction({ ...state, bids, high }, [event]);
 }

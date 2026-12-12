@@ -101,6 +101,8 @@ export interface HandEnd {
   readonly sides: readonly SideLine[];
   /** What the totals are: Marks, or Score. */
   readonly totals: string;
+  /** Why a hand laid down ended it, as in the partnership games (John, 2026-12-11); null when nobody did. */
+  readonly why: ClaimWords | null;
 }
 
 export type Panel =
@@ -116,7 +118,17 @@ export type Panel =
   | { readonly kind: "call" }
   | { readonly kind: "teamEnd"; readonly end: TeamEnd }
   | { readonly kind: "handEnd"; readonly end: HandEnd }
-  | { readonly kind: "gameEnd"; readonly won: boolean; readonly line: string };
+  /**
+   * The game's end. `why`: the last hand was laid down, and why that was certain, so it can still be asked after the
+   * game ends (John, 2026-12-11); `intro` heads the reason ("You lost the hand because:").
+   */
+  | {
+      readonly kind: "gameEnd";
+      readonly won: boolean;
+      readonly line: string;
+      readonly why: ClaimWords | null;
+      readonly intro: string;
+    };
 
 /** A step's index in a partnership bid menu: 42-level bids by their marks, the rest by points. */
 function stepKey(bid: Bid): number {
@@ -159,7 +171,7 @@ export function bidMenu(game: PartnershipGameId, legal: readonly Action[]): BidM
 
 /**
  * Texas Moon's bid card: every bid from 4 to 7 tricks on the slider, those over the high bid legal, and Shoot the Moon
- * beside them while a shoot may be bid (over a plain 7 or an earlier shoot, when no plain bid is left).
+ * beside them while a shoot may be bid (over a plain 7, when no plain bid is left; never over a shoot).
  */
 export function moonBidMenu(legal: readonly Action[]): BidMenu {
   const bids = legal.flatMap((a) => (a.type === "bid" && isMoonBid(a.bid) ? [a.bid] : []));
@@ -315,7 +327,8 @@ function moonHandEnd(table: MoonTable, room: RoomInfo | null): HandEnd {
       points: signed(scored(seat)),
       total: atSeat(table.scores, seat),
     }));
-  if (result === null) return { title: "Everyone passed", good: true, sides: sides(() => 0), totals: "Score" };
+  if (result === null)
+    return { title: "Everyone passed", good: true, sides: sides(() => 0), totals: "Score", why: null };
   const outcome = result.bid.shoot
     ? result.made
       ? "Shot the moon!"
@@ -328,6 +341,10 @@ function moonHandEnd(table: MoonTable, room: RoomInfo | null): HandEnd {
     good: (result.bidder === table.seat) === result.made,
     sides: sides((seat) => atSeat(result.scored, seat)),
     totals: "Score",
+    why:
+      result.laidDown === null || result.claim === undefined
+        ? null
+        : claimWords(table, result.laidDown, result.claim, room),
   };
 }
 
@@ -335,12 +352,15 @@ function moonHandEnd(table: MoonTable, room: RoomInfo | null): HandEnd {
 function gameEnd(table: Table, room: RoomInfo | null, winner: Seat): Panel {
   if (table.game !== "moon") {
     const marks = `Marks: Team 1 ${table.marks[0]} · Team 2 ${table.marks[1]}`;
-    return { kind: "gameEnd", won: winner === teamOf(table.seat), line: marks };
+    const last = teamEnd(table, room);
+    const why = { why: last.why, intro: `${last.title} because:` };
+    return { kind: "gameEnd", won: winner === teamOf(table.seat), line: marks, ...why };
   }
   const scores = seatsOf(GAMES.moon.seatRing).map(
     (seat) => `${nameOf(seat, table.seat, room?.seats[seat])} ${atSeat(table.scores, seat)}`,
   );
-  return { kind: "gameEnd", won: winner === table.seat, line: `Score: ${scores.join(" · ")}` };
+  const why = { why: moonHandEnd(table, room).why, intro: "" };
+  return { kind: "gameEnd", won: winner === table.seat, line: `Score: ${scores.join(" · ")}`, ...why };
 }
 
 /** How the hand, or the game, ended: shown on every frame of it, the latest or not. */

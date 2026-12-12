@@ -37,9 +37,10 @@ export function explained(line: string, why: string, onWhy: (why: string) => voi
 
 /**
  * Texas Moon's hand end (R-011): the hand's points, each player's side by side with a line between them, then under a
- * rule their scores in the game, in the same order with a dash between them.
+ * rule their scores in the game, in the same order with a dash between them; then, when a hand was laid down, its
+ * verdict with "Why?" as in the partnership games.
  */
-export function handEndParts(end: HandEnd): HTMLElement[] {
+export function handEndParts(end: HandEnd, onWhy: (why: string) => void): HTMLElement[] {
   const column = (side: SideLine): HTMLElement => {
     const node = el("div", "endTeam");
     node.append(el("div", "endLabel", side.name), el("div", "endPoints", side.points));
@@ -58,7 +59,8 @@ export function handEndParts(end: HandEnd): HTMLElement[] {
   totalsBox.append(el("div", "endLabel", end.totals), totals);
   const scores = el("div", "endScores");
   scores.append(el("div", "endLabel", "Points"), points, totalsBox);
-  return [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), scores];
+  const why = end.why === null ? [] : [explained(end.why.line, end.why.why, onWhy)];
+  return [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), scores, ...why];
 }
 
 /** Items with a divider between each two. */

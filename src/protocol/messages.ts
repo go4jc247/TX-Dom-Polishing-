@@ -26,7 +26,11 @@ export type ClientMessage =
   | { readonly t: "ready" }
   | { readonly t: "chat"; readonly text: string }
   /** Gives up the seat for good; a bot plays it until the game ends. */
-  | { readonly t: "leave" };
+  | { readonly t: "leave" }
+  /** After a Texas Moon game: offers the next best-of match (the best of 3, or more once one is won), or agrees to it. */
+  | { readonly t: "bestOf" }
+  /** Turns down the best-of on offer, for everyone. */
+  | { readonly t: "noBestOf" };
 
 /** lobby: no game yet; over: the last game ended and a new one may start. */
 export type RoomPhase = "lobby" | "playing" | "over";
@@ -44,6 +48,10 @@ export interface RoomInfo {
   readonly leader: Seat | null;
   readonly options: Options;
   readonly seats: PerSeat<SeatInfo>;
+  /** Texas Moon's best-of match: each seat's games won and the wins it takes; null with none on. */
+  readonly series: { readonly target: number; readonly wins: PerSeat<number> } | null;
+  /** A best-of offered after a game: the wins it would take, and who has agreed; null with none on offer. */
+  readonly offer: { readonly target: number; readonly agreed: readonly Seat[] } | null;
 }
 
 export type Reason =

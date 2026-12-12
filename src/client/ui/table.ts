@@ -160,14 +160,16 @@ function taken<T extends Table>(table: T, seat: Seat, points: number): T {
 }
 
 /**
- * A bid or a pass, in the game's own bids. After every seat's the bidder goes on to `then`: the contract, or
- * in Texas Moon the widow (a contractSet event follows when there was only one contract to choose); a thrownIn
- * follows when nobody bid.
+ * A bid or a pass, in the game's own bids. After every seat's, or a Texas Moon shoot (which ends the auction), the
+ * bidder goes on to `then`: the contract, or in Texas Moon the widow (a contractSet event follows when there was only
+ * one contract to choose); a thrownIn follows when nobody bid.
  */
 function bidOrPass<T extends Table>(table: T, entry: T["bids"][number], then: "contract" | "widow"): T {
   const bids = [...table.bids, entry];
   const high = entry.bid === null ? table.high : entry;
-  if (bids.length < GAMES[table.game].seatRing.seats) return { ...table, bids, high, turn: after(table, entry.seat) };
+  const shoot = entry.bid !== null && "shoot" in entry.bid && entry.bid.shoot;
+  if (bids.length < GAMES[table.game].seatRing.seats && !shoot)
+    return { ...table, bids, high, turn: after(table, entry.seat) };
   if (high === null) return { ...table, bids, high };
   return { ...table, bids, high, phase: then, turn: high.seat };
 }

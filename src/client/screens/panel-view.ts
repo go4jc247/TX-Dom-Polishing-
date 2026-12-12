@@ -31,6 +31,8 @@ import { button, el } from "./dom.ts";
 import { explained, handEndParts, teamEndParts } from "./hand-end.ts";
 import { WhyBox } from "./why-box.ts";
 import type { Sounds } from "./sound.ts";
+import type { SeriesCard } from "../ui/series-words.ts";
+import { seriesCard } from "../ui/series-words.ts";
 
 /** What the card's buttons do. */
 export interface PanelActions {
@@ -40,6 +42,10 @@ export interface PanelActions {
   ready(): boolean;
   /** Starts the next game (the room's leader). */
   start(): boolean;
+  /** After a Texas Moon game: offers the next best-of match, or agrees to the one on offer. */
+  bestOf(): boolean;
+  /** Turns down the best-of on offer. */
+  noBestOf(): boolean;
   /** The way out once a game is over: "Home" alone, "Leave" online. */
   readonly exitLabel: string;
   exit(): void;
@@ -55,14 +61,37 @@ export interface PanelActions {
 
 type Content = Panel | { readonly kind: "layDown" };
 
-/** Where a card goes: a bid beside the bid labels, a hand's end clear of the hands (R-051), the rest in the middle. */
+/**
+ * Where a card goes: a bid beside the bid labels, a hand's end clear of the hands (R-051), a lay-down offer as a bar
+ * between the trick and your hand (John), the rest in the middle.
+ */
 function spotOf(kind: Content["kind"]): CardSpot {
   if (kind === "bid") return "bid";
+  if (kind === "layDown") return "bar";
   return kind === "teamEnd" || kind === "handEnd" ? "end" : "open";
 }
 
 function pipButtonMarkup(pip: Pip): string {
   return `${suitSquare(pip)}<span class="sr">${pip}</span>`;
+}
+
+/** What the card shows depends on: a new key redraws it. */
+function cardKey(
+  content: Content | null,
+  table: Table,
+  room: RoomInfo | null,
+  latest: boolean,
+  ready: boolean,
+): string {
+  return JSON.stringify([
+    content?.kind ?? null,
+    table.phase,
+    table.handNo,
+    table.legal,
+    latest,
+    ready,
+    room === null ? null : [room.leader, room.series, room.offer, room.seats],
+  ]);
 }
 
 export class PanelView {
@@ -119,15 +148,7 @@ export class PanelView {
     // A new latest frame answers whatever was sent, even one lost on a dropped connection and resumed unchanged.
     if (fresh && latest) this.#busy = false;
     const content = this.#contentOf(table, room, latest);
-    const key = JSON.stringify([
-      content?.kind ?? null,
-      table.phase,
-      table.handNo,
-      table.legal,
-      latest,
-      this.#marks.ready === table.handNo,
-      room?.leader ?? null,
-    ]);
+    const key = cardKey(content, table, room, latest, this.#marks.ready === table.handNo);
     this.#latest = latest;
     if (key === this.#key) {
       this.#enable();
@@ -206,7 +227,8 @@ export class PanelView {
         this.#whyIntro = `${content.end.title} because:`;
         return this.#handEnd(teamEndParts(content.end, this.#onWhy), table.handNo, latest);
       case "handEnd":
-        return this.#handEnd(handEndParts(content.end), table.handNo, latest);
+        this.#whyIntro = "";
+        return this.#handEnd(handEndParts(content.end, this.#onWhy), table.handNo, latest);
       case "gameEnd":
         return this.#gameEnd(content, table, room, latest);
     }
@@ -384,9 +406,11 @@ export class PanelView {
       this.#card.show(false);
     });
     const offer = layDownOffer(table, room);
-    this.#whyIntro = "";
+    // As a bar (card.ts) it says only "Lay down?" beside "Why?", so the reason opens with the verdict.
+    this.#whyIntro = offer.why === null ? "" : offer.head;
     const head = offer.why === null ? el("div", "head", offer.head) : explained(offer.head, offer.why, this.#onWhy);
-    return [head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
+    const ask = el("div", "barAsk", "Lay down?");
+    return [ask, head, row([this.#move(offer.button, "go", { type: "layDown" }), no])];
   }
 
   /** The hand's end (hand-end.ts draws it), with Next Hand under it on the latest frame. */
@@ -427,13 +451,18 @@ export class PanelView {
   }
 
   #gameEnd(end: Extract<Panel, { kind: "gameEnd" }>, table: Table, room: RoomInfo | null, latest: boolean) {
+    const series = seriesCard(room, table.seat);
     const nodes = [
       el("div", `head big ${end.won ? "good" : "bad"}`, end.won ? "You won!" : "You lost"),
       el("div", "line", end.line),
+      ...(end.why === null ? [] : [explained(end.why.line, end.why.why, this.#onWhy)]),
+      ...(series?.lines ?? []).map((line) => el("div", "line", line)),
     ];
+    this.#whyIntro = end.intro;
     if (!latest) return nodes;
     const leader = leaderName(room, table.seat);
-    const again = this.#tap(leader === null ? "New Game" : `Waiting for ${leader}…`, "go", () => {
+    const fresh = series?.nextGame === true ? "Next Game" : "New Game";
+    const again = this.#tap(leader === null ? fresh : `Waiting for ${leader}…`, "go", () => {
       this.#sounds.play("click");
       if (this.#actions.start()) again.disabled = true;
     });
@@ -442,7 +471,19 @@ export class PanelView {
       this.#sounds.play("click");
       this.#actions.exit();
     });
-    return [...nodes, row([again, exit])];
+    return [...nodes, ...this.#seriesButtons(series), row([again, exit])];
+  }
+
+  /** The best-of buttons under a Texas Moon game's end: offer or agree, and turn down. */
+  #seriesButtons(series: SeriesCard | null): HTMLElement[] {
+    const buttons: HTMLButtonElement[] = [];
+    if (series?.offer != null)
+      buttons.push(this.#tap(series.offer, "go", () => void (this.#sounds.play("click"), this.#actions.bestOf())));
+    if (series?.decline != null)
+      buttons.push(
+        this.#tap(series.decline, "plain", () => void (this.#sounds.play("click"), this.#actions.noBestOf())),
+      );
+    return buttons.length === 0 ? [] : [row(buttons)];
   }
 
   /** A button that sends a move. */

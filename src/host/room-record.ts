@@ -8,6 +8,7 @@ import type { PerSeat, Seat } from "../engine/seats.ts";
 import { seatsOf } from "../engine/seats.ts";
 import type { RoomInfo, RoomPhase, SeatInfo } from "../protocol/messages.ts";
 import type { Match } from "./match.ts";
+import type { Series, SeriesOffer } from "./series.ts";
 
 export interface Player {
   readonly name: string;
@@ -33,6 +34,9 @@ export interface RoomRecord {
    * its idle time runs from when its players left, not from the last restart.
    */
   readonly emptySince: number | null;
+  /** Texas Moon's best-of match, and a best-of offered and not yet agreed (series.ts); null with none. */
+  readonly series: Series | null;
+  readonly offer: SeriesOffer | null;
 }
 
 /** The seats at the room's table. */
@@ -42,7 +46,18 @@ export function seatsOfRoom(rec: Pick<RoomRecord, "game">): readonly Seat[] {
 
 export function newRoom(code: string, game: GameId, options: Options): RoomRecord {
   const players = seatsOfRoom({ game }).map(() => null);
-  return { code, game, options, leader: null, players, match: null, ready: [], emptySince: null };
+  return {
+    code,
+    game,
+    options,
+    leader: null,
+    players,
+    match: null,
+    ready: [],
+    emptySince: null,
+    series: null,
+    offer: null,
+  };
 }
 
 /** Notes since when nobody has been connected: kept while the room stays empty (from `now` if it just emptied). */
@@ -135,5 +150,7 @@ export function roomInfo(rec: RoomRecord, connected: ReadonlySet<Seat>): RoomInf
     leader: rec.leader,
     options: rec.options,
     seats: seatsOfRoom(rec).map(info),
+    series: rec.series,
+    offer: rec.offer,
   };
 }
