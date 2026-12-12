@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitsAcross, raisedRoom, roomTaken } from "../../../src/client/screens/card.ts";
+import { barRoom, fitsAcross, raisedRoom, roomTaken } from "../../../src/client/screens/card.ts";
+import { boardOf } from "../../../src/client/ui/boards.ts";
 import { WHY_MAX_W, whyRoom } from "../../../src/client/screens/why-box.ts";
 import { inside, overlap } from "./boxes.ts";
 import { SCREENS, T42_BOARD, TN51_BOARD } from "./phone.ts";
@@ -51,4 +52,14 @@ test("a hand's end keeps clear of the hands only where it stays readable, else i
   assert.equal(roomTaken("end", 0.6), false);
   assert.equal(roomTaken("end", null), false);
   assert.equal(roomTaken("bid", 0.6), true);
+});
+
+test("Texas Moon's lay-down bar has room between the trick and your hand at every size, sideways too (John)", () => {
+  // The bar is 34px buttons with 6px padding over and under: the trick rises toward the widow where that's needed.
+  for (const [i, { g }] of screensFor(boardOf("moon"), SCREENS).entries()) {
+    const room = barRoom(g);
+    if (room === null) assert.fail(`screen ${i}: no room for the bar`);
+    assert.ok(room.h >= 45, `screen ${i}: the bar's room is ${room.h}px high`);
+    for (const cutout of g.cutouts) assert.ok(!overlap(room, cutout), `screen ${i}: the bar's room clears the trick`);
+  }
 });

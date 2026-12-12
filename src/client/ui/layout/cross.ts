@@ -59,6 +59,8 @@ interface Room extends TableRoom {
 export interface Cross {
   readonly size: Sizes;
   readonly playY: number;
+  /** The middle of the side columns: halfway between the head and your hand, wherever the trick sits. */
+  readonly columnMid: number;
   readonly rowBottom: number;
   readonly columns: readonly [Box, Box];
   /** The head's box, centred along the top. */
@@ -73,14 +75,44 @@ function tagSpot(x: number, y: number, maxW: number, align: TagSpot["align"]): T
   return { x, y, minW: Math.min(TAG_MIN, maxW), maxW, align };
 }
 
+/**
+ * The room Texas Moon's trick leaves between your played tile and your tag for the lay-down bar (card.ts): 34px
+ * buttons and 6px padding over and under (screens.css .panel.bar); a raised trick leaves a little more.
+ */
+const BAR_ROOM = 46;
+const RAISED_ROOM = BAR_ROOM + 4;
+
+/** Where the trick's centre goes, and whether your tag drops to just over your hand to make room under it. */
+interface PlayLine {
+  readonly y: number;
+  readonly tagLow: boolean;
+}
+
+/**
+ * The play line: halfway between the head and your hand. With a head that is no seat (Texas Moon's widow) nothing is
+ * played under it, so where that leaves no room for the lay-down bar between your played tile and your tag, your tag
+ * drops to just over your hand and the trick rises toward the head as far as it needs, at most to just under it
+ * (John, 2026-12-12: "move the center up if needed"). The side columns stay centred.
+ */
+function playLine(size: Sizes, room: Room, rowBottom: number): PlayLine {
+  const centred = (rowBottom + room.handTop) / 2;
+  const played = size.across + (TILE_W / 2) * size.scale;
+  const halfwayRoom = (room.handTop - centred - played) / 2 - TAG_H / 2 - 2 * GAP;
+  if (room.head.seated || halfwayRoom >= BAR_ROOM) return { y: centred, tagLow: false };
+  const raised = room.handTop - (played + 3 * GAP + RAISED_ROOM + TAG_H);
+  return { y: Math.max(rowBottom + GAP + size.leadH / 2, Math.min(centred, raised)), tagLow: true };
+}
+
 function build(size: Sizes, room: Room): Cross {
   const { area, top, margin } = room;
   const head = room.head.size(size);
   const cx = area.x + area.w / 2;
   const rowBottom = top + head.h;
-  const playY = (rowBottom + room.handTop) / 2;
+  const line = playLine(size, room, rowBottom);
+  const playY = line.y;
+  const columnMid = (rowBottom + room.handTop) / 2;
   const columnW = TILE_H * size.scale;
-  const columnY = playY - size.row / 2;
+  const columnY = columnMid - size.row / 2;
   const columns: [Box, Box] = [
     { x: area.x + margin, y: columnY, w: columnW, h: size.row },
     { x: area.x + area.w - margin - columnW, y: columnY, w: columnW, h: size.row },
@@ -99,13 +131,19 @@ function build(size: Sizes, room: Room): Cross {
   return {
     size,
     playY,
+    columnMid,
     rowBottom,
     columns,
     partner: { x: cx - head.w / 2, y: top, w: head.w, h: head.h },
     lead: { x: cx - size.leadW / 2, y: playY - size.leadH / 2, w: size.leadW, h: size.leadH },
     spots,
     tags: [
-      tagSpot(cx, (spots[0].y + flat + room.handTop) / 2, WIDE_TAG, "middle"),
+      tagSpot(
+        cx,
+        line.tagLow ? room.handTop - GAP - TAG_H / 2 : (spots[0].y + flat + room.handTop) / 2,
+        WIDE_TAG,
+        "middle",
+      ),
       tagSpot(leftInner + GAP, playY, sideTagW, "start"),
       tagSpot(cx, (spots[2].y - flat + rowBottom) / 2, WIDE_TAG, "middle"),
       tagSpot(2 * cx - leftInner - GAP, playY, sideTagW, "end"),
@@ -138,7 +176,11 @@ function seatedAt<T>(values: readonly T[], head: Head): T[] {
  */
 function fits(cross: Cross, room: Room): boolean {
   const { size, columns } = cross;
-  const acrossRoom = cross.playY - size.across - (TILE_W / 2) * size.scale - cross.rowBottom;
+  const flat = (TILE_W / 2) * size.scale;
+  // The room for the tag across from yours: under the head when it is a seat, else over your hand, yours.
+  const acrossRoom = room.head.seated
+    ? cross.playY - size.across - flat - cross.rowBottom
+    : room.handTop - (cross.spots[0].y + flat);
   const boxes = cross.tags.map((t) => tagBox(t));
   const tags = seatedAt(boxes, room.head);
   const wideTags = (room.head.seated ? [boxes[0], boxes[2]] : [boxes[0]]).filter((t) => t !== undefined);
@@ -180,9 +222,9 @@ export function fitCrossWith(room: TableRoom, head: Head): { readonly part: Tabl
   const step = PITCH * TILE_W * size.scale;
   const rows = [
     room.hand,
-    { x: columns[0].x + columns[0].w / 2, y: cross.playY, dx: 0, dy: step, rot: 270, scale: size.scale },
+    { x: columns[0].x + columns[0].w / 2, y: cross.columnMid, dx: 0, dy: step, rot: 270, scale: size.scale },
     { x: area.x + area.w / 2, y: top + (TILE_H / 2) * size.scale, dx: -step, dy: 0, rot: 180, scale: size.scale },
-    { x: columns[1].x + columns[1].w / 2, y: cross.playY, dx: 0, dy: -step, rot: 90, scale: size.scale },
+    { x: columns[1].x + columns[1].w / 2, y: cross.columnMid, dx: 0, dy: -step, rot: 90, scale: size.scale },
   ];
   const part: TablePart = {
     rows,
