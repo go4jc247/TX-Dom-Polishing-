@@ -65,6 +65,8 @@ function checkTrade(table: MoonTable, tile: Tile, widow: Tile): void {
   assert.equal(traded.hand.length, table.hand.length);
   assert.ok(traded.hand.includes(widow) && !traded.hand.includes(tile));
   assert.equal(swipeTrade(table, widow), null, "a swipe on the widow takes the trade back");
+  assert.equal(hud(table, null).widow, "WIDOW", "the widow spot reads Widow before a trade");
+  assert.equal(hud(traded, null).widow, "DISCARD", "a tile swiped down reads Discard at once (John)");
 }
 
 /**

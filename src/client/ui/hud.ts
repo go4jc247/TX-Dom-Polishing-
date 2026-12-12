@@ -53,7 +53,8 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  | { readonly kind: "pip"; readonly pip: Pip }
+  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -202,9 +203,19 @@ export function hud(table: Table, room: RoomInfo | null): Hud {
     trump: table.contract === null ? null : trumpMark(table.contract),
     lead: leadOf(table),
     note: noteOf(table, room),
-    widow: table.game !== "moon" ? null : table.widowShown ? "DISCARD" : "WIDOW",
+    widow: widowCaption(table),
     bid: bidLineOf(table, room),
   };
+}
+
+/**
+ * The word over Texas Moon's widow spot: Widow until the bid winner acts, then Discard for everyone, a tile kept or
+ * traded alike: in the real game the winner takes the widow up and discards a tile face down, so nobody else can
+ * tell which (pagat.com, Moon). While the winner chooses, a tile swiped down reads Discard at once (John).
+ */
+function widowCaption(table: Table): string | null {
+  if (table.game !== "moon") return null;
+  return table.widowShown || table.traded === true ? "DISCARD" : "WIDOW";
 }
 
 /** The high bid as the line under the scores says it: "You bid 31", "P4 bid 84", a person's name for a person. */

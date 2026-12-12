@@ -266,7 +266,7 @@ export class GameScreen implements Screen {
   #redraw(fresh = false, motion: number | null = null): number {
     const table = this.#table;
     if (table === null) return 0;
-    const moving = this.#hud.draw(hud(table, this.#room), historyStrips(table, this.#geo.history), motion);
+    const moving = this.#hud.draw(hud(this.#shown(), this.#room), historyStrips(table, this.#geo.history), motion);
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
     this.#hintable();
@@ -304,6 +304,8 @@ export class GameScreen implements Screen {
     const next = transition(this.#cast, this.#shown(), this.#geo);
     this.#cast = next.cast;
     this.#tiles.run(next.steps, this.#speed, reducedMotion(), []);
+    // The widow spot's word follows the tile in it while a trade is chosen (John): Discard for one swiped down.
+    if (this.#table?.phase === "widow") this.#redraw();
   }
 
   /** A new frame keeps the trade being chosen only while it still offers that trade. */

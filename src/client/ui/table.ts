@@ -34,6 +34,8 @@ interface Shown {
   readonly arranged?: readonly Tile[];
   /** The tiles you turned end for end with a long press (R-055, hand-order.ts). Only the game screen sets it. */
   readonly turned?: readonly Tile[];
+  /** Texas Moon: the widow spot holds a tile you swiped down from your hand, not yet confirmed. Only the game screen. */
+  readonly traded?: boolean;
 }
 
 /** How you arranged your tiles: the order you dragged them into (null: sorted) and the tiles you turned. */
@@ -262,7 +264,7 @@ export function withTrade(table: Table, tile: Tile | null): Table {
   if (tile === null || table.game !== "moon" || table.widow === null) return table;
   if (!table.legal.some((a) => a.type === "swap" && a.tile === tile)) return table;
   const hand = [...table.hand.filter((t) => t !== tile), table.widow].sort(byHighFirst);
-  return { ...table, hand, widow: tile };
+  return { ...table, hand, widow: tile, traded: true };
 }
 
 /** The table with your tiles arranged as you chose, or as it is with nothing chosen (null). */
