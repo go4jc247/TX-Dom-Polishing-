@@ -370,3 +370,17 @@ test("the bidder saves the double that covers its off, and the off, for last (Jo
   const late = { ...state, hands: later, tricks } as MoonState;
   assert.deepEqual(chooseAction(moonView(late, 0)), { type: "play", tile: "11" }, "the 1-1 before the 6-6");
 });
+
+test("a Moon bot doesn't shoot in a suit whose double it lacks: another hand holds the top trump (John)", () => {
+  // Hands the bot shot on with the trump double elsewhere; 11 of 13 failed.
+  const hands: Tile[][] = [
+    ["65", "61", "51", "41", "33", "31", "21"],
+    ["66", "65", "63", "54", "53", "52", "51"],
+    ["61", "52", "51", "41", "33", "31", "21"],
+    ["61", "51", "42", "41", "31", "22", "21"],
+    ["66", "65", "62", "61", "42", "32", "21"],
+    ["65", "62", "52", "42", "32", "21", "00"],
+  ];
+  for (const hand of hands)
+    assert.notDeepEqual(chooseMoonBid(MOON_BIDDING, hand, CONTRACTS, OPENING), SHOOT, hand.join(" "));
+});

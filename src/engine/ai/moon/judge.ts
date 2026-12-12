@@ -4,7 +4,7 @@
 // bid, which tile the bid winner trades for the widow (or none) and the trump it names.
 
 import type { Tile } from "../../tiles.ts";
-import { DOUBLE_SIX_PIPS, MOON_SET } from "../../tiles.ts";
+import { DOUBLE_SIX_PIPS, MOON_SET, tile } from "../../tiles.ts";
 import type { Contract } from "../../core/contract.ts";
 import { layDownIsCertain } from "../../core/laydown.ts";
 import type { MoonBid } from "../../moon/state.ts";
@@ -29,12 +29,16 @@ export interface MoonHand {
   readonly shown: Tile;
 }
 
-/** How a hand stands with one contract: the tricks expected, and whether it could lay down at its first lead. */
+/**
+ * How a hand stands with one contract: the tricks expected, whether it could lay down at its first lead, and whether
+ * nobody else can hold the top trump (the bidder has it, it lies out of play, or nothing is trump).
+ */
 export interface Prospect {
   readonly contract: Contract;
   readonly kind: Kind;
   readonly expected: number;
   readonly certain: boolean;
+  readonly topTrump: boolean;
 }
 
 /** A hand's best chance of taking the tricks bid, and the most tricks it expects with any contract (the tie-break). */
@@ -55,13 +59,25 @@ export function prospects(model: MoonBiddingModel, hand: MoonHand, contracts: re
   return contracts.flatMap((contract): Prospect[] => {
     if (contract.kind === "nello") return [];
     const expected = predicted(model.tricks[contract.kind], shapeOf(set, hand.tiles, contract));
-    return [{ contract, kind: contract.kind, expected, certain: layDownIsCertain(hand.tiles, hidden, contract) }];
+    const certain = layDownIsCertain(hand.tiles, hidden, contract);
+    const top = topTrumpOf(contract);
+    const topTrump = top === null || !hidden.includes(top);
+    return [{ contract, kind: contract.kind, expected, certain, topTrump }];
   });
+}
+
+/** The trump that beats every other: the trump suit's double, or with doubles trump the 6-6. Nothing with no trump. */
+function topTrumpOf(contract: Contract): Tile | null {
+  if (contract.kind === "pip") return tile(contract.pip, contract.pip);
+  return contract.kind === "doubles" ? tile(6, 6) : null;
 }
 
 /** The chance of taking at least the tricks `bid` asks for, with the contract of `prospect`. */
 export function chanceOf(model: MoonBiddingModel, prospect: Prospect, bid: MoonBid): number {
   if (prospect.certain) return 1;
+  // A shoot with the top trump in another hand loses the trick it takes (John, 2026-12-12): the fitted curve counts a
+  // missing top trump as one weakness among many, so it judged such shoots near even and they were made one in four.
+  if (bid.tricks === MOON_HAND_SIZE && !prospect.topTrump) return 0;
   if (bid.tricks === MOON_HAND_SIZE) {
     const { centre, slope } = model.allTricks;
     return logistic(slope * (prospect.expected - centre));
