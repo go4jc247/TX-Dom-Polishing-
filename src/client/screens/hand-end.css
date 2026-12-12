@@ -72,3 +72,16 @@
   font-weight: 800;
   margin-bottom: 4px;
 }
+
+/* Texas Moon's hand end: each player's points for the hand on one small line (the score boxes take them, John). */
+.panel .endSmall {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  font-size: calc(13px * var(--k, 1));
+  opacity: 0.85;
+}
+.panel .endSide {
+  white-space: nowrap;
+}

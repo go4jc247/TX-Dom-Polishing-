@@ -45,6 +45,8 @@ interface ScoreBox {
   readonly under: HTMLElement;
   /** The marks drawn, so the tally is only drawn again when they change. */
   count: number;
+  /** Texas Moon: the points the box is showing or counting toward; null before its first drawing. */
+  target: number | null;
 }
 
 /** A score box in its side's colour: name, points, and the marks (or Texas Moon's line). */
@@ -59,7 +61,7 @@ function scoreBox(score: Score): ScoreBox {
   const points = el("span", "points", "0");
   const under = el("span", score.marks === null ? "line" : "marks");
   root.append(name, points, under);
-  return { root, name, points, under, count: -1 };
+  return { root, name, points, under, count: -1, target: null };
 }
 
 /** Where a score box's sparkles twinkle, across it from the left, and how long after the flourish starts. */
@@ -87,6 +89,40 @@ function celebrate(root: HTMLElement): void {
       root.append(star);
     }
   });
+}
+
+/** Texas Moon's boxes take their hand's points one after another, this far apart (John, 2026-12-12). */
+export const STEP_MS = 900;
+/** How long a box's points take to count to their new score. */
+const COUNT_MS = 600;
+/** How long the small +2 or -6 stays in a box. */
+const DELTA_MS = 1800;
+
+/** One box's change of points at a hand's end. */
+interface Gain {
+  readonly box: ScoreBox;
+  readonly from: number;
+}
+
+/**
+ * A Texas Moon box takes its hand's points (John, 2026-12-12: "one player at a time"): a small +2 or -6 shows in it,
+ * its points count to the new score, and it swells with sparkles for a gain, or shakes for a loss.
+ */
+function takePoints({ box, from }: Gain): void {
+  const to = box.target ?? from;
+  const delta = el("span", "delta", to > from ? `+${to - from}` : String(to - from));
+  box.root.append(delta);
+  setTimeout(() => delta.remove(), DELTA_MS);
+  box.root.classList.remove("lost", "gained");
+  if (to > from) celebrate(box.root);
+  else requestAnimationFrame(() => box.root.classList.add("lost"));
+  const start = performance.now();
+  const tick = (now: number): void => {
+    const done = Math.min(1, (now - start) / COUNT_MS);
+    box.points.textContent = String(done < 1 ? Math.round(from + (to - from) * done) : (box.target ?? to));
+    if (done < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 /** What kind of boxes a HUD's scores need: as many, each with marks or a line. */
@@ -287,7 +323,9 @@ export class HudView {
   draw(hud: Hud, strips: readonly Strip[], motion: number | null = null): number {
     let moving = 0;
     this.#makeBoxes(hud.scores);
+    const gains = this.#moonGains(hud.scores);
     hud.scores.forEach((score, side) => this.#score(atPlace(this.#boxes, side), score));
+    gains.forEach((gain, i) => setTimeout(() => takePoints(gain), i * STEP_MS));
     this.#bidLine.textContent = hud.bid ?? "";
     shown(this.#widow, hud.widow !== null);
     if (hud.widow !== null) this.#widow.textContent = hud.widow;
@@ -344,8 +382,26 @@ export class HudView {
     this.#scores.classList.toggle("three", scores.length === 3);
   }
 
+  /**
+   * Texas Moon's boxes whose points changed, in seat order, each to take them in its turn; none with reduced motion, at
+   * a box's first drawing, or when every score goes back to 0 (a new game). Each box's target is its new score.
+   */
+  #moonGains(scores: readonly Score[]): Gain[] {
+    if (scores.some((score) => score.marks !== null)) return [];
+    const fresh = scores.every((score) => score.points === 0);
+    const gains: Gain[] = [];
+    scores.forEach((score, side) => {
+      const box = atPlace(this.#boxes, side);
+      const from = box.target;
+      box.target = score.points;
+      if (from !== null && from !== score.points && !fresh && !reducedMotion()) gains.push({ box, from });
+      else if (from !== score.points) box.points.textContent = String(score.points);
+    });
+    return gains;
+  }
+
   #score(box: ScoreBox, score: Score): void {
-    box.points.textContent = String(score.points);
+    if (score.marks !== null) box.points.textContent = String(score.points);
     if (box.name.textContent !== score.name) box.name.textContent = score.name;
     if (score.line !== null) box.under.textContent = score.line;
     if (score.marks === null || box.count === score.marks) return;

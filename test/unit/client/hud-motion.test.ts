@@ -8,7 +8,14 @@ import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { test } from "node:test";
 import type { GameEvent } from "../../../src/engine/games.ts";
-import { ANNOUNCE_MS, BUZZ_MS, CAPTION_FADE_MS, HudView, LIFT_MS } from "../../../src/client/screens/hud-view.ts";
+import {
+  ANNOUNCE_MS,
+  BUZZ_MS,
+  CAPTION_FADE_MS,
+  HudView,
+  LIFT_MS,
+  STEP_MS,
+} from "../../../src/client/screens/hud-view.ts";
 import type { BidLabel, Hud, Mark } from "../../../src/client/ui/hud.ts";
 import { motionOf } from "../../../src/client/ui/hud.ts";
 import { PHONE } from "./phone.ts";
@@ -42,6 +49,7 @@ class FakeElement {
   readonly anims: FakeAnimation[] = [];
   readonly classList = {
     add: (name: string): void => void this.classes.add(name),
+    remove: (...names: string[]): void => names.forEach((name) => this.classes.delete(name)),
     contains: (name: string): boolean => this.classes.has(name),
     toggle: (name: string, on: boolean): void => void (on ? this.classes.add(name) : this.classes.delete(name)),
   };
@@ -72,7 +80,13 @@ class FakeElement {
     this.children = els;
   }
 
-  remove(): void {}
+  remove(): void {
+    if (this.parent !== null) this.parent.children = this.parent.children.filter((c) => c !== this);
+  }
+
+  querySelectorAll(): FakeElement[] {
+    return [];
+  }
 
   animate(frames: Keyframe[], ms: number): FakeAnimation {
     const a = new FakeAnimation(frames, ms);
@@ -192,4 +206,38 @@ test("only a bid, a pass or trump named moves, and never while catching up (moti
   }
   assert.equal(motionOf(event("played"), 2, false), null);
   assert.equal(motionOf(null, 2, false), null);
+});
+
+/** Texas Moon's HUD: three score boxes with these points, nothing else. */
+function moonHud(points: readonly number[]): Hud {
+  const scores = points.map((p, side) => ({ name: `P${side + 1}`, side, points: p, marks: null, line: "" }));
+  return { ...hudOf([null, null, null]), scores };
+}
+
+test("Texas Moon's boxes take a hand's points one player at a time: +N or -N, a sparkle or a shake (John)", (t: TestContext) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const g = globalThis as { requestAnimationFrame?: unknown };
+  // a frame at once, and so late that a count is done
+  g.requestAnimationFrame = (run: (now: number) => void): void => run(performance.now() + 1e6);
+  t.after(() => delete g.requestAnimationFrame);
+  const { view, find } = page(t);
+  view.draw(moonHud([5, 0, 2]), []);
+  view.draw(moonHud([-1, 1, 2]), []);
+  const boxes = [find("score", "team0"), find("score", "team1")];
+  const deltas = (): string[] => boxes.map((b) => b.children.find((c) => c.classes.has("delta"))?.textContent ?? "");
+  assert.deepEqual(deltas(), ["", ""], "nothing until each box's turn");
+  assert.deepEqual(
+    boxes.map((b) => b.children[1]?.textContent),
+    ["5", "0"],
+    "the old points show until then",
+  );
+  t.mock.timers.tick(1);
+  assert.deepEqual(deltas(), ["-6", ""], "the first box loses 6 first");
+  assert.ok(boxes[0]?.classes.has("lost"), "a loss shakes the box");
+  assert.equal(boxes[0]?.children[1]?.textContent, "-1");
+  assert.equal(deltas()[1], "", "the second box waits its turn");
+  t.mock.timers.tick(STEP_MS);
+  assert.equal(deltas()[1], "+1", "then the second box gains 1");
+  assert.ok(boxes[1]?.classes.has("gained"), "a gain swells and sparkles");
+  assert.equal(boxes[1]?.children[1]?.textContent, "1");
 });

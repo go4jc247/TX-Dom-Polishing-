@@ -232,8 +232,55 @@
     transform: scale(0.4) rotate(90deg);
   }
 }
+/* Texas Moon's boxes take a hand's points one after another (John, 2026-12-12; hud-view.ts takePoints): a small
+   +2 or -6 rises in the box while its points count, and a box that lost points shakes. */
+.score .delta {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  pointer-events: none;
+  animation: deltaRise 1800ms ease-out forwards;
+}
+@keyframes deltaRise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15%,
+  75% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.score.lost {
+  animation: scoreLost 700ms ease-in-out both;
+  z-index: 2;
+}
+@keyframes scoreLost {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15%,
+  55% {
+    transform: translateX(-5px);
+  }
+  35%,
+  75% {
+    transform: translateX(5px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .score.gained,
+  .score.lost,
+  .score .delta,
   .score .sparkle,
   .tally line.fresh {
     animation: none;

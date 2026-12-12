@@ -1,10 +1,10 @@
 // What the hand's end card shows above its Next Hand button (panel-view.ts adds the button; ui/panels.ts decides the
 // words). Partnerships (R-051): whether you won the hand, the team that bid in its colour with its bid and how it
 // went, the marks it gained (the scoreboard draws them in, John), and when a hand was laid down its one-line verdict
-// with "Why?" beside it (R-069), which opens the reason in its own small box (why-box.ts). Texas Moon: John's round-end
-// scores (R-011).
+// with "Why?" beside it (R-069), which opens the reason in its own small box (why-box.ts). Texas Moon: its outcome
+// and each player's points for the hand on a small line (the score boxes take them in, John).
 
-import type { HandEnd, SideLine, TeamEnd } from "../ui/panels.ts";
+import type { HandEnd, TeamEnd } from "../ui/panels.ts";
 import { button, el } from "./dom.ts";
 import "./hand-end.css";
 
@@ -36,31 +36,20 @@ export function explained(line: string, why: string, onWhy: (why: string) => voi
 }
 
 /**
- * Texas Moon's hand end (R-011): the hand's points, each player's side by side with a line between them, then under a
- * rule their scores in the game, in the same order with a dash between them; then, when a hand was laid down, its
- * verdict with "Why?" as in the partnership games.
+ * Texas Moon's hand end: its outcome, then each player's points for the hand on one small line, not the scores: the
+ * score boxes take the points one player at a time (hud-view.ts; John, 2026-12-12); then, when a hand was laid down,
+ * its verdict with "Why?" as in the partnership games.
  */
 export function handEndParts(end: HandEnd, onWhy: (why: string) => void): HTMLElement[] {
-  const column = (side: SideLine): HTMLElement => {
-    const node = el("div", "endTeam");
-    node.append(el("div", "endLabel", side.name), el("div", "endPoints", side.points));
-    return node;
-  };
-  const points = el("div", end.sides.length > 2 ? "endSplit three" : "endSplit");
-  points.append(...between(end.sides.map(column), () => el("div", "endDivider")));
-  const totals = el("div", "endMarksRow");
-  totals.append(
+  const line = el("div", "endSmall");
+  line.append(
     ...between(
-      end.sides.map((side) => el("span", "endMarks", String(side.total))),
-      () => el("span", "endDash", "-"),
+      end.sides.map((side) => el("span", "endSide", `${side.name} ${side.points}`)),
+      () => el("span", "endDot", "·"),
     ),
   );
-  const totalsBox = el("div", "endMarksBox");
-  totalsBox.append(el("div", "endLabel", end.totals), totals);
-  const scores = el("div", "endScores");
-  scores.append(el("div", "endLabel", "Points"), points, totalsBox);
   const why = end.why === null ? [] : [explained(end.why.line, end.why.why, onWhy)];
-  return [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), scores, ...why];
+  return [el("div", `head big ${end.good ? "good" : "bad"}`, end.title), line, ...why];
 }
 
 /** Items with a divider between each two. */
