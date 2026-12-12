@@ -13,7 +13,7 @@ import type { Action, GameEvent, GameState } from "../../../src/engine/t42/state
 import { accepted, movedBeforeR031 } from "../engine/t42/fixtures.ts";
 import { applyMoon, applyMoonHost, newMoonGame } from "../../../src/engine/moon/game.ts";
 import { legalMoonActions } from "../../../src/engine/moon/moves.ts";
-import type { MoonEvent, MoonState } from "../../../src/engine/moon/state.ts";
+import type { MoonAction, MoonEvent, MoonState } from "../../../src/engine/moon/state.ts";
 import { MOON_SEAT_RING } from "../../../src/engine/moon/state.ts";
 import { moonView } from "../../../src/engine/moon/view.ts";
 import { seatsOf } from "../../../src/engine/seats.ts";
@@ -97,6 +97,23 @@ export interface MoonMove {
   readonly after: MoonState;
 }
 
+/**
+ * The moves a random Texas Moon seat picks from: in the bidding, pass or the lowest bid, and a shoot only in every
+ * fourth hand. Random
+ * play sets nearly every bid, and a set bid costs the bidder its bid (RULES-MOON.md 6.2), so higher bids and more
+ * shoots would sink every score and the game would never reach 21.
+ */
+function moonChoices(state: MoonState): MoonAction[] {
+  const legal = legalMoonActions(state, state.turn);
+  if (state.phase !== "bidding") return legal;
+  const plain = legal.find((a) => a.type === "bid" && !a.bid.shoot);
+  const shoot = legal.find((a) => a.type === "bid" && a.bid.shoot);
+  const pass: MoonAction[] = legal.filter((a) => a.type === "pass");
+  const bids = plain === undefined ? [] : [plain, plain, plain];
+  const shoots = shoot === undefined || state.handNo % 4 !== 0 ? [] : [shoot];
+  return [...pass, ...pass, ...pass, ...bids, ...shoots];
+}
+
 /** Texas Moon's game `n` (from 1), from its opening deal to its end, its moves picked as randomGame's are. */
 export function* randomMoonGame(n: number): Generator<MoonMove> {
   const draw = drawer(n);
@@ -106,7 +123,7 @@ export function* randomMoonGame(n: number): Generator<MoonMove> {
     const result =
       state.phase === "handOver"
         ? applyMoonHost(state, { type: "nextHand", seed: [n, moves, 0, 0] })
-        : applyMoon(state, state.turn, pick(legalMoonActions(state, state.turn), draw));
+        : applyMoon(state, state.turn, pick(moonChoices(state), draw));
     if (!result.ok) throw new Error(result.message);
     yield { before: state, events: result.events, after: result.state };
     state = result.state;

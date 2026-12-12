@@ -107,18 +107,17 @@ export function layDown(state: MoonState, seat: Seat): MoonApplied {
 }
 
 /**
- * What each seat scores for a hand (RULES-MOON.md 6.2). Made: the bidder scores the bid (not their tricks), each other
- * player their own tricks. Failed: the bidder scores 0, each other player their tricks plus the bid. A shoot made is
- * worth 21; failed, -21 to the bidder while the others score their tricks.
+ * What each seat scores for a hand (RULES-MOON.md 6.2). Each player but the bidder scores their own tricks. The bidder
+ * scores the bid (not their tricks) when made, minus the bid when set; a shoot is worth 21 made, -21 failed.
  */
 export function handScores(bid: MoonBid, bidder: Seat, tricks: PerSeat<number>): { made: boolean; scored: number[] } {
   const made = atSeat(tricks, bidder) >= bid.tricks;
   const scored = tricks.map((taken, seat) => {
     if (seat === bidder) {
-      if (bid.shoot) return made ? SHOOT_POINTS : -SHOOT_POINTS;
-      return made ? bid.tricks : 0;
+      const worth = bid.shoot ? SHOOT_POINTS : bid.tricks;
+      return made ? worth : -worth;
     }
-    return made || bid.shoot ? taken : taken + bid.tricks;
+    return taken;
   });
   return { made, scored };
 }

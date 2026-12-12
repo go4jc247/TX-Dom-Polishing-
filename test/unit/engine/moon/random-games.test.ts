@@ -90,7 +90,7 @@ function expectedScores(result: MoonHandResult): PerSeat<number> {
   const taken = atSeat(tricks, bidder);
   if (bid.shoot) return tricks.map((t, seat) => (seat === bidder ? (taken === 7 ? 21 : -21) : t));
   const made = taken >= bid.tricks;
-  return tricks.map((t, seat) => (seat === bidder ? (made ? bid.tricks : 0) : made ? t : t + bid.tricks));
+  return tricks.map((t, seat) => (seat === bidder ? (made ? bid.tricks : -bid.tricks) : t));
 }
 
 function checkHandEnd(before: MoonState, events: readonly MoonEvent[], after: MoonState): void {
@@ -142,10 +142,23 @@ function checkRefusal(state: MoonState, dice: Dice): void {
 }
 
 /** Any legal move, but passing half the time while bidding (so hands get thrown in) and laying down when offered. */
+/**
+ * A random seat's move. It bids the lowest bid, and seldom shoots: random play sets nearly every bid, and a
+ * set bid costs the bidder its bid (RULES-MOON.md 6.2), so higher bids and more shoots would sink every score and the
+ * game would never reach 21.
+ */
 function randomMove(state: MoonState, legal: readonly MoonAction[], dice: Dice): MoonAction {
-  if (state.phase === "bidding" && dice.below(2) === 0) return { type: "pass" };
+  if (state.phase === "bidding") return randomBid(legal, dice);
   if (state.phase === "widow" && dice.below(3) === 0) return { type: "keep" };
   return legal.find((a) => a.type === "layDown") ?? dice.pick(legal);
+}
+
+function randomBid(legal: readonly MoonAction[], dice: Dice): MoonAction {
+  const bids = legal.filter((a) => a.type === "bid");
+  const shoot = bids.find((a) => a.bid.shoot);
+  if (bids.length === 0 || dice.below(2) === 0) return { type: "pass" };
+  if (shoot !== undefined && dice.below(50) === 0) return shoot;
+  return bids.find((a) => !a.bid.shoot) ?? shoot ?? { type: "pass" };
 }
 
 type Move =

@@ -357,9 +357,9 @@ test("6.2 bid made: the bidder scores the bid, not their tricks; each other play
   assert.equal(ended.result.made, true);
 });
 
-test("6.2 bid failed: the bidder scores 0, each other player their tricks plus the bid", () => {
+test("6.2 bid set: the bidder loses the bid, each other player scores only their tricks (John)", () => {
   const ended = handEnded(playOut(sixTricks({ bid: tricks(7) })).events);
-  assert.deepEqual(ended.result.scored, [0, 8, 7]);
+  assert.deepEqual(ended.result.scored, [-7, 1, 0]);
   assert.equal(ended.result.made, false);
 });
 

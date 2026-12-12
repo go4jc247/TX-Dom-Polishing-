@@ -76,11 +76,12 @@ As in Texas 42 (RULES-T42.md section 4; game.js:301-367, 384-479), with 3 seats.
 2. With B the bid and the bidder's tricks T (`maybe_finish_hand`, game.js:774-826):
    - **Bid made** (T >= B): the bidder scores **B** (not T); each other player scores their own tricks
      (game.js:800-806).
-   - **Bid failed** (T < B): the bidder scores **0**; each other player scores **their tricks + B**
-     (game.js:807-815).
+   - **Bid failed (set)** (T < B): the bidder scores **-B**; each other player scores their own tricks (John,
+     2026-12-12, from pagat.com's Moon rules: the others do not get the bid. John's old code scored the bidder 0 and
+     gave each other player their tricks + B, game.js:807-815, as Texas 42 scores a set).
    - **Shoot made** (all 7 tricks): the bidder scores **+21** (game.js:787-790).
    - **Shoot failed:** the bidder scores **-21**; each other player scores their tricks (game.js:791-798).
-3. Scores can go below zero (a failed shoot).
+3. Scores can go below zero (a set bid or a failed shoot).
 4. **Game end: the first hand after which anyone has 21 or more.** The winner is the top score; on a tie for top,
    the lowest seat (`indexOf`, game.js:818-822). The Marks to Win setting is hidden for Moon (game.js:12784-12790)
    and its value is never used (`marks_to_win` is read only for teams, game.js:862).
