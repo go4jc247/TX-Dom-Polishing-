@@ -145,7 +145,7 @@ export class Player {
     }, step);
   }
 
-  /** The widow card: the first time, the first hand tile swiped up and Confirm; after that, Keep Hand. */
+  /** The widow card: the first time, the first hand tile swiped up and its button, now Confirm; after that, Keep Hand. */
   async tradeWidow(): Promise<string> {
     const page = this.phone.page;
     const first = handTiles(await readTable(page))[0];
@@ -155,7 +155,7 @@ export class Player {
     }
     await swipeUp(page, first.x, first.y);
     const confirm = page.locator(".panel button", { hasText: "Confirm" });
-    await waitUntil("Confirm to be enabled after a swipe up", WAIT_MS, () => confirm.isEnabled());
+    await waitUntil("Keep Hand to read Confirm after a swipe up (John)", WAIT_MS, () => confirm.isVisible());
     await tapCard(page, "Confirm");
     return "Confirm";
   }

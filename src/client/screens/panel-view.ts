@@ -173,10 +173,10 @@ export class PanelView {
     this.#enable();
   }
 
-  /** The tile chosen to trade for the widow (null: none): Confirm sends that trade. */
+  /** The tile chosen to trade for the widow (null: none): the widow card's button sends that trade, or keeps. */
   trade(tile: Tile | null): void {
     this.#trade = tile;
-    if (this.#confirm !== null) this.#confirm.disabled = tile === null;
+    this.#label();
   }
 
   /** Marks the control that makes a move, for a moment (the menu's Hint); false when the card has none for it. */
@@ -364,19 +364,26 @@ export class PanelView {
 
   /**
    * Texas Moon's widow, for the bid winner: a tile swiped up from the hand trades places with the widow on the table
-   * (game-screen.ts), and Confirm sends that trade; Keep Hand leaves the widow where it is.
+   * (game-screen.ts). One button (John, 2026-12-12): Keep Hand while nothing is traded, Confirm once a tile is, sending
+   * that trade; swiping the widow's tile back takes the trade back, and the button reads Keep Hand again.
    */
   #widow(): HTMLElement[] {
-    const confirm = this.#tap("Confirm", "go", () => {
-      if (this.#trade !== null) this.#send({ type: "swap", tile: this.#trade });
+    const answer = this.#tap("", "go", () => {
+      this.#send(this.#trade === null ? { type: "keep" } : { type: "swap", tile: this.#trade });
     });
-    confirm.disabled = this.#trade === null;
-    this.#confirm = confirm;
+    this.#hints.set(moveKey({ type: "keep" }), () => answer);
+    this.#confirm = answer;
+    this.#label();
     return [
       el("div", "head", "Trade for the widow?"),
-      el("div", "line", "Swipe a tile up to trade it, then tap Confirm."),
-      row([confirm, this.#move("Keep Hand", "plain", { type: "keep" })]),
+      el("div", "line", "Swipe a tile up to trade it, or keep your hand."),
+      row([answer]),
     ];
+  }
+
+  /** The widow card's button names what it sends: Confirm with a trade chosen, Keep Hand without. */
+  #label(): void {
+    if (this.#confirm !== null) this.#confirm.textContent = this.#trade === null ? "Keep Hand" : "Confirm";
   }
 
   #call(): HTMLElement[] {
