@@ -8,6 +8,18 @@ import { addDeep, DEEP_HANDS, DEEP_T42, DEEP_TN51, deepHand, noDeep } from "./de
 import { MOON_LEVELS, moonHand, moonWidows, WIDOWS } from "./deep-moon.ts";
 import { OPTIONS, optionNames } from "./moon-check.ts";
 import type { CheckupTally } from "./moon-checkup.ts";
+import type { TuneTally } from "./moon-tune.ts";
+import {
+  addTune,
+  brainBefore,
+  fromTuneCsv,
+  NO_TUNE,
+  ROUNDS,
+  roundOf,
+  SLOTS,
+  tuneCsv,
+  tuneSummary,
+} from "./moon-tune.ts";
 import { addCheckup, checkupCsv, checkupSummary, fromCheckupCsv, NO_CHECKUP } from "./moon-checkup.ts";
 import type { OffTally } from "./offs.ts";
 import { addOffs, fromOffsCsv, NO_OFFS, offsCsv, offsSummary } from "./offs.ts";
@@ -131,7 +143,25 @@ export const CHECKUP: Kit<CheckupTally> = {
   summary: checkupSummary,
 };
 
-type AnyKit = Kit<Tally> | Kit<DeepTally> | Kit<OffTally> | Kit<CheckupTally>;
+export const TUNE: Kit<TuneTally> = {
+  mode: "moontune",
+  title:
+    "Texas Moon bidding tuner: rounds of 1,000 whole games (40 hands of 25); one seat bids from what the earlier rounds learned (the real odds of each bid, and how often each score goes on to win), against today's bots. Round 1 is today's bot. Keep games at 25.",
+  total: ROUNDS * SLOTS,
+  finite: true,
+  defaultGames: 25,
+  none: NO_TUNE,
+  add: addTune,
+  key: "moon-tune",
+  file: "moon-tune",
+  read: fromTuneCsv,
+  write: tuneCsv,
+  summary: tuneSummary,
+  group: roundOf,
+  brainFor: (id, results) => brainBefore(results, roundOf(id)),
+};
+
+type AnyKit = Kit<Tally> | Kit<DeepTally> | Kit<OffTally> | Kit<CheckupTally> | Kit<TuneTally>;
 
 const KITS: Readonly<Record<Mode, AnyKit>> = {
   sweep: SWEEP,
@@ -141,6 +171,7 @@ const KITS: Readonly<Record<Mode, AnyKit>> = {
   moonx: MOON_CHECK,
   offs: OFFS,
   moonfix: CHECKUP,
+  moontune: TUNE,
 };
 
 export const kitOf = (mode: Mode): AnyKit => KITS[mode];
@@ -152,7 +183,8 @@ export const modeOf = (value: string | null): Mode =>
   value === "moon" ||
   value === "moonx" ||
   value === "offs" ||
-  value === "moonfix"
+  value === "moonfix" ||
+  value === "moontune"
     ? value
     : "sweep";
 

@@ -10,6 +10,7 @@ import { playDeepMoon } from "./deep-moon.ts";
 import { playMoonCheck } from "./moon-check.ts";
 import { playCheckup } from "./moon-checkup.ts";
 import { playOffs } from "./offs.ts";
+import { playTune } from "./moon-tune.ts";
 import type { Done, Job } from "./runner.ts";
 import { playRange } from "./play.ts";
 
@@ -21,7 +22,8 @@ interface WorkerScope {
 const combos = allCombos();
 const scope = self as unknown as WorkerScope;
 scope.onmessage = (event) => {
-  const { mode, id, from, to } = event.data;
+  const { mode, id, from, to, brain } = event.data;
+  if (mode === "moontune") return scope.postMessage({ id, from, tally: playTune(id, from, to, brain) });
   if (mode === "deep") return scope.postMessage({ id, from, tally: playDeep(id, from, to) });
   if (mode === "deep42") return scope.postMessage({ id, from, tally: playDeep(id, from, to, DEEP_T42) });
   if (mode === "moon") return scope.postMessage({ id, from, tally: playDeepMoon(id, from, to) });

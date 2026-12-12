@@ -16,11 +16,13 @@ export interface Job {
   readonly id: number;
   readonly from: number;
   readonly to: number;
+  /** What earlier rounds learned, for a mode that learns as it goes (the Moon bidding tuner). */
+  readonly brain?: string;
 }
 
 /** The study's modes: the sweep study, and Deep mode for Tennessee 51, Texas 42 and Texas Moon, and
  * the Moon discard check. */
-export type Mode = "sweep" | "deep" | "deep42" | "moon" | "moonx" | "offs" | "moonfix";
+export type Mode = "sweep" | "deep" | "deep42" | "moon" | "moonx" | "offs" | "moonfix" | "moontune";
 
 export interface Done<T extends Counted = Counted> {
   readonly id: number;
@@ -40,6 +42,12 @@ export interface Tallies<T extends Counted> {
   readonly mode: Mode;
   readonly none: T;
   add(a: T, b: T): T;
+  /**
+   * For a mode that learns as it goes, the round a hand number is in: no hand of a round starts until every hand of
+   * the rounds before has its games; and what those rounds learned, sent with each job.
+   */
+  group?(id: number): number;
+  brainFor?(id: number, results: ReadonlyMap<number, T>): string | undefined;
 }
 
 export class Runner<T extends Counted> {
@@ -94,10 +102,16 @@ export class Runner<T extends Counted> {
     if (this.#threads.includes(thread)) this.#feed(thread);
   }
 
-  /** The first hand that is neither with a thread nor done. */
+  /** The first hand that is neither with a thread nor done, and whose earlier rounds are all done. */
   #next(): number | undefined {
-    for (const id of this.#ids())
-      if (!this.#busy.has(id) && (this.#results.get(id)?.games ?? 0) < this.#target) return id;
+    const group = this.#kind.group ?? ((): number => 0);
+    let open: number | null = null;
+    for (const id of this.#ids()) {
+      if (open !== null && group(id) > open) return undefined;
+      if ((this.#results.get(id)?.games ?? 0) >= this.#target) continue;
+      open ??= group(id);
+      if (!this.#busy.has(id)) return id;
+    }
     return undefined;
   }
 
@@ -111,6 +125,8 @@ export class Runner<T extends Counted> {
     }
     const from = this.#results.get(id)?.games ?? 0;
     this.#busy.add(id);
-    thread.post({ mode: this.#kind.mode, id, from, to: Math.min(from + CHUNK, this.#target) });
+    const brain = this.#kind.brainFor?.(id, this.#results);
+    const to = Math.min(from + CHUNK, this.#target);
+    thread.post({ mode: this.#kind.mode, id, from, to, ...(brain === undefined ? {} : { brain }) });
   }
 }
