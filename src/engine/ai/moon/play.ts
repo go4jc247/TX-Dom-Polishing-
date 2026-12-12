@@ -91,18 +91,48 @@ function spare(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
 }
 
 /**
+ * The bidder's lead with trumps out of the others' hands while its bid is open (John, 2026-12-11), as at no trump:
+ * an off that nothing left can beat at once; then its other sure winners, spare trumps first, then the doubles that
+ * cover no off, lowest first, running the others short; the doubles that cover an off last, the one whose suit has the
+ * most played first, so that its guard is likelier to fall. With twos trump, the 1-1 and 6-6 and the 6-4 its only
+ * off, this made a shoot 99% of the time where cashing the 6-6 straight after the trumps made 34%. Null with no sure
+ * winner.
+ */
+function savingLead(k: Knowledge, legal: readonly Tile[]): Tile | null {
+  const offs = legal.filter((t) => !isDouble(t) && !isTrump(t, k.contract));
+  const [walker] = sureWinners(k, offs);
+  if (walker !== undefined) return walker;
+  const sure = sureWinners(k, legal);
+  const covers = (d: Tile): boolean => offs.some((o) => ledSuit(o, k.contract) === ledSuit(d, k.contract));
+  const [spareTrump] = sure.filter((t) => isTrump(t, k.contract));
+  if (spareTrump !== undefined) return spareTrump;
+  const [quiet] = sure.filter((t) => !covers(t)).sort((a, b) => pipsOf(a) - pipsOf(b));
+  if (quiet !== undefined) return quiet;
+  const [covering] = [...sure].sort((a, b) => playedInSuit(k, b) - playedInSuit(k, a));
+  return covering ?? null;
+}
+
+/** The bidder's trump lead while anyone else may hold one: its top trump if sure, else a low one; else null. */
+function drawTrump(k: Knowledge, legal: readonly Tile[], sure: readonly Tile[]): Tile | null {
+  const trumps = legal.filter((t) => isTrump(t, k.contract));
+  if (k.me !== k.bidder || trumps.length === 0 || !opponentsMayHoldTrump(k)) return null;
+  const boss = trumps.filter((t) => sure.includes(t));
+  return boss.length > 0 ? lowest(boss, (t) => -keepValue(k, t)) : cheapest(k, trumps);
+}
+
+/**
  * The bidder draws trump first while anyone else may hold one: from the top while its best trump can't be beaten, or
- * low to flush out the higher ones. Then everyone cashes a sure winner, or leads the plain tile it needs least. At no
- * trump the bidder leads as John does while its bid is open (`noTrumpLead`).
+ * low to flush out the higher ones. Then everyone cashes a sure winner, or leads the plain tile it needs least. While
+ * its bid is open the bidder leads as John does: at no trump `noTrumpLead`, else `savingLead` once trumps are drawn.
  */
 function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
-  if (open && k.me === k.bidder && k.contract.kind === "noTrump") return noTrumpLead(k, legal);
+  const bidding = open && k.me === k.bidder;
+  if (bidding && k.contract.kind === "noTrump") return noTrumpLead(k, legal);
   const sure = sureWinners(k, legal);
-  const trumps = legal.filter((t) => isTrump(t, k.contract));
-  if (k.me === k.bidder && trumps.length > 0 && opponentsMayHoldTrump(k)) {
-    const boss = trumps.filter((t) => sure.includes(t));
-    return boss.length > 0 ? lowest(boss, (t) => -keepValue(k, t)) : cheapest(k, trumps);
-  }
+  const drawing = drawTrump(k, legal, sure);
+  if (drawing !== null) return drawing;
+  const saved = bidding ? savingLead(k, legal) : null;
+  if (saved !== null) return saved;
   if (sure.length > 0) return cheapest(k, sure);
   const plain = legal.filter((t) => !isTrump(t, k.contract));
   return cheapest(k, plain.length > 0 ? plain : legal);

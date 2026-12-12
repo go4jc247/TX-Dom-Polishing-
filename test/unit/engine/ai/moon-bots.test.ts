@@ -331,3 +331,42 @@ test("at no trump the bidder saves the doubles that cover its offs for late (Joh
   const first = chooseAction(moonView(sixesGone, 0));
   assert.deepEqual(first, { type: "play", tile: "66" }, "the covering double whose suit has more played goes first");
 });
+
+test("the bidder saves the double that covers its off, and the off, for last (John)", () => {
+  // Twos trump; the 2-2 has drawn the last trumps (the 3-2, 2-1). The 6-6 covers the 6-4, the only off: spare trumps
+  // and the 1-1 go first, running the others short, so the 6-5's holder has no low six left to play under the 6-6.
+  const hands: PerSeat<readonly Tile[]> = [
+    ["62", "52", "42", "11", "66", "64"],
+    ["65", "63", "55", "54", "53", "43"],
+    ["61", "51", "44", "41", "33", "31"],
+  ];
+  const drawn: Trick = {
+    plays: [
+      { seat: 0, tile: "22" },
+      { seat: 1, tile: "32" },
+      { seat: 2, tile: "21" },
+    ],
+    winner: 0,
+    points: 1,
+  };
+  const twos = { kind: "pip", pip: 2 } as const;
+  const state = { ...moonInPlay({ hands, widow: "00", bidder: 0, bid: SHOOT, contract: twos }), tricks: [drawn] };
+  const first = chooseAction(moonView(state, 0));
+  assert.ok(
+    first?.type === "play" && ["62", "52", "42"].includes(first.tile),
+    `a spare trump first: ${JSON.stringify(first)}`,
+  );
+  const led = (tiles: readonly Tile[]): Trick => ({
+    plays: tiles.map((tile, seat) => ({ seat: seat as Seat, tile })),
+    winner: 0,
+    points: 1,
+  });
+  const later: PerSeat<readonly Tile[]> = [
+    ["11", "66", "64"],
+    ["65", "63", "43"],
+    ["61", "51", "41"],
+  ];
+  const tricks = [drawn, led(["62", "55", "44"]), led(["52", "54", "33"]), led(["42", "53", "31"])];
+  const late = { ...state, hands: later, tricks } as MoonState;
+  assert.deepEqual(chooseAction(moonView(late, 0)), { type: "play", tile: "11" }, "the 1-1 before the 6-6");
+});
