@@ -6,13 +6,15 @@ import type { GameId, Options } from "../engine/games.ts";
 import { GAMES } from "../engine/games.ts";
 import type { PerSeat, Seat } from "../engine/seats.ts";
 import { seatsOf } from "../engine/seats.ts";
-import type { RoomInfo, RoomPhase, SeatInfo } from "../protocol/messages.ts";
+import type { PlayerWho, RoomInfo, RoomPhase, SeatInfo } from "../protocol/messages.ts";
 import type { Match } from "./match.ts";
 import type { Series, SeriesOffer } from "./series.ts";
 
 export interface Player {
   readonly name: string;
   readonly token: string;
+  /** Who they are for the game logs: their hidden tag and device (messages.ts), when their client sent them. */
+  readonly who?: PlayerWho;
   /** The player dropped and the grace period ran out: a bot plays the seat until they come back. */
   readonly covered: boolean;
 }

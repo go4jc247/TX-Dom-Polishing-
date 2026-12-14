@@ -16,6 +16,7 @@ import { bidValue } from "./bidding.ts";
 import type { BidEntry } from "../t42/state.ts";
 import { rulesetOf } from "../t42/rulesets.ts";
 import type { SeatView } from "../t42/view.ts";
+import { note } from "./why.ts";
 
 /** A bid entry's size on bidValue's scale; a pass counts as nothing. */
 function entryValue(entry: BidEntry): number {
@@ -49,5 +50,8 @@ export function chooseOpponentOut(view: SeatView, opponents: readonly Seat[]): S
     const shown = strengthShown(view.bids, seat, minBid);
     if (shown < bestShown) [best, bestShown] = [seat, shown];
   }
+  note(`Sat out P${best + 1}: the opponent whose bidding showed least`, {
+    opponents: opponents.map((s) => `P${s + 1}`),
+  });
   return best;
 }

@@ -10,6 +10,7 @@ import type { Contract } from "../core/contract.ts";
 import { layDownIsCertain } from "../core/laydown.ts";
 import type { Shape } from "./shape.ts";
 import { nelloExposure, shapeOf } from "./shape.ts";
+import { bidWord, contractWord, note, noting, percent, short } from "./why.ts";
 
 /** Linear weights over a Shape, plus how far real results scatter around the prediction. */
 export interface PointsModel {
@@ -125,12 +126,29 @@ export function chooseBid(
   nellos: readonly Contract[],
 ): Bid | null {
   let best: Bid | null = null;
+  const weighed: { bid: string; chance: number; needs: number }[] = [];
   for (const b of choices) {
-    if (chanceOfBid(judge, hand, b, nellos) < confidenceFor(judge, b)) continue;
+    const chance = chanceOfBid(judge, hand, b, nellos);
+    weighed.push({ bid: bidWord(b), chance: short(chance), needs: confidenceFor(judge, b) });
+    if (chance < confidenceFor(judge, b)) continue;
     if (best === null || bidValue(b) > bidValue(best)) best = b;
   }
-  if (best === null || teamHigh === null) return best;
-  return bidValue(best) >= bidValue(teamHigh) + TEAM_MATE_MARGIN ? best : null;
+  const chosen =
+    best === null || teamHigh === null || bidValue(best) >= bidValue(teamHigh) + TEAM_MATE_MARGIN ? best : null;
+  noteBid(chosen, best, teamHigh, weighed);
+  return chosen;
+}
+
+/** Why the bot bid or passed: the biggest bid it is confident of, and a team-mate's bid it won't take over lightly. */
+function noteBid(chosen: Bid | null, best: Bid | null, teamHigh: Bid | null, weighed: readonly object[]): void {
+  if (!noting()) return;
+  const basic =
+    chosen !== null
+      ? `Bid ${bidWord(chosen)}: the biggest bid it is confident of making`
+      : best !== null && teamHigh !== null
+        ? `Passed: its team-mate's ${bidWord(teamHigh)} stands; ${bidWord(best)} isn't far enough above it`
+        : "Passed: no bid it is confident of making";
+  note(basic, { teamHigh: teamHigh === null ? null : bidWord(teamHigh), weighed });
 }
 
 /** The contract to name from `choices` for the winning `bid`: the one most likely to make it. */
@@ -145,12 +163,15 @@ export function chooseContract(
   if (first === undefined) throw new Error("chooseContract needs at least one contract");
   let best = first;
   let bestChance = chanceWith(judge, hand, first, points);
+  const weighed = [{ contract: contractWord(first), chance: short(bestChance) }];
   for (const c of rest) {
     const chance = chanceWith(judge, hand, c, points);
+    weighed.push({ contract: contractWord(c), chance: short(chance) });
     if (chance > bestChance) {
       best = c;
       bestChance = chance;
     }
   }
+  note(`Named ${contractWord(best)}: likeliest to make ${bidWord(bid)} (${percent(bestChance)})`, { weighed });
   return best;
 }

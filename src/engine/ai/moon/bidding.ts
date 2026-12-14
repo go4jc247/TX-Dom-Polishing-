@@ -10,6 +10,7 @@ import type { MoonBid } from "../../moon/state.ts";
 import type { MoonBiddingModel, Prospect } from "./judge.ts";
 import { bestHand, handsWithWidow, prospects } from "./judge.ts";
 import { SHOOT_WIDOWS, shootWidows } from "./shoot.ts";
+import { note } from "../why.ts";
 
 /** A bot bids only the tricks it expects to make at least this often. */
 const CONFIDENCE = 0.6;
@@ -47,11 +48,28 @@ export function chooseMoonBid(
 ): MoonBid | null {
   const futures = widowFutures(model, hand, contracts);
   const shoot = choices.find((b) => b.shoot);
-  if (shoot !== undefined && shootWidows(hand, contracts) >= SHOOT_WIDOWS) return shoot;
-  let best: MoonBid | null = null;
-  for (const b of choices) {
-    if (b.shoot || (best !== null && b.tricks <= best.tricks)) continue;
-    if (chanceOver(model, futures, b) >= CONFIDENCE) best = b;
+  const widows = shootWidows(hand, contracts);
+  if (shoot !== undefined && widows >= SHOOT_WIDOWS) {
+    note(`Shot the moon: the hand shoots with ${widows} of the possible widows`, { widows, needs: SHOOT_WIDOWS });
+    return shoot;
   }
+  let best: MoonBid | null = null;
+  const weighed: { tricks: number; chance: number }[] = [];
+  for (const b of choices) {
+    if (b.shoot) continue;
+    const chance = chanceOver(model, futures, b);
+    weighed.push({ tricks: b.tricks, chance: Math.round(chance * 1000) / 1000 });
+    if (best !== null && b.tricks <= best.tricks) continue;
+    if (chance >= CONFIDENCE) best = b;
+  }
+  note(
+    best === null
+      ? "Passed: no bid it is confident of making"
+      : `Bid ${best.tricks}: the most tricks it is confident of`,
+    {
+      needs: CONFIDENCE,
+      weighed,
+    },
+  );
   return best;
 }

@@ -3,7 +3,7 @@
 
 import { isSeat } from "../engine/seats.ts";
 import { GAME_IDS, GAMES, isGameId } from "../engine/games.ts";
-import type { ClientMessage } from "./messages.ts";
+import type { ClientMessage, PlayerWho } from "./messages.ts";
 
 export const NAME_MAX = 20;
 export const CHAT_MAX = 200;
@@ -12,9 +12,15 @@ export const JOIN_CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 export const JOIN_CODE_LENGTH = 5;
 /** A seat token is 128 random bits in hex. */
 export const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
+/** A player's tag (messages.ts PlayerWho): letters and digits, never shown. */
+export const PLAYER_TAG_LENGTH = 10;
+export const PLAYER_TAG_PATTERN = new RegExp(`^[A-Z0-9]{${PLAYER_TAG_LENGTH}}$`);
+/** The most a device line may hold. */
+export const DEVICE_MAX = 300;
 
 export const JOIN_CODE_PATTERN = new RegExp(`^[${JOIN_CODE_LETTERS}]{${JOIN_CODE_LENGTH}}$`);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+const CONTROL_CHARACTERS_ALL = /[\u0000-\u001f\u007f]/g;
 
 type Fields = Readonly<Record<string, unknown>>;
 type Parsed = ClientMessage | string;
@@ -34,6 +40,21 @@ function parseCode(value: unknown): string | null {
   return JOIN_CODE_PATTERN.test(code) ? code : null;
 }
 
+/** Who a player says they are; undefined when it is missing or wrong, which never refuses the message. */
+export function parseWho(value: unknown): PlayerWho | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { tag, device } = value as { tag?: unknown; device?: unknown };
+  if (typeof tag !== "string" || !PLAYER_TAG_PATTERN.test(tag)) return undefined;
+  const line = typeof device === "string" ? device.replace(CONTROL_CHARACTERS_ALL, " ").slice(0, DEVICE_MAX) : null;
+  return { tag, device: line };
+}
+
+/** Adds `who` to a message when it is given. */
+function withWho<M extends object>(message: M, m: Fields): M | (M & { readonly who: PlayerWho }) {
+  const who = parseWho(m.who);
+  return who === undefined ? message : { ...message, who };
+}
+
 const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
   create: (m) => {
     const name = parseText(m.name, "name", NAME_MAX);
@@ -41,13 +62,13 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
     const game = m.game === undefined ? "t42" : m.game;
     if (!isGameId(game)) return `game must be one of ${GAME_IDS.join(", ")}`;
     const options = GAMES[game].parseOptions(m.options);
-    return typeof options === "string" ? options : { t: "create", game, name, options };
+    return typeof options === "string" ? options : withWho({ t: "create", game, name, options } as const, m);
   },
   join: (m) => {
     const code = parseCode(m.code);
     if (code === null) return "that is not a join code";
     const name = parseText(m.name, "name", NAME_MAX);
-    return typeof name === "string" ? { t: "join", code, name } : name.error;
+    return typeof name === "string" ? withWho({ t: "join", code, name } as const, m) : name.error;
   },
   resume: (m) => {
     const code = parseCode(m.code);
@@ -56,7 +77,7 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
     const after = m.after;
     const isEventNumber = typeof after === "number" && Number.isSafeInteger(after) && after >= 0;
     if (after !== null && !isEventNumber) return "after must be an event number or null";
-    return { t: "resume", code, token: m.token, after };
+    return withWho({ t: "resume", code, token: m.token, after } as const, m);
   },
   sit: (m) => (isSeat(m.seat) ? { t: "sit", seat: m.seat } : "seat must be 0 to 5"),
   start: () => ({ t: "start" }),

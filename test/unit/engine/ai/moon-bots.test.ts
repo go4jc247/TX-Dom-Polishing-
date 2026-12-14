@@ -12,7 +12,6 @@ import type { Tile } from "../../../../src/engine/tiles.ts";
 import { isTrump } from "../../../../src/engine/core/contract.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { chooseMoonBid } from "../../../../src/engine/ai/moon/bidding.ts";
-import type { MoonHand } from "../../../../src/engine/ai/moon/judge.ts";
 import { handsWithWidow } from "../../../../src/engine/ai/moon/judge.ts";
 import { knowMoon } from "../../../../src/engine/ai/moon/play.ts";
 import { shortlist, widowTrade } from "../../../../src/engine/ai/moon/player.ts";

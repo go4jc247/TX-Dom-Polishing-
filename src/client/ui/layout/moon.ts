@@ -4,9 +4,9 @@
 // by side; sideways the boxes stacked down the panel's left side and the history beside them. Each winner's tricks
 // gather in a group centred on that player's box (history.ts places them).
 
-import type { Arrange, Box, TablePart, TableRoom } from "./frame.ts";
+import type { Arrange, Board, Box, Side, TablePart, TableRoom } from "./frame.ts";
 import { SCORES_GAP, slotAt, TILE_H, TILE_W } from "./frame.ts";
-import { sideHistory, topHistory } from "./panel.ts";
+import { sideHistory, standingUnit, standingWidth, topHistory } from "./panel.ts";
 import type { Head } from "./cross.ts";
 import { fitCrossWith } from "./cross.ts";
 
@@ -20,10 +20,8 @@ export const STRIP_ROOM = 6;
 const BOX_GAP = 6;
 /** Upright, a score box holds its name and points, and the bid or tricks line under them. */
 const BOXES_H = 44;
-/** Sideways, the boxes' column is this share of the panel's width, within these limits. */
-const BOXES_SHARE = 0.36;
-const BOXES_MIN_W = 76;
-const BOXES_MAX_W = 110;
+/** Sideways, the boxes' column is this wide, the history standing beside it (moonSideOf). */
+const BOXES_MIN_W = 84;
 /** Sideways a box is at least this tall: its name, points and line, one under another. */
 const BOX_MIN_H = 54;
 const SEATS = 3;
@@ -66,6 +64,15 @@ function centres(start: number, length: number): number[] {
   return Array.from({ length: SEATS }, (_, seat) => start + seat * (each + BOX_GAP) + each / 2);
 }
 
+/**
+ * Sideways, Texas Moon's own side panel (John, 2026-12-13: "put it almost to the far right with a little bit of padding
+ * and have the scores up next to it ... make the trick history a little bit taller"): the boxes' column and beside it
+ * the history standing the panel's whole height, the BONES and sound buttons in a strip at the screen's edge.
+ */
+export function moonSideOf(board: Pick<Board, "places" | "tricks">): Side {
+  return { width: (h) => BOXES_MIN_W + STRIP_ROOM + standingWidth(standingUnit(h, board, 0), board) };
+}
+
 /** Texas Moon's history and score boxes: a group of slots for each seat's tricks, centred on that seat's box. */
 export const moonTop: Arrange = (panel, sideways, board) => {
   if (!sideways) {
@@ -78,7 +85,7 @@ export const moonTop: Arrange = (panel, sideways, board) => {
     };
     return { history: { ...flat, groups: centres(scores.x, scores.w).map((x) => slotAt(flat, x)) }, scores };
   }
-  const boxesW = Math.min(BOXES_MAX_W, Math.max(BOXES_MIN_W, BOXES_SHARE * panel.w));
+  const boxesW = BOXES_MIN_W;
   const column: Box = { ...panel, x: panel.x + boxesW + STRIP_ROOM, w: panel.w - boxesW - STRIP_ROOM };
   const side = sideHistory(column, board, 0);
   const h = Math.min(panel.h, Math.max(side.box.h, SEATS * BOX_MIN_H + (SEATS - 1) * BOX_GAP));

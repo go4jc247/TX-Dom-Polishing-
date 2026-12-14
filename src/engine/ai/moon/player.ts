@@ -16,6 +16,7 @@ import type { Plan } from "./odds.ts";
 import { bestPlan, SHORTLIST } from "./odds.ts";
 import { moonPlayMove } from "./play.ts";
 import { MOON_BIDDING } from "./weights.ts";
+import { contractWord, note, tileWord } from "../why.ts";
 
 /**
  * Last to bid, with a plain bid that would win the game, the bot bids the lowest such instead of shooting (John,
@@ -28,7 +29,9 @@ export function safeWin(view: MoonView, bid: MoonBid, choices: readonly MoonBid[
   const others = view.scores.filter((_, seat) => seat !== view.seat);
   const wins = (b: MoonBid): boolean =>
     !b.shoot && mine + b.tricks >= GAME_POINTS && others.every((o) => mine + b.tricks > o + MOON_HAND_SIZE - b.tricks);
-  return choices.find(wins) ?? bid;
+  const safe = choices.find(wins);
+  if (safe !== undefined && !safe.shoot) note(`Bid ${safe.tricks} instead of shooting: last to bid, it wins the game`);
+  return safe ?? bid;
 }
 
 function bidMove(view: MoonView): MoonAction | null {
@@ -75,6 +78,11 @@ export function widowTrade(view: MoonView): Tile | null {
 function widowMove(view: MoonView): MoonAction | null {
   if (!view.legal.some((a) => a.type === "keep")) return null;
   const given = widowTrade(view);
+  note(
+    given === null
+      ? "Kept its hand: no trade with the widow makes the bid more often"
+      : `Traded ${tileWord(given)} for the widow: makes the bid most often`,
+  );
   return given === null ? { type: "keep" } : { type: "swap", tile: given };
 }
 
@@ -82,6 +90,7 @@ function widowMove(view: MoonView): MoonAction | null {
 function contractMove(view: MoonView): MoonAction | null {
   if (view.widow === null || view.high?.bid == null || !view.legal.some((a) => a.type === "contract")) return null;
   const plan = bestPlan(view, shortlist(view, [{ tiles: view.hand, shown: view.widow }], [null]));
+  if (plan !== undefined) note(`Named ${contractWord(plan.contract)}: makes the bid most often when played out`);
   return plan === undefined ? null : { type: "contract", contract: plan.contract };
 }
 

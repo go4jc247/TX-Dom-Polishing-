@@ -13,6 +13,7 @@ import type { SeatView } from "../t42/view.ts";
 import type { Deal } from "./deals.ts";
 import { knowFrom } from "./knowledge.ts";
 import { trumpPlay } from "./play.ts";
+import { quietly } from "./why.ts";
 
 /**
  * How likely a tile the old play would not have chosen is, against one it would. Measured in tx-dom-ref/scratch/r062
@@ -64,7 +65,7 @@ export function playFitOf(view: SeatView, deal: Deal): number {
     // The old play takes the first of tiles it rates alike, and this rebuilt hand puts the played tile last: a play
     // tied with another tile counts against the deal. Judging ties as the old play's choice measured no better
     // (3.9% more contracts over the same 4,000 hands against 4.2%) and lost Josh's 84 hand in search-play.test.ts.
-    if (trumpPlay.choose(k, legal) !== m.play.tile) weight *= OFF_POLICY;
+    if (quietly(() => trumpPlay.choose(k, legal)) !== m.play.tile) weight *= OFF_POLICY;
   });
   return weight;
 }

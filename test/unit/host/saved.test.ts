@@ -301,3 +301,19 @@ function resumesAfterRestart(other: OtherGame): void {
   playToEnd(t2, [back]);
   assert.equal(back.room.phase, "over");
 }
+
+test("who a player is and the bots' reasons are saved and read back with the room (R-086)", () => {
+  const t = table();
+  const ann = new Client(t.rooms);
+  ann.say({ t: "create", name: "Ann", options: DEFAULT_OPTIONS, who: { tag: "AB12CD34EF", device: "iPhone" } });
+  ann.say({ t: "start" });
+  playSome(t, [ann], 30);
+  const code = ann.room.code;
+  const json = onDisk(t, code);
+  const loaded = fromSaved(json);
+  if (typeof loaded === "string") throw new Error(loaded);
+  assert.deepEqual(loaded.players[0]?.who, { tag: "AB12CD34EF", device: "iPhone" });
+  const botMoves = loaded.match?.moves.filter((m) => "seat" in m && m.by === "bot") ?? [];
+  assert.ok(botMoves.length > 0 && botMoves.every((m) => "why" in m && m.why !== undefined));
+  assert.deepEqual(loaded, t.store.records.get(code));
+});

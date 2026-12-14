@@ -104,7 +104,10 @@ test("after a restart from an older room file, players start again from the view
     const reset = back.all("update")[0];
     if (reset === undefined) throw new Error("the resumed player should be sent the view");
     assert.ok(reset.n <= (before[i]?.lastEvent ?? -1), `update ${reset.n} is not after event ${before[i]?.lastEvent}`);
-    assert.deepEqual(reset.events, [], "no events: the client resets from the view and numbers on from n");
+    // The client resets from the view and numbers on from where the room file left off. A player who comes back
+    // after another has already moved on the restarted server is also sent those moves (room.ts eventsForResume):
+    // the test once expected none, and failed whenever a player took their turn before the last one was back.
+    assert.equal(reset.n, savedAt, "the events start where the room file left off");
   }
   await allOver(backs);
   for (const back of backs) back.events.forEach((e, i) => assert.equal(e.n, (back.all("update")[0]?.n ?? 0) + i));

@@ -57,6 +57,26 @@
   aspect-ratio: 1;
 }
 
+/* A phone on its side (John, 2026-12-13): the logo much bigger on the left, the sunburst behind it (burst-view.ts
+   centres on the logo), the buttons on the right. The game choice's logos stack down the left (ui/game-pick.ts
+   stacked, whose SHORT matches this height). */
+@media (orientation: landscape) and (max-height: 599px) {
+  .homeBody {
+    flex-direction: row;
+    justify-content: center;
+    gap: max(24px, 5vw);
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .homeBody > :first-child,
+  .homeBody > :last-child {
+    margin: 0;
+  }
+  .logo {
+    width: min(44vw, calc(100vh - 24px), 420px);
+  }
+}
+
 /* The main buttons and the online form share one place and cross-fade, so nothing around them moves. */
 .stage {
   display: grid;

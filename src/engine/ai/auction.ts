@@ -25,6 +25,7 @@ import type { ChanceModel, PartnerSaid } from "./chances.ts";
 import { bestChances, chancesWith } from "./chances.ts";
 import { maskOf } from "./hand-features.ts";
 import { seedOf } from "./view-seed.ts";
+import { bidWord, contractWord, note, noting, percent, short } from "./why.ts";
 
 /** Deals of the unseen tiles each bid decision weighs. */
 export const AUCTION_DEALS = 96;
@@ -243,18 +244,40 @@ export function auctionBid(model: ChanceModel, view: SeatView): Bid | null {
   };
   let chosen: Bid | null = null;
   const standing = view.high?.bid ? { seat: view.high.seat, bid: view.high.bid } : null;
-  let most = expectedMarks(weighing, standing);
+  const passing = expectedMarks(weighing, standing);
+  let most = passing;
   const overPartner = standing?.seat === partnerOf(view.seat);
+  const weighed: { bid: string; marks: number; chance: number; skipped?: string }[] = [];
   for (const action of view.legal) {
     if (action.type !== "bid") continue;
-    if (overPartner && chanceOf(weighing.mine, action.bid) < CONFIDENT) continue;
+    const chance = chanceOf(weighing.mine, action.bid);
+    if (overPartner && chance < CONFIDENT) {
+      weighed.push({ bid: bidWord(action.bid), marks: 0, chance: short(chance), skipped: "over partner" });
+      continue;
+    }
     const marks = expectedMarks(weighing, { seat: view.seat, bid: action.bid });
+    weighed.push({ bid: bidWord(action.bid), marks: short(marks), chance: short(chance) });
     if (marks > most + 1e-9) {
       chosen = action.bid;
       most = marks;
     }
   }
+  noteAuction(chosen, passing, most, { overPartner, partner: partnerSaid(view), deals: deals.length, weighed });
   return chosen;
+}
+
+/** Why the auction bid or passed: the expected marks of passing against the best bid (why.ts). */
+function noteAuction(chosen: Bid | null, passing: number, most: number, detail: Record<string, unknown>): void {
+  if (!noting()) return;
+  const basic =
+    chosen === null
+      ? `Passed: no bid beats passing (${signedMarks(passing)} marks expected)`
+      : `Bid ${bidWord(chosen)}: best expected marks (${signedMarks(most)}, passing ${signedMarks(passing)})`;
+  note(basic, { passing: short(passing), ...detail });
+}
+
+function signedMarks(marks: number): string {
+  return `${marks >= 0 ? "+" : ""}${marks.toFixed(2)}`;
 }
 
 /** The contract to name for the winning bid: the one most likely to make it. */
@@ -265,13 +288,21 @@ export function auctionContract(model: ChanceModel, view: SeatView, contracts: r
   const level = Math.min(bid.points, T42.allPoints) - T42.minBid;
   let chosen: Contract | null = null;
   let most = -1;
+  const weighed: { contract: string; chance: number }[] = [];
   for (const c of contracts) {
     const chances = chancesWith(model, view.hand, c, partner, true);
     const chance = (c.kind === "nello" ? chances[0] : chances[level]) ?? 0;
+    weighed.push({ contract: contractWord(c), chance: short(chance) });
     if (chance > most) {
       chosen = c;
       most = chance;
     }
   }
+  if (chosen !== null) noteContract(chosen, bid, most, { partner, weighed });
   return chosen;
+}
+
+/** Why the bidder named its contract (why.ts). */
+function noteContract(chosen: Contract, bid: Bid, chance: number, detail: Record<string, unknown>): void {
+  if (noting()) note(`Named ${contractWord(chosen)}: likeliest to make ${bidWord(bid)} (${percent(chance)})`, detail);
 }

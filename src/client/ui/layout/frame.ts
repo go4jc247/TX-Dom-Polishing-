@@ -385,9 +385,9 @@ export function layout(w: number, h: number, insets: Insets, board: Board): Geom
     history,
     scores,
     ...table,
-    // The history holds only this hand's tricks, so it is empty while bidding: the bid card may sit over it (R-026),
-    // but not past it, where Texas Moon's score boxes beside it show the bids.
-    bidRooms: [...table.bidRooms, history.box],
+    // Upright the bid card sits beside the bid labels or over the history, empty while bidding (R-026). Sideways it
+    // sits in the middle of the table, over the empty play (John, 2026-12-13: "the bid should be in the center").
+    bidRooms: sideways ? [table.open] : [...table.bidRooms, history.box],
   };
 }
 
@@ -458,6 +458,9 @@ function roomsBeside(open: Box, cutouts: readonly Box[]): Box[] {
 
 type TableArea = Pick<Geometry, "table" | "open" | "cutouts" | "bidRooms">;
 
+/** With its own side panel, a table at least this tall gives your hand a bigger share of it. */
+const OWN_TALL = 360;
+
 /**
  * Your hand along the bottom, the game's table fitted between `top` and it, and the open middle. Upright (no menu on
  * the table) the table hangs below the scores; sideways the menu is on the table, and the trump marker's top corner
@@ -468,7 +471,7 @@ function fitTable(area: Box, top: number, margin: number, menu: Box | null, boar
   // height as in John's game, centres on it.
   const own = menu !== null && board.side !== null;
   const wide: Box = own ? { ...area, x: margin, w: area.x + area.w - 2 * margin } : area;
-  const at = { cx: wide.x + wide.w / 2, share: own ? 0.24 : 0.22, rest: own ? 2 : margin + 4 };
+  const at = { cx: wide.x + wide.w / 2, share: own && area.h >= OWN_TALL ? 0.24 : 0.22, rest: own ? 2 : margin + 4 };
   const hand = handRow(area, margin, board.tricks, at);
   const handTop = hand.y - (TILE_H / 2) * hand.scale;
   const handLength = rowLength(hand.scale, board.tricks);

@@ -286,9 +286,9 @@ test("the bid card says who holds the high bid, as the tags name them (D3)", () 
   };
   assert.equal(highLine({ high: null, seat: 0 }, room), "No bids yet");
   assert.equal(highLine({ high: { seat: 2, bid: one(34) }, seat: 0 }, room), "High bid: 34 by Ben");
-  assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by Bot");
+  assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by P2");
   assert.equal(highLine({ high: { seat: 0, bid: one(30) }, seat: 0 }, room), "High bid: 30 by You");
-  assert.equal(highLine({ high: { seat: 2, bid: one(31) }, seat: 0 }, null), "High bid: 31 by Bot");
+  assert.equal(highLine({ high: { seat: 2, bid: one(31) }, seat: 0 }, null), "High bid: 31 by P3");
 });
 
 test("a card pins the rows of buttons at its foot and lets the parts above them scroll (D5)", () => {

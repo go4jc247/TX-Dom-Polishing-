@@ -360,6 +360,23 @@ function shownClear(hex: Hex, room: Room, rows: readonly Polygon[], middle: read
 }
 
 /**
+ * Sideways the trick sits high enough over your hand for the lay-down bar in one thin line between them (card.ts),
+ * over your tag (John, 2026-12-13: "move the whole center up ... make sure that this doesn't cover up any dominoes").
+ */
+const BAR_LINE_ROOM = 46;
+
+function barRoomUnder(middle: readonly Polygon[], room: Room): boolean {
+  if (room.menu === null) return true;
+  const bottom = Math.max(
+    ...middle.map((shape) => {
+      const box = bounds(shape);
+      return box.y + box.h;
+    }),
+  );
+  return room.handTop - bottom >= BAR_LINE_ROOM + 2 * GAP;
+}
+
+/**
  * Whether the table fits: every row no longer than its edge, the middle apart within itself, everything inside the
  * table's part of the screen (the top row may reach up off it, sideways), no two groups near each other (each row,
  * each tag, the middle, the trump marker, your hand and, sideways, the menu), and the top row come down clear too.
@@ -372,6 +389,7 @@ function fits(hex: Hex, room: Room): boolean {
   const rows = hex.rows.map((row) => rowShape(row, room.tricks));
   const tags = hex.tags.map((tag) => boxCorners(tagBox(tag)));
   if (!inTable(hex, room, rows, [...tags, ...middle.shapes])) return false;
+  if (!barRoomUnder(middle.shapes, room)) return false;
   if (!shownClear(hex, room, rows, middle.shapes)) return false;
   const seats = [...rows.map((row) => [row]), ...tags.map((tag) => [tag]), middle.shapes];
   const fixed = [room.trump(hex.size.leadW), room.handBox, ...(room.menu === null ? [] : [room.menu])];

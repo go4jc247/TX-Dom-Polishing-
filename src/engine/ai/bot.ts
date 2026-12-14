@@ -29,6 +29,7 @@ import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
 import { chooseOpponentOut } from "./sit-out.ts";
 import { TN51_BIDDING } from "./tn51/weights.ts";
+import { note } from "./why.ts";
 
 function strategyFor(c: Contract): PlayStrategy {
   return c.kind === "nello" ? nelloPlay : trumpPlay;
@@ -67,10 +68,16 @@ function contractAction(judge: HandJudge, view: SeatView): Action | null {
 }
 
 function playAction(view: SeatView): Action | null {
-  if (view.legal.some((a) => a.type === "callDouble"))
-    return { type: "callDouble", call: callsForDouble(view.hand, view.contract) };
+  if (view.legal.some((a) => a.type === "callDouble")) {
+    const call = callsForDouble(view.hand, view.contract);
+    note(call ? "Called for the double: it doesn't hold the trump double" : "Did not call: it holds the trump double");
+    return { type: "callDouble", call };
+  }
   const layDown = view.legal.find((a) => a.type === "layDown");
-  if (layDown !== undefined) return layDown;
+  if (layDown !== undefined) {
+    note("Laid down: every trick left is sure");
+    return layDown;
+  }
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (tiles.length === 0) return null;
   const k = know(view);
@@ -121,3 +128,13 @@ export function chooseAction(view: AnyView): AnyAction | null {
   if (view.game === "moon") return moonMove(view) ?? view.legal[0] ?? null;
   return movesBy(PLAYERS[view.game], view) ?? view.legal[0] ?? null;
 }
+
+/**
+ * How each game's bot plays, for the game history (John, 2026-12-13: "details about the bot"): with the app's version,
+ * which says which bot it was exactly.
+ */
+export const BOT_PROFILES: { readonly [Game in AnyView["game"]]: string } = {
+  t42: "Texas 42 bot: bids by expected marks over 96 sampled deals; plays trump hands by solving up to 32 likely deals, Nello by rules",
+  tn51: "Tennessee 51 bot: bids by fitted hand weights (confident at 70%); plays by rules (pull trump, cash sure winners, give count)",
+  moon: "Texas Moon bot: bids by fitted weights over the widow's futures; widow and trump by playing out 24 layouts; plays by rules",
+};

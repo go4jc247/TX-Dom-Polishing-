@@ -100,3 +100,36 @@ test("malformed messages are refused with a reason", () => {
   ];
   for (const raw of bad) assert.equal(typeof parseClientMessage(raw), "string", JSON.stringify(raw));
 });
+
+test("who a player is comes with create, join and resume when right, and is dropped when not (R-086)", () => {
+  const who = { tag: "AB12CD34EF", device: "iPhone · screen 393x852" };
+  assert.deepEqual(parseClientMessage({ t: "join", code: "BCDFG", name: "Ann", who }), {
+    t: "join",
+    code: "BCDFG",
+    name: "Ann",
+    who,
+  });
+  assert.deepEqual(parseClientMessage({ t: "join", code: "BCDFG", name: "Ann", who: { tag: "bad" } }), {
+    t: "join",
+    code: "BCDFG",
+    name: "Ann",
+  });
+  const long = parseClientMessage({
+    t: "join",
+    code: "BCDFG",
+    name: "Ann",
+    who: { tag: "AB12CD34EF", device: "x\n".repeat(400) },
+  });
+  assert.ok(typeof long !== "string" && "who" in long && (long.who?.device?.length ?? 0) <= 300);
+  assert.ok(!(long as { who?: { device?: string } }).who?.device?.includes("\n"), "no control characters");
+  const created = parseClientMessage({
+    t: "create",
+    name: "Ann",
+    options: DEFAULT_OPTIONS,
+    who: { tag: "AB12CD34EF" },
+  });
+  assert.deepEqual(typeof created !== "string" && "who" in created ? created.who : null, {
+    tag: "AB12CD34EF",
+    device: null,
+  });
+});

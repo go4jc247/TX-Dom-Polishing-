@@ -39,6 +39,13 @@ import type { MoveAnswer, Solved } from "./search/solver.ts";
 import { solveMoves } from "./search/solver.ts";
 import { T42_CHANCES } from "./t42/chance-model.ts";
 import { seedOf } from "./view-seed.ts";
+import { note, noting, percent, short, tileWord } from "./why.ts";
+
+/** The deals a search solved, and their total weight. */
+interface SolvedDeals {
+  readonly deals: number;
+  readonly weight: number;
+}
 
 /** Search nodes one decision may use, over all its deals: about 25 ms in Node on the reference machine. */
 export const NODE_BUDGET = 40_000;
@@ -193,6 +200,7 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   const guarding = !weBid(k) && solving.objective.kind === "allTricks";
   const made = new Map<Tile, number>(legal.map((t) => [t, 0]));
   const bidderHands: { hand: readonly Tile[]; weight: number }[] = [];
+  let weightTotal = 0;
   const solved = eachDeal(
     view,
     k,
@@ -203,16 +211,40 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
       const answer = solveDeal(solving, deal, view.doubleCalled, budget);
       if (answer.moves.some((m) => m.makes === null)) return null;
       for (const m of answer.moves) if (m.makes === true) made.set(m.tile, (made.get(m.tile) ?? 0) + weight);
+      weightTotal += weight;
       bidderHands.push({ hand: deal[k.bidder] ?? [], weight });
       return answer.nodes;
     },
     guarding ? GUARDING_SCALE : 1,
   );
-  if (solved === 0 || bidderHands.length === 0) return { tile: trumpPlay.choose(k, legal), deals: 0 };
+  if (solved === 0 || bidderHands.length === 0) {
+    note("No deal could be solved in time: played by the plain rules", { deals: 0 });
+    return { tile: trumpPlay.choose(k, legal), deals: 0 };
+  }
   const score = (t: Tile): number => (weBid(k) ? 1 : -1) * (made.get(t) ?? 0);
   const top = Math.max(...legal.map(score));
   const best = legal.filter((t) => Math.abs(score(t) - top) < 1e-9);
+  if (noting()) noteSearch(k, made, best, { deals: solved, weight: weightTotal });
   return { tile: breakTie(view, k, best, guarding, bidderHands), deals: solved };
+}
+
+/** Why the search played its tile: in what share of the sampled deals each tile makes (defending, sets) the bid. */
+function noteSearch(k: Knowledge, made: ReadonlyMap<Tile, number>, best: readonly Tile[], solved: SolvedDeals): void {
+  const mine = weBid(k);
+  const share = (t: Tile): number => {
+    const making = (made.get(t) ?? 0) / Math.max(solved.weight, 1e-9);
+    return mine ? making : 1 - making;
+  };
+  const tiles = [...made.keys()].map((t) => ({ tile: tileWord(t), chance: short(share(t)) }));
+  tiles.sort((a, b) => b.chance - a.chance);
+  const [first] = best;
+  const goal = mine ? "makes the bid" : "sets the bid";
+  const tie = best.length > 1 ? ` (${best.length} tie; the rules of play broke it)` : "";
+  const basic =
+    first === undefined
+      ? "Searched the deals"
+      : `${tileWord(first)} ${goal} in ${percent(share(first))} of ${solved.deals} likely deals${tie}`;
+  note(basic, { deals: solved.deals, side: mine ? "bidding" : "defending", best: best.map(tileWord), tiles });
 }
 
 /**
@@ -240,8 +272,16 @@ function breakTie(
 /** The tile played of `tiles` (two or more legal): the bidder's sweep lead, or the search's choice. */
 function chosenTile(view: SeatView, k: Knowledge, tiles: readonly Tile[]): Tile {
   const [only] = tiles;
-  if (tiles.length === 1 && only !== undefined) return only;
-  return sweepLead(view, k, tiles) ?? searchTile(view, k, tiles).tile;
+  if (tiles.length === 1 && only !== undefined) {
+    note(`${tileWord(only)}: the only tile it may play`);
+    return only;
+  }
+  const sweep = sweepLead(view, k, tiles);
+  if (sweep !== null) {
+    note(`Led ${tileWord(sweep)}: bidding every trick, it leads by John's sweep order`, { hand: k.hand.map(tileWord) });
+    return sweep;
+  }
+  return searchTile(view, k, tiles).tile;
 }
 
 /** Bidding every trick and on lead, the bidder leads John's way (off-guard.ts) rather than by the search; else null. */
@@ -300,7 +340,13 @@ function searchCall(view: SeatView, k: Knowledge): boolean {
     without += plain.makes ? weight : 0;
     return called.nodes + plain.nodes;
   });
-  return solved === 0 || withCall === without ? callsForDouble(view.hand, view.contract) : withCall > without;
+  const call = solved === 0 || withCall === without ? callsForDouble(view.hand, view.contract) : withCall > without;
+  note(call ? "Called for the double: makes the bid in more deals" : "Did not call for the double", {
+    deals: solved,
+    withCall: short(withCall),
+    without: short(without),
+  });
+  return call;
 }
 
 /**
@@ -312,7 +358,10 @@ export function searchPlay(view: SeatView): Action | null {
     return null;
   // A lay-down may be offered out of turn (R-068), where there is nothing to search.
   const layDown = view.legal.find((a) => a.type === "layDown");
-  if (layDown !== undefined) return layDown;
+  if (layDown !== undefined) {
+    note("Laid down: every trick left is sure");
+    return layDown;
+  }
   const k = know(view);
   if (view.legal.some((a) => a.type === "callDouble")) return { type: "callDouble", call: searchCall(view, k) };
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));

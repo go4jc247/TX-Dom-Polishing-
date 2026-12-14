@@ -4,18 +4,40 @@
 import type { ErrorCode, GameEvent, GameId, Options, SeatView } from "../engine/games.ts";
 import type { PerSeat, Seat } from "../engine/seats.ts";
 
+/**
+ * Who a player is, for the game logs (John, 2026-12-13): a tag of PLAYER_TAG_LENGTH letters and digits made once on
+ * their device and never shown, which stays when they change their name; and their device in a line (its kind, browser
+ * and screen), to tell players apart. Optional: a client from before sends none.
+ */
+export interface PlayerWho {
+  readonly tag: string;
+  readonly device: string | null;
+}
+
 export type ClientMessage =
   /**
    * Opens a new room for this game with these rules; the creator takes seat 0 and leads the room. A client from before
    * there was a choice of game sends no `game`, which means Texas 42.
    */
-  | { readonly t: "create"; readonly game: GameId; readonly name: string; readonly options: Options }
-  | { readonly t: "join"; readonly code: string; readonly name: string }
+  | {
+      readonly t: "create";
+      readonly game: GameId;
+      readonly name: string;
+      readonly options: Options;
+      readonly who?: PlayerWho;
+    }
+  | { readonly t: "join"; readonly code: string; readonly name: string; readonly who?: PlayerWho }
   /**
    * Takes back a seat after a dropped connection; `after` is the number of the last event the client has, or null
    * when it has none (a reloaded page), so it is sent only the view.
    */
-  | { readonly t: "resume"; readonly code: string; readonly token: string; readonly after: number | null }
+  | {
+      readonly t: "resume";
+      readonly code: string;
+      readonly token: string;
+      readonly after: number | null;
+      readonly who?: PlayerWho;
+    }
   /** Moves to an empty seat before the game starts. */
   | { readonly t: "sit"; readonly seat: Seat }
   /** The leader starts a game; bots take the empty seats. */

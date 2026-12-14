@@ -5,6 +5,8 @@
 // keeps rooms on disk; single player keeps none.
 
 import { chooseAction } from "../engine/ai/bot.ts";
+import type { Why } from "../engine/ai/why.ts";
+import { explained } from "../engine/ai/why.ts";
 import type { Action, SeatView } from "../engine/games.ts";
 import type { Seed } from "../engine/rng.ts";
 import { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from "../protocol/parse.ts";
@@ -53,13 +55,14 @@ export interface Thinker {
    * Works out the move for the seat whose view this is and calls `done` with it (null: the bot found none), once, now
    * or later, and never after the returned function was called.
    */
-  think(view: SeatView, done: (action: Action | null) => void): Cancel;
+  think(view: SeatView, done: (action: Action | null, why?: Why) => void): Cancel;
 }
 
 /** Thinks on the caller's own thread, at once: for tests, and where no other thread can be had. */
 export const inlineThinker: Thinker = {
   think(view, done) {
-    done(chooseAction(view));
+    const { result, why } = explained(() => chooseAction(view));
+    done(result, why);
     return () => {};
   },
 };

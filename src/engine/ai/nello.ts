@@ -11,6 +11,7 @@ import { couldHold, seatsAfterMe, winningSoFar } from "./knowledge.ts";
 import type { PlayStrategy } from "./play.ts";
 import { lowest, wouldLead } from "./reading.ts";
 import { suitsFollowed } from "./shape.ts";
+import { note, tileWord } from "./why.ts";
 
 /** How high a tile is within its own suit, with the pip total as a tie-break. */
 function height(k: Knowledge, t: Tile): number {
@@ -104,8 +105,16 @@ function defenderLead(k: Knowledge, legal: readonly Tile[]): Tile {
 
 export const nelloPlay: PlayStrategy = {
   choose: (k, legal) => {
-    if (k.me === k.bidder) return bidderChoice(k, legal);
     const lead = k.trick[0]?.tile;
-    return lead === undefined ? defenderLead(k, legal) : defenderChoice(k, legal, lead);
+    if (k.me === k.bidder) {
+      const t = bidderChoice(k, legal);
+      note(`${tileWord(t)}: in Nello, the tile least likely to take a trick`);
+      return t;
+    }
+    const t = lead === undefined ? defenderLead(k, legal) : defenderChoice(k, legal, lead);
+    note(
+      `${tileWord(t)}: defending Nello, ${lead === undefined ? "leads where the bidder may be caught" : "plays to make the bidder win a trick"}`,
+    );
+    return t;
   },
 };

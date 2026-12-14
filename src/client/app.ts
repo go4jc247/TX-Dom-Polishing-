@@ -7,7 +7,10 @@ import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
+import { HistoryStore } from "../host/history.ts";
+import { HistoryDb, historyFile, historyFileName } from "./net/history-db.ts";
 import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
+import { pageDevice, PlayerIdentity } from "./net/player-who.ts";
 import { LocalTransport } from "./net/local-transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
@@ -74,9 +77,16 @@ export class App {
   #solo: Play | null = null;
   #online: Play | null = null;
   readonly #prefs: DevicePrefs;
+  readonly #site: Site;
+  /** Every finished game kept on this device (R-086), and who this player is in them. */
+  readonly #history = new HistoryDb(typeof indexedDB === "undefined" ? undefined : indexedDB);
+  readonly #identity: PlayerIdentity;
 
   constructor(root: HTMLElement, storage: KeyValue, site: Site) {
     this.#storage = storage;
+    this.#site = site;
+    this.#identity = new PlayerIdentity(storage, (n) => crypto.getRandomValues(new Uint8Array(n)), pageDevice);
+    void this.#keepTag();
     this.#prefs = new DevicePrefs(storage, document.documentElement);
     this.#sounds = new Sounds(storage, FILES, pageOutput(window, ONSET_BY_URL), MUSIC);
     const layers = new Layers(document);
@@ -159,7 +169,19 @@ export class App {
       },
       openPicker: () => this.#picker.open(),
       gameLog: () => this.#gameLog(site),
+      historyCount: () => this.#history.count(),
+      downloadHistory: async () => {
+        const now = Date.now();
+        return { text: historyFile(await this.#history.all(), site.version, now), fileName: historyFileName(now) };
+      },
     };
+  }
+
+  /** Takes back the player's tag kept in the history's database, else keeps this device's there as a spare. */
+  async #keepTag(): Promise<void> {
+    const spare = await this.#history.tag();
+    if (spare !== null) this.#identity.restore(spare);
+    await this.#history.keepTag(this.#identity.tag);
   }
 
   /** The single-player game's log for Game Settings to export (R-067); online games keep theirs on the server. */
@@ -188,7 +210,9 @@ export class App {
   }
 
   #play(transport: SocketTransport | LocalTransport, seatKey: string, mode: Mode): Play {
-    const client = new GameClient(transport, storedSeat(this.#storage, seatKey));
+    const client = new GameClient(transport, storedSeat(this.#storage, seatKey), timerLater, () =>
+      this.#identity.who(),
+    );
     const playback = new Playback(this.#game, timerLater);
     playback.pace = paceOf(this.#prefs.speed);
     const play: Play = { client, playback, drawn: null, started: null };
@@ -198,10 +222,13 @@ export class App {
 
   #soloPlay(): Play {
     if (this.#solo !== null) return this.#solo;
-    const store = new LocalStore(this.#storage, SOLO_ROOM);
+    const local = new LocalStore(this.#storage, SOLO_ROOM);
+    // Each finished game also goes into the history (R-086).
+    const place = { version: this.#site.version, where: "single" as const, now: () => Date.now() };
+    const store = new HistoryStore(local, place, (entry) => void this.#history.keep(entry));
     const deps = { timers: realTimers, random: cryptoRandomness, pacing: PACING, store, log: () => {} };
     const rooms = new Rooms({ ...deps, thinker: this.#thinker });
-    rooms.restore(store.load());
+    rooms.restore(local.load());
     this.#solo = this.#play(new LocalTransport(rooms), SOLO_SEAT, "solo");
     return this.#solo;
   }

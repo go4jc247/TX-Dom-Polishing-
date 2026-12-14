@@ -8,11 +8,13 @@ import { ruleLines } from "../ui/rules.ts";
 import type { Speed } from "../ui/settings.ts";
 import { SPEEDS } from "../ui/settings.ts";
 import { button, chipGroup, el } from "./dom.ts";
+import type { HistoryActions } from "./history-row.ts";
+import { historyRow } from "./history-row.ts";
 import type { Layer, Layers } from "./layers.ts";
 import { sheetLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
-export interface SettingsActions {
+export interface SettingsActions extends HistoryActions {
   readonly speed: Speed;
   setSpeed(speed: Speed): void;
   /** Whether trump tiles are marked (R-024). */
@@ -57,6 +59,7 @@ export class SettingsSheet {
   readonly #log: HTMLElement;
   readonly #copy: HTMLButtonElement;
   readonly #download: HTMLButtonElement;
+  readonly #history: { readonly row: HTMLElement; refresh(): void };
 
   constructor(root: HTMLElement, actions: SettingsActions, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
@@ -67,6 +70,7 @@ export class SettingsSheet {
     this.#log = log.row;
     this.#copy = log.copy;
     this.#download = log.download;
+    this.#history = historyRow(sounds, actions, download);
     const { sound, music } = soundRows(sounds);
     const speed = chipGroup(
       SPEEDS.map(([, label]) => label),
@@ -97,6 +101,7 @@ export class SettingsSheet {
       setting("Highlight trumps", trumps.node),
       dominoes,
       this.#log,
+      this.#history.row,
       el("div", "ruleName", "Rules"),
       this.#rules,
     );
@@ -118,6 +123,7 @@ export class SettingsSheet {
     this.#copy.textContent = COPY;
     this.#download.textContent = DOWNLOAD;
     this.#log.hidden = this.#actions.gameLog() === null;
+    this.#history.refresh();
     this.#layer.open();
   }
 

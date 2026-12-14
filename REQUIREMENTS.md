@@ -82,7 +82,7 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Menu and bones pop ups (and any like them) need close on click outside (this needs a proper object model and not just one offs"
 - **R-014** Changing screen orientation always lays the table out fully for the new shape; fixed by correct design, not patches
   > "Sometimes screen orientation change doesn't load the new properly (do not wackamole this, correct design only)"
-- **R-015** In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying sideways, as before R-015's change); the upright arrangement is worse _(changed 2026-11-29; Tennessee 51's history now stands, turned with the screen, R-076, 2026-12-09)_
+- **R-015** In landscape the right panel's trick history goes back to the earlier arrangement (tiles lying sideways, as before R-015's change); the upright arrangement is worse _(changed 2026-11-29; Tennessee 51's history now stands, turned with the screen, R-076, 2026-12-09; every game's since R-081, 2026-12-13)_
   > "This is not what I meant about the fomioes organization. The other way is better Thant this."
 - **R-016** The BONES drop-down is clearly visible against the table
   > "Bones drop down does not have good visibility"
@@ -265,6 +265,54 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 - **R-079** Under the two teams' scores, the high bid stays in sight for the whole hand ("P4 bid 32", "You bid 31", a
   person's name for a person; a Nel-O reads "Low"), since the bid labels get covered by played tiles. Only the winning
   bid. Texas 42 and Tennessee 51. _(John, 2026-12-09)_
+- **R-081** Held sideways, every game's trick history is the upright one turned a quarter clockwise: a row per trick,
+  its tiles standing (replaces R-015's flat tiles on a phone). _(John, 2026-12-13)_
+  > "when you have it in landscape mode, the dominoes need to be vertical. It's like you rotate the whole thing 90°
+  > clockwise so columns become rows and rows become columns ... that is for every single game"
+- **R-082** A phone on its side: on the home screen (and Multiplayer and Check for Updates) the logo much bigger on the
+  left with the sunburst behind it, the buttons on the right; choosing a game, the three logos stacked down the left,
+  the Game Settings rules in the buttons' column. _(John, 2026-12-13)_
+- **R-083** The lay-down offer: two short lines ("Lay down?" and "Why?", then the buttons) between the trick and your
+  hand; it may cover your own tag, never a tile, and where two lines don't fit (sideways) one thin line, the trick
+  moving up to make room for it. Its "Why?" box sideways fills the side panel from top to bottom, clear of the table.
+  _(John, 2026-12-13)_
+  > "it's OK to shrink the button down and minimize the window, but it's not OK to cover up Domino's" — "it should
+  > cover up your placeholder ... you can put the lay down and why on one line and the buttons on the next line" —
+  > "if you can move the whole center up is fine"
+- **R-084** Held sideways, every game has the side block Tennessee 51 had (R-076): the ☰ menu alone in the top left,
+  the BONES strip and sound button at the right edge. The trick history stands down the panel's whole height at the
+  far right, as big as that lets it be, and the score boxes stack in a narrow column to its left (Texas 42 and
+  Tennessee 51 one team over the other, Texas Moon its three). On a short phone the panel keeps to about a quarter of
+  the width so the table keeps its room. The bid card sits in the middle of the table, over the empty play. The
+  lay-down bar upright sits right on top of your hand, wider, the open middle's whole width where the other seats'
+  rows leave room. _(John, 2026-12-13, iPhone review)_
+  > "expand this out so it has a full vertical of the screen and then ... the team one and two could go to the left of
+  > it stacked on top of each other" — "the bid should be in the center not off to the side" — "the lay down
+  > questionnaire should be right on top of your dominoes ... It could be a little bit wider"
+- **R-085** A seat a bot plays is named by its seat in short form ("P3") wherever a bot was called "Bot" (its tag, the
+  bid card, the hand's end, Texas Moon's scores), and its tag shows a small robot's head after the name; so does a
+  player's tag while a bot covers for them after they drop, until they come back. Tags show a name's first word, cut
+  to eight letters, so every seat's fits. Texas Moon's hand end says a bid's outcome for whoever reads it: "Bid made!"
+  only for your own; another's reads "P2 made their bid" or "P2 was set!". _(John, 2026-12-13, after his network
+  game)_
+  > "the message needs to be different based on who's receiving the message" — "the name tags probably need to be
+  > abbreviated" — "a little robot icon" — "when a bot is playing, it should have in short form which player it is and
+  > then have the bot icon there"
+- **R-086** Every finished game is kept, without limit: single-player games on the device (IndexedDB), online games
+  on the server (one file per game in the data folder's history/). Game Settings shows how many are kept and
+  downloads them all as one file. Each game says who sat where: a bot, with how it plays and the app's version; a
+  player, with their name, a hidden tag of ten random letters and digits made once on their device (it stays when
+  they change their name, and is kept twice on the device so it survives as much as the phone allows), and their
+  device (kind, browser, screen size, home-screen app or browser). Every move says who made it (a bot covering a
+  dropped player is marked), and every bot move has its reason: a basic one in words and an advanced one with the
+  options it weighed and their chances. With every hand's deal and the final score, the history can replay each hand
+  with the bots' reasons later. The reasons stay out of a game log taken while the game is played. _(John,
+  2026-12-13)_
+  > "an unlimited history, something that could be taken in and evaluated ... a real way of seeing how the bots
+  > actually played" — "have it save everything ... note if it's a bot and details about the bot, like what version
+  > it is ... and identify which human player it is" — "a random generated tag ... it'll stay consistent even if they
+  > change their name ... a string of say 10 random characters" — "identify what phone it is, or at least the screen
+  > size"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

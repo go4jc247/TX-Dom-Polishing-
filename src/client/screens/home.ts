@@ -13,6 +13,7 @@ import { JOIN_CODE_LENGTH, JOIN_CODE_PATTERN, NAME_MAX } from "../../protocol/pa
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
 import { LANDING, landingMs, linksAt } from "../ui/splash.ts";
+import { stacked } from "../ui/game-pick.ts";
 import { AboutCard } from "./about-card.ts";
 import { BurstView } from "./burst-view.ts";
 import { button, el, shown } from "./dom.ts";
@@ -252,7 +253,9 @@ export class HomeScreen {
     // As high as the home screen's own padding allows (under the clock it keeps clear of it).
     const body = this.#logo.parentElement;
     const top = (body === null ? 16 : Number.parseFloat(getComputedStyle(body).paddingTop) || 16) + 6;
-    const lift = (top - row.top) * LIFT_SHARE;
+    // On a phone on its side the logos stay stacked on the left and the rules go in the buttons' column on the right.
+    const side = stacked(layer.width, layer.height);
+    const lift = side ? 0 : (top - row.top) * LIFT_SHARE;
     // Save and Cancel go to the bottom of the screen, leaving the rules the room between (measured before moving).
     const bottomPad = body === null ? 16 : Number.parseFloat(getComputedStyle(body).paddingBottom) || 16;
     const buttons = this.#settingsView.getBoundingClientRect();
@@ -262,8 +265,20 @@ export class HomeScreen {
     this.#layer.style.setProperty("--lift-ms", `${LIFT_MS}ms`);
     this.#layer.classList.add("lifted");
     // The row's place is in the layer's terms, as the panel's is.
-    this.#rulesPanel.style.top = `${row.bottom + lift + 12}px`;
-    this.#rulesPanel.style.bottom = `${layer.bottom - (buttons.top + drop) + 10}px`;
+    const panel = this.#rulesPanel.style;
+    const stage = this.#settingsView.parentElement?.getBoundingClientRect();
+    if (side && stage !== undefined) {
+      panel.top = `${top}px`;
+      panel.left = `${stage.left - layer.left}px`;
+      panel.right = "auto";
+      panel.width = `${stage.width}px`;
+    } else {
+      panel.top = `${row.bottom + lift + 12}px`;
+      panel.left = "";
+      panel.right = "";
+      panel.width = "";
+    }
+    panel.bottom = `${layer.bottom - (buttons.top + drop) + 10}px`;
     this.#fillRules();
     this.#rulesPanel.scrollTop = 0;
     shown(this.#rulesPanel, true);
@@ -305,7 +320,7 @@ export class HomeScreen {
     const logo = this.#logo.getBoundingClientRect();
     const from = { left: logo.left - layer.left, top: logo.top - layer.top, width: logo.width, height: logo.height };
     this.#logo.style.visibility = "hidden";
-    this.#games.spread(from, layer.width);
+    this.#games.spread(from, layer.width, layer.height);
     this.#turnTo("pick");
   }
 

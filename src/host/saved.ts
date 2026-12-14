@@ -8,8 +8,9 @@ import type { Seed } from "../engine/rng.ts";
 import { isSeed } from "../engine/rng.ts";
 import type { PerSeat, Seat, SeatRing } from "../engine/seats.ts";
 import { isSeatAt } from "../engine/seats.ts";
-import { JOIN_CODE_PATTERN, NAME_MAX, TOKEN_PATTERN } from "../protocol/parse.ts";
-import type { Match, SavedMove } from "./match.ts";
+import { JOIN_CODE_PATTERN, NAME_MAX, parseWho, TOKEN_PATTERN } from "../protocol/parse.ts";
+import type { Why } from "../engine/ai/why.ts";
+import type { Match, MoveNote, SavedMove } from "./match.ts";
 import { firstEventOf, replayMatch } from "./match.ts";
 import type { Player, RoomRecord } from "./room-record.ts";
 import type { Series, SeriesOffer } from "./series.ts";
@@ -79,7 +80,8 @@ function loadPlayer(value: unknown): Player | null | string {
   if (typeof name !== "string" || name.length === 0 || name.length > NAME_MAX) return "a player's name is wrong";
   if (typeof token !== "string" || !TOKEN_PATTERN.test(token)) return "a player's token is wrong";
   if (typeof covered !== "boolean") return "a player's covered mark is wrong";
-  return { name, token, covered };
+  const who = parseWho(value.who);
+  return who === undefined ? { name, token, covered } : { name, token, covered, who };
 }
 
 function loadPlayers(value: unknown, ring: SeatRing): PerSeat<Player | null> | string {
@@ -110,7 +112,16 @@ function loadSeating(raw: Fields, ring: SeatRing): Seating | string {
 function loadMove(value: unknown, ring: SeatRing): SavedMove | null {
   if (!isFields(value)) return null;
   if (isSeed(value.deal)) return { deal: value.deal };
-  return isSeatAt(ring, value.seat) && value.action !== undefined ? { seat: value.seat, action: value.action } : null;
+  if (!isSeatAt(ring, value.seat) || value.action === undefined) return null;
+  return { seat: value.seat, action: value.action, ...savedNote(value) };
+}
+
+/** A move's note as saved: a bot's mark and its reasons, kept as they were written (match.ts). */
+function savedNote(value: Readonly<Record<string, unknown>>): MoveNote {
+  const by = value.by === "bot" ? { by: "bot" as const } : {};
+  const why = value.why;
+  const fine = isFields(why) && typeof why.basic === "string" && Array.isArray(why.advanced);
+  return fine ? { ...by, why: why as unknown as Why } : by;
 }
 
 function loadMatch(value: unknown, game: GameId, options: Options): Match | null | string {

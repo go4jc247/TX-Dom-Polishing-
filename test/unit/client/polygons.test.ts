@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bounds, boxCorners, near, turnedBox } from "../../../src/client/ui/layout/polygons.ts";
+import { acrossBand, bounds, boxCorners, near, turnedBox } from "../../../src/client/ui/layout/polygons.ts";
 import type { Polygon } from "../../../src/client/ui/layout/polygons.ts";
 
 const round = (shape: Polygon): number[][] =>
@@ -61,4 +61,17 @@ test("near: two turned boxes whose upright boxes overlap but which are apart, fo
     true,
     "centres 1.41 apart, less than the bars' width of 2",
   );
+});
+
+test("acrossBand: how far a shape reaches across between two heights, cut where its edges cross them", () => {
+  // A diamond round (0, 0), its corners 10 out: between heights 5 and 20 it reaches from -5 to 5.
+  const diamond = turnedBox({ x: 0, y: 0 }, Math.SQRT2 * 10, Math.SQRT2 * 10, 45);
+  const span = acrossBand(diamond, 5, 20);
+  assert.ok(span !== null && Math.abs(span.left + 5) < 1e-9 && Math.abs(span.right - 5) < 1e-9, JSON.stringify(span));
+  // Across its middle it reaches its corners; below it, nothing.
+  const middle = acrossBand(diamond, -1, 1);
+  assert.ok(middle !== null && Math.abs(middle.left + 10) < 1e-9 && Math.abs(middle.right - 10) < 1e-9);
+  assert.equal(acrossBand(diamond, 11, 20), null);
+  // A box wholly inside the band: its own sides.
+  assert.deepEqual(acrossBand(boxCorners({ x: 2, y: 2, w: 4, h: 4 }), 0, 10), { left: 2, right: 6 });
 });

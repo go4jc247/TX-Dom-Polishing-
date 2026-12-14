@@ -9,7 +9,7 @@ import logoT42 from "../../../assets/images/logo-t42.png";
 import logoTn51 from "../../../assets/images/logo-tn51.png";
 import type { GameId } from "../../engine/games.ts";
 import type { Place } from "../ui/game-pick.ts";
-import { homeOver, labelAt, PICK_ORDER, slotsFor, startFor } from "../ui/game-pick.ts";
+import { columnFor, homeOver, labelAt, PICK_ORDER, slotsFor, stacked, startFor } from "../ui/game-pick.ts";
 import { GAME_NAMES } from "../ui/rules.ts";
 import { glideTransform } from "../ui/splash.ts";
 import { el, reducedMotion } from "./dom.ts";
@@ -31,6 +31,7 @@ export class GamePick {
   readonly #label = el("div", "pickLabel", "Pick a game");
   #from: Place = { left: 0, top: 0, width: 0, height: 0 };
   #width = 0;
+  #height = 0;
   #chosen: GameId | null = null;
   #slots: readonly Place[] = [];
   #settled: ReturnType<typeof setTimeout> | undefined;
@@ -53,15 +54,23 @@ export class GamePick {
     }
     if (this.node.classList.contains("off")) return;
     // The logos slide and resize into their new places (game-pick.css: transitions once spread).
-    this.#layOut(slotsFor(this.#from, this.#width, this.#chosen));
+    this.#layOut(this.#slotsNow());
   }
 
-  /** Spreads the logos out of the home logo, whose box (in the layer, `width` wide) is `from`. */
-  spread(from: Place, width: number): void {
+  /** Side by side across the screen, or stacked down the left on a phone on its side. */
+  #slotsNow(): Place[] {
+    return stacked(this.#width, this.#height)
+      ? columnFor(this.#from, this.#height, this.#chosen)
+      : slotsFor(this.#from, this.#width, this.#chosen);
+  }
+
+  /** Spreads the logos out of the home logo, whose box (in the layer, `width` by `height`) is `from`. */
+  spread(from: Place, width: number, height: number): void {
     this.#from = from;
     this.#width = width;
+    this.#height = height;
     this.node.classList.remove("spread");
-    const slots = slotsFor(from, width, this.#chosen);
+    const slots = this.#slotsNow();
     this.#layOut(slots);
     place(this.#home, from);
     this.node.classList.remove("off");

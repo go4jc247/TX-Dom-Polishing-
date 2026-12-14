@@ -1,12 +1,14 @@
 // The server put together: the rooms folder, the bot threads, the room registry opened with the rooms saved there, and
 // the HTTP and WebSocket server. main.ts starts it from the environment; the tests start the same thing on a free port.
 
+import { HistoryStore } from "../host/history.ts";
 import { Rooms } from "../host/rooms.ts";
 import type { Log } from "../host/sources.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import { botThreads } from "./bot-threads.ts";
 import type { ServerConfig } from "./config.ts";
 import { DiskStore } from "./disk-store.ts";
+import { historyFiles, servedVersion } from "./history-files.ts";
 import { startServer } from "./server.ts";
 
 export interface App {
@@ -20,10 +22,13 @@ export interface App {
 }
 
 export async function startApp(config: ServerConfig, log: Log): Promise<App> {
-  const store = new DiskStore(config.dataDir, config.saveDelayMs, realTimers, log);
+  const disk = new DiskStore(config.dataDir, config.saveDelayMs, realTimers, log);
+  // Each finished game also goes into the history (R-086).
+  const place = { version: servedVersion(config.distDir), where: "online" as const, now: () => Date.now() };
+  const store = new HistoryStore(disk, place, historyFiles(config.dataDir, log));
   const thinker = botThreads(log);
   const rooms = new Rooms({ timers: realTimers, random: cryptoRandomness, pacing: config.pacing, store, log, thinker });
-  const records = store.loadAll();
+  const records = disk.loadAll();
   rooms.restore(records);
   const server = await startServer(config, { rooms, now: () => performance.now(), log });
   log(`listening on http://${config.host}:${server.port}, ${rooms.size} of ${records.length} saved rooms open`);
@@ -32,7 +37,7 @@ export async function startApp(config: ServerConfig, log: Log): Promise<App> {
     await server.close();
     rooms.stop();
     thinker.stop();
-    store.flush();
+    disk.flush();
   };
   return {
     port: server.port,

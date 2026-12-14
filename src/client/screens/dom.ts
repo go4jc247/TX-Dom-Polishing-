@@ -74,3 +74,14 @@ export function shown(node: HTMLElement, visible: boolean): void {
 export function reducedMotion(): boolean {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+
+/** `node` with `children` appended. */
+export function withChildren(node: HTMLElement, children: readonly HTMLElement[]): HTMLElement {
+  node.append(...children);
+  return node;
+}
+
+/** A card's row of buttons. */
+export function row(nodes: readonly HTMLElement[]): HTMLElement {
+  return withChildren(el("div", "row"), nodes);
+}

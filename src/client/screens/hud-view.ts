@@ -155,13 +155,25 @@ function fitText(node: HTMLElement, cutout: HTMLElement): void {
   }
 }
 
-/** A seat's tag as the HUD says: its name, team colour, and whether it moves, sits out or is away. */
+/** A small robot's head, beside the name of a seat a bot plays (John, 2026-12-13). */
+const ROBOT =
+  '<svg class="robot" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="6" />' +
+  '<circle cx="12" cy="2.5" r="1.6" class="fill" /><rect x="4" y="6" width="16" height="13" rx="4" class="fill" />' +
+  '<circle cx="9" cy="12" r="1.9" class="eye" /><circle cx="15" cy="12" r="1.9" class="eye" />' +
+  '<rect x="1.5" y="10" width="2.5" height="5" rx="1" class="fill" /><rect x="20" y="10" width="2.5" height="5" rx="1" class="fill" />' +
+  '<line x1="9" y1="16" x2="15" y2="16" class="mouth" /></svg>';
+
+/** A seat's tag as the HUD says: its name, team colour, whether it moves, sits out or is away, and a bot's robot. */
 function drawTag(node: HTMLElement, tag: Tag): void {
-  node.textContent = tag.name;
+  const name = el("span", "tagName", tag.name);
+  node.replaceChildren(name);
+  if (tag.bot) node.insertAdjacentHTML("beforeend", ROBOT);
+  node.setAttribute("aria-label", tag.bot ? `${tag.name}, played by a bot` : tag.name);
   node.className = `tag team${tag.side}`;
   node.classList.toggle("turn", tag.turn);
   node.classList.toggle("out", tag.out);
   node.classList.toggle("away", tag.away);
+  node.classList.toggle("bot", tag.bot);
 }
 
 /**
@@ -294,6 +306,8 @@ export class HudView {
     // Sideways the boxes stack their marks under the name, except in a thin score line (Tennessee 51's).
     this.#scores.classList.toggle("stacked", geo.sideways && geo.scores.h > THIN_SCORES);
     this.#scores.classList.toggle("narrow", geo.sideways && geo.scores.w < NARROW_SCORES);
+    // Sideways the two teams' boxes stack one over the other, left of the standing history (R-084).
+    this.#scores.classList.toggle("column", geo.sideways && geo.scores.h > geo.scores.w);
     if (geo.widow !== null) placeAt(this.#widow, geo.widow.caption);
     placeAt(this.#trump, geo.trump);
     this.#trump.style.setProperty("--k", String(geo.trumpScale));

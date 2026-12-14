@@ -193,8 +193,10 @@ test("no cutout covers a tag or another cutout; the bid rooms keep clear of them
     const label = `${g.w}x${g.h}`;
     assertCutoutsClearOfTags(g, label);
     g.cutouts.forEach((a, i) => g.cutouts.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${label}: cutouts`)));
+    // Sideways the bid card sits in the middle of the table, over the empty play (R-084).
+    if (g.sideways) assert.deepEqual(g.bidRooms, [g.open], label);
     assert.ok(g.bidRooms.length > 0, `${label}: no bid room`);
-    for (const room of g.bidRooms) for (const box of g.cutouts) assert.ok(!overlap(room, box), label);
+    if (!g.sideways) for (const room of g.bidRooms) for (const box of g.cutouts) assert.ok(!overlap(room, box), label);
   }
 });
 
@@ -205,9 +207,10 @@ test("every split of six tricks fits the history; upright it takes at most a fif
     assert.deepEqual([g.history.slots, g.history.cells, g.history.across], [6, 6, !g.sideways], label);
     assert.ok(g.sideways || g.history.rot === 90, label);
     if (!g.sideways) assert.ok(g.history.box.h <= 0.2 * safe.h + 1e-9, `${label}: history ${g.history.box.h}px tall`);
-    // Sideways it is the upright one turned a quarter: its tiles stand (John, 2026-12-09), under the score line.
+    // Sideways it is the upright one turned a quarter: its tiles stand (John, 2026-12-09), the scores left of it
+    // (R-084).
     if (g.sideways) assert.equal(g.history.rot, 0, label);
-    if (g.sideways) assert.ok(g.scores.y + g.scores.h <= g.history.box.y, `${label}: the scores are not above it`);
+    if (g.sideways) assert.ok(g.scores.x + g.scores.w <= g.history.box.x, `${label}: the scores are not left of it`);
     for (let first = 0; first <= 6; first += 1) {
       const counts: readonly [number, number] = [first, 6 - first];
       const cells = teams.flatMap((team) =>

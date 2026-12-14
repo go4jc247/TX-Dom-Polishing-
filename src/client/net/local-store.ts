@@ -51,9 +51,16 @@ export function gameLog(stored: string | null, version: string): string | null {
   const { format, code, game, options, players, match } = toSaved(loaded);
   const names = players.map((player) => player?.name ?? null);
   const log = { app: "tx-dom", version, format, code, game, options, players: names, match };
-  if (loaded.match.game.phase !== "gameOver" || match === null) return JSON.stringify(log, null, 2);
+  // The bots' reasons tell of their hands: kept out until the game is over, like the deals (R-086).
+  if (loaded.match.game.phase !== "gameOver" || match === null)
+    return JSON.stringify({ ...log, match: match === null ? null : withoutReasons(match) }, null, 2);
   const deals = replayDeals({ game, options, seed: match.seed, firstEvent: match.firstEvent }, match.moves);
   return JSON.stringify(typeof deals === "string" ? log : { ...log, deals }, null, 2);
+}
+
+/** A saved match with the bots' reasons taken out of its moves. */
+function withoutReasons<M extends { readonly moves: readonly object[] }>(match: M): M {
+  return { ...match, moves: match.moves.map((move) => ("why" in move ? { ...move, why: undefined } : move)) };
 }
 
 export class LocalStore implements RoomStore {

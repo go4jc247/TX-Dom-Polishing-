@@ -12,7 +12,7 @@ import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { RoomInfo } from "../../../src/protocol/messages.ts";
 import type { Hud } from "../../../src/client/ui/hud.ts";
-import { bidText, hud, trumpMark } from "../../../src/client/ui/hud.ts";
+import { bidText, hud, shortName, trumpMark } from "../../../src/client/ui/hud.ts";
 import { atPlace } from "../../../src/client/ui/layout/frame.ts";
 import { placeOf } from "../../../src/client/ui/sprites.ts";
 import type { PartnershipTable as Table } from "../../../src/client/ui/table.ts";
@@ -114,24 +114,38 @@ test("the LEAD box shows the trump marker when trump is led, and the led pip oth
   assert.ok(trumpLeads > 0, "trump was never led");
 });
 
-test("names come from the room: players by name, bots as Bot, a dropped player is away", () => {
+test("names come from the room: players by name, bots by seat (P2), a dropped player is away, a bot's seat its robot", () => {
   const first = randomGame(1).next().value;
   if (first === undefined) throw new Error("no game");
   const seatOf = (me: Seat): Hud => hud(fromView(view(first.after, me)), ROOM);
   const fromSeat1 = seatOf(1);
   assert.deepEqual(
-    fromSeat1.tags.map((t) => [t.name, t.away]),
+    fromSeat1.tags.map((t) => [t.name, t.away, t.bot]),
     [
-      ["You", false],
-      ["Ben", true],
-      ["Cy", true],
-      ["Ann", false],
+      ["You", false, false],
+      ["Ben", true, false],
+      // Cy's grace ran out: a bot plays for them, so their tag shows the robot (John, 2026-12-13).
+      ["Cy", true, true],
+      ["Ann", false, false],
     ],
   );
   assert.deepEqual(
-    seatOf(0).tags.map((t) => t.name),
-    ["You", "Bot", "Ben", "Cy"],
+    seatOf(0).tags.map((t) => [t.name, t.bot]),
+    [
+      ["You", false],
+      ["P2", true],
+      ["Ben", false],
+      ["Cy", true],
+    ],
   );
+});
+
+test("a tag shows a name's first word, cut to eight letters, so every seat's fits (John)", () => {
+  assert.equal(shortName("Ann"), "Ann");
+  assert.equal(shortName("Mary Lou Smith"), "Mary");
+  assert.equal(shortName("Christopher"), "Christo…");
+  assert.equal(shortName("Jonathan"), "Jonathan");
+  assert.equal(shortName("  P3 "), "P3");
 });
 
 test("Tennessee 51: six tags and six bid labels, each place showing the seat that many to your left", () => {

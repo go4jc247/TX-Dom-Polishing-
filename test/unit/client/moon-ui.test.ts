@@ -13,7 +13,7 @@ import { groupStarts } from "../../../src/client/ui/history.ts";
 import type { Hud } from "../../../src/client/ui/hud.ts";
 import { hud } from "../../../src/client/ui/hud.ts";
 import type { BidMenu } from "../../../src/client/ui/panels.ts";
-import { canBid, panelOf } from "../../../src/client/ui/panels.ts";
+import { canBid, moonOutcome, panelOf } from "../../../src/client/ui/panels.ts";
 import type { MoonTable } from "../../../src/client/ui/table.ts";
 import { swipeTrade, withTrade } from "../../../src/client/ui/table.ts";
 import { WIDOW_KEY } from "../../../src/client/ui/sprites.ts";
@@ -108,7 +108,7 @@ test("the hand's end names the outcome and shows each player's points and score,
     assert.equal(end.totals, "Score");
     assert.deepEqual(
       end.sides.map((s) => s.name),
-      SEATS.map((seat) => (seat === table.seat ? "You" : "Bot")),
+      SEATS.map((seat) => (seat === table.seat ? "You" : `P${seat + 1}`)),
     );
     assert.deepEqual(
       end.sides.map((s) => s.total),
@@ -119,13 +119,9 @@ test("the hand's end names the outcome and shows each player's points and score,
       assert.equal(end.title, "Everyone passed");
       continue;
     }
-    const expected = result.bid.shoot
-      ? result.made
-        ? "Shot the moon!"
-        : "Moon shot failed!"
-      : result.made
-        ? "Bid made!"
-        : "Set!";
+    // Your own bid as yours; another's as theirs, by name (John, 2026-12-13).
+    const who = result.bidder === table.seat ? null : `P${result.bidder + 1}`;
+    const expected = moonOutcome(result.bid.shoot, result.made, who);
     assert.equal(end.title, expected);
     assert.equal(end.good, (result.bidder === table.seat) === result.made);
     SEATS.forEach((seat) => {
@@ -134,7 +130,8 @@ test("the hand's end names the outcome and shows each player's points and score,
       assert.equal(side?.points, points > 0 ? `+${points}` : String(points));
     });
   }
-  assert.ok(titles.has("Bid made!") && titles.has("Set!"), `only ${[...titles].join(", ")}`);
+  const said = [...titles];
+  assert.ok(said.some((t) => t.endsWith("made their bid")) && said.some((t) => t.endsWith("was set!")), said.join());
 });
 
 /**
@@ -167,7 +164,8 @@ test("the boxes show each player's score and, once a bid wins, the bid and the t
     );
     assert.equal(shown.widow, table.widowShown ? "DISCARD" : "WIDOW");
     checkLines(table, shown);
-    if (table.phase === "widow") assert.equal(shown.note, watchesWidow(table) ? "Bot is looking at the widow" : null);
+    if (table.phase === "widow")
+      assert.equal(shown.note, watchesWidow(table) ? `P${(table.high?.seat ?? 0) + 1} is looking at the widow` : null);
     if (watchesWidow(table)) notes += 1;
   }
   assert.ok(notes > 0);
@@ -193,4 +191,15 @@ test("every bid lies in its seat's cutout while bidding; from the widow on only 
     if (table.phase === "play") kept += 1;
   }
   assert.ok(kept > 0, "no hand was played with the bid that won showing");
+});
+
+test("a Texas Moon bid's outcome is said for whoever reads it: good news only for its bidder (John)", () => {
+  assert.equal(moonOutcome(false, true, null), "Bid made!");
+  assert.equal(moonOutcome(false, false, null), "Set!");
+  assert.equal(moonOutcome(true, true, null), "Shot the moon!");
+  assert.equal(moonOutcome(true, false, null), "Moon shot failed!");
+  assert.equal(moonOutcome(false, true, "P2"), "P2 made their bid");
+  assert.equal(moonOutcome(false, false, "Ann"), "Ann was set!");
+  assert.equal(moonOutcome(true, true, "P3"), "P3 shot the moon");
+  assert.equal(moonOutcome(true, false, "P3"), "P3's moon shot failed!");
 });

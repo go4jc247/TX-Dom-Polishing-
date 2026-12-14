@@ -13,6 +13,10 @@ const BUTTON_H = 40;
 const GAP = 6;
 /** The drawer reaches this near the screen's top, right and bottom edges. */
 const DRAWER_EDGE = 4;
+/** The side panel takes at most this share of the safe width, less on a short screen, so the table keeps its room. */
+const SIDE_MOST = 0.36;
+const SHORT_SIDE_MOST = 0.26;
+const SHORT = 375;
 
 /** A game's own side panel: its width for its height (panel.ts). */
 export interface Side {
@@ -55,7 +59,7 @@ export function ownBlock(screen: Display, side: Side): Block {
   return {
     panelTop,
     panelH,
-    panelW: side.width(panelH) + margin + strip,
+    panelW: Math.min(side.width(panelH), (h < SHORT ? SHORT_SIDE_MOST : SIDE_MOST) * safe.w) + margin + strip,
     strip,
     menu: { x: margin, y: safe.y, w: BUTTON_H, h: BUTTON_H },
     bones: { x: stripX, y: panelTop, w: STRIP_W, h: STRIP_H },

@@ -9,7 +9,7 @@
 
 import type { Seat } from "../../engine/seats.ts";
 import type { Action, GameId, Options } from "../../engine/games.ts";
-import type { ClientMessage, Reason, ServerMessage } from "../../protocol/messages.ts";
+import type { ClientMessage, PlayerWho, Reason, ServerMessage } from "../../protocol/messages.ts";
 import type { Later, Transport } from "../net/transport.ts";
 import { timerLater } from "../net/transport.ts";
 import type { Change, ClientState, Seating } from "./state.ts";
@@ -47,8 +47,16 @@ export class GameClient {
   #refusals = 0;
   /** The event number the game was at when this client last made a move; null before any. */
   #actedAt: number | null = null;
+  /** Who this player is, sent with create, join and resume for the game logs (protocol/messages.ts PlayerWho). */
+  readonly #who: () => PlayerWho | null;
 
-  constructor(transport: Transport, memory: SeatMemory, later: Later = timerLater) {
+  constructor(
+    transport: Transport,
+    memory: SeatMemory,
+    later: Later = timerLater,
+    who: () => PlayerWho | null = () => null,
+  ) {
+    this.#who = who;
     this.#transport = transport;
     this.#memory = memory;
     this.#later = later;
@@ -75,12 +83,12 @@ export class GameClient {
 
   /** Opens a new room for `game`. False if this client is in one, or already asked to enter one. */
   create(name: string, game: GameId, options: Options): boolean {
-    return this.#enter({ t: "create", game, name, options });
+    return this.#enter({ t: "create", game, name, options, ...this.#whoField() });
   }
 
   /** Joins the room with this code. False if this client is in one, or already asked to enter one. */
   join(code: string, name: string): boolean {
-    return this.#enter({ t: "join", code, name });
+    return this.#enter({ t: "join", code, name, ...this.#whoField() });
   }
 
   sit(seat: Seat): boolean {
@@ -190,7 +198,12 @@ export class GameClient {
 
   #resume({ code, token }: Seating): void {
     this.#set({ ...this.#state, link: "online", waiting: "resume" }, null);
-    this.#transport.send({ t: "resume", code, token, after: resumeAfter(this.#state) });
+    this.#transport.send({ t: "resume", code, token, after: resumeAfter(this.#state), ...this.#whoField() });
+  }
+
+  #whoField(): { readonly who?: PlayerWho } {
+    const who = this.#who();
+    return who === null ? {} : { who };
   }
 
   #received(message: ServerMessage): void {

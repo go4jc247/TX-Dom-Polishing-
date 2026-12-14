@@ -219,7 +219,7 @@ export function stepOf(menu: BidMenu, bid: Action): number {
   );
 }
 
-/** Who holds the high bid, for the bid card (D3): "High bid: 34 by Bot", or "No bids yet". */
+/** Who holds the high bid, for the bid card (D3): "High bid: 34 by P3", or "No bids yet". */
 export function highLine(table: Pick<Table, "high" | "seat">, room: RoomInfo | null): string {
   const high = table.high;
   if (high === null || high.bid === null) return "No bids yet";
@@ -318,6 +318,16 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : String(points);
 }
 
+/**
+ * What became of a Texas Moon bid, said for whoever reads it (John, 2026-12-13: "Bid made!" reads as good news, so an
+ * opponent's is said as theirs): `bidder` null for your own bid, else the bidder's name.
+ */
+export function moonOutcome(shoot: boolean, made: boolean, bidder: string | null): string {
+  if (bidder === null) return shoot ? (made ? "Shot the moon!" : "Moon shot failed!") : made ? "Bid made!" : "Set!";
+  if (shoot) return made ? `${bidder} shot the moon` : `${bidder}'s moon shot failed!`;
+  return made ? `${bidder} made their bid` : `${bidder} was set!`;
+}
+
 /** Texas Moon's hand end: what each player scored this hand and their score in the game, in seat order. */
 function moonHandEnd(table: MoonTable, room: RoomInfo | null): HandEnd {
   const result = table.result;
@@ -329,15 +339,12 @@ function moonHandEnd(table: MoonTable, room: RoomInfo | null): HandEnd {
     }));
   if (result === null)
     return { title: "Everyone passed", good: true, sides: sides(() => 0), totals: "Score", why: null };
-  const outcome = result.bid.shoot
-    ? result.made
-      ? "Shot the moon!"
-      : "Moon shot failed!"
-    : result.made
-      ? "Bid made!"
-      : "Set!";
   return {
-    title: outcome,
+    title: moonOutcome(
+      result.bid.shoot,
+      result.made,
+      result.bidder === table.seat ? null : nameOf(result.bidder, table.seat, room?.seats[result.bidder]),
+    ),
     good: (result.bidder === table.seat) === result.made,
     sides: sides((seat) => atSeat(result.scored, seat)),
     totals: "Score",

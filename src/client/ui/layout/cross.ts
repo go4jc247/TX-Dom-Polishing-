@@ -94,21 +94,29 @@ interface PlayLine {
  * drops to just over your hand and the trick rises toward the head as far as it needs, at most to just under it
  * (John, 2026-12-12: "move the center up if needed"). The side columns stay centred.
  */
-function playLine(size: Sizes, room: Room, rowBottom: number): PlayLine {
+function playLine(size: Sizes, room: Room, rowBottom: number, raise: boolean): PlayLine {
   const centred = (rowBottom + room.handTop) / 2;
   const played = size.across + (TILE_W / 2) * size.scale;
   const halfwayRoom = (room.handTop - centred - played) / 2 - TAG_H / 2 - 2 * GAP;
-  if (room.head.seated || halfwayRoom >= BAR_ROOM) return { y: centred, tagLow: false };
+  if (room.head.seated) {
+    // Sideways the bar goes over your tag in one thin line (card.ts): the trick rises as far as that needs, at most to
+    // just under your partner's row (John, 2026-12-13: "move the whole center up").
+    const under = room.handTop - centred - played - 2 * GAP;
+    if (!raise || room.menu === null || under >= BAR_ROOM) return { y: centred, tagLow: false };
+    const raised = room.handTop - played - 2 * GAP - BAR_ROOM;
+    return { y: Math.max(rowBottom + TAG_H + 2 * GAP + played, Math.min(centred, raised)), tagLow: false };
+  }
+  if (halfwayRoom >= BAR_ROOM) return { y: centred, tagLow: false };
   const raised = room.handTop - (played + 3 * GAP + RAISED_ROOM + TAG_H);
   return { y: Math.max(rowBottom + GAP + size.leadH / 2, Math.min(centred, raised)), tagLow: true };
 }
 
-function build(size: Sizes, room: Room): Cross {
+function build(size: Sizes, room: Room, raise = true): Cross {
   const { area, top, margin } = room;
   const head = room.head.size(size);
   const cx = area.x + area.w / 2;
   const rowBottom = top + head.h;
-  const line = playLine(size, room, rowBottom);
+  const line = playLine(size, room, rowBottom, raise);
   const playY = line.y;
   const columnMid = (rowBottom + room.handTop) / 2;
   const columnW = TILE_H * size.scale;
@@ -200,7 +208,11 @@ function fits(cross: Cross, room: Room): boolean {
 
 /** The biggest cross that fits, by its opponent scale, and whether it fits at all. */
 function biggest(room: Room): { readonly cross: Cross; readonly ok: boolean } {
-  const at = (s: number): Cross => build(sizes(s, room.tricks), room);
+  // A trick raised for the lay-down bar never costs the table its size: where the raised one doesn't fit, it stays.
+  const at = (s: number): Cross => {
+    const raised = build(sizes(s, room.tricks), room);
+    return fits(raised, room) ? raised : build(sizes(s, room.tricks), room, false);
+  };
   const { table, ok } = biggestFitting(at, (cross) => fits(cross, room), MIN_OPPONENT, MAX_OPPONENT);
   return { cross: table, ok };
 }

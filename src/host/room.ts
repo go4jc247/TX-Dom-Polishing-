@@ -8,12 +8,12 @@ import type { Seat } from "../engine/seats.ts";
 import { isSeatAt } from "../engine/seats.ts";
 import type { Action } from "../engine/games.ts";
 import { GAMES } from "../engine/games.ts";
-import type { ClientMessage, Reason, ServerMessage } from "../protocol/messages.ts";
+import type { ClientMessage, PlayerWho, Reason, ServerMessage } from "../protocol/messages.ts";
 import type { LoggedEvent, Match, Step } from "./match.ts";
 import { dealNext, eventsAfter, playMove, startMatch, viewOf } from "./match.ts";
 import type { Pacing } from "./pacing.ts";
 import { Presence } from "./presence.ts";
-import type { RoomRecord } from "./room-record.ts";
+import type { Player, RoomRecord } from "./room-record.ts";
 import {
   botPlays,
   hasPlayers,
@@ -32,6 +32,7 @@ import {
 } from "./room-record.ts";
 import { afterGame, agreed, allAgreed, hasSeries, nextTarget, seriesWinner } from "./series.ts";
 import type { Cancel, Log, Randomness, RoomStore, Thinker, Timers } from "./sources.ts";
+import type { Why } from "../engine/ai/why.ts";
 
 /**
  * One client's link, whatever carries it (a WebSocket, or a function call in single player).
@@ -59,6 +60,7 @@ interface Thinking {
   readonly match: Match;
   readonly seat: Seat;
   answer: Action | null | undefined;
+  why: Why | undefined;
   cancel: Cancel;
 }
 
@@ -119,7 +121,7 @@ export class Room {
   }
 
   /** A new player takes the first open seat. False if the room refused them (it told them why). */
-  join(conn: Connection, name: string): boolean {
+  join(conn: Connection, name: string, who?: PlayerWho): boolean {
     if (phaseOf(this.#rec) === "playing") {
       refuse(conn, "inProgress", "a game is on in this room: join when it ends");
       return false;
@@ -130,7 +132,7 @@ export class Room {
       return false;
     }
     const token = this.#deps.random.token();
-    this.#update(withPlayer(this.#rec, seat, { name, token, covered: false }));
+    this.#update(withPlayer(this.#rec, seat, { name, token, covered: false, ...(who === undefined ? {} : { who }) }));
     this.#presence.attach(seat, conn);
     conn.send({ t: "joined", code: this.#rec.code, token, seat });
     this.#refreshRoom();
@@ -141,7 +143,7 @@ export class Room {
    * A player comes back with their token and gets the events after `after` (none when `after` is null, as the client
    * holds no game to carry on). False if the token is not here.
    */
-  resume(conn: Connection, token: string, after: number | null): boolean {
+  resume(conn: Connection, token: string, after: number | null, who?: PlayerWho): boolean {
     const seat = seatOfToken(this.#rec, token);
     const player = seat === null ? null : playerAt(this.#rec, seat);
     if (seat === null || player === null) {
@@ -154,7 +156,7 @@ export class Room {
       refuse(old, "replaced", "this seat was taken back on another connection");
       old.close();
     }
-    if (player.covered) this.#update(withPlayer(this.#rec, seat, { ...player, covered: false }));
+    this.#welcomeBack(seat, player, who);
     conn.send({ t: "joined", code: this.#rec.code, token, seat });
     this.#refreshRoom();
     const unsureFrom = this.#unsure.delete(seat) ? this.#loadedAt : null;
@@ -342,11 +344,12 @@ export class Room {
   #think(match: Match, seat: Seat): void {
     if (this.#thinking?.match === match && this.#thinking.seat === seat) return;
     this.#stopThinking();
-    const thinking: Thinking = { match, seat, answer: undefined, cancel: () => {} };
+    const thinking: Thinking = { match, seat, answer: undefined, why: undefined, cancel: () => {} };
     this.#thinking = thinking;
-    thinking.cancel = this.#deps.thinker.think(viewOf(match, seat), (action) => {
+    thinking.cancel = this.#deps.thinker.think(viewOf(match, seat), (action, why) => {
       if (this.#thinking !== thinking) return;
       thinking.answer = action;
+      thinking.why = why;
       this.#botMove();
     });
   }
@@ -362,12 +365,18 @@ export class Room {
     if (!this.#due || thinking === null || thinking.answer === undefined) return;
     this.#due = false;
     this.#thinking = null;
-    const { match, seat, answer } = thinking;
+    const { match, seat, answer, why } = thinking;
     if (this.#rec.match !== match || !botPlays(this.#rec, seat)) return this.#schedule();
     if (answer === null) throw new Error(`the bot in seat ${seat} found no move`);
-    const result = playMove(match, seat, answer);
+    const result = playMove(match, seat, answer, { by: "bot", ...(why === undefined ? {} : { why }) });
     if ("ok" in result) throw new Error(`the bot in seat ${seat} made a refused move: ${result.message}`);
     this.#commit(result);
+  }
+
+  /** A player back in their seat: no longer covered by a bot, with who they now say they are. */
+  #welcomeBack(seat: Seat, player: Player, who: PlayerWho | undefined): void {
+    if (!player.covered && who === undefined) return;
+    this.#update(withPlayer(this.#rec, seat, { ...player, ...(who === undefined ? {} : { who }), covered: false }));
   }
 
   /** A dropped player didn't come back in time: a bot covers them in a game, and outside one their seat opens. */

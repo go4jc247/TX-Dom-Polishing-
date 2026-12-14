@@ -11,7 +11,6 @@ import { SEATS } from "../../../src/engine/t42/table.ts";
 import { view } from "../../../src/engine/t42/view.ts";
 import type { Box, Geometry, Place } from "../../../src/client/ui/layout/frame.ts";
 import { atPlace, historyCell, layout, tagBox, TILE_W, tileInRow } from "../../../src/client/ui/layout/frame.ts";
-import { drawerHeight, drawerIn } from "../../../src/client/ui/bones.ts";
 import { fromView } from "../../../src/client/ui/table.ts";
 import { assertNoOverlaps, inside, overlap, tileBox } from "./boxes.ts";
 import { randomGame } from "./games.ts";
@@ -58,6 +57,11 @@ test("each cutout is the box its seat's played tile lies in (R-027)", () => {
 test("the bid rooms are parts of the open middle clear of every cutout, where the bids lie (D3)", () => {
   for (const { g } of GEOMETRIES) {
     const label = `${g.w}x${g.h}`;
+    // Sideways the bid card sits in the middle of the table, over the empty play (John, 2026-12-13, R-084).
+    if (g.sideways) {
+      assert.deepEqual(g.bidRooms, [g.open], label);
+      continue;
+    }
     assert.ok(g.bidRooms.length > 1, `${label}: no bid room on the table`);
     // The last room is the history's part of the screen, empty while bidding (R-026); the others are on the table.
     const history = g.bidRooms.at(-1);
@@ -70,7 +74,7 @@ test("the bid rooms are parts of the open middle clear of every cutout, where th
       for (const box of g.cutouts) assert.ok(!overlap(room, box), `${label}: a bid room covers a cutout`);
     }
   }
-  // Upright, a phone's card has the whole width above the cutouts; sideways, the room beside them.
+  // Upright, a phone's card has the whole width above the cutouts.
   const tall = GEOMETRIES.map(({ g }) => g).find((g) => g.w === 390);
   assert.ok(tall?.bidRooms.some((room) => room.w === tall.open.w && room.y === tall.open.y));
 });
@@ -154,7 +158,7 @@ test("the trump marker grows with the LEAD box, and desktop's is half as big aga
   assert.ok(desk.trump.w >= 1.5 * phone.trump.w, `desktop trump ${desk.trump.w} vs phone ${phone.trump.w}`);
 });
 
-test("the history's tiles lie sideways on a phone turned sideways or held upright, and stand on a desktop (R-015)", () => {
+test("held sideways the history's tiles stand, the upright history turned a quarter, on a phone too (R-081, John)", () => {
   assert.equal(layout(1440, 900, NONE, T42_BOARD).history.rot, 0);
   assert.equal(layout(1920, 1080, NONE, T42_BOARD).history.rot, 0);
   for (const insets of [NOTCH_SIDEWAYS, NOTCH_LEFT, NOTCH_RIGHT]) {
@@ -163,11 +167,12 @@ test("the history's tiles lie sideways on a phone turned sideways or held uprigh
       [932, 430],
     ] as const) {
       const { history } = layout(w, h, insets, T42_BOARD);
-      assert.equal(history.rot, 90, `${w}x${h}`);
-      // The slots run down the panel, one trick to a row, as before R-015's change.
+      assert.equal(history.rot, 0, `${w}x${h}: the tiles stand`);
+      // The slots run down the panel, one trick to a row: the upright columns turned a quarter.
       assert.equal(history.across, false, `${w}x${h}`);
     }
   }
+  // Upright they lie flat across the top, as before.
   assert.equal(layout(390, 844, NOTCH, T42_BOARD).history.rot, 90);
   for (const { g } of GEOMETRIES.filter(({ g }) => !g.history.across))
     assert.ok(g.history.scale <= 0.9 + 1e-9, `${g.w}x${g.h}: history bigger than the seats' tiles`);
@@ -178,7 +183,8 @@ test("upright the buttons sit 16px under the top safe area, clear of iOS's blur 
     const g = layout(w, h, insets, T42_BOARD);
     const below = g.sideways ? 0 : 16;
     assert.equal(g.menu.y, insets.top + below, `${w}x${h} menu`);
-    assert.equal(g.bones.y, insets.top + below, `${w}x${h} BONES`);
+    // Sideways BONES is a strip down the side panel's right edge (side-block.ts).
+    if (!g.sideways) assert.equal(g.bones.y, insets.top + below, `${w}x${h} BONES`);
   }
 });
 
@@ -186,10 +192,17 @@ test("held sideways the score boxes are taller, with room for 'Team 1' and the p
   // A box's border, padding, name, gap and two-digit points, at their CSS sizes (screens.css).
   const oneLine = 4 + 14 + 44 + 6 + 22;
   // Under the two boxes, the high bid's line (John, 2026-12-09): 16px more.
-  for (const { g } of GEOMETRIES) {
+  for (const { g } of GEOMETRIES.filter(({ g }) => !g.sideways)) {
     const label = `${g.w}x${g.h}`;
-    assert.equal(g.scores.h, (g.sideways ? 62 : 44) + 16, label);
+    assert.equal(g.scores.h, 44 + 16, label);
     assert.ok((g.scores.w - 6) / 2 >= oneLine, `${label}: a score box ${(g.scores.w - 6) / 2}px wide`);
+  }
+  // Sideways the two boxes stack left of the history (R-084), each with its name over its points: wide enough for
+  // 'Team 1' at 14px and its padding; two tall boxes and the bid line high.
+  for (const { g } of GEOMETRIES.filter(({ g }) => g.sideways)) {
+    const label = `${g.w}x${g.h}`;
+    assert.equal(g.scores.h, 2 * 62 + 6 + 16, label);
+    assert.ok(g.scores.w >= 4 + 8 + 50, `${label}: the score column ${g.scores.w}px wide`);
   }
 });
 
@@ -232,49 +245,14 @@ test("upright the BONES drawer starts at the history's top and spans it, inside 
   }
 });
 
-test("sideways the BONES drawer runs from under the BONES button to the bottom margin, inside the safe area (R-022)", () => {
-  for (const { g, safe } of GEOMETRIES.filter(({ g }) => g.sideways)) {
+test("sideways the BONES drawer covers the whole side panel, inside the screen (R-084)", () => {
+  for (const { g } of GEOMETRIES.filter(({ g }) => g.sideways)) {
     const label = `${g.w}x${g.h}`;
-    const { drawer, bones } = g;
-    assert.ok(inside(drawer, safe), `${label}: ${JSON.stringify(drawer)} is off the safe area`);
-    assert.ok(drawer.y >= bones.y + bones.h, `${label}: the drawer covers the BONES button`);
-    assert.ok(Math.abs(drawer.x + drawer.w - (bones.x + bones.w)) < 0.01, `${label}: not right-aligned under BONES`);
-    assert.ok(drawer.x >= g.menu.x - 0.01, `${label}: past the left margin`);
-  }
-});
-
-test("sideways, desktops too, the BONES drawer is three quarters as wide as the biggest under the button (R-035)", () => {
-  for (const board of [T42_BOARD]) {
-    const rows = board.bonesRows;
-    for (const { g, safe } of screensFor(board, SCREENS).filter(({ g }) => g.sideways)) {
-      const label = `${g.w}x${g.h}, ${rows} rows`;
-      const { drawer, bones, menu } = g;
-      const margin = menu.x - safe.x;
-      const room = { x: menu.x, y: drawer.y, w: bones.x + bones.w - menu.x, h: safe.y + safe.h - margin - drawer.y };
-      const most = drawerIn(room, rows);
-      assert.ok(Math.abs(drawer.w - 0.75 * most.w) < 0.01, `${label}: drawer ${drawer.w}px wide, most ${most.w}px`);
-      assert.ok(Math.abs(drawer.h - drawerHeight(drawer.w, rows)) < 0.01, `${label}: its height follows its width`);
-    }
-  }
-});
-
-test("held sideways, a phone's BONES drawer is much larger than the panel-wide box it was", () => {
-  for (const [w, h, insets] of [
-    [844, 390, NOTCH_SIDEWAYS],
-    [844, 390, NOTCH_LEFT],
-    [932, 430, NOTCH_LEFT],
-    [932, 430, NOTCH_RIGHT],
-  ] as const) {
-    const g = layout(w, h, insets, T42_BOARD);
-    // It was as wide as the side panel (the scores' width), with the height that gives. R-022 made it far bigger;
-    // R-035 took it down to three quarters of that, still much larger than it was.
-    const was = g.scores.w;
-    assert.ok(g.drawer.w >= 1.6 * was, `${w}x${h}: drawer ${g.drawer.w}px wide, was ${was}px`);
-    const area = g.drawer.w * g.drawer.h;
-    assert.ok(area >= 3 * was * drawerHeight(was, 7), `${w}x${h}: drawer ${g.drawer.w}x${g.drawer.h}px`);
-    // Its tiles at least as big as the played tiles lying flat on the table: 2:1 cells, seven to a row.
-    const tileW = (g.drawer.w - 44) / 7;
-    assert.ok(tileW >= 2 * g.played * TILE_W, `${w}x${h}: drawer tiles ${tileW}px wide`);
+    const { drawer, history, scores } = g;
+    assert.ok(drawer.x >= 0 && drawer.y >= 0 && drawer.x + drawer.w <= g.w && drawer.y + drawer.h <= g.h, label);
+    assert.ok(drawer.x <= scores.x + 0.01 && drawer.y <= history.box.y + 0.01, `${label}: the panel shows past it`);
+    assert.ok(drawer.x + drawer.w >= history.box.x + history.box.w - 0.01, `${label}: the history shows past it`);
+    assert.ok(drawer.y + drawer.h >= history.box.y + history.box.h - 0.01, `${label}: the history shows under it`);
   }
 });
 

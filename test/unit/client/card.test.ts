@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { barRoom, fitsAcross, raisedRoom, roomTaken } from "../../../src/client/screens/card.ts";
+import type { Geometry } from "../../../src/client/ui/layout/frame.ts";
+import { boxCorners, near, rowShape } from "../../../src/client/ui/layout/polygons.ts";
 import { boardOf } from "../../../src/client/ui/boards.ts";
 import { WHY_MAX_W, whyRoom } from "../../../src/client/screens/why-box.ts";
 import { inside, overlap } from "./boxes.ts";
@@ -57,9 +59,55 @@ test("a hand's end keeps clear of the hands only where it stays readable, else i
 test("Texas Moon's lay-down bar has room between the trick and your hand at every size, sideways too (John)", () => {
   // The bar is 34px buttons with 6px padding over and under: the trick rises toward the widow where that's needed.
   for (const [i, { g }] of screensFor(boardOf("moon"), SCREENS).entries()) {
-    const room = barRoom(g);
+    const room = barRoom(g, 7);
     if (room === null) assert.fail(`screen ${i}: no room for the bar`);
     assert.ok(room.h >= 45, `screen ${i}: the bar's room is ${room.h}px high`);
     for (const cutout of g.cutouts) assert.ok(!overlap(room, cutout), `screen ${i}: the bar's room clears the trick`);
+  }
+});
+
+/** The bar's room on one screen: high enough for one thin line, clear of the trick and the other seats' tiles. */
+function assertBarRoom(g: Geometry, tricks: number, label: string): void {
+  const room = barRoom(g, tricks);
+  if (room === null) assert.fail(`${label}: no room for the bar`);
+  assert.ok(room.h >= 34, `${label}: the bar's room is ${room.h}px high`);
+  for (const cutout of g.cutouts) assert.ok(!overlap(room, cutout), `${label}: the bar's room covers the trick`);
+  for (const seat of g.rows.slice(1))
+    assert.ok(!near(boxCorners(room), rowShape(seat, tricks), 0), `${label}: the bar's room covers a seat's tiles`);
+}
+
+test("sideways, the lay-down bar may cover your tag but no tile, with room for one thin line in every game (John)", () => {
+  // John, 2026-12-13: over your placeholder too, never over a domino; the centre moves up to make the room. The 4-inch
+  // phone on its side (320 high) has no room under the trick: there the offer is a card, as before.
+  for (const game of ["t42", "tn51", "moon"] as const) {
+    const board = boardOf(game);
+    const screens = screensFor(board, SCREENS).filter(({ g }) => g.sideways && g.h >= 375);
+    for (const { g } of screens) assertBarRoom(g, board.tricks, `${game} ${g.w}x${g.h}`);
+  }
+});
+
+test("sideways, a lay-down's reason may fill the side panel from top to bottom, clear of the table (John)", () => {
+  for (const { g } of [...screensFor(T42_BOARD, SCREENS), ...screensFor(TN51_BOARD, SCREENS)]) {
+    if (!g.sideways) continue;
+    const room = raisedRoom(g);
+    if (room === null) assert.fail(`${g.w}x${g.h}: no room`);
+    assert.ok(room.h >= g.history.box.h, `${g.w}x${g.h}: the reason's room is shorter than the history`);
+    assert.ok(room.x >= g.open.x + g.open.w, `${g.w}x${g.h}: the reason's room reaches over the table`);
+  }
+});
+
+test("upright on a phone, the lay-down bar goes just over your hand, as wide as the other seats' rows let it (John)", () => {
+  // John, 2026-12-13: "right on top of your dominoes ... It could be a little bit wider" (R-084). Texas Moon's has the
+  // open middle's width; Tennessee 51's lower seats slant in beside your hand and leave it less.
+  for (const game of ["t42", "tn51", "moon"] as const) {
+    const board = boardOf(game);
+    for (const { g } of screensFor(board, SCREENS).filter(({ g }) => !g.sideways && g.h < 1000 && g.w >= 375)) {
+      const label = `${game} ${g.w}x${g.h}`;
+      const room = barRoom(g, board.tricks);
+      if (room === null) return assert.fail(label);
+      assertBarRoom(g, board.tricks, label);
+      assert.ok(Math.abs(room.y + room.h - (g.open.y + g.open.h - 6)) < 1e-9, `${label}: not just over your hand`);
+      if (game === "moon" && g.w >= 390) assert.ok(room.w >= 300, `${label}: the bar's room only ${room.w}px wide`);
+    }
   }
 });

@@ -17,6 +17,7 @@ import type { Seat } from "../../seats.ts";
 import type { Tile } from "../../tiles.ts";
 import { MOON_SET } from "../../tiles.ts";
 import { moonPlayMove } from "./play.ts";
+import { contractWord, note, noting, quietly, tileWord } from "../why.ts";
 
 /** A plan: the tile traded for the widow (null to keep the hand, or once the widow is settled) and the trump. */
 export interface Plan {
@@ -50,7 +51,11 @@ function layout(view: MoonView, rng: RngState): [MoonState, RngState] {
   const hands = view.handCounts.map((count, seat) =>
     seat === view.seat ? view.hand : hidden.slice(at, (at += count)),
   );
-  const { seat: _seat, hand: _hand, handCounts: _counts, legal: _legal, widow, ...rest } = view;
+  // The view without what only one seat sees: the deal's hands take their place.
+  const rest = Object.fromEntries(
+    Object.entries(view).filter(([key]) => !["seat", "hand", "handCounts", "legal", "widow"].includes(key)),
+  );
+  const widow = view.widow;
   const state = { ...rest, hands, widow: widow ?? hidden[at] ?? "00" } as unknown as MoonState;
   return [state, next];
 }
@@ -74,7 +79,7 @@ function makes(start: MoonState, seat: Seat, plan: Plan): boolean {
   let state = settled(start, seat, plan);
   while (state?.phase === "play") {
     const view = moonView(state, state.turn);
-    const move = moonPlayMove(view) ?? view.legal[0];
+    const move = quietly(() => moonPlayMove(view)) ?? view.legal[0];
     state = move === undefined ? null : step(state, state.turn, move);
   }
   return state?.result?.made === true;
@@ -95,5 +100,13 @@ export function bestPlan(view: MoonView, plans: readonly Plan[]): Plan | undefin
   made.forEach((m, i) => {
     if (m > (made[best] ?? 0)) best = i;
   });
+  if (noting())
+    note(`Played out ${LAYOUTS} likely layouts for each plan`, {
+      plans: plans.map((p, i) => ({
+        give: p.give === null ? null : tileWord(p.give),
+        contract: contractWord(p.contract),
+        made: `${made[i] ?? 0}/${LAYOUTS}`,
+      })),
+    });
   return plans[best];
 }

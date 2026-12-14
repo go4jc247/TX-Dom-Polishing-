@@ -40,6 +40,8 @@ export interface Tag {
   readonly out: boolean;
   /** A player who dropped: a bot plays for them, or will once their grace runs out. */
   readonly away: boolean;
+  /** A bot plays this seat: a bot's own, or a player's it covers while they are gone (John, 2026-12-13). */
+  readonly bot: boolean;
 }
 
 /** A bid lying in a seat's cutout: a bid, a pass, or the bid that won. */
@@ -53,8 +55,7 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  | { readonly kind: "pip"; readonly pip: Pip }
-  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -94,25 +95,38 @@ export function trumpMark(contract: Contract): Mark {
   return { kind: contract.kind };
 }
 
-/** What a seat's tag says: you, a player's name, or the bot playing it. */
 /** A team as the score boxes and the hand's end name it. */
 export function teamName(team: Team): string {
   return `Team ${team + 1}`;
 }
 
+/**
+ * What a seat is called: you, a player's name, or a bot's seat in short form, "P3" (John, 2026-12-13: "it should have
+ * in short form which player it is", the bid line's way, R-084).
+ */
 export function nameOf(seat: Seat, me: Seat, info: SeatInfo | undefined): string {
   if (seat === me) return "You";
-  return info?.kind === "human" ? info.name : "Bot";
+  return info?.kind === "human" ? info.name : `P${seat + 1}`;
+}
+
+/** The longest name a tag shows whole; a longer one is cut, its first word first. */
+const TAG_NAME_MAX = 8;
+
+/** A name as a seat's tag shows it, short enough that every seat's fits (John, 2026-12-13): its first word, cut. */
+export function shortName(name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? name;
+  return first.length <= TAG_NAME_MAX ? first : `${first.slice(0, TAG_NAME_MAX - 1)}…`;
 }
 
 function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined): Tag {
   const live = table.phase !== "handOver" && table.phase !== "gameOver";
   return {
-    name: nameOf(seat, table.seat, info),
+    name: shortName(nameOf(seat, table.seat, info)),
     side: GAMES[table.game].seatRing.sideOf(seat),
     turn: live && table.turn === seat,
     out: sittingOutOf(table).includes(seat),
     away: info?.kind === "human" && (!info.connected || info.covered),
+    bot: seat !== table.seat && (info?.kind !== "human" || info.covered),
   };
 }
 

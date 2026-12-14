@@ -8,8 +8,8 @@ import { bonesRows } from "./bones.ts";
 import { fitCross } from "./layout/cross.ts";
 import type { Board, Side } from "./layout/frame.ts";
 import { fitHex } from "./layout/hex.ts";
-import { fitMoon, moonTop } from "./layout/moon.ts";
-import { teamsSide, teamsSideOf, teamsTop } from "./layout/panel.ts";
+import { fitMoon, moonSideOf, moonTop } from "./layout/moon.ts";
+import { teamsSide, teamsSideOf } from "./layout/panel.ts";
 
 /** What a game's screen looks like: everything on its board but what its rules give. */
 type Look = Pick<Board, "fit" | "historyShare" | "arrange"> & {
@@ -22,9 +22,9 @@ type Look = Pick<Board, "fit" | "historyShare" | "arrange"> & {
  * score boxes.
  */
 const LOOKS: { readonly [Id in GameId]: Look } = {
-  t42: { fit: fitCross, historyShare: null, arrange: teamsTop, side: null },
+  t42: { fit: fitCross, historyShare: null, arrange: teamsSide, side: teamsSideOf },
   tn51: { fit: fitHex, historyShare: 0.2, arrange: teamsSide, side: teamsSideOf },
-  moon: { fit: fitMoon, historyShare: null, arrange: moonTop, side: null },
+  moon: { fit: fitMoon, historyShare: null, arrange: moonTop, side: moonSideOf },
 };
 
 export function boardOf(game: GameId): Board {

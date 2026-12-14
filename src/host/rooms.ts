@@ -96,7 +96,7 @@ export class Rooms {
   #enter(conn: Connection, message: EntryMessage): Room | null {
     if (message.t === "create") {
       const room = this.#open(message.game, message.options);
-      return guarded(room, () => room.join(conn, message.name), false, conn) ? room : null;
+      return guarded(room, () => room.join(conn, message.name, message.who), false, conn) ? room : null;
     }
     const room = this.#rooms.get(message.code);
     if (room === undefined) {
@@ -104,7 +104,9 @@ export class Rooms {
       return null;
     }
     const enter = (): boolean =>
-      message.t === "join" ? room.join(conn, message.name) : room.resume(conn, message.token, message.after);
+      message.t === "join"
+        ? room.join(conn, message.name, message.who)
+        : room.resume(conn, message.token, message.after, message.who);
     return guarded(room, enter, false, conn) ? room : null;
   }
 
@@ -138,7 +140,8 @@ export class Rooms {
       now: () => this.#deps.timers.now(),
     };
     const thinker: Thinker = {
-      think: (view, done) => this.#deps.thinker.think(view, (action) => guarded(room, () => done(action), undefined)),
+      think: (view, done) =>
+        this.#deps.thinker.think(view, (action, why) => guarded(room, () => done(action, why), undefined)),
     };
     const room = new Room(rec, { ...this.#deps, timers, thinker }, () => {
       if (this.#rooms.get(code) === room) this.#rooms.delete(code);

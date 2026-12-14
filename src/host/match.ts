@@ -6,14 +6,24 @@ import type { Seed } from "../engine/rng.ts";
 import type { Seat } from "../engine/seats.ts";
 import type { Action, Applied, ApplyResult, GameEvent, GameId, GameState, Options, SeatView } from "../engine/games.ts";
 import { GAMES, rulesOf } from "../engine/games.ts";
+import type { Why } from "../engine/ai/why.ts";
 
 export interface LoggedEvent {
   readonly n: number;
   readonly event: GameEvent;
 }
 
+/**
+ * Who made a move and why, for the game's log (John, 2026-12-13): a bot's move (its own seat's, or a player's it
+ * covers) is marked, with the bot's reasons; a player's own move has none.
+ */
+export interface MoveNote {
+  readonly by?: "bot";
+  readonly why?: Why;
+}
+
 /** A player's move, or the host dealing the next hand with a fresh seed. */
-export type Move = { readonly seat: Seat; readonly action: Action } | { readonly deal: Seed };
+export type Move = ({ readonly seat: Seat; readonly action: Action } & MoveNote) | { readonly deal: Seed };
 
 export interface Match {
   readonly game: GameState;
@@ -63,13 +73,13 @@ export function startMatch(start: MatchStart): Step {
 }
 
 /** `seat` makes the move `sent` (untrusted), if the engine accepts it. */
-export function playMove(match: Match, seat: Seat, sent: unknown): Step | Refusal {
+export function playMove(match: Match, seat: Seat, sent: unknown, said: MoveNote = {}): Step | Refusal {
   const rules = rulesOf(match.game);
   const result = rules.apply(match.game, seat, sent);
   if (!result.ok) return result;
   const action = rules.findMove(match.game, seat, sent);
   if (action === null) throw new Error("the engine accepted a move it doesn't list");
-  return advance(match, result, { seat, action });
+  return advance(match, result, { seat, action, ...said });
 }
 
 /** What `seat` may see and do in the match now. */
@@ -84,13 +94,16 @@ export function dealNext(match: Match, seed: Seed): Step {
 }
 
 /** A move as kept on disk: the action is checked again by the engine when the match is replayed. */
-export type SavedMove = { readonly seat: Seat; readonly action: unknown } | { readonly deal: Seed };
+export type SavedMove = ({ readonly seat: Seat; readonly action: unknown } & MoveNote) | { readonly deal: Seed };
 
 function replayMove(match: Match, move: SavedMove): Match | string {
   if ("deal" in move) {
     return match.game.phase === "handOver" ? dealNext(match, move.deal).match : "a deal before the hand was over";
   }
-  const step = playMove(match, move.seat, move.action);
+  const step = playMove(match, move.seat, move.action, {
+    ...(move.by === undefined ? {} : { by: move.by }),
+    ...(move.why === undefined ? {} : { why: move.why }),
+  });
   return "ok" in step ? step.message : step.match;
 }
 

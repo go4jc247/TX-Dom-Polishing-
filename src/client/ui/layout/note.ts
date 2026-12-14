@@ -1,4 +1,4 @@
-// Where the note the whole table should see lies ("Called for the double", Texas Moon's "Bot is looking at the
+// Where the note the whole table should see lies ("Called for the double", Texas Moon's "P2 is looking at the
 // widow"). Your cutout holds the bid that won through the hand (R-027), so the note keeps clear of it rather than sit
 // under the LEAD box over it: in the band between your cutout and your tag where that is tall enough (upright), else
 // beside your cutout (sideways, where your tag sits right under it), clear of everything else on the table.
@@ -9,7 +9,7 @@ import type { Polygon } from "./polygons.ts";
 import { boxCorners, near, rowShape } from "./polygons.ts";
 
 /**
- * The note's width: room for Texas Moon's "Bot is looking at the widow" on a table with a widow, else for "Called for
+ * The note's width: room for Texas Moon's "P2 is looking at the widow" on a table with a widow, else for "Called for
  * the double", the only note the other games have.
  */
 const WIDOW_NOTE_W = 180;

@@ -345,3 +345,18 @@ test("a move refused after another player's move overtook it is dropped quietly;
   stood.transport.deliver(refusal);
   assert.equal(stood.client.state.problem?.reason, "wrongPhase");
 });
+
+test("create, join and resume carry who the player is, for the game logs (R-086)", () => {
+  const who = { tag: "AB12CD34EF", device: "iPhone" };
+  const transport = new FakeTransport();
+  const timers = new FakeTimers();
+  const client = new GameClient(transport, new FakeMemory(SEATING), timers.later, () => who);
+  transport.open();
+  assert.deepEqual(transport.sent, [{ t: "resume", code: SEATING.code, token: SEATING.token, after: null, who }]);
+  const fresh = new FakeTransport();
+  const other = new GameClient(fresh, new FakeMemory(null), timers.later, () => who);
+  fresh.open();
+  other.join("BCDFG", "Ann");
+  assert.deepEqual(fresh.sent.at(-1), { t: "join", code: "BCDFG", name: "Ann", who });
+  void client;
+});

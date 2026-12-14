@@ -313,6 +313,28 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Sideways, the two teams' boxes one over the other beside the history, the bid line under them (R-084). */
+.scores.column {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+.scores.column:has(.bidLine) {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 14px;
+}
+/* A narrow box: its name, its points under it, its marks under them, each centred. */
+.scores.column .score {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  padding: 4px 4px 5px;
+}
+.scores.column .bidLine {
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .scores.narrow {
   gap: 4px;
 }
@@ -342,6 +364,39 @@
   transition:
     box-shadow 250ms var(--ease),
     opacity 250ms var(--ease);
+}
+/* A bot's seat: a small robot's head after the name (John, 2026-12-13, R-085). */
+.tag {
+  gap: 4px;
+}
+.tag .tagName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Tight padding, so a seat's short name and the robot fit even the narrowest tag (44px). */
+.tag.bot {
+  gap: 2px;
+  padding: 0 5px;
+}
+.tag .robot {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.tag .robot .fill {
+  fill: #fff;
+  stroke: none;
+}
+.tag .robot .eye {
+  fill: var(--team);
+  stroke: none;
+}
+.tag .robot .mouth {
+  stroke: var(--team);
+  stroke-width: 1.8;
 }
 .tag.turn {
   box-shadow:
@@ -635,15 +690,20 @@
   justify-content: center;
   gap: calc(8px * var(--k, 1));
 }
-/* The lay-down offer as a slim bar between the trick and your hand (John, 2026-12-11; card.ts): its words and "Why?"
-   on the left, its buttons on the right, wrapping under them only where the bar is too narrow. */
+/* The lay-down offer as a slim bar between the trick and your hand (John, 2026-12-11; card.ts), in two short lines so
+   it isn't so wide (John, 2026-12-13): "Lay down?" and "Why?" on the first, its buttons under them. */
 .panel.bar {
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: center;
   gap: calc(6px * var(--k, 1)) calc(10px * var(--k, 1));
   padding: calc(6px * var(--k, 1)) calc(10px * var(--k, 1));
   border-radius: 12px;
+}
+/* Where two lines don't fit (a phone on its side), one thin line: words and "Why?" on the left, buttons on the right. */
+.panel.bar.oneLine {
+  flex-direction: row;
 }
 .panel.bar .body {
   flex-direction: row;

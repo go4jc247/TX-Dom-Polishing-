@@ -91,3 +91,20 @@ export function near(a: Polygon, b: Polygon, gap: number): boolean {
     return sa.low < sb.high + gap && sb.low < sa.high + gap;
   });
 }
+
+/** How far across a convex shape reaches between heights y0 and y1, as its left and right x; null where it misses. */
+export function acrossBand(
+  shape: Polygon,
+  y0: number,
+  y1: number,
+): { readonly left: number; readonly right: number } | null {
+  const xs: number[] = [];
+  shape.forEach((a, i) => {
+    const b = shape[(i + 1) % shape.length] ?? a;
+    if (a.y >= y0 && a.y <= y1) xs.push(a.x);
+    for (const y of [y0, y1]) {
+      if ((a.y - y) * (b.y - y) < 0) xs.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
+    }
+  });
+  return xs.length === 0 ? null : { left: Math.min(...xs), right: Math.max(...xs) };
+}

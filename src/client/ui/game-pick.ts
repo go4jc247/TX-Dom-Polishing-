@@ -20,6 +20,9 @@ export interface Place extends Box {
   readonly height: number;
 }
 
+/** Shorter than this, a screen on its side is a phone's (home.css's matching media query). */
+export const SHORT = 600;
+
 /** Kept clear at the screen's sides, and between neighbouring logos, in pixels. */
 const MARGIN = 10;
 const GAP = 8;
@@ -96,6 +99,44 @@ export function behind(logo: Place, share: number): Place {
 export function startFor(game: GameId, logo: Place): Place {
   if (game === "t42") return drawnPart(logo);
   return behind(logo, game === "tn51" ? 0.35 : 0.55);
+}
+
+/**
+ * A phone on its side: the home screen's logo on the left, its buttons on the right (home.css), and the game choice's
+ * logos stacked down the left, one over another (John, 2026-12-13). Wider than tall and short, as phones are.
+ */
+export function stacked(width: number, height: number): boolean {
+  return width > height && height < SHORT;
+}
+
+/** The room "Pick a game" takes under the stacked logos. */
+const LABEL_ROOM = 30;
+
+/**
+ * The logos stacked one over another, Texas 42 at the top: as big as fit down a screen `screenHeight` tall less its
+ * margins and the label under them, no wider than the logo's box, centred on the logo's middle line across.
+ */
+export function columnFor(
+  logo: Place,
+  screenHeight: number,
+  chosen: GameId | null = null,
+  games: readonly GameId[] = PICK_ORDER,
+): Place[] {
+  if (games.length === 0) return [];
+  const tall = heights(games, chosen);
+  const per = tall.reduce((sum, t) => sum + t, 0);
+  const gaps = GAP * (games.length - 1);
+  const widest = Math.max(...games.map((game, i) => ASPECT[game] * (tall[i] ?? 1)));
+  const full = Math.max(0, Math.min((screenHeight - 2 * MARGIN - gaps - LABEL_ROOM) / per, logo.width / widest));
+  const middleX = logo.left + logo.width / 2;
+  let top = (screenHeight - (per * full + gaps + LABEL_ROOM)) / 2;
+  return games.map((game, i) => {
+    const height = full * (tall[i] ?? 1);
+    const width = ASPECT[game] * height;
+    const place = { left: middleX - width / 2, top, width, height };
+    top += height + GAP;
+    return place;
+  });
 }
 
 /** Where the "Pick a game" label goes: just under the row, centred on the logo. */

@@ -16,6 +16,7 @@ import type { Knowledge } from "../knowledge.ts";
 import { knowFrom, onMyTeam, possibleTiles, seatsAfterMe, winningSoFar } from "../knowledge.ts";
 import { callsForDouble, opponentsMayHoldTrump, sureWinners } from "../play.ts";
 import { couldBeTaken, keepValue, lowest, wouldLead } from "../reading.ts";
+import { note, tileWord } from "../why.ts";
 
 /** Whether the hand's bid is still open: the bidder hasn't yet taken the tricks bid, nor lost the chance to. */
 export function bidIsOpen(view: MoonView): boolean {
@@ -127,15 +128,22 @@ function drawTrump(k: Knowledge, legal: readonly Tile[], sure: readonly Tile[]):
  */
 function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
   const bidding = open && k.me === k.bidder;
-  if (bidding && k.contract.kind === "noTrump") return noTrumpLead(k, legal);
+  if (bidding && k.contract.kind === "noTrump")
+    return said(noTrumpLead(k, legal), "bidder's no-trump lead (John's order)");
   const sure = sureWinners(k, legal);
   const drawing = drawTrump(k, legal, sure);
-  if (drawing !== null) return drawing;
+  if (drawing !== null) return said(drawing, "bidder draws trump while others may hold one");
   const saved = bidding ? savingLead(k, legal) : null;
-  if (saved !== null) return saved;
-  if (sure.length > 0) return cheapest(k, sure);
+  if (saved !== null) return said(saved, "bidder cashes winners in John's order, guards last");
+  if (sure.length > 0) return said(cheapest(k, sure), "cashes its cheapest sure winner");
   const plain = legal.filter((t) => !isTrump(t, k.contract));
-  return cheapest(k, plain.length > 0 ? plain : legal);
+  return said(cheapest(k, plain.length > 0 ? plain : legal), "no sure winner: leads the tile it needs least");
+}
+
+/** Notes why `t` was played (why.ts) and answers it. */
+function said(t: Tile, why: string): Tile {
+  note(`${tileWord(t)}: ${why}`);
+  return t;
 }
 
 /**
@@ -146,21 +154,36 @@ function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
 function follow(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
   const winning = winningSoFar(k);
   const sideHasIt = winning !== null && onMyTeam(k, winning.seat);
-  if (sideHasIt && !couldBeTaken(k, k.trick)) return spare(k, legal, open);
+  if (sideHasIt && !couldBeTaken(k, k.trick))
+    return said(spare(k, legal, open), "its side has the trick: gives up a spare");
   const sure = sureWinners(k, legal);
-  if (sure.length > 0) return cheapest(k, sure);
+  if (sure.length > 0) return said(cheapest(k, sure), "takes the trick with its cheapest sure winner");
   const helpToCome = seatsAfterMe(k).some((s) => onMyTeam(k, s));
   const winners = legal.filter((t) => wouldLead(k, t));
-  if (!sideHasIt && !helpToCome && winners.length > 0) return lowest(winners, (t) => -keepValue(k, t));
-  return spare(k, legal, open);
+  if (!sideHasIt && !helpToCome && winners.length > 0)
+    return said(
+      lowest(winners, (t) => -keepValue(k, t)),
+      "tries its strongest tile that wins for now",
+    );
+  const why =
+    open && k.me !== k.bidder
+      ? "can't win it: keeps the tiles that guard against the bidder"
+      : "can't win it: throws the tile it needs least";
+  return said(spare(k, legal, open), why);
 }
 
 /** The bot's move in the play: a certain lay-down, the call for the trump double, or a tile. */
 export function moonPlayMove(view: MoonView): MoonAction | null {
   const down = view.legal.find((a) => a.type === "layDown");
-  if (down !== undefined) return down;
-  if (view.legal.some((a) => a.type === "callDouble"))
-    return { type: "callDouble", call: callsForDouble(view.hand, view.contract) };
+  if (down !== undefined) {
+    note("Laid down: every trick left is sure");
+    return down;
+  }
+  if (view.legal.some((a) => a.type === "callDouble")) {
+    const call = callsForDouble(view.hand, view.contract);
+    note(call ? "Called for the double: it doesn't hold the trump double" : "Did not call: it holds the trump double");
+    return { type: "callDouble", call };
+  }
   const legal = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
   if (legal.length === 0) return null;
   const k = knowMoon(view);

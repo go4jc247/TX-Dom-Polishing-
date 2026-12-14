@@ -172,3 +172,23 @@ test("a stored seat that isn't one loads as no seat", () => {
   storage.map.set("seat", stored({}));
   assert.deepEqual(seat.load(), { code: "BCDFG", token: TOKEN, seat: 1 }, "a well-formed seat loads");
 });
+
+test("while the game is played its log has no bot reasons, which would tell of the bots' hands (R-086)", () => {
+  const t = table();
+  t.random.codes.push("BCDFG");
+  const ann = host(t);
+  ann.say({ t: "start" });
+  const moved = (): boolean => t.store.records.get("BCDFG")?.match?.moves.some((m) => "why" in m) ?? false;
+  for (let i = 0; i < 40 && !moved(); i++) if (!ann.takeTurn()) t.clock.step();
+  const rec = t.store.records.get("BCDFG");
+  if (rec === undefined) throw new Error("the host saved no room");
+  assert.ok(
+    rec.match?.moves.some((m) => "why" in m),
+    "the bots have moved, with their reasons",
+  );
+  const storage = new MapStorage();
+  new LocalStore(storage, KEY).save(rec);
+  assert.ok((storage.map.get(KEY) ?? "").includes('"why"'), "the stored room keeps them");
+  const text = gameLog(storage.map.get(KEY) ?? null, "v1");
+  assert.ok(text !== null && !text.includes('"why"'), "the log leaves them out");
+});

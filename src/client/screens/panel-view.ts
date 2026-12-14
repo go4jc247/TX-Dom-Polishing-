@@ -26,8 +26,8 @@ import {
 } from "../ui/panels.ts";
 import type { Table } from "../ui/table.ts";
 import type { CardSpot } from "./card.ts";
-import { Card } from "./card.ts";
-import { button, el } from "./dom.ts";
+import { Card, spotOf } from "./card.ts";
+import { button, el, row, withChildren } from "./dom.ts";
 import { explained, handEndParts, teamEndParts } from "./hand-end.ts";
 import { WhyBox } from "./why-box.ts";
 import type { Sounds } from "./sound.ts";
@@ -52,16 +52,6 @@ export interface PanelActions {
 }
 
 type Content = Panel | { readonly kind: "layDown" };
-
-/**
- * Where a card goes: a bid beside the bid labels, a hand's end clear of the hands (R-051), a lay-down offer as a bar
- * between the trick and your hand (John), the rest in the middle.
- */
-function spotOf(kind: Content["kind"]): CardSpot {
-  if (kind === "bid") return "bid";
-  if (kind === "layDown") return "bar";
-  return kind === "teamEnd" || kind === "handEnd" ? "end" : "open";
-}
 
 function pipButtonMarkup(pip: Pip): string {
   return `${suitSquare(pip)}<span class="sr">${pip}</span>`;
@@ -502,13 +492,4 @@ export class PanelView {
   #enable(): void {
     this.#card.lock(!this.#latest || this.#busy);
   }
-}
-
-function row(nodes: readonly HTMLElement[]): HTMLElement {
-  return withChildren(el("div", "row"), nodes);
-}
-
-function withChildren(node: HTMLElement, children: readonly HTMLElement[]): HTMLElement {
-  node.append(...children);
-  return node;
 }

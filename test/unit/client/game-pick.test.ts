@@ -13,7 +13,9 @@ import {
   homeOver,
   labelAt,
   PICK_ORDER,
+  columnFor,
   slotsFor,
+  stacked,
   startFor,
 } from "../../../src/client/ui/game-pick.ts";
 
@@ -105,4 +107,33 @@ test("choosing another logo makes it full size and the others 10% smaller, still
     none.every((height) => near(height, none[0] ?? 0)),
     "with none chosen, all the same height",
   );
+});
+
+test("on a phone on its side the logos stack down the left, top to bottom, inside the screen and apart (John)", () => {
+  assert.equal(stacked(852, 393), true);
+  assert.equal(stacked(393, 852), false);
+  assert.equal(stacked(1194, 834), false, "an iPad on its side keeps the row");
+  for (const [w, h] of [
+    [568, 320],
+    [852, 393],
+    [932, 430],
+  ] as const) {
+    const logo = { left: 40, top: 12, width: h - 24, height: h - 24 };
+    const slots = columnFor(logo, h, "tn51");
+    assert.equal(slots.length, 3);
+    const [first, middle, last] = slots;
+    if (first === undefined || middle === undefined || last === undefined) throw new Error("no slots");
+    assert.ok(first.top >= 10 - 1e-6, `${w}x${h}: the column starts at ${first.top}`);
+    assert.ok(near(middle.top - (first.top + first.height), 8) && near(last.top - (middle.top + middle.height), 8));
+    assert.ok(labelAt(slots, logo).top + 20 <= h, `${w}x${h}: "Pick a game" falls off the screen`);
+    for (const slot of slots) {
+      assert.ok(near(slot.left + slot.width / 2, logo.left + logo.width / 2), "centred on the logo");
+      assert.ok(slot.width <= logo.width + 1e-6, "no wider than the logo");
+    }
+    PICK_ORDER.forEach((game, i) => {
+      const slot = slots[i];
+      if (slot !== undefined) assert.ok(near(slot.width / slot.height, ASPECT[game]));
+    });
+    assert.ok(near(first.height, middle.height * 0.9), "the chosen one full size, the others 10% smaller");
+  }
 });

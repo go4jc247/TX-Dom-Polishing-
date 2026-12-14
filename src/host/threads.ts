@@ -4,6 +4,8 @@
 // fails is dropped and its open views are thought through again elsewhere; with no thread left, bots think inline.
 
 import { chooseAction } from "../engine/ai/bot.ts";
+import type { Why } from "../engine/ai/why.ts";
+import { explained } from "../engine/ai/why.ts";
 import type { Action, SeatView } from "../engine/games.ts";
 import type { Cancel, Log, Thinker, Timers } from "./sources.ts";
 
@@ -15,12 +17,15 @@ export interface BotAsk {
 
 /** What a thread answers: the bot's move (null: it found none), or what went wrong working it out. */
 export type BotReply =
-  { readonly id: number; readonly action: Action | null } | { readonly id: number; readonly failed: string };
+  | { readonly id: number; readonly action: Action | null; readonly why?: Why }
+  | { readonly id: number; readonly failed: string };
 
 /** What a bot thread does with each ask, on the thread it runs on. */
 export function answerAsk(ask: BotAsk): BotReply {
   try {
-    return { id: ask.id, action: chooseAction(ask.view) };
+    // Why the bot moved as it did goes with the move, to the game's log (John, 2026-12-13).
+    const { result, why } = explained(() => chooseAction(ask.view));
+    return { id: ask.id, action: result, why };
   } catch (err) {
     return {
       id: ask.id,
@@ -47,7 +52,7 @@ export const ANSWER_DEADLINE_MS = 60_000;
 /** One think, wherever it is sent: a cancel marks it, and the mark moves with it when a thread fails. */
 interface Open {
   readonly view: SeatView;
-  readonly done: (action: Action | null) => void;
+  readonly done: (action: Action | null, why?: Why) => void;
   cancelled: boolean;
 }
 
@@ -91,7 +96,7 @@ export class ThreadThinker implements Thinker {
     return this.#lanes.filter((lane) => lane.alive).length;
   }
 
-  think(view: SeatView, done: (action: Action | null) => void): Cancel {
+  think(view: SeatView, done: (action: Action | null, why?: Why) => void): Cancel {
     const open: Open = { view, done, cancelled: false };
     this.#send(open);
     return () => {
@@ -151,7 +156,8 @@ export class ThreadThinker implements Thinker {
   #answer(reply: BotReply, open: Open): void {
     if ("failed" in reply) this.#log(`a bot failed to think: ${reply.failed}`);
     if (open.cancelled) return;
-    open.done("failed" in reply ? null : reply.action);
+    if ("failed" in reply) open.done(null);
+    else open.done(reply.action, reply.why);
   }
 
   #replied(lane: Lane, reply: BotReply): void {

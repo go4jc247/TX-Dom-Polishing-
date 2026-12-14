@@ -162,8 +162,7 @@ function randomBid(legal: readonly MoonAction[], dice: Dice): MoonAction {
 }
 
 type Move =
-  | { readonly seat: Seat; readonly action: MoonAction }
-  | { readonly seat: "host"; readonly action: MoonHostAction };
+  { readonly seat: Seat; readonly action: MoonAction } | { readonly seat: "host"; readonly action: MoonHostAction };
 
 function step(state: MoonState, dice: Dice, seen: Set<string>): [MoonState, Move] {
   if (state.phase === "handOver") {
