@@ -128,3 +128,21 @@ test("between throws equally good, the pick follows the position's number, not a
   assert.equal(picks.size, 3);
   assert.equal(deadFirst(k, ["33", "22", "00"], false, null, 4), deadFirst(k, ["33", "22", "00"], false, null, 4));
 });
+
+test("with blanks trump the bidder plays its doubles first and saves the 0-0 to get back in (John)", () => {
+  const state = moonInPlay({
+    hands: [
+      ["66", "55", "44", "33", "62", "00", "21"],
+      ["65", "64", "54", "53", "43", "42", "41"],
+      ["63", "61", "52", "51", "32", "31", "11"],
+    ],
+    widow: "22",
+    bidder: 0,
+    bid: { tricks: 5, shoot: false },
+    contract: { kind: "pip", pip: 0 },
+  });
+  const action = chooseAction(moonView(state, 0));
+  assert.equal(action?.type, "play");
+  assert.notEqual(action?.type === "play" ? action.tile : null, "00");
+  assert.ok(action?.type === "play" && action.tile[0] === action.tile[1], "a double first");
+});

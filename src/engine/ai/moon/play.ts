@@ -8,6 +8,7 @@
 import type { Seat, SeatRing } from "../../seats.ts";
 import type { Tile } from "../../tiles.ts";
 import { MOON_SET } from "../../tiles.ts";
+import type { Contract } from "../../core/contract.ts";
 import { follows, isTrump, ledSuit } from "../../core/contract.ts";
 import type { MoonAction } from "../../moon/state.ts";
 import { MOON_HAND_SIZE, MOON_SEAT_RING } from "../../moon/state.ts";
@@ -135,8 +136,8 @@ function drawTrump(k: Knowledge, legal: readonly Tile[], sure: readonly Tile[]):
  */
 function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
   const bidding = open && k.me === k.bidder;
-  if (bidding && k.contract.kind === "noTrump")
-    return said(noTrumpLead(k, legal), "bidder's no-trump lead (John's order)");
+  const planned = bidding ? playedAsNoTrump(k, legal) : null;
+  if (planned !== null) return planned;
   const sure = sureWinners(k, legal);
   const drawing = drawTrump(k, legal, sure);
   if (drawing !== null) return said(drawing, "bidder draws trump while others may hold one");
@@ -145,6 +146,29 @@ function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
   if (sure.length > 0) return said(cheapest(k, sure), "cashes its cheapest sure winner");
   const plain = legal.filter((t) => !isTrump(t, k.contract));
   return said(cheapest(k, plain.length > 0 ? plain : legal), "no sure winner: leads the tile it needs least");
+}
+
+/** The bidder's lead at no trump, or with blanks trump (played as no trump); null with any other contract. */
+function playedAsNoTrump(k: Knowledge, legal: readonly Tile[]): Tile | null {
+  if (k.contract.kind === "noTrump") return said(noTrumpLead(k, legal), "bidder's no-trump lead (John's order)");
+  if (isBlanks(k.contract)) return said(blanksLead(k, legal), "blanks trump: saves the 0-0 to get back in");
+  return null;
+}
+
+/** Whether blanks are trump: in the Moon set the 0-0 is then the only trump. */
+function isBlanks(c: Contract): boolean {
+  return c.kind === "pip" && c.pip === 0;
+}
+
+/**
+ * The bidder's lead with blanks trump (John, 2026-12-14): the hand is played as at no trump, its doubles first, then
+ * its walkers and offs, and the 0-0, the one trump, is never led while anything else can be: it is kept to trump back
+ * into the lead after losing a trick ("if you make the 0-0 trump never play it first ... otherwise there's no reason in
+ * making it trump").
+ */
+function blanksLead(k: Knowledge, legal: readonly Tile[]): Tile {
+  const plain = legal.filter((t) => !isTrump(t, k.contract));
+  return plain.length > 0 ? noTrumpLead(k, plain) : lowest(legal, (t) => keepValue(k, t));
 }
 
 /** Notes why `t` was played (why.ts) and answers it. */

@@ -375,6 +375,12 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   rather than always the first in hand order, so it doesn't lean the same way every time. The engine never uses
   Math.random: the same position always gets the same pick. _(John, 2026-12-14)_
   > "if you have a 2 way split or a 3 way it should randomly pick an option" · "Ok random seed is fine."
+- **R-094** A Texas Moon bidder with blanks trump plays the hand as at no trump, its doubles first, then walkers and
+  offs, and never leads the 0-0 (in the Moon set, the only trump) while it can lead anything else: it keeps it to trump
+  back into the lead after losing a trick. The trump choice plays each contract out, so it names blanks when this
+  makes the bid more often. _(John, 2026-12-14)_
+  > "If you make the 0-0 trump never play it first playing your doubles first otherwise there's no reason in making it
+  > trump."
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands
