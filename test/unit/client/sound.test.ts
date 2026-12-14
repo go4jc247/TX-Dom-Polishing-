@@ -37,9 +37,35 @@ test("the choice is kept under tx42.sound, and sound off books nothing", () => {
   assert.equal(again.on, false, "the choice lasts across page loads");
 });
 
+/** A device with the music on, so a game's end song plays (John, 2026-12-14: the end songs follow the music). */
+function musicOn(level = "1"): MapStorage {
+  const storage = new MapStorage();
+  storage.map.set("tx42.musicVolume", level);
+  return storage;
+}
+
+test("a game's end song follows the music: off, none; down, quiet; and the music turned off fades it (John)", () => {
+  // John, 2026-12-14: "Music on, you hear win lose songs; music down, win lose song low; music off you hear neither."
+  const quiet = new FakeOutput();
+  new Sounds(new MapStorage(), FILES, quiet).book("win", 4);
+  assert.deepEqual(quiet.started, [], "music off: no song, though the sound effects are on");
+  const low = new FakeOutput();
+  const sounds = new Sounds(musicOn("0.25"), FILES, low);
+  sounds.book("lose", 4);
+  sounds.book("landed", 5);
+  const [lose, landed] = low.started;
+  assert.ok(lose !== undefined && landed !== undefined);
+  assert.equal(lose.url, "lose.mp3");
+  assert.ok(lose.volume > 0 && lose.volume <= 0.25, `the song at ${lose.volume}`);
+  assert.equal(landed.volume, 1, "the sound effects keep their own level");
+  sounds.musicLevel = 0;
+  assert.equal(lose.stopped, true, "the music turned off fades the song");
+  assert.equal(landed.stopped, false);
+});
+
 test("turning sound off stops every sound booked or playing", () => {
   const out = new FakeOutput();
-  const sounds = new Sounds(new MapStorage(), FILES, out);
+  const sounds = new Sounds(musicOn(), FILES, out);
   sounds.book("landed", 4);
   sounds.book("win", 5);
   sounds.play("click");
@@ -52,7 +78,7 @@ test("turning sound off stops every sound booked or playing", () => {
 
 test("a sound that has ended is not stopped again; a cue taken back is stopped, but not a game's end song", () => {
   const out = new FakeOutput();
-  const sounds = new Sounds(new MapStorage(), FILES, out);
+  const sounds = new Sounds(musicOn(), FILES, out);
   sounds.book("shuffle", 4);
   const cancel = sounds.book("landed", 5);
   out.started[0]?.ended();
@@ -84,7 +110,7 @@ test("landings take turns between the two clicks; buttons play now at their volu
 
 test("the song at a game's end fades out when the player moves on, or as the next deal starts (R-066)", () => {
   const out = new FakeOutput();
-  const sounds = new Sounds(new MapStorage(), FILES, out);
+  const sounds = new Sounds(musicOn(), FILES, out);
   sounds.book("win", 4);
   sounds.play("click");
   sounds.fadeSongs();

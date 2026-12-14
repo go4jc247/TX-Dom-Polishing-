@@ -344,6 +344,11 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > that particular play order gets better results" — "you'll stop playing trumps because you know that you're going
   > to be set anyway ... you'd switch and start playing all of your doubles, and what you're hoping is that they're
   > going to jump in with a trump"
+- **R-089** The songs at a game's end (win and lose) follow the music slider, not the sound effects: music on, they
+  play; music down, they play quietly; music off, neither plays, and turning the music off fades one that is playing.
+  _(John, 2026-12-14)_
+  > "The win lose song should follow the music slider. Music on, you hear win lose songs; music down, win lose song
+  > low; music off you hear neither."
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

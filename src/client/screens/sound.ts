@@ -6,11 +6,10 @@
 // of silence before its first clack). The song at a game's end fades out when the player moves on: to the menu, or
 // into the next game as its first deal starts (R-066).
 //
-// Background music (John, 2026-12-07): the old game's three songs, one after another round and round, quietly under
-// everything, only while sound is on and the player turned music up (it starts at nothing, so nobody is surprised by
-// it). Music and the sound effects (the songs at a game's end with them) each have a level, kept, from 0 to 1.
-// It steps aside while a game's end song plays and comes back after. A song that could not start (the files still
-// loading, or the context held until the first touch) is tried again with the next sound, so no timer keeps it going.
+// Background music (John, 2026-12-07): the old game's three songs round and round, quietly, only while sound is on and
+// music turned up (it starts at nothing). Music (the end songs with it, John 2026-12-14) and the effects each have a
+// level, kept, 0 to 1. It steps aside while a game's end song plays. A song that could not start (files loading, or
+// the context held until the first touch) is tried again with the next sound, so no timer keeps it going.
 
 import type { KeyValue } from "../net/local-store.ts";
 import { readKey, writeKey } from "../net/local-store.ts";
@@ -45,11 +44,7 @@ export const PRE_ROLL_S = 0.005;
 const SONGS: ReadonlySet<SoundName> = new Set(["win", "lose"]);
 /** How long a song takes to fade out when the player moves on, in seconds (R-066). */
 export const SONG_FADE_S = 1;
-/**
- * How the music gives way at a game's end and comes back for the next game (John, 2026-12-08), in seconds: it fades to
- * silence before the end song starts, no crossing; a new game fades the end song out, a short pause, and the music
- * starts again.
- */
+/** The music fades out before a game's end song, no crossing; a new game fades that out, a pause (John, 2026-12-08). */
 export const MUSIC_OUT_S = 1.5;
 export const SONG_OUT_S = 2;
 export const NEW_GAME_PAUSE_S = 0.8;
@@ -179,13 +174,19 @@ export class Sounds implements Scheduler {
     return this.#musicLevel;
   }
 
+  /** The music off: it fades out, and a game's end song with it (John, 2026-12-14). */
+  #silence(): void {
+    this.#music.stop(SONG_FADE_S);
+    this.fadeSongs();
+  }
+
   /** The music's level, kept; a playing song turns to it at once, and at nothing it fades out. */
   set musicLevel(value: number) {
     const level = levelOf(String(value), 0);
     this.#musicLevel = level;
     if (level > 0) this.#lastMusic = level;
     writeKey(this.#storage, MUSIC_KEY, String(level));
-    if (level === 0) this.#music.stop(SONG_FADE_S);
+    if (level === 0) this.#silence();
     else if (this.#music.playing) this.#music.level(level);
     else this.#loopMusic();
     this.#told();
@@ -195,7 +196,7 @@ export class Sounds implements Scheduler {
     return this.#effectsLevel;
   }
 
-  /** The sound effects' level (the tiles, the buttons, the songs at a game's end), kept; at nothing none play. */
+  /** The sound effects' level (the tiles, the buttons), kept; at nothing none play. */
   set effectsLevel(value: number) {
     this.#effectsLevel = levelOf(String(value), 1);
     writeKey(this.#storage, EFFECTS_KEY, String(this.#effectsLevel));
@@ -246,8 +247,8 @@ export class Sounds implements Scheduler {
 
   #start(name: SoundName, at: number): () => void {
     const song = SONGS.has(name);
-    // a game's end song is music as much as an effect: it plays at the louder of the two levels (John)
-    const level = song ? Math.max(this.#effectsLevel, this.#musicLevel) : this.#effectsLevel;
+    // a game's end song is music: it plays at the music's level, and not at all with the music off (John, 2026-12-14)
+    const level = song ? this.#musicLevel : this.#effectsLevel;
     if (!this.#on || level === 0) return () => undefined;
     // the music fades to silence first, and only then the end song starts (John: no crossing)
     const after = song && this.#music.playing ? Math.max(at, this.#out.now() + MUSIC_OUT_S) : at;
