@@ -78,7 +78,7 @@ export class App {
   #online: Play | null = null;
   readonly #prefs: DevicePrefs;
   readonly #site: Site;
-  /** Every finished game kept on this device (R-086), and who this player is in them. */
+  /** Every game kept on this device, round by round (R-086), and who this player is in them. */
   readonly #history = new HistoryDb(typeof indexedDB === "undefined" ? undefined : indexedDB);
   readonly #identity: PlayerIdentity;
 
@@ -223,7 +223,7 @@ export class App {
   #soloPlay(): Play {
     if (this.#solo !== null) return this.#solo;
     const local = new LocalStore(this.#storage, SOLO_ROOM);
-    // Each finished game also goes into the history (R-086).
+    // Each game also goes into the history as each of its rounds ends (R-086).
     const place = { version: this.#site.version, where: "single" as const, now: () => Date.now() };
     const store = new HistoryStore(local, place, (entry) => void this.#history.keep(entry));
     const deps = { timers: realTimers, random: cryptoRandomness, pacing: PACING, store, log: () => {} };

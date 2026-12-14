@@ -1,9 +1,9 @@
 // The game history (John, 2026-12-13: "an unlimited history ... a real way of seeing how the bots actually played"):
-// every finished game as one entry, to keep and to read back later. An entry says who sat where (a player with their
+// every game as one entry, to keep and to read back later, saved again as each round ends (John, 2026-12-14). An entry says who sat where (a player with their
 // name, hidden tag and device; a bot with how it plays and the app's version), every move with who made it (a bot's
 // moves, also those it made covering a dropped player, with the bot's reasons, basic and advanced), every hand's deal,
-// and the final score. `HistoryStore` wraps a room store: it passes every save on and hands each game to `keep` once,
-// when it ends. Where the entries are kept is the platform's: the page's IndexedDB, the server's files.
+// and the score. `HistoryStore` wraps a room store: it passes every save on and hands each game to `keep` as each
+// round ends, never while one is played (its reasons tell of the hands). Where the entries are kept is the platform's: the page's IndexedDB, the server's files.
 
 import { BOT_PROFILES } from "../engine/ai/bot.ts";
 import type { GameId, Options } from "../engine/games.ts";
@@ -29,12 +29,18 @@ export type HistorySeat =
     }
   | { readonly seat: Seat; readonly label: string; readonly kind: "bot"; readonly bot: string };
 
-/** One finished game, as kept in the history. */
+/**
+ * One game as kept in the history: saved again as each round ends, so the rounds played are there to check the bots'
+ * logic before the game is over (John, 2026-12-14: "it's about a round to see the logic").
+ */
 export interface HistoryEntry {
   readonly id: string;
   /** The app's version when the game was played: the bots' version too. */
   readonly version: string;
+  /** When the entry was last saved: the end of the game, or of its latest round while it goes on. */
   readonly endedAt: string;
+  /** Whether the game is over; while it isn't, the entry holds the rounds finished so far. */
+  readonly finished: boolean;
   /** Played alone against the bots on the page, or online in a room. */
   readonly where: "single" | "online";
   readonly code: string;
@@ -140,10 +146,18 @@ function finalOf(match: Match): Readonly<Record<string, unknown>> {
     : { marks: state.marks, winner: state.winner };
 }
 
-/** The entry for `rec`'s game once it is over; null before then, or when its deals can't be played again. */
+/** Whether `match` is between rounds or over: every move it holds belongs to a finished round. */
+export function roundsFinished(match: Match | null): match is Match {
+  return match !== null && (match.game.phase === "handOver" || match.game.phase === "gameOver");
+}
+
+/**
+ * The entry for `rec`'s game once a round or the game is over; null while a round is played (its moves tell of the
+ * hands), or when its deals can't be played again.
+ */
 export function historyEntry(rec: RoomRecord, place: HistoryPlace): HistoryEntry | null {
   const match = rec.match;
-  if (match === null || match.game.phase !== "gameOver") return null;
+  if (!roundsFinished(match)) return null;
   const firstEvent = firstEventOf(match);
   const start = { game: rec.game, options: rec.options, seed: match.seed, firstEvent };
   const deals = replayDeals(start, match.moves);
@@ -152,6 +166,7 @@ export function historyEntry(rec: RoomRecord, place: HistoryPlace): HistoryEntry
     id: historyId(rec.code, match.seed),
     version: place.version,
     endedAt: new Date(place.now()).toISOString(),
+    finished: match.game.phase === "gameOver",
     where: place.where,
     code: rec.code,
     game: rec.game,
@@ -166,7 +181,7 @@ export function historyEntry(rec: RoomRecord, place: HistoryPlace): HistoryEntry
   };
 }
 
-/** A room store that also hands each finished game to `keep`, once. */
+/** A room store that also hands each game to `keep` as each of its rounds ends, once a round. */
 export class HistoryStore implements RoomStore {
   readonly #inner: RoomStore;
   readonly #place: HistoryPlace;
@@ -182,8 +197,8 @@ export class HistoryStore implements RoomStore {
   save(record: RoomRecord): void {
     this.#inner.save(record);
     const match = record.match;
-    if (match === null || match.game.phase !== "gameOver") return;
-    const id = historyId(record.code, match.seed);
+    if (!roundsFinished(match)) return;
+    const id = `${historyId(record.code, match.seed)} ${match.moves.length} ${match.game.phase}`;
     if (this.#kept.has(id)) return;
     this.#kept.add(id);
     const entry = historyEntry(record, this.#place);

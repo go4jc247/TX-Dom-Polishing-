@@ -1,4 +1,4 @@
-// Game Settings' "Game history" row (R-086): how many finished games this device keeps, and a button that downloads
+// Game Settings' "Game history" row (R-086): how many games this device keeps, and a button that downloads
 // them all as one file, to read how the bots played and tune them (John, 2026-12-13).
 
 import { button, el } from "./dom.ts";

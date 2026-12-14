@@ -381,6 +381,11 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   makes the bid more often. _(John, 2026-12-14)_
   > "If you make the 0-0 trump never play it first playing your doubles first otherwise there's no reason in making it
   > trump."
+- **R-095** The game history saves each game as each round ends, marked unfinished until the game is over, and the
+  game log download shows the bots' reasons and the deals of every finished round; only the round being played is
+  kept out. The log is for checking the bots' logic round by round. _(John, 2026-12-14)_
+  > "when I said don't lock it until the game is over, I meant round, that way no one could download the current round
+  > and see what people have" · "The game log is not about the game. It's about a round to see the logic"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

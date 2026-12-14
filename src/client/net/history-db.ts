@@ -1,7 +1,8 @@
-// The game history kept on this device (John, 2026-12-13: "unlimited history"): every finished game (host/history.ts)
-// in the browser's IndexedDB, which holds far more than localStorage (thousands of games), and the player's tag as a
-// spare (player-who.ts). Game Settings downloads them all as one file (`historyFile`) to be read and checked. Where
-// IndexedDB can't open (a private window, or tests), nothing is kept and the counts are zero: the game plays on.
+// The game history kept on this device (John, 2026-12-13: "unlimited history"): every game, saved as each round
+// ends (host/history.ts), in the browser's IndexedDB, which holds far more than localStorage (thousands of games),
+// and the player's tag as a spare (player-who.ts). Game Settings downloads them all as one file (`historyFile`) to be
+// read and checked. Where IndexedDB can't open (a private window, or tests), nothing is kept and the counts are zero:
+// the game plays on.
 
 import type { HistoryEntry } from "../../host/history.ts";
 
@@ -63,7 +64,7 @@ export class HistoryDb {
     return db === null ? null : db.transaction(name, mode).objectStore(name);
   }
 
-  /** Keeps a finished game; the same game kept again replaces itself. */
+  /** Keeps a game as it stands; the same game kept again (after a later round) replaces itself. */
   async keep(entry: HistoryEntry): Promise<void> {
     try {
       const store = await this.#store(GAMES, "readwrite");

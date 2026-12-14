@@ -1,6 +1,6 @@
-// The game history (R-086): a finished game becomes one entry, once, with who sat where (a player's name, hidden tag
-// and device; a bot's profile), every move marked by who made it, the bots' moves with their reasons, every deal and
-// the final score; nothing before the game is over.
+// The game history (R-086): a game becomes one entry, with who sat where (a player's name, hidden tag and device; a
+// bot's profile), every move marked by who made it, the bots' moves with their reasons, every deal and the score;
+// saved again as each round ends (John, 2026-12-14), never while a round is played.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -32,7 +32,7 @@ function keepingTable(kept: HistoryEntry[]): Table {
   return { clock, random, store, rooms, logs: [] };
 }
 
-test("a finished game is kept once, with its players, bots, moves, reasons, deals and final score", () => {
+test("a finished game is kept with its players, bots, moves, reasons, deals and final score", () => {
   const kept: HistoryEntry[] = [];
   const t = keepingTable(kept);
   const ann = new Client(t.rooms);
@@ -44,8 +44,7 @@ test("a finished game is kept once, with its players, bots, moves, reasons, deal
   });
   ann.say({ t: "start" });
   playToEnd(t, [ann]);
-  assert.equal(kept.length, 1, "kept once, however often the room is saved after");
-  const [entry] = kept;
+  const entry = kept.at(-1);
   if (entry === undefined) return;
   assert.equal(entry.version, "abc123");
   assert.equal(entry.where, "online");
@@ -80,7 +79,25 @@ test("a finished game is kept once, with its players, bots, moves, reasons, deal
   assert.equal(entry.id, historyId(entry.code, entry.seed));
 });
 
-test("no entry for a game not yet over", () => {
+test("a game is kept again as each round ends, as one game, unfinished until the last (John, R-095)", () => {
+  const kept: HistoryEntry[] = [];
+  const t = keepingTable(kept);
+  const ann = new Client(t.rooms);
+  ann.say({ t: "create", name: "Ann", options: undefined });
+  ann.say({ t: "start" });
+  playToEnd(t, [ann]);
+  const last = kept.at(-1);
+  if (last === undefined) return assert.fail("nothing kept");
+  assert.ok(kept.length > 1 && last.finished, "a round before the last, which is the finished game");
+  assert.ok(
+    kept.slice(0, -1).every((e) => !e.finished && e.id === last.id),
+    "each round before, as one game",
+  );
+  assert.equal(new Set(kept.map((e) => e.moves.length)).size, kept.length, "once a round, however often it is saved");
+  for (const e of kept.slice(0, -1)) assert.equal(e.deals.length, e.moves.filter((m) => "deal" in m).length + 1);
+});
+
+test("no entry while the first round is played: its reasons would tell of the hands", () => {
   const kept: HistoryEntry[] = [];
   const t = keepingTable(kept);
   const ann = new Client(t.rooms);

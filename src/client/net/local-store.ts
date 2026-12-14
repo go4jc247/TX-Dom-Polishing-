@@ -3,6 +3,7 @@
 // holds it; a room that closes removes it only if it is still the one stored.
 
 import type { RoomRecord } from "../../host/room-record.ts";
+import type { SavedRoom } from "../../host/saved.ts";
 import { fromSaved, toSaved } from "../../host/saved.ts";
 import { replayDeals } from "../../host/match.ts";
 import type { RoomStore } from "../../host/sources.ts";
@@ -35,8 +36,8 @@ export function writeKey(storage: KeyValue, key: string, value: string): void {
 /**
  * The game log Game Settings exports (R-067): the stored room as JSON, with its game, rules, players' names and the
  * match (first seed and every move, which replay the whole game), stamped with the app's version. Seat tokens are
- * left out. Once the game is over, every hand's deal too, plain to read, to review the bots' play for errors; never
- * while it is played, where it would show the other hands (John). Null when nothing is stored, it doesn't load, or no
+ * left out. Every finished round's deal too, plain to read, with the bots' reasons, to review the bots' play for
+ * errors; never those of the round being played, where they would show the other hands (John). Null when nothing is stored, it doesn't load, or no
  * game has started.
  */
 export function gameLog(stored: string | null, version: string): string | null {
@@ -51,16 +52,37 @@ export function gameLog(stored: string | null, version: string): string | null {
   const { format, code, game, options, players, match } = toSaved(loaded);
   const names = players.map((player) => player?.name ?? null);
   const log = { app: "tx-dom", version, format, code, game, options, players: names, match };
-  // The bots' reasons tell of their hands: kept out until the game is over, like the deals (R-086).
-  if (loaded.match.game.phase !== "gameOver" || match === null)
-    return JSON.stringify({ ...log, match: match === null ? null : withoutReasons(match) }, null, 2);
-  const deals = replayDeals({ game, options, seed: match.seed, firstEvent: match.firstEvent }, match.moves);
-  return JSON.stringify(typeof deals === "string" ? log : { ...log, deals }, null, 2);
+  if (match === null) return JSON.stringify(log, null, 2);
+  const between = loaded.match.game.phase === "handOver" || loaded.match.game.phase === "gameOver";
+  return JSON.stringify({ ...log, ...finishedRounds(match, between, { game, options }) }, null, 2);
 }
 
-/** A saved match with the bots' reasons taken out of its moves. */
-function withoutReasons<M extends { readonly moves: readonly object[] }>(match: M): M {
-  return { ...match, moves: match.moves.map((move) => ("why" in move ? { ...move, why: undefined } : move)) };
+/**
+ * The match as the log shows it, and the deals of its finished rounds. The bots' reasons and the deals tell of the
+ * hands: those of a round being played are kept out until it ends (John, 2026-12-14: lock it until the round is over,
+ * not the game). `between`: no round is being played.
+ */
+function finishedRounds(
+  match: NonNullable<SavedRoom["match"]>,
+  between: boolean,
+  rules: { readonly game: SavedRoom["game"]; readonly options: SavedRoom["options"] },
+): { readonly match: NonNullable<SavedRoom["match"]>; readonly deals?: readonly unknown[] } {
+  const current = between ? match.moves.length : roundStart(match.moves);
+  const shown = { ...match, moves: match.moves.map((move, i) => (i < current ? move : withoutReason(move))) };
+  const deals = replayDeals({ ...rules, seed: match.seed, firstEvent: match.firstEvent }, match.moves);
+  const done = typeof deals === "string" ? [] : between ? deals : deals.slice(0, -1);
+  return done.length === 0 ? { match: shown } : { match: shown, deals: done };
+}
+
+/** Where the round being played starts in `moves`: just after the last deal, or at the start. */
+function roundStart(moves: readonly object[]): number {
+  for (let i = moves.length - 1; i >= 0; i--) if ("deal" in (moves[i] ?? {})) return i + 1;
+  return 0;
+}
+
+/** A saved move with the bot's reasons taken out. */
+function withoutReason<M extends object>(move: M): M {
+  return "why" in move ? { ...move, why: undefined } : move;
 }
 
 export class LocalStore implements RoomStore {

@@ -92,6 +92,38 @@ test("once the game is over, its log lists every hand's deal, plain to read (Joh
   );
 });
 
+test("while a game goes on, its log shows each finished round's deal and the bots' reasons, never the round played", () => {
+  const why = { basic: "a reason", advanced: [] };
+  let match = startMatch({ game: "t42", options: DEFAULT_OPTIONS, seed: [1, 2, 3, 4], firstEvent: 0 }).match;
+  const step = (): void => {
+    const seat = match.game.turn;
+    const legal = viewOf(match, seat).legal;
+    const next = playMove(match, seat, legal.find((a) => a.type === "bid") ?? legal[0], { by: "bot", why });
+    if ("ok" in next) throw new Error(next.message);
+    match = next.match;
+  };
+  while (match.game.phase !== "handOver") step();
+  match = dealNext(match, [9, 7, 7, 7]).match;
+  step();
+  step();
+  const storage = new MapStorage();
+  new LocalStore(storage, KEY).save({ ...record("BCDFG"), match });
+  const text = gameLog(storage.map.get(KEY) ?? null, "v1");
+  if (text === null) throw new Error("no game log for a game going on");
+  const log = JSON.parse(text) as { deals?: unknown[]; match: { moves: { deal?: unknown; why?: unknown }[] } };
+  assert.equal(log.deals?.length, 1, "the finished round's deal only");
+  const moves = log.match.moves;
+  const dealAt = moves.findIndex((m) => m.deal !== undefined);
+  assert.ok(
+    moves.slice(0, dealAt).every((m) => m.why !== undefined),
+    "the finished round's reasons",
+  );
+  assert.ok(
+    moves.slice(dealAt + 1).every((m) => m.why === undefined),
+    "none from the round being played",
+  );
+});
+
 test("there is no game log with nothing stored, a room that doesn't load, or no game started", () => {
   const storage = new MapStorage();
   const rec = record("BCDFG");

@@ -1,5 +1,5 @@
-// The online games' history (R-086): every finished game as one JSON file in the data folder's history/ folder, named
-// by the game's id, so a game kept twice is written over itself. The version stamped on each is the served page's.
+// The online games' history (R-086): every game as one JSON file, written again as each round ends, in the data
+// folder's history/ folder, named by the game's id, so a game kept again is written over itself. The version stamped on each is the served page's.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
