@@ -24,6 +24,7 @@ const HOUSE_RULES: Options = {
   mustDeclareNello: true,
   nelloDoubles: "bidderPicks",
   doublesFollowMe: "bidderPicks",
+  botSignal: false,
 };
 
 function nextStep(

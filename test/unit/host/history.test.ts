@@ -5,7 +5,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HistoryEntry } from "../../../src/host/history.ts";
-import { historyEntry, historyId, HistoryStore } from "../../../src/host/history.ts";
+import type { Why } from "../../../src/engine/ai/why.ts";
+import { historyEntry, historyId, HistoryStore, readChecks } from "../../../src/host/history.ts";
+import type { Deal, Move } from "../../../src/host/match.ts";
 import { Rooms } from "../../../src/host/rooms.ts";
 import { inlineThinker } from "../../../src/host/sources.ts";
 import type { Table } from "./harness.ts";
@@ -91,4 +93,52 @@ test("no entry for a game not yet over", () => {
 
 test("a game's id is its room's code and its first seed in hex", () => {
   assert.equal(historyId("BCDFG", [1, 255, 0, 4096]), "BCDFG-00000001000000ff0000000000001000");
+});
+
+test("a bidder's belief about a team-mate's double is checked against the deal, once a hand, in the team-mate's words (R-087)", () => {
+  const why = (seat: number, double: string): Why => ({
+    basic: "read",
+    advanced: [{ basic: "belief", detail: { belief: { seat, double, chance: 0.8 } } }],
+  });
+  const hands = [["55"], [], ["66"], [], [], []] as unknown as Deal["hands"];
+  const deals: Deal[] = [
+    { handNo: 1, dealer: 0, hands },
+    { handNo: 2, dealer: 1, hands: [[], [], [], [], [], []] as unknown as Deal["hands"] },
+  ];
+  const moves: Move[] = [
+    { seat: 0, action: { type: "pass" }, by: "bot", why: why(2, "66") },
+    { seat: 0, action: { type: "pass" }, by: "bot", why: why(2, "66") },
+    { seat: 0, action: { type: "pass" }, by: "bot", why: why(4, "55") },
+    { deal: [1, 2, 3, 4] },
+    { seat: 1, action: { type: "pass" }, by: "bot", why: why(3, "44") },
+  ];
+  assert.deepEqual(readChecks(moves, deals), [
+    {
+      hand: 1,
+      bidder: "P1",
+      teamMate: "P3",
+      double: "6-6",
+      chance: 0.8,
+      right: true,
+      said: "P3: I had the 6-6: you were right",
+    },
+    {
+      hand: 1,
+      bidder: "P1",
+      teamMate: "P5",
+      double: "5-5",
+      chance: 0.8,
+      right: false,
+      said: "P5: I didn't have the 5-5: you were wrong",
+    },
+    {
+      hand: 2,
+      bidder: "P2",
+      teamMate: "P4",
+      double: "4-4",
+      chance: 0.8,
+      right: false,
+      said: "P4: I didn't have the 4-4: you were wrong",
+    },
+  ]);
 });

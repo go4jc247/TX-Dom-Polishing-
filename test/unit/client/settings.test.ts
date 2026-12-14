@@ -39,6 +39,7 @@ test("a game's rules are listed by name, in the rules card's order, each with it
     { label: "Low only when bidding", value: "Off" },
     { label: "Doubles in Low", value: "Bidder picks" },
     { label: "Doubles follow me", value: "On" },
+    { label: "Bots: partner signal", value: "On" },
   ]);
   const other = parseOptions({ marksToWin: 15, callForDouble: false, nelloDoubles: "ownSuit" });
   if (typeof other === "string") throw new Error(other);
@@ -46,7 +47,7 @@ test("a game's rules are listed by name, in the rules card's order, each with it
   assert.equal(lines.length, rulesFor("t42").length);
   assert.deepEqual(
     lines.map((l) => l.value),
-    ["15", "Off", "Off", "Doubles catch doubles", "On"],
+    ["15", "Off", "Off", "Doubles catch doubles", "On", "On"],
   );
 });
 

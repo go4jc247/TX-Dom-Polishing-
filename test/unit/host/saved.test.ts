@@ -72,8 +72,16 @@ test("a room file written in format 1 by the code before rooms named their game 
   assert.equal(nelloRestrictFirst, true);
   assert.deepEqual(
     toSaved(loaded),
-    { ...file, options, format: 2, game: "t42", emptySince: null, series: null, offer: null },
-    "saved again, only the format and game change, and it says nobody was away and no best-of match is on (the old file doesn't say)",
+    {
+      ...file,
+      options: { ...options, botSignal: true },
+      format: 2,
+      game: "t42",
+      emptySince: null,
+      series: null,
+      offer: null,
+    },
+    "saved again, only the format and game change, and it says nobody was away and no best-of match is on (the old file doesn't say); the bot setting it predates takes its default (R-087)",
   );
 });
 

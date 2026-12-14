@@ -14,6 +14,11 @@ export interface Options {
   readonly nelloDoubles: NelloDoubles;
   /** With doubles as trump, a follower with no double must play a tile with the led double's pip. */
   readonly doublesFollowMe: DoublesFollowMe;
+  /**
+   * Bot setting (R-087): the bidder's bot team-mates signal their doubles with a cheap discard, and a bot bidder reads
+   * its team-mates' discards that way. Chosen when the game is made, like every option, so never changed mid-game.
+   */
+  readonly botSignal: boolean;
 }
 
 export const MARKS_TO_WIN_CHOICES: readonly number[] = [3, 7, 15];
@@ -24,6 +29,7 @@ export const DEFAULT_OPTIONS: Options = {
   mustDeclareNello: false,
   nelloDoubles: "bidderPicks",
   doublesFollowMe: "on",
+  botSignal: true,
 };
 
 /** The Doubles Follow Me rules a bidder naming doubles may choose between: the table's, or either when theirs to pick. */
@@ -38,6 +44,7 @@ const ALLOWED: { readonly [K in keyof Options]: readonly Options[K][] } = {
   mustDeclareNello: [true, false],
   nelloDoubles: ["regular", "ownSuit", "bidderPicks"],
   doublesFollowMe: ["on", "off", "bidderPicks"],
+  botSignal: [true, false],
 };
 
 /** Options from untrusted input (a client's create message): missing fields take the default, bad ones are refused. */

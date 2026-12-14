@@ -39,6 +39,7 @@ const OPTION_SETS: readonly Options[] = [
     mustDeclareNello: true,
     nelloDoubles: "bidderPicks",
     doublesFollowMe: "bidderPicks",
+    botSignal: false,
   },
   {
     marksToWin: 7,
@@ -46,6 +47,7 @@ const OPTION_SETS: readonly Options[] = [
     mustDeclareNello: false,
     nelloDoubles: "ownSuit",
     doublesFollowMe: "off",
+    botSignal: false,
   },
 ];
 

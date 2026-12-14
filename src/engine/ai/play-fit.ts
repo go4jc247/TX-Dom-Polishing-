@@ -12,6 +12,7 @@ import { rulesetOf } from "../t42/rulesets.ts";
 import type { SeatView } from "../t42/view.ts";
 import type { Deal } from "./deals.ts";
 import { knowFrom } from "./knowledge.ts";
+import type { PlayStrategy } from "./play.ts";
 import { trumpPlay } from "./play.ts";
 import { quietly } from "./why.ts";
 
@@ -37,8 +38,8 @@ function momentsOf(view: SeatView): Moment[] {
   return out;
 }
 
-/** The weight of `deal` from the plays the other seats made. */
-export function playFitOf(view: SeatView, deal: Deal): number {
+/** The weight of `deal` from the plays the other seats made, each judged by `strategy` (the old play by default). */
+export function playFitOf(view: SeatView, deal: Deal, strategy: PlayStrategy = trumpPlay): number {
   const rules = rulesetOf(view.game);
   const contract = view.contract;
   const high = view.high;
@@ -65,7 +66,7 @@ export function playFitOf(view: SeatView, deal: Deal): number {
     // The old play takes the first of tiles it rates alike, and this rebuilt hand puts the played tile last: a play
     // tied with another tile counts against the deal. Judging ties as the old play's choice measured no better
     // (3.9% more contracts over the same 4,000 hands against 4.2%) and lost Josh's 84 hand in search-play.test.ts.
-    if (quietly(() => trumpPlay.choose(k, legal)) !== m.play.tile) weight *= OFF_POLICY;
+    if (quietly(() => strategy.choose(k, legal)) !== m.play.tile) weight *= OFF_POLICY;
   });
   return weight;
 }

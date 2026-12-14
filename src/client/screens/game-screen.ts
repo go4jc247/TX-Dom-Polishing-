@@ -41,6 +41,7 @@ import { SettingsSheet } from "./settings-view.ts";
 import type { Sounds } from "./sound.ts";
 import { TEXTURES } from "./texture-files.ts";
 import "./screens.css";
+import { SignalInfo } from "./signal-info.ts";
 
 export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
 
@@ -100,7 +101,11 @@ export class GameScreen implements Screen {
     defs.innerHTML = dominoDefs(TEXTURES);
     this.#root.append(defs, el("div", "felt"), hudLayer, tileLayer, this.#probe);
     parent.append(this.#root);
-    this.#hud = new HudView(hudLayer);
+    const signalInfo = new SignalInfo(this.#root, layers);
+    this.#hud = new HudView(hudLayer, () => {
+      sounds.play("click");
+      signalInfo.open();
+    });
     this.#tiles = new TileLayer(tileLayer, sounds);
     this.#hand = new HandPress(
       {

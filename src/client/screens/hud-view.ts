@@ -168,12 +168,14 @@ function drawTag(node: HTMLElement, tag: Tag): void {
   const name = el("span", "tagName", tag.name);
   node.replaceChildren(name);
   if (tag.bot) node.insertAdjacentHTML("beforeend", ROBOT);
+  if (tag.signalInfo) node.append(el("span", "signalInfo", "i"));
   node.setAttribute("aria-label", tag.bot ? `${tag.name}, played by a bot` : tag.name);
   node.className = `tag team${tag.side}`;
   node.classList.toggle("turn", tag.turn);
   node.classList.toggle("out", tag.out);
   node.classList.toggle("away", tag.away);
   node.classList.toggle("bot", tag.bot);
+  node.classList.toggle("hasInfo", tag.signalInfo);
 }
 
 /**
@@ -293,7 +295,11 @@ export class HudView {
   /** From the trump marker's corner to the middle of the table (the LEAD box's centre), where it first shows. */
   #trumpFrom = { x: 0, y: 0 };
 
-  constructor(root: HTMLElement) {
+  /** Called when a tag with the ⓘ is tapped: the partner signal's explanation opens (R-087). */
+  readonly #onInfo: () => void;
+
+  constructor(root: HTMLElement, onInfo: () => void = () => {}) {
+    this.#onInfo = onInfo;
     this.#trump.append(this.#trumpMark, this.#trumpCaption);
     this.#lead.append(el("span", "caption", "LEAD"), this.#leadMark);
     root.append(this.#history, this.#scores, this.#lead, this.#trump, this.#note, this.#widow, this.#strips);
@@ -374,7 +380,13 @@ export class HudView {
   #seat(places: number): void {
     if (this.#tags.length === places) return;
     for (const node of [...this.#tags, ...this.#cutouts]) node.remove();
-    this.#tags = Array.from({ length: places }, () => el("div", "tag"));
+    this.#tags = Array.from({ length: places }, () => {
+      const node = el("div", "tag");
+      node.onclick = () => {
+        if (node.classList.contains("hasInfo")) this.#onInfo();
+      };
+      return node;
+    });
     this.#labels = Array.from({ length: places }, () => el("div", "bidLabel off"));
     this.#cutouts = this.#labels.map((label) => {
       const cutout = el("div", "cutout");

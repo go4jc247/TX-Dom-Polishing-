@@ -191,3 +191,17 @@ test("under the scores the high bid stays in sight, as players say it: P4 bid 32
   // a person by name
   assert.equal(hud(withHigh(2, { points: 30, marks: 1, nello: false }), ROOM).bid, "Ben bid 30");
 });
+
+test("a bot on your side carries the ⓘ for the partner signal, only while the game's bots signal (R-087)", () => {
+  const first = randomGame(1).next().value;
+  if (first === undefined) throw new Error("no game");
+  const from1 = (room: RoomInfo): boolean[] => hud(fromView(view(first.after, 1)), room).tags.map((t) => t.signalInfo);
+  // Seen from seat 1: Ben (2) and Ann (0) are players, and the bot covering Cy (3) is the team-mate.
+  assert.deepEqual(from1(ROOM), [false, false, true, false]);
+  assert.deepEqual(from1({ ...ROOM, options: { ...ROOM.options, botSignal: false } }), [false, false, false, false]);
+  // Seen from seat 0: the only bot, seat 1, is an opponent.
+  assert.deepEqual(
+    hud(fromView(view(first.after, 0)), ROOM).tags.map((t) => t.signalInfo),
+    [false, false, false, false],
+  );
+});

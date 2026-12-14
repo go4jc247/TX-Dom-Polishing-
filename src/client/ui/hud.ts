@@ -42,6 +42,8 @@ export interface Tag {
   readonly away: boolean;
   /** A bot plays this seat: a bot's own, or a player's it covers while they are gone (John, 2026-12-13). */
   readonly bot: boolean;
+  /** A bot team-mate that reads the partner signal: its tag carries an ⓘ that explains the signal (R-087). */
+  readonly signalInfo: boolean;
 }
 
 /** A bid lying in a seat's cutout: a bid, a pass, or the bid that won. */
@@ -118,15 +120,28 @@ export function shortName(name: string): string {
   return first.length <= TAG_NAME_MAX ? first : `${first.slice(0, TAG_NAME_MAX - 1)}…`;
 }
 
-function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined): Tag {
+/** Whether a bot plays `seat`: a bot's own, or a player's it covers while they are gone. */
+function botAt(table: Table, seat: Seat, info: SeatInfo | undefined): boolean {
+  return seat !== table.seat && (info?.kind !== "human" || info.covered);
+}
+
+/** Whether `seat`'s tag carries the ⓘ: a bot on your side that reads the partner signal (R-087). */
+function signalInfoAt(table: Table, seat: Seat, bot: boolean, signal: boolean): boolean {
+  const ring = GAMES[table.game].seatRing;
+  return signal && bot && table.game !== "moon" && ring.sideOf(seat) === ring.sideOf(table.seat);
+}
+
+function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined, signal: boolean): Tag {
   const live = table.phase !== "handOver" && table.phase !== "gameOver";
+  const bot = botAt(table, seat, info);
   return {
     name: shortName(nameOf(seat, table.seat, info)),
     side: GAMES[table.game].seatRing.sideOf(seat),
     turn: live && table.turn === seat,
     out: sittingOutOf(table).includes(seat),
     away: info?.kind === "human" && (!info.connected || info.covered),
-    bot: seat !== table.seat && (info?.kind !== "human" || info.covered),
+    bot,
+    signalInfo: signalInfoAt(table, seat, bot, signal),
   };
 }
 
@@ -212,7 +227,7 @@ function noteOf(table: Table, room: RoomInfo | null): string | null {
 export function hud(table: Table, room: RoomInfo | null): Hud {
   return {
     scores: table.game === "moon" ? moonScores(table, room) : teamScores(table),
-    tags: perPlace(table, (seat) => tagOf(table, seat, room?.seats[seat])),
+    tags: perPlace(table, (seat) => tagOf(table, seat, room?.seats[seat], room?.options.botSignal === true)),
     labels: perPlace(table, (seat) => labelOf(table, seat)),
     trump: table.contract === null ? null : trumpMark(table.contract),
     lead: leadOf(table),

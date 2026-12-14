@@ -374,6 +374,44 @@
   text-overflow: ellipsis;
 }
 /* Tight padding, so a seat's short name and the robot fit even the narrowest tag (44px). */
+/* A bot team-mate that reads the partner signal: tap its tag for the ⓘ's explanation (R-087). */
+.tag.hasInfo {
+  pointer-events: auto;
+  cursor: pointer;
+  overflow: visible;
+}
+/* Like a message count on an app's icon: a small badge on the tag's corner, so the tag keeps its room. */
+.tag .signalInfo {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--team);
+  font:
+    italic 700 11px/1 Georgia,
+    serif;
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7);
+  animation: signalInfoGlow 2.4s ease-out infinite;
+}
+@keyframes signalInfoGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag .signalInfo {
+    animation: none;
+  }
+}
 .tag.bot {
   gap: 2px;
   padding: 0 5px;
@@ -1184,4 +1222,23 @@
     transform: none;
     opacity: 0;
   }
+}
+
+/* The partner signal's sheet (R-087). */
+.signalSheet p,
+.signalSheet li {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.signalSheet ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.signalSheet .signalNever {
+  font-weight: 700;
+}
+.signalSheet .signalSetting {
+  opacity: 0.75;
+  font-size: 13px;
 }

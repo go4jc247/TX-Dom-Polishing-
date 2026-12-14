@@ -4,7 +4,8 @@
 // expected marks, and when R-059 gave the first two tricks of a hand a larger search budget. Record again only when a
 // change to the bots is meant to change their moves. Recorded again when R-068 let a player lay down out of turn or
 // part way through a trick, which the bots do as soon as they may, and when John's 84 play and bidding came in
-// (off-guard.ts, sweep-odds.ts, sweep-tables.ts, 2026-12-05 to 07).
+// (off-guard.ts, sweep-odds.ts, sweep-tables.ts, 2026-12-05 to 07), and when the partner double signal (R-087) and
+// John's run-out (R-088) came to Texas 42's ties (2026-12-14).
 
 import { writeFileSync } from "node:fs";
 import type { RecordedBotGame } from "./bot-moves.ts";

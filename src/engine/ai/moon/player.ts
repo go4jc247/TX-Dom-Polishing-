@@ -14,7 +14,8 @@ import type { MoonHand } from "./judge.ts";
 import { chanceOf, handsWithWidow, prospects } from "./judge.ts";
 import type { Plan } from "./odds.ts";
 import { bestPlan, SHORTLIST } from "./odds.ts";
-import { moonPlayMove } from "./play.ts";
+import { bidIsOpen, knowMoon, moonPlayMove } from "./play.ts";
+import { moonPlanLead } from "./plan-lead.ts";
 import { MOON_BIDDING } from "./weights.ts";
 import { contractWord, note, tileWord } from "../why.ts";
 
@@ -94,6 +95,13 @@ function contractMove(view: MoonView): MoonAction | null {
   return plan === undefined ? null : { type: "contract", contract: plan.contract };
 }
 
+/** The bidder's lead by John's run-out or damage control while its bid is open, when playing it out does better (R-088). */
+function planMove(view: MoonView): MoonAction | null {
+  if (!bidIsOpen(view) || view.trick.length !== 0 || view.turn !== view.seat) return null;
+  const tile = moonPlanLead(view, knowMoon(view), moonPlayMove);
+  return tile === null ? null : { type: "play", tile };
+}
+
 /** The bot's move for a Texas Moon `view`; null in a phase where nobody moves. */
 export function moonMove(view: MoonView): MoonAction | null {
   switch (view.phase) {
@@ -104,7 +112,7 @@ export function moonMove(view: MoonView): MoonAction | null {
     case "contract":
       return contractMove(view);
     case "play":
-      return moonPlayMove(view);
+      return planMove(view) ?? moonPlayMove(view);
     case "handOver":
     case "gameOver":
       return null;

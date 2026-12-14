@@ -91,6 +91,7 @@ function universe(rules: Ruleset): unknown[] {
 function randomOptions(dice: Dice): Options {
   return {
     marksToWin: dice.pick(MARKS_TO_WIN_CHOICES),
+    botSignal: dice.below(2) === 0,
     callForDouble: dice.below(2) === 0,
     mustDeclareNello: dice.below(2) === 0,
     nelloDoubles: dice.pick(["regular", "ownSuit", "bidderPicks"] as const),

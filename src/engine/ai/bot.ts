@@ -24,7 +24,8 @@ import { searchPlay } from "./search-play.ts";
 import { auctionBid, auctionContract } from "./auction.ts";
 import { T42_CHANCES } from "./t42/chance-model.ts";
 import type { PlayStrategy } from "./play.ts";
-import { callsForDouble, trumpPlay } from "./play.ts";
+import { callsForDouble, tablePlay, trumpPlay } from "./play.ts";
+import { readLead } from "./lead-read.ts";
 import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
 import { chooseOpponentOut } from "./sit-out.ts";
@@ -84,6 +85,21 @@ function playAction(view: SeatView): Action | null {
   return { type: "play", tile: strategyFor(k.contract).choose(k, tiles) };
 }
 
+/**
+ * Tennessee 51's play: the bidder's leads read from the table (lead-read.ts), its team-mates signalling their doubles
+ * (play.ts's signalPlay); the old play otherwise. Nello is played as before.
+ */
+function tn51Play(view: SeatView): Action | null {
+  if (view.contract === null || view.contract.kind === "nello") return playAction(view);
+  if (!view.legal.every((a) => a.type === "play")) return playAction(view);
+  const read = readLead(view);
+  if (read !== null && view.legal.some((a) => a.type === "play" && a.tile === read))
+    return { type: "play", tile: read };
+  const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
+  if (tiles.length === 0) return null;
+  return { type: "play", tile: tablePlay(view.options).choose(know(view), tiles) };
+}
+
 /** Texas 42's play: trump hands by sampling deals and solving them (search-play.ts, R-042); Nello by the old play. */
 function t42Play(view: SeatView): Action | null {
   return searchPlay(view) ?? playAction(view);
@@ -117,7 +133,7 @@ const T42_PLAYER: Player = {
  */
 const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
   t42: T42_PLAYER,
-  tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }, playAction),
+  tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }, tn51Play),
 };
 
 /** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */

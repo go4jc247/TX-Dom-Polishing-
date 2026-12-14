@@ -73,8 +73,11 @@ const DOUBLES_FOLLOW_ME: Rule = {
   ],
 };
 
+/** Bot setting (R-087): the bots' partner signal, chosen with the rules when the game is made, so fixed for the game. */
+const BOT_SIGNAL: Rule = { key: "botSignal", label: "Bots: partner signal", choices: ON_OFF };
+
 /**
- * The house rules of Texas 42 and Tennessee 51. Texas
+ * The house rules of Texas 42 and Tennessee 51, and their bot setting. Texas
  * Moon has no marks and no Nello: it plays by Call for the Double and Doubles Follow Me alone (RULES-MOON.md 7).
  */
 export function rulesFor(game: GameId): readonly Rule[] {
@@ -93,6 +96,7 @@ export function rulesFor(game: GameId): readonly Rule[] {
       ],
     },
     DOUBLES_FOLLOW_ME,
+    BOT_SIGNAL,
   ];
 }
 

@@ -30,7 +30,7 @@ import { consistentDeals } from "./deals.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { couldHold, know, onMyTeam, weBid } from "./knowledge.ts";
 import { bidderHandWeight, bidderLead, decoyChoice, guardChoice, suspectSuits, unblockChoice } from "./off-guard.ts";
-import { callsForDouble, trumpPlay } from "./play.ts";
+import { callsForDouble, tablePlay, trumpPlay } from "./play.ts";
 import { playFitOf } from "./play-fit.ts";
 import type { Objective } from "./search/objective.ts";
 import type { Position } from "./search/position.ts";
@@ -40,6 +40,9 @@ import { solveMoves } from "./search/solver.ts";
 import { T42_CHANCES } from "./t42/chance-model.ts";
 import { seedOf } from "./view-seed.ts";
 import { note, noting, percent, short, tileWord } from "./why.ts";
+import type { Weighted as ReadDeal } from "./lead-read.ts";
+import { noteBeliefs } from "./lead-read.ts";
+import { runOutPlan } from "./plan-lead.ts";
 
 /** The deals a search solved, and their total weight. */
 interface SolvedDeals {
@@ -122,7 +125,7 @@ function dealtHands(view: SeatView, deal: Deal): Tile[][] {
 
 /** How likely `deal` is (R-062): how well it fits the auction, times how well it fits the plays so far. */
 function fitOfDeal(view: SeatView, deal: Deal): number {
-  return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal)) * playFitOf(view, deal);
+  return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal)) * playFitOf(view, deal, tablePlay(view.options));
 }
 
 /** One deal to solve and how much its answer counts. */
@@ -200,6 +203,7 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   const guarding = !weBid(k) && solving.objective.kind === "allTricks";
   const made = new Map<Tile, number>(legal.map((t) => [t, 0]));
   const bidderHands: { hand: readonly Tile[]; weight: number }[] = [];
+  const read: ReadDeal[] = [];
   let weightTotal = 0;
   const solved = eachDeal(
     view,
@@ -212,6 +216,7 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
       if (answer.moves.some((m) => m.makes === null)) return null;
       for (const m of answer.moves) if (m.makes === true) made.set(m.tile, (made.get(m.tile) ?? 0) + weight);
       weightTotal += weight;
+      if (k.me === k.bidder && view.trick.length === 0) read.push({ deal, weight });
       bidderHands.push({ hand: deal[k.bidder] ?? [], weight });
       return answer.nodes;
     },
@@ -225,6 +230,8 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   const top = Math.max(...legal.map(score));
   const best = legal.filter((t) => Math.abs(score(t) - top) < 1e-9);
   if (noting()) noteSearch(k, made, best, { deals: solved, weight: weightTotal });
+  // The bidder's read of its partner's signals, for the game's log (R-087).
+  if (read.length > 0) noteBeliefs(view, k, read);
   return { tile: breakTie(view, k, best, guarding, bidderHands), deals: solved };
 }
 
@@ -264,9 +271,22 @@ function breakTie(
     const guard = guardChoice(k.hand, best, suspectSuits(bidderHands, k.contract), k.contract);
     if (guard !== null) return guard;
   }
+  const next = runOutTie(view, k, best);
+  if (next !== undefined) return next;
   const decoying = weBid(k) && k.me !== k.bidder && objectiveOf(view).kind === "allTricks";
-  if (!decoying) return trumpPlay.choose(k, best);
+  // Of tiles the search finds equally good, the bidder's partner throws the one that signals a double, when the
+  // table's bots signal (R-087): a signal that costs nothing the search can see.
+  if (!decoying) return tablePlay(view.options).choose(k, best);
   return trumpPlay.choose(k, unblockChoice(decoyChoice(k.hand, best, k.contract), view.trick, k.contract));
+}
+
+/**
+ * John's run-out (R-088): the bidder holding the last trumps, doubles and a covered off leads in that order, of the
+ * tiles the search finds equally good.
+ */
+function runOutTie(view: SeatView, k: Knowledge, best: readonly Tile[]): Tile | undefined {
+  if (k.me !== k.bidder || view.trick.length !== 0 || k.unseen.some((t) => isTrump(t, k.contract))) return undefined;
+  return runOutPlan(k.hand, k.contract)?.order.find((t) => best.includes(t));
 }
 
 /** The tile played of `tiles` (two or more legal): the bidder's sweep lead, or the search's choice. */

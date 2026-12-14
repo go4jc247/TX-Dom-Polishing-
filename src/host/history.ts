@@ -47,6 +47,70 @@ export interface HistoryEntry {
   readonly deals: readonly Deal[];
   /** The final score: Texas 42 and Tennessee 51's marks by team, Texas Moon's points by seat, and the winner. */
   readonly final: Readonly<Record<string, unknown>>;
+  /** Each bot bidder's read of a team-mate's signal, checked against the deal at the hand's end (R-087). */
+  readonly reads: readonly ReadCheck[];
+}
+
+/** A bidder's belief that a team-mate holds a double, and whether the team-mate did, in the team-mate's words. */
+export interface ReadCheck {
+  readonly hand: number;
+  readonly bidder: string;
+  readonly teamMate: string;
+  readonly double: string;
+  readonly chance: number;
+  readonly right: boolean;
+  readonly said: string;
+}
+
+/** A belief noted in a bot's reasons (engine/ai/lead-read.ts), if `detail` holds one. */
+function beliefIn(detail: Readonly<Record<string, unknown>>): { seat: Seat; double: string; chance: number } | null {
+  const b = detail.belief as { seat?: unknown; double?: unknown; chance?: unknown } | undefined;
+  if (b === undefined || typeof b.seat !== "number" || typeof b.double !== "string" || typeof b.chance !== "number")
+    return null;
+  return { seat: b.seat as Seat, double: b.double, chance: b.chance };
+}
+
+/** A belief checked against the hand's deal, in the team-mate's words. */
+function checked(
+  handNo: number,
+  bidder: Seat,
+  belief: { seat: Seat; double: string; chance: number },
+  held: boolean,
+): ReadCheck {
+  const double = `${belief.double[0]}-${belief.double[1]}`;
+  const said = held ? `I had the ${double}: you were right` : `I didn't have the ${double}: you were wrong`;
+  const teamMate = `P${belief.seat + 1}`;
+  return {
+    hand: handNo,
+    bidder: `P${bidder + 1}`,
+    teamMate,
+    double,
+    chance: belief.chance,
+    right: held,
+    said: `${teamMate}: ${said}`,
+  };
+}
+
+/** Every bidder's read in `moves`, each once a hand, checked against that hand's deal. */
+export function readChecks(moves: readonly Move[], deals: readonly Deal[]): ReadCheck[] {
+  const checks: ReadCheck[] = [];
+  const seen = new Set<string>();
+  let hand = 0;
+  for (const move of moves) {
+    if ("deal" in move) hand += 1;
+    const deal = deals[hand];
+    if ("deal" in move || deal === undefined) continue;
+    const beliefs = (move.why?.advanced ?? []).flatMap((step) => beliefIn(step.detail) ?? []);
+    for (const belief of beliefs) {
+      const key = `${hand} ${move.seat} ${belief.seat} ${belief.double}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      checks.push(
+        checked(deal.handNo, move.seat, belief, (deal.hands[belief.seat] ?? []).includes(belief.double as never)),
+      );
+    }
+  }
+  return checks;
 }
 
 /** What an entry needs from outside the room: the app's version, where it was played, and the time now. */
@@ -98,6 +162,7 @@ export function historyEntry(rec: RoomRecord, place: HistoryPlace): HistoryEntry
     moves: match.moves,
     deals,
     final: finalOf(match),
+    reads: readChecks(match.moves, deals),
   };
 }
 

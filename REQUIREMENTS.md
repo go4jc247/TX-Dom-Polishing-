@@ -313,6 +313,37 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > it is ... and identify which human player it is" — "a random generated tag ... it'll stay consistent even if they
   > change their name ... a string of say 10 random characters" — "identify what phone it is, or at least the screen
   > size"
+- **R-087** The partner double signal, in Tennessee 51 and Texas 42. When the bidder leads trump and a bot team-mate
+  can't follow or give count, it throws an honest signal: a tile whose high end is a double it holds ("I have this
+  double"), or one it holds neither double of. Of those it throws the one that hurts its hand least, and only if
+  that tile is already its first or second choice to throw: never a high domino or a double given up to signal. In
+  Texas 42 the partner signals only among the tiles the search finds equally good. A bot bidder reads its
+  team-mates' throws that way. It is a bot setting, "Bots: partner signal", on by default, chosen with the rules when
+  a game is made and fixed for the game ("you could change it mid game and tweak it based on your hand"). In the
+  game log the team-mate's reason says what its signal tells, and the bidder's says "Based on P3's dominoes played, I
+  believe P3 might have the 5-5"; at the hand's end the log checks it ("P3: I had the 5-5: you were right"), in the
+  log only. A bot team-mate's tag carries a small glowing ⓘ, like a message badge; a tap opens a short explanation
+  of the signal, so a player can signal to a bot partner. _(John, 2026-12-13 and 14)_
+  > "keep the signal in ... if they're going to be sacrificing a good helping hand ... that's a bad idea. But if
+  > they've got some low dominoes that aren't really going to be very consequential, then use that to signal" —
+  > "this one I can signal by saying I don't have any of these doubles ... you look to see which one would hurt your
+  > hand the least, and you throw it" — "it should only be in the log" — "a little information icon ... near your
+  > partner bot's name"
+- **R-088** John's lead plans, tried before the bidder's lead by playing the hand out on the deals it reads, every
+  seat as the bots play, against its usual play; a plan is led when it makes the bid more often, or as often with
+  more points (tested over thousands of hands before going in; where a plan lost, it was left out). The run-out, once
+  no trump is left with an opponent and the hand is the last trumps, doubles and at
+  most one off covered by its double: trumps, then doubles, the covering double last, then the off. Damage control,
+  while trumps are out and the bidder holds two or more and a double: the doubles first, hoping an opponent trumps
+  in, then the lowest trump to get back in, then the high trumps. Texas Moon's bidder tries both while its bid is open
+  (2,000 hands: 8 more bids made, 10 saved and 2 lost). Texas 42's search already plays the hand out on solved deals,
+  so there the run-out orders the tiles the search finds equally good. Tennessee 51 keeps its own lead reading: tried
+  there, the plans made 5 to 8 fewer bids in 4,000 hands. No-trump bidders already lead their doubles first (the Tennessee 51 read lead and the Texas Moon order, John, 2026-12-10 and 11).
+  _(John, 2026-12-14)_
+  > "if the bot is going to run statistics ... if it sees that pattern, it should run that statistic ... and see if
+  > that particular play order gets better results" — "you'll stop playing trumps because you know that you're going
+  > to be set anyway ... you'd switch and start playing all of your doubles, and what you're hoping is that they're
+  > going to jump in with a trump"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands
