@@ -11,6 +11,8 @@ import type { PerSeat, PerTeam } from "../../engine/seats.ts";
 import type { Tile } from "../../engine/tiles.ts";
 import { byHighFirst } from "../../engine/tiles.ts";
 import type { Change } from "../state/state.ts";
+import type { SetAlert } from "./set-alert.ts";
+import { SET_MS, setAlertOf } from "./set-alert.ts";
 import type { Table } from "./table.ts";
 import { fromView, step } from "./table.ts";
 
@@ -20,6 +22,8 @@ export interface Frame {
   readonly event: GameEvent | null;
   /** How long the frame stays before the next one, in milliseconds. */
   readonly ms: number;
+  /** Texas Moon: this full trick sets the bidder (set-alert.ts), shown for SET_MS longer. */
+  readonly alert?: SetAlert;
 }
 
 /** How long each kind of event stays on screen before the next frame. */
@@ -51,11 +55,14 @@ function framesFor(before: SeatView | null, events: readonly GameEvent[], view: 
   const lastDeal = events.findLastIndex((e) => e.type === "dealt");
   const shownFrom = events.findIndex((e) => e.type === "dealt") < lastDeal ? lastDeal : 0;
   let table = start(before, events, view);
-  const frames = events.map((event, i) => {
+  const frames = events.map((event, i): Frame => {
     table = step(table, event);
     if (i === lastDeal) table = { ...table, hand: dealtHand(events.slice(i + 1), view) };
     if (i === events.length - 1) table = fromView(view);
-    return { table, event, ms: showFor(event, events[i + 1]) };
+    const next = events[i + 1];
+    const ms = showFor(event, next);
+    const alert = event.type === "played" && next?.type === "trickWon" ? setAlertOf(step(table, next)) : null;
+    return alert === null ? { table, event, ms } : { table, event, ms: ms + SET_MS, alert };
   });
   return frames.slice(shownFrom);
 }

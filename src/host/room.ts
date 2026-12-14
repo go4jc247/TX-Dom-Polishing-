@@ -12,6 +12,7 @@ import type { ClientMessage, PlayerWho, Reason, ServerMessage } from "../protoco
 import type { LoggedEvent, Match, Step } from "./match.ts";
 import { dealNext, eventsAfter, playMove, startMatch, viewOf } from "./match.ts";
 import type { Pacing } from "./pacing.ts";
+import { pauseBefore } from "./pacing.ts";
 import { Presence } from "./presence.ts";
 import type { Player, RoomRecord } from "./room-record.ts";
 import {
@@ -313,8 +314,7 @@ export class Room {
     const seat = this.#botToMove(match);
     if (seat === null) return this.#stopThinking();
     this.#think(match, seat);
-    const { botMs, afterTrickMs } = this.#deps.pacing;
-    const ms = match.log.at(-1)?.event.type === "trickWon" ? afterTrickMs : botMs;
+    const ms = pauseBefore(match, this.#deps.pacing);
     this.#pending = this.#deps.timers.after(ms, () => {
       this.#pending = null;
       this.#due = true;

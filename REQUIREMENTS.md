@@ -386,6 +386,13 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   kept out. The log is for checking the bots' logic round by round. _(John, 2026-12-14)_
   > "when I said don't lock it until the game is over, I meant round, that way no one could download the current round
   > and see what people have" · "The game log is not about the game. It's about a round to see the logic"
+- **R-096** Texas Moon's set alert: the trick that sets the bidder stays on the table 1.5 seconds longer; once the tile
+  that took it has landed, it grows and jiggles, and a label just above it says who is set, green when another player
+  is set ("P2 is set!") and red when it is you ("You're set"). The host's bots wait as much longer after that trick.
+  Only Texas Moon for now. _(John, 2026-12-14)_
+  > "the domino that sets it in the middle kind of jiggles and expands as soon as it's played. And then words will show
+  > up ... saying which player is set ... a one to two second little pause ... if it's opponent set, it's a good
+  > thing. If it's you, then it's a bad thing."
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

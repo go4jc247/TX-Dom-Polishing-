@@ -5,6 +5,7 @@
 
 import type { Later } from "../net/transport.ts";
 import type { Frame } from "./plan.ts";
+import { SET_MS } from "./set-alert.ts";
 
 export interface Screen {
   /**
@@ -92,9 +93,13 @@ export class Playback {
     this.#cancel = this.#later(Math.max(frame.ms / speed, moving), () => this.#next());
   }
 
-  /** How fast to play: faster the more is waiting, counting the frame about to show. */
+  /**
+   * How fast to play: faster the more is waiting, counting the frame about to show. The set alert's pause is not a
+   * backlog: counted, it sped the play up and quietened the very alert it holds the table for (R-096).
+   */
   #speed(frame: Frame): number {
-    const waiting = this.#queue.reduce((sum, f) => sum + f.ms, frame.ms);
+    const held = (f: Frame): number => f.ms - (f.alert === undefined ? 0 : SET_MS);
+    const waiting = this.#queue.reduce((sum, f) => sum + held(f), held(frame));
     return Math.min(MAX_SPEED, Math.max(this.#pace, waiting / CATCH_UP_MS));
   }
 }

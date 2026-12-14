@@ -15,9 +15,12 @@ import type { Thinker } from "../ui/hint.ts";
 import { askHint, canHint, HINT_MS } from "../ui/hint.ts";
 import { historyStrips } from "../ui/history.ts";
 import { SORT_PACE, SORT_PAUSE_MS } from "../ui/hand-order.ts";
-import { hud, motionOf } from "../ui/hud.ts";
+import { hud, motionOf, nameOf } from "../ui/hud.ts";
 import type { Geometry, Insets } from "../ui/layout/frame.ts";
-import { layout } from "../ui/layout/frame.ts";
+import { atPlace, layout, TILE_W } from "../ui/layout/frame.ts";
+import type { SetAlert } from "../ui/set-alert.ts";
+import { setWords } from "../ui/set-alert.ts";
+import { placeOf } from "../ui/sprites.ts";
 import type { Frame } from "../ui/plan.ts";
 import type { Screen } from "../ui/playback.ts";
 import type { Cast, Step } from "../ui/stage.ts";
@@ -41,6 +44,8 @@ import { SettingsSheet } from "./settings-view.ts";
 import type { Sounds } from "./sound.ts";
 import { TEXTURES } from "./texture-files.ts";
 import "./screens.css";
+import "./set-alert.css";
+import { SetAlertView } from "./set-alert-view.ts";
 import { SignalInfo } from "./signal-info.ts";
 
 export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
@@ -59,6 +64,7 @@ export class GameScreen implements Screen {
   readonly #tiles: TileLayer;
   readonly #panel: PanelView;
   readonly #bones: BonesView;
+  readonly #setAlert: SetAlertView;
   readonly #menu: Menu;
   readonly #settings: SettingsSheet;
   /** Where the Hint's bot thinks. */
@@ -122,6 +128,7 @@ export class GameScreen implements Screen {
     );
     this.#panel = new PanelView(this.#root, actions, sounds);
     this.#bones = new BonesView(this.#root, layers);
+    this.#setAlert = new SetAlertView(this.#root);
     const items = { hint: () => this.#hint(), settings: () => this.#settings.open(this.#room) };
     this.#menu = new Menu(this.#root, actions, items, sounds, layers);
     this.#settings = new SettingsSheet(this.#root, actions, sounds, layers);
@@ -196,7 +203,31 @@ export class GameScreen implements Screen {
     const pace = sorting ? speed * SORT_PACE : speed;
     const ms = this.#move(this.#shown(), frame.event, pace, quiet, sorting ? SORT_PAUSE_MS * pace : 0);
     this.#hand.holdAgain();
-    return Math.max(ms, this.#redraw(true, motionOf(frame.event, speed, quiet)));
+    const drawn = Math.max(ms, this.#redraw(true, motionOf(frame.event, speed, quiet)));
+    this.#setAlert.cancel();
+    if (frame.alert !== undefined && !quiet) this.#alertWhenLanded(table, frame.alert, frame.ms / speed);
+    return drawn;
+  }
+
+  /**
+   * The set alert (R-096), once the tile that set the bidder has landed (yours may still be on its way from your hand),
+   * for what is left of the frame's `ms`: the tile pops, with who is set just above it.
+   */
+  #alertWhenLanded(table: Table, alert: SetAlert, ms: number): void {
+    const id = this.#cast?.ids.get(alert.tile);
+    const tile = id === undefined ? null : this.#tiles.element(id);
+    if (tile === null) return;
+    const ends = performance.now() + ms;
+    this.#setAlert.whenStill(tile, () => this.#alerted(table, alert, tile, ends - performance.now()));
+  }
+
+  #alerted(table: Table, alert: SetAlert, tile: HTMLElement, ms: number): void {
+    if (ms <= 0) return;
+    this.#setAlert.pop(tile, ms);
+    const spot = atPlace(this.#geo.spots, placeOf(alert.by, table));
+    const above = { x: spot.x, y: spot.y - (TILE_W * this.#geo.played * 1.35) / 2 - 6 };
+    const name = nameOf(alert.bidder, table.seat, this.#room?.seats[alert.bidder]);
+    this.#setAlert.show(above, setWords(alert, name), !alert.yours, ms);
   }
 
   outdated(): void {

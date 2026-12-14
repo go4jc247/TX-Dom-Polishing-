@@ -1,0 +1,99 @@
+/* The set alert (set-alert-view.ts, ui/set-alert.ts): the tile that set the bidder grows and jiggles, with a label
+   just above it. The label rises into place on the shared entry curve and leaves on the exit curve (UI-021). */
+
+/* The faces grow, not the tile: its own scale would be applied outside its transform and so scale its place too. */
+.tile.setPop {
+  z-index: 50;
+}
+
+.tile.setPop > .front,
+.tile.setPop > .back {
+  animation: setPop var(--popMs, 2400ms) var(--ease) both;
+}
+
+@keyframes setPop {
+  0% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  12% {
+    scale: 1.35;
+    rotate: 0deg;
+  }
+  18% {
+    scale: 1.35;
+    rotate: -7deg;
+  }
+  24% {
+    scale: 1.35;
+    rotate: 7deg;
+  }
+  30% {
+    scale: 1.35;
+    rotate: -5deg;
+  }
+  36% {
+    scale: 1.35;
+    rotate: 4deg;
+  }
+  42% {
+    scale: 1.35;
+    rotate: 0deg;
+  }
+  85% {
+    scale: 1.3;
+    rotate: 0deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+.setAlert {
+  position: absolute;
+  z-index: 60;
+  transform: translate(-50%, -100%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 17px;
+  white-space: nowrap;
+  color: #fff;
+  box-shadow: var(--gloss-shadow);
+  text-shadow: var(--gloss-text);
+  pointer-events: none;
+  transition:
+    transform 260ms var(--ease),
+    opacity 260ms var(--ease);
+}
+
+/* Good news, another player set: a deep green; bad, you are set: a deep red. White text at over 4.5:1 on both. */
+.setAlert.good {
+  background: #15803d;
+}
+
+.setAlert.bad {
+  background: #b91c1c;
+}
+
+.setAlert.off {
+  opacity: 0;
+  transform: translate(-50%, -40%);
+  transition:
+    transform 300ms cubic-bezier(0.3, 0, 0.8, 0.15),
+    opacity 300ms cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile.setPop > .front,
+  .tile.setPop > .back {
+    animation: none;
+    scale: 1.3;
+  }
+
+  .setAlert,
+  .setAlert.off {
+    transition: none;
+  }
+}

@@ -1,6 +1,5 @@
-// The tile elements on the page, one per tile of the game's set, moved by the browser. Each element holds a front and
-// a back, back to back, so a tile flips over for real. The stage decides every pose; this file only draws them: at
-// once (`place`), or as moves (`run`).
+// The tile elements on the page, one per tile of the set, moved by the browser; each holds a front and a back, so it
+// flips for real. The stage decides every pose; this file draws them, at once (`place`) or as moves (`run`).
 //
 // A run gives each element one animation that holds all its steps, so the steps of a deal can never come apart: the
 // browser plays them as one, and pauses them as one when the page is hidden. Each element's end pose is set on it
@@ -13,8 +12,7 @@
 // element lies face down on the pile, on the same animation clock.
 //
 // A run's sound cues (cues.ts) are booked on the scheduler's clock once the browser has started its animations, so
-// each plays when its tile lands. Whatever stops a run (another run, or the tiles drawn at once) takes back the cues it
-// had booked that have not played.
+// each plays when its tile lands; whatever stops a run takes back the cues it booked that have not played.
 
 import type { Booked, Cue, Scheduler, Timed } from "./cues.ts";
 import { cueTimes, takeBack } from "./cues.ts";
@@ -362,6 +360,11 @@ export class TileLayer {
     ];
     this.#stop(tile);
     this.#start(tile, { keys, face: null, swap: null, total: ms }, 1, pose);
+  }
+
+  /** A tile's element by its number (the set alert makes it pop: set-alert-view.ts). */
+  element(id: number): HTMLElement | null {
+    return this.#tiles[id]?.el ?? null;
   }
 
   /** Marks one element as the hint (the menu's Hint), or none with null. */
