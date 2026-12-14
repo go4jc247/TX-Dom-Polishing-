@@ -136,17 +136,61 @@ function trumpLead(view: SeatView, k: Knowledge, c: Contract): Tile | null {
   const risk = trumpsOut > 0 ? trumpRisk(k, deals) : 0;
   if (risk >= STOP_RISK) return null;
   const off = bestOff(view, k, deals, offs);
-  if (off !== null && noting()) {
+  return off === null ? null : offIfAffordable(view, k, deals, { off, offs, risk, trumpsOut });
+}
+
+/** The off the bidder leads keeping its trumps, and how it chose: its offs, the trump risk and the trumps out. */
+interface OffChoice {
+  readonly off: Tile;
+  readonly offs: readonly Tile[];
+  readonly risk: number;
+  readonly trumpsOut: number;
+}
+
+/** The off, unless the bidder holds its last trump and can't afford to lose the off's trick (then null). */
+function offIfAffordable(view: SeatView, k: Knowledge, deals: readonly Weighted[], c: OffChoice): Tile | null {
+  if (c.trumpsOut === 0 && !canLose(view, k, deals, c.off)) {
+    note(`Kept the lead: losing the ${tileWord(c.off)}'s trick could cost the bid`);
+    return null;
+  }
+  if (noting()) {
     const why =
-      trumpsOut > 0
-        ? `no opponent likely holds a trump (${percent(risk)}), so it stops pulling and keeps its trumps to get back in`
+      c.trumpsOut > 0
+        ? `no opponent likely holds a trump (${percent(c.risk)}), so it stops pulling and keeps its trumps to get back in`
         : "no trumps are out, so it keeps its last trump to get back in";
-    note(`Led ${tileWord(off)}: ${why}; of its offs this one should net the most count`, {
-      opponentTrumpRisk: short(risk),
-      offs: offs.map((t) => ({ off: tileWord(t), nets: short(offWorth(view, k, deals, t)) })),
+    note(`Led ${tileWord(c.off)}: ${why}; of its offs this one should net the most count`, {
+      opponentTrumpRisk: short(c.risk),
+      offs: c.offs.map((t) => ({ off: tileWord(t), nets: short(offWorth(view, k, deals, t)) })),
     });
   }
-  return off;
+  return c.off;
+}
+
+/** Of the read deals, at least this share must leave the bid makeable after losing the off's trick. */
+export const AFFORD = 0.75;
+
+/**
+ * Whether the bidder can afford to lose the trick `off` leads (John, 2026-12-14: "he should only come back in if he
+ * can afford to lose that trick"): in at least AFFORD of the read deals, the bid can still be made with that trick and
+ * its count gone to the other side, besides what the other side has taken already.
+ */
+export function canLose(view: SeatView, k: Knowledge, deals: readonly Weighted[], off: Tile): boolean {
+  const bid = view.high?.bid ?? null;
+  const total = deals.reduce((n, d) => n + d.weight, 0);
+  if (bid === null || total <= 0) return true;
+  const all = k.rules.tiles.reduce((n, t) => n + countPoints(t), 0) + view.tricks.length + k.hand.length;
+  const theirs = view.tricks
+    .filter((t) => !onMyTeam(k, t.winner))
+    .reduce((n, t) => n + 1 + t.plays.reduce((m, p) => m + countPoints(p.tile), 0), 0);
+  let fine = 0;
+  for (const { deal, weight } of deals) {
+    const plays = trickIn(view, k, deal, off);
+    const lost = onMyTeam(k, trickWinner(plays, k.contract).seat)
+      ? 0
+      : 1 + plays.reduce((n, p) => n + countPoints(p.tile), 0);
+    if (theirs + lost <= all - bid.points) fine += weight;
+  }
+  return fine / total >= AFFORD;
 }
 
 /** The least share of the read deals that makes the bidder say it believes a team-mate holds a double. */

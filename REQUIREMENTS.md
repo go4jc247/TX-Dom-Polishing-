@@ -393,6 +393,12 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "the domino that sets it in the middle kind of jiggles and expands as soon as it's played. And then words will show
   > up ... saying which player is set ... a one to two second little pause ... if it's opponent set, it's a good
   > thing. If it's you, then it's a bad thing."
+- **R-097** A Tennessee 51 bidder leading with its last trump and no trump left out (John's off check, 2026-12-10: it keeps its last trump)
+  gives up the lead with an off only when it can afford to lose that trick: in at least 75% of the deals it reads,
+  the bid can still be made with that trick and its count gone to the other side. Otherwise it keeps the lead. John's
+  own run of 1,846 such hands in the tester page: bids made 1,501 against 1,480 (60 made only with the rule, 39 only
+  without), and about a point more a hand. _(John, 2026-12-14)_
+  > "he should only come back in if he can afford to lose that trick"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

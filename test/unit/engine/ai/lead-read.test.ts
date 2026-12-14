@@ -4,6 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Contract } from "../../../../src/engine/core/contract.ts";
+import { isTrump } from "../../../../src/engine/core/contract.ts";
+import { explained } from "../../../../src/engine/ai/why.ts";
+import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
+import { playMove, startMatch, viewOf } from "../../../../src/host/match.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { STOP_RISK, readLead } from "../../../../src/engine/ai/lead-read.ts";
 import type { PerSeat } from "../../../../src/engine/seats.ts";
@@ -73,4 +77,21 @@ test("the bidder stops pulling only when an opponent holding a trump is unlikely
   assert.ok(STOP_RISK > 0.5 && STOP_RISK < 1);
   // At the first lead every trump is out and the plays tell nothing: the old play's pull stands.
   assert.equal(readLead(view(start(), 0)), null);
+});
+
+test("holding its last trump, the bidder gives up the lead with an off only when it can afford to lose that trick (John)", () => {
+  // A dealt Tennessee 51 hand (seed 10031) where leading the off would have cost the bid: the bidder keeps the lead.
+  let match = startMatch({ game: "tn51", options: DEFAULT_OPTIONS, seed: [10031, 41, 6, 8], firstEvent: 0 }).match;
+  let kept: boolean | null = null;
+  while (match.game.phase === "bidding" || match.game.phase === "contract" || match.game.phase === "play") {
+    const g = match.game as GameState;
+    const seat = g.turn;
+    const { result, why } = explained(() => chooseAction(viewOf(match, seat) as never));
+    if (why.basic.includes("Kept the lead"))
+      kept = result?.type === "play" && g.contract !== null && isTrump(result.tile, g.contract);
+    const step = playMove(match, seat, result);
+    if ("ok" in step) assert.fail(step.message);
+    match = step.match;
+  }
+  assert.equal(kept, true, "the bidder kept the lead with its trump");
 });
