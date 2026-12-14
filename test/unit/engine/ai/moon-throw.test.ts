@@ -8,8 +8,10 @@ import type { Trick } from "../../../../src/engine/core/trick.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { knowMoon } from "../../../../src/engine/ai/moon/play.ts";
-import { catches, handWorth } from "../../../../src/engine/ai/moon/throw.ts";
-import type { MoonState } from "../../../../src/engine/moon/state.ts";
+import { catches, deadFirst, handWorth } from "../../../../src/engine/ai/moon/throw.ts";
+import { bidderOdds, handSense, weightedDeals } from "../../../../src/engine/ai/moon/bidder-read.ts";
+import type { MoonAction, MoonState } from "../../../../src/engine/moon/state.ts";
+import { applyMoon } from "../../../../src/engine/moon/game.ts";
 import { moonView } from "../../../../src/engine/moon/view.ts";
 import { moonInPlay } from "../moon/fixtures.ts";
 
@@ -64,4 +66,65 @@ test("a live tile kept with another of its suit counts in full; alone where a hi
   // The rival may lead the 6-6, which would pull a lone six; the 6-2 beside the 6-5 protects it.
   assert.equal(handWorth({ ...k, contract: { kind: "noTrump" } }, ["65", "62"], ["66", "61"]), 2);
   assert.equal(handWorth({ ...k, contract: { kind: "noTrump" } }, ["65", "43"], ["66", "61"]), 0.5);
+});
+
+test("a bidder's hand that would rather have kept the face-up tile makes less sense than one that discarded its worst", () => {
+  // Sixes trump, bid 5. Discarding the 0-0 and keeping the 6-6 makes sense; discarding the 6-6 for the 0-0 doesn't.
+  const base = moonInPlay({
+    hands: [[], [], []],
+    widow: "00",
+    bidder: 2,
+    bid: { tricks: 5, shoot: false },
+    contract: { kind: "pip", pip: 6 },
+  });
+  const view = moonView(base, 0);
+  const sensible = handSense(view, ["66", "65", "64", "63", "55", "44", "21"], "00");
+  const odd = handSense(view, ["00", "65", "64", "63", "55", "44", "21"], "66");
+  assert.ok(sensible > odd, `${sensible} > ${odd}`);
+});
+
+test("against an open bid, a Moon bot reads the bidder's likely tiles: each a chance between 0 and 1", () => {
+  const view = moonView(johnsHand(), 1);
+  const odds = bidderOdds(weightedDeals(view, knowMoon(view)), knowMoon(view));
+  assert.ok(odds !== null);
+  for (const p of odds.values()) assert.ok(p > 0 && p <= 1);
+});
+
+test("against a shoot, the player keeps its protectors' protectors and sets the moon (John's bug report)", () => {
+  // Twos trump; the bidder leads 2-2, 5-2, 3-2, 1-1, 5-5, 4-4, 4-1. Seat 1 must throw the 3-3 and 6-1, use the 3-1 on
+  // the 1-1 and the 5-1 on the 5-5, and keep the 5-4 to take the 4-1.
+  let state: MoonState = moonInPlay({
+    hands: [
+      ["55", "52", "44", "41", "32", "22", "11"],
+      ["62", "61", "54", "51", "43", "33", "31"],
+      ["66", "65", "64", "53", "42", "21", "00"],
+    ],
+    widow: "63",
+    bidder: 0,
+    bid: { tricks: 7, shoot: true },
+    contract: { kind: "pip", pip: 2 },
+  });
+  const leads: Tile[] = ["22", "52", "32", "11", "55", "44", "41"];
+  while (state.phase === "play") {
+    const view = moonView(state, state.turn);
+    const action: MoonAction | null =
+      state.turn !== 0
+        ? chooseAction(view)
+        : view.legal.some((a) => a.type === "callDouble")
+          ? { type: "callDouble", call: false }
+          : { type: "play", tile: leads[state.tricks.length] ?? "41" };
+    const applied = action === null ? null : applyMoon(state, state.turn, action);
+    if (applied === null || !applied.ok) assert.fail("a move was refused");
+    state = applied.state;
+  }
+  assert.equal(state.result?.made, false);
+  assert.equal(state.result?.tricks[1], 1);
+});
+
+test("between throws equally good, the pick follows the position's number, not always the first in hand (John)", () => {
+  // Three dead tiles: nothing is left for any of them to catch, and nothing can call for them.
+  const k = { ...knowMoon(moonView(johnsHand(), 1)), hand: ["33", "22", "00"] as Tile[] };
+  const picks = new Set([0, 1, 2].map((salt) => deadFirst(k, ["33", "22", "00"], false, null, salt)));
+  assert.equal(picks.size, 3);
+  assert.equal(deadFirst(k, ["33", "22", "00"], false, null, 4), deadFirst(k, ["33", "22", "00"], false, null, 4));
 });

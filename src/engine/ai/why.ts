@@ -22,6 +22,17 @@ export interface Why {
 
 let open: WhyStep[] | null = null;
 
+/** How deep the bot is in moves it imagines (`quietly`). */
+let imagined = 0;
+
+/**
+ * Whether the bot is thinking through imagined moves now: a layout played out to judge a widow trade, say. A choice
+ * too slow to repeat in every move of every layout (the Moon throw's own play-outs) is skipped there.
+ */
+export function imagining(): boolean {
+  return imagined > 0;
+}
+
 /** Whether a move is being explained now: build a note's detail only then. */
 export function noting(): boolean {
   return open !== null;
@@ -52,10 +63,12 @@ export function explained<T>(choose: () => T): { readonly result: T; readonly wh
 export function quietly<T>(imagine: () => T): T {
   const outer = open;
   open = null;
+  imagined += 1;
   try {
     return imagine();
   } finally {
     open = outer;
+    imagined -= 1;
   }
 }
 

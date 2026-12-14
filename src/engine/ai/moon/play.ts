@@ -16,8 +16,12 @@ import type { Knowledge } from "../knowledge.ts";
 import { knowFrom, onMyTeam, seatsAfterMe, winningSoFar } from "../knowledge.ts";
 import { callsForDouble, opponentsMayHoldTrump, sureWinners } from "../play.ts";
 import { couldBeTaken, keepValue, lowest, wouldLead } from "../reading.ts";
+import type { WeightedDeal } from "./bidder-read.ts";
+import { bidderOdds, weightedDeals } from "./bidder-read.ts";
+import { bestThrows } from "./defend.ts";
+import type { Odds } from "./throw.ts";
 import { deadFirst } from "./throw.ts";
-import { note, tileWord } from "../why.ts";
+import { imagining, note, tileWord } from "../why.ts";
 
 /** Whether the hand's bid is still open: the bidder hasn't yet taken the tricks bid, nor lost the chance to. */
 export function bidIsOpen(view: MoonView): boolean {
@@ -77,8 +81,21 @@ function noTrumpLead(k: Knowledge, legal: readonly Tile[]): Tile {
  * The tile to give up: the bidder with its bid open gives the one it needs least; everyone else throws its dead tiles
  * first and keeps its live ones protected (throw.ts, John 2026-12-14).
  */
-function spare(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
-  return open && k.me === k.bidder ? cheapest(k, legal) : deadFirst(k, legal, open);
+function spare(k: Knowledge, legal: readonly Tile[], open: boolean, reads: Reads): Tile {
+  if (open && k.me === k.bidder) return cheapest(k, legal);
+  // In a layout the bot only imagines, the quick throw: reading the bidder and playing out each throw there too would
+  // repeat the search in every move of every layout.
+  if (!open || legal.length < 2 || imagining()) return deadFirst(k, legal, open, null, reads.salt);
+  const best = reads.best(legal) ?? legal;
+  return deadFirst(k, best, open, best.length > 1 ? reads.odds() : null, reads.salt);
+}
+
+/** What a player against the bidder reads of the bidder's hand, worked out only when a throw needs it. */
+interface Reads {
+  /** A number from the position, to break a true tie between throws. */
+  readonly salt: number;
+  readonly odds: () => Odds;
+  readonly best: (legal: readonly Tile[]) => Tile[] | null;
 }
 
 /**
@@ -141,11 +158,11 @@ function said(t: Tile, why: string): Tile {
  * help still to come against a rival's tile, try the strongest tile that wins for now; else throw the least needed,
  * which against an open bid is the one that guards least against the bidder's tiles (`spare`).
  */
-function follow(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
+function follow(k: Knowledge, legal: readonly Tile[], open: boolean, reads: Reads): Tile {
   const winning = winningSoFar(k);
   const sideHasIt = winning !== null && onMyTeam(k, winning.seat);
   if (sideHasIt && !couldBeTaken(k, k.trick))
-    return said(spare(k, legal, open), "its side has the trick: gives up a spare");
+    return said(spare(k, legal, open, reads), "its side has the trick: gives up a spare");
   const sure = sureWinners(k, legal);
   if (sure.length > 0) return said(cheapest(k, sure), "takes the trick with its cheapest sure winner");
   const helpToCome = seatsAfterMe(k).some((s) => onMyTeam(k, s));
@@ -159,7 +176,15 @@ function follow(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
     open && k.me !== k.bidder
       ? "can't win it: keeps the tiles that can still catch the bidder's"
       : "can't win it: throws the tile that can catch least";
-  return said(spare(k, legal, open), why);
+  return said(spare(k, legal, open, reads), why);
+}
+
+/** A number from everything the position shows, the same for the same position and spread across others. */
+function saltOf(view: MoonView): number {
+  const text = JSON.stringify([view.seat, view.handNo, view.dealer, view.scores, view.hand, view.tricks, view.trick]);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
 }
 
 /** The bot's move in the play: a certain lay-down, the call for the trump double, or a tile. */
@@ -178,5 +203,12 @@ export function moonPlayMove(view: MoonView): MoonAction | null {
   if (legal.length === 0) return null;
   const k = knowMoon(view);
   const open = bidIsOpen(view);
-  return { type: "play", tile: k.trick.length === 0 ? lead(k, legal, open) : follow(k, legal, open) };
+  let deals: readonly WeightedDeal[] | undefined;
+  const read = (): readonly WeightedDeal[] => (deals ??= weightedDeals(view, k));
+  const reads: Reads = {
+    salt: saltOf(view),
+    odds: () => bidderOdds(read(), k),
+    best: (tiles) => bestThrows(view, k, tiles, read()),
+  };
+  return { type: "play", tile: k.trick.length === 0 ? lead(k, legal, open) : follow(k, legal, open, reads) };
 }

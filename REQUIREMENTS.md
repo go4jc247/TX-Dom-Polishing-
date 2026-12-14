@@ -358,6 +358,23 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "the value of domino is not how high it is it is how much what it could catch" · "you keep the double two because
   > it still has a chance to catch something where the double six has no value at that point" · "the goal is usually
   > to try to make sure that you keep two of something that could set something"
+- **R-091** In Texas Moon, a player against the bidder reads the bidder's hand: of the hands he could hold, the likely
+  ones can make the bid he made and would rather lose the tile lying face up than any tile kept. Each of the bidder's
+  tiles then counts toward a throw by its chance of being in his hand. On the same 4,000 hands as R-090: bids made
+  2,815 (old throws), 2,638 (R-090), 2,590 (with the reading); against R-090, 69 more sets and 21 fewer.
+  _(John, 2026-12-14)_
+  > "you should definitely look at the discard based on what you think might be in his hand and the discard and figure
+  > out if the discard is worse than what he kept and keep the ones that make the most logical sense"
+- **R-092** In Texas Moon, a player against an open bid who can't win the trick tries each tile it could throw
+  against the bidder's likely hands (R-091): the bidder leads in the order worst for it, and it follows as well as it
+  can; it throws the tile that keeps the best chance of the tricks the set needs. On a tie, a dead tile that no lead
+  can call for goes first. This keeps a protector's protector: the 3-1 takes the 1-1 so the 5-1 can take the 5-5 so
+  the 5-4 survives to catch the 4-1. _(John's bug report, 2026-12-14)_
+  > "Never throw the last protector of a catcher while a dead tile is still in hand"
+- **R-093** When two or three throws are equally good, a Moon bot picks among them by a number drawn from the position
+  rather than always the first in hand order, so it doesn't lean the same way every time. The engine never uses
+  Math.random: the same position always gets the same pick. _(John, 2026-12-14)_
+  > "if you have a 2 way split or a 3 way it should randomly pick an option" · "Ok random seed is fine."
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands
