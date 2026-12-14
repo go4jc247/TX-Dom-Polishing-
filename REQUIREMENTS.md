@@ -349,6 +349,15 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   _(John, 2026-12-14)_
   > "The win lose song should follow the music slider. Music on, you hear win lose songs; music down, win lose song
   > low; music off you hear neither."
+- **R-090** In Texas Moon, a bot that can't win the trick throws its dead dominoes first: a domino is worth what it can
+  still catch (how many of the bidder's possible dominoes it would beat if led, or every other player's once the bid
+  is decided), not how high it is. The 0-0, and the 1-1 unless ones are trump, catch nothing, as no one can lead a
+  blank or a one. A live domino that a higher one could pull out of the hand counts half unless another of its suit
+  protects it ("keep two of something"). Over 4,000 hands against the old throws, the opponents set the bidder in 200
+  hands the old throws didn't, and missed 23 that they set. _(John, 2026-12-14)_
+  > "the value of domino is not how high it is it is how much what it could catch" · "you keep the double two because
+  > it still has a chance to catch something where the double six has no value at that point" · "the goal is usually
+  > to try to make sure that you keep two of something that could set something"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

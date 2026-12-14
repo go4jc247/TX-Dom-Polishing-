@@ -8,14 +8,15 @@
 import type { Seat, SeatRing } from "../../seats.ts";
 import type { Tile } from "../../tiles.ts";
 import { MOON_SET } from "../../tiles.ts";
-import { follows, isTrump, ledSuit, rankIn } from "../../core/contract.ts";
+import { follows, isTrump, ledSuit } from "../../core/contract.ts";
 import type { MoonAction } from "../../moon/state.ts";
 import { MOON_HAND_SIZE, MOON_SEAT_RING } from "../../moon/state.ts";
 import type { MoonView } from "../../moon/view.ts";
 import type { Knowledge } from "../knowledge.ts";
-import { knowFrom, onMyTeam, possibleTiles, seatsAfterMe, winningSoFar } from "../knowledge.ts";
+import { knowFrom, onMyTeam, seatsAfterMe, winningSoFar } from "../knowledge.ts";
 import { callsForDouble, opponentsMayHoldTrump, sureWinners } from "../play.ts";
 import { couldBeTaken, keepValue, lowest, wouldLead } from "../reading.ts";
+import { deadFirst } from "./throw.ts";
 import { note, tileWord } from "../why.ts";
 
 /** Whether the hand's bid is still open: the bidder hasn't yet taken the tricks bid, nor lost the chance to. */
@@ -73,22 +74,11 @@ function noTrumpLead(k: Knowledge, legal: readonly Tile[]): Tile {
 }
 
 /**
- * A tile's worth to a player against the bidder while the bid is open: how many tiles the bidder may still hold that
- * it would beat when the bidder leads them, then its usual worth. A 6-5 kept against a bidder who may hold the 6-3
- * outweighs a 5-5 that no five of the bidder's is left to meet (John, 2026-12-11: the bots threw the 6-5 and lost
- * the set).
+ * The tile to give up: the bidder with its bid open gives the one it needs least; everyone else throws its dead tiles
+ * first and keeps its live ones protected (throw.ts, John 2026-12-14).
  */
-function guardValue(k: Knowledge, t: Tile): number {
-  const beats = possibleTiles(k, k.bidder).filter((u) => {
-    const suit = ledSuit(u, k.contract);
-    return follows(t, suit, k.contract) && rankIn(t, suit, k.contract) > rankIn(u, suit, k.contract);
-  });
-  return 100 * beats.length + keepValue(k, t);
-}
-
-/** The tile to give up: against an open bid, the one guarding least; else the one needed least. */
 function spare(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
-  return open && k.me !== k.bidder ? lowest(legal, (t) => guardValue(k, t)) : cheapest(k, legal);
+  return open && k.me === k.bidder ? cheapest(k, legal) : deadFirst(k, legal, open);
 }
 
 /**
@@ -167,8 +157,8 @@ function follow(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
     );
   const why =
     open && k.me !== k.bidder
-      ? "can't win it: keeps the tiles that guard against the bidder"
-      : "can't win it: throws the tile it needs least";
+      ? "can't win it: keeps the tiles that can still catch the bidder's"
+      : "can't win it: throws the tile that can catch least";
   return said(spare(k, legal, open), why);
 }
 
