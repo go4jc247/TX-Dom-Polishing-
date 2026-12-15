@@ -120,11 +120,8 @@ export function nameOf(seat: Seat, me: Seat, info: SeatInfo | undefined): string
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/);
   const kept = words.length > 1 && words[0] === "The" ? words.slice(1) : words;
-  return kept
-    .map((w) => w[0] ?? "")
-    .join("")
-    .toUpperCase()
-    .slice(0, 3);
+  const letters = kept.map((w) => w[0] ?? "");
+  return letters.join("").toUpperCase().slice(0, 3);
 }
 
 /** The longest name a tag shows whole. */
@@ -146,10 +143,8 @@ export function shortName(name: string, max = TAG_NAME_MAX): string {
   if (initialled.length <= max) return initialled;
   if (first.length <= max) return first;
   if (max >= 4) return `${first.slice(0, max - 1)}…`;
-  return words
-    .map((w) => w[0] ?? "")
-    .join("")
-    .slice(0, max);
+  const letters = words.map((w) => w[0] ?? "");
+  return letters.join("").slice(0, max);
 }
 
 /** Whether a bot plays `seat`: a bot's own, or a player's it covers while they are gone. */
