@@ -19,7 +19,7 @@ import type { Layer, Layers } from "./layers.ts";
 import { sheetLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 
-const OPTIONS_KEY = "tx42.options";
+export const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
 
 /** Each game's logo. */

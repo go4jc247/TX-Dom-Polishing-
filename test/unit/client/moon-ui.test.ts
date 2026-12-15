@@ -108,7 +108,7 @@ test("the hand's end names the outcome and shows each player's points and score,
     assert.equal(end.totals, "Score");
     assert.deepEqual(
       end.sides.map((s) => s.name),
-      SEATS.map((seat) => (seat === table.seat ? "You" : `P${seat + 1}`)),
+      SEATS.map((seat) => (seat === table.seat ? "You" : "The Professor")),
     );
     assert.deepEqual(
       end.sides.map((s) => s.total),
@@ -120,7 +120,7 @@ test("the hand's end names the outcome and shows each player's points and score,
       continue;
     }
     // Your own bid as yours; another's as theirs, by name (John, 2026-12-13).
-    const who = result.bidder === table.seat ? null : `P${result.bidder + 1}`;
+    const who = result.bidder === table.seat ? null : "The Professor";
     const expected = moonOutcome(result.bid.shoot, result.made, who);
     assert.equal(end.title, expected);
     assert.equal(end.good, (result.bidder === table.seat) === result.made);
@@ -165,7 +165,7 @@ test("the boxes show each player's score and, once a bid wins, the bid and the t
     assert.equal(shown.widow, table.widowShown ? "DISCARD" : "WIDOW");
     checkLines(table, shown);
     if (table.phase === "widow")
-      assert.equal(shown.note, watchesWidow(table) ? `P${(table.high?.seat ?? 0) + 1} is looking at the widow` : null);
+      assert.equal(shown.note, watchesWidow(table) ? "The Professor is looking at the widow" : null);
     if (watchesWidow(table)) notes += 1;
   }
   assert.ok(notes > 0);

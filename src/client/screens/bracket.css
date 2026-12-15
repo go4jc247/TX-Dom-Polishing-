@@ -1,0 +1,169 @@
+/* The tournament you play in (bracket-view.ts): a card over a scrim like the bot tournament's; its setup as rows of
+   chips, then the rounds left to right in a sideways scroller, each table a box with the winner bold and the loser
+   greyed, your team in blue all the way; in Texas Moon the rotation's standings under them. */
+/* Over the home screen (layer 5) as well as the table: it opens from both. */
+.scrim.brScrim {
+  z-index: 6;
+}
+.bracket {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 7;
+  box-sizing: border-box;
+  width: min(calc(100% - 24px), 640px);
+  max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  color: #fff;
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.bracket.off {
+  transform: translate(-50%, -50%) scale(0.96);
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.brHead {
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+}
+.brBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px;
+}
+.brField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.brLabel {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.brNote {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.brStatus {
+  font-size: 16px;
+  font-weight: 700;
+}
+.brSelect {
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 0;
+}
+.brRounds {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+}
+.brRound {
+  flex: 0 0 auto;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+  scroll-snap-align: start;
+}
+.brRoundName {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0.85;
+}
+.brMatch {
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+  font-size: 13px;
+}
+.brMatch.mine {
+  outline: 2px solid #93c5fd;
+}
+.brLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+}
+.brLine + .brLine {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.brLine span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brLine.won {
+  font-weight: 700;
+}
+.brLine.lost {
+  opacity: 0.45;
+}
+.brLine.you {
+  color: #bfdbfe;
+}
+.brWait {
+  padding: 3px 8px 5px;
+  font-size: 12px;
+  opacity: 0.7;
+  text-align: center;
+}
+.brStandings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.brStand {
+  display: grid;
+  grid-template-columns: 1fr 3em 3em 4em;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  text-align: right;
+}
+.brStand > :first-child {
+  text-align: left;
+}
+.brStand.head {
+  background: none;
+  font-weight: 700;
+  font-size: 13px;
+}
+.brStand.you {
+  background: rgba(59, 130, 246, 0.3);
+  font-weight: 700;
+}
+.brFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}

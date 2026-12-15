@@ -9,6 +9,8 @@ import { GAME_IDS } from "../../engine/games.ts";
 import { CHARACTERS, TIERS } from "../../engine/ai/characters.ts";
 import type { Standings, Tournament } from "../ui/tourney.ts";
 import { logText, ranks, resultsText, tierAverages } from "../ui/tourney.ts";
+import type { MyRating } from "../ui/my-rating.ts";
+import { myRank } from "../ui/my-rating.ts";
 import { GAME_NAMES } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el } from "./dom.ts";
@@ -21,6 +23,8 @@ export const LEVEL_NAMES = ["Off", "Light", "Medium", "Full"] as const;
 /** What the screen shows and changes. */
 export interface TourneyActions {
   readonly standings: Tournament;
+  /** Your own rating in each game (R-101). */
+  readonly mine: MyRating;
   /** The level as an index into LEVEL_NAMES. */
   readonly level: number;
   setLevel(level: number): void;
@@ -130,7 +134,26 @@ export class TourneyView {
       });
       return this.#open === i ? [row, details(t, i)] : [row];
     });
-    this.#board.replaceChildren(head, ...rows);
+    this.#board.replaceChildren(head, this.#yourRow(), ...rows);
+  }
+
+  /** You among the characters (R-101): your rank in each game, "–" before your first finished game of it. */
+  #yourRow(): HTMLElement {
+    const mine = this.#actions.mine;
+    const t = this.#actions.standings;
+    const row = el("div", "tnRow tnYou");
+    const name = el("span", "tnName", "You");
+    const rated = GAME_IDS.filter((g) => myRank(mine.ratings[g], t, g) !== null);
+    const best = rated.map((g) => `${SHORT[g]} ${Math.round(mine.ratings[g].rating)}`).join(", ");
+    name.append(el("small", "", best === "" ? " finish a game to be rated" : ` ${best}`));
+    row.append(
+      name,
+      ...GAME_IDS.map((g) => {
+        const rank = myRank(mine.ratings[g], t, g);
+        return el("span", "", rank === null ? "–" : `#${rank}`);
+      }),
+    );
+    return row;
   }
 
   #copyRow(): HTMLElement {

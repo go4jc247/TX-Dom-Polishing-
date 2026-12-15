@@ -32,6 +32,7 @@ export interface HomeActions {
   create(name: string, game: GameId, options: Options): void; // online room
   join(code: string, name: string): void;
   cancel(): void; // gives up a create or join still waiting
+  tournament(): void; // the tournament you play in (R-103)
   checkForUpdate(): Promise<UpdateResult>;
   /** The build's version stamp, and the version number people read, for About. */
   readonly version: string;
@@ -184,6 +185,7 @@ export class HomeScreen {
   #buildMain(): void {
     const newGame = button("New Game", "go", () => this.#openPick("solo"));
     const multiplayer = button("Multiplayer", "nello", () => this.#tap(() => this.#show("online")));
+    const tournament = button("Tournament", "blue", () => this.#tap(() => this.#actions.tournament()));
     const about = button("About", "link", () => this.#tap(() => this.#about.open()));
     const links = el("div", "homeLinks");
     links.append(
@@ -192,7 +194,7 @@ export class HomeScreen {
       updateButton("link", () => this.#actions.checkForUpdate(), this.#sounds),
     );
     // Resume on top (John): with no game to resume, its hidden box leaves the space above the buttons, not between.
-    this.#main.append(this.#resume, newGame, multiplayer, links);
+    this.#main.append(this.#resume, newGame, multiplayer, tournament, links);
   }
 
   #buildOnline(): void {

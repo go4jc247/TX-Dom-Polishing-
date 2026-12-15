@@ -27,7 +27,7 @@ const ROOM: RoomInfo = {
   options: DEFAULT_OPTIONS,
   seats: [
     { kind: "human", name: "Ann", connected: true, covered: false },
-    { kind: "bot" },
+    { kind: "bot", character: "aunt-dot" },
     { kind: "human", name: "Ben", connected: false, covered: false },
     { kind: "human", name: "Cy", connected: true, covered: true },
   ],
@@ -114,7 +114,7 @@ test("the LEAD box shows the trump marker when trump is led, and the led pip oth
   assert.ok(trumpLeads > 0, "trump was never led");
 });
 
-test("names come from the room: players by name, bots by seat (P2), a dropped player is away, a bot's seat its robot", () => {
+test("names come from the room: players by name, bots by character (Aunt Dot), a dropped player is away, a bot's seat its robot", () => {
   const first = randomGame(1).next().value;
   if (first === undefined) throw new Error("no game");
   const seatOf = (me: Seat): Hud => hud(fromView(view(first.after, me)), ROOM);
@@ -133,19 +133,24 @@ test("names come from the room: players by name, bots by seat (P2), a dropped pl
     seatOf(0).tags.map((t) => [t.name, t.bot]),
     [
       ["You", false],
-      ["P2", true],
+      ["Aunt Dot", true],
       ["Ben", false],
       ["Cy", true],
     ],
   );
 });
 
-test("a tag shows a name's first word, cut to eight letters, so every seat's fits (John)", () => {
+test("a tag shows a name whole when it fits, else shortened, at the least to initials (John)", () => {
   assert.equal(shortName("Ann"), "Ann");
-  assert.equal(shortName("Mary Lou Smith"), "Mary");
+  assert.equal(shortName("Aunt Dot"), "Aunt Dot");
+  assert.equal(shortName("Mary Lou Smith"), "Mary L.");
   assert.equal(shortName("Christopher"), "Christo…");
   assert.equal(shortName("Jonathan"), "Jonathan");
-  assert.equal(shortName("  P3 "), "P3");
+  assert.equal(shortName("The Professor"), "Profess…");
+  assert.equal(shortName("The Professor", 10), "Professor");
+  assert.equal(shortName("Moonshine Mo", 12), "Moonshine Mo");
+  assert.equal(shortName("Moonshine Mo", 10), "Moonshine");
+  assert.equal(shortName("Pete the Counter", 3), "PtC");
 });
 
 test("Tennessee 51: six tags and six bid labels, each place showing the seat that many to your left", () => {
@@ -177,17 +182,17 @@ test("the trump marker tells the two Nellos apart: Doubles catch doubles has its
   assert.deepEqual(trumpMark({ kind: "doubles", followMe: true }), { kind: "doubles" });
 });
 
-test("under the scores the high bid stays in sight, as players say it: P4 bid 32, You bid 31, Low (John)", () => {
+test("under the scores the high bid stays in sight, as players say it: The Professor bid 32, You bid 31, Low (John)", () => {
   const base = fromView(view(opening(1).state, 0));
   const withHigh = (seat: Seat, bid: { points: number; marks: number; nello: boolean } | null): Table => ({
     ...base,
     high: bid === null ? null : { seat, bid },
   });
   assert.equal(hud(withHigh(0, null), null).bid, null, "no line before any bid");
-  assert.equal(hud(withHigh(3, { points: 32, marks: 1, nello: false }), null).bid, "P4 bid 32");
+  assert.equal(hud(withHigh(3, { points: 32, marks: 1, nello: false }), null).bid, "The Professor bid 32");
   assert.equal(hud(withHigh(0, { points: 31, marks: 1, nello: false }), null).bid, "You bid 31");
-  assert.equal(hud(withHigh(1, { points: 42, marks: 2, nello: false }), null).bid, "P2 bid 2x");
-  assert.equal(hud(withHigh(1, { points: 42, marks: 1, nello: true }), null).bid, "P2 bid Low");
+  assert.equal(hud(withHigh(1, { points: 42, marks: 2, nello: false }), null).bid, "The Professor bid 2x");
+  assert.equal(hud(withHigh(1, { points: 42, marks: 1, nello: true }), null).bid, "The Professor bid Low");
   // a person by name
   assert.equal(hud(withHigh(2, { points: 30, marks: 1, nello: false }), ROOM).bid, "Ben bid 30");
 });

@@ -11,7 +11,7 @@ import type { Suit } from "../../engine/core/contract.ts";
 import { isTrump } from "../../engine/core/contract.ts";
 import type { LayDownClaim } from "../../engine/core/laydown.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
-import { bidText, teamName } from "./hud.ts";
+import { bidText, nameOf, teamName } from "./hud.ts";
 import type { PartnershipTable, Table } from "./table.ts";
 
 /** The lay-down card's words: why the hand is certain, and its button naming the tiles it rests on (John). */
@@ -58,11 +58,9 @@ export interface ClaimWords {
   readonly why: string;
 }
 
-/** A seat by name, from your seat: "You", a person's name, or "P4" for a bot (the seat's number, John). */
+/** A seat by name, from your seat: "You", a person's name, or a bot's character's name (John). */
 function who(table: Table, seat: Seat, room: RoomInfo | null): string {
-  if (seat === table.seat) return "You";
-  const info = room?.seats[seat];
-  return info?.kind === "human" ? info.name : `P${seat + 1}`;
+  return nameOf(seat, table.seat, room?.seats[seat]);
 }
 
 /** A team, from your seat: "Your team" or "Team 2"; `lower` for the middle of a sentence. */

@@ -279,16 +279,16 @@ test("the Low button is named for the one Nello: its marks only when 2 or more, 
 
 test("the bid card says who holds the high bid, as the tags name them (D3)", () => {
   const player = (name: string): SeatInfo => ({ kind: "human", name, connected: true, covered: false });
-  const seats: RoomInfo["seats"] = [player("Ann"), { kind: "bot" }, player("Ben"), { kind: "bot" }];
+  const seats: RoomInfo["seats"] = [player("Ann"), { kind: "bot", character: "linda" }, player("Ben"), { kind: "bot" }];
   const room: RoomInfo = {
     ...{ code: "WXYZ", game: "t42", phase: "playing", leader: null, options: DEFAULT_OPTIONS, seats },
     ...{ series: null, offer: null },
   };
   assert.equal(highLine({ high: null, seat: 0 }, room), "No bids yet");
   assert.equal(highLine({ high: { seat: 2, bid: one(34) }, seat: 0 }, room), "High bid: 34 by Ben");
-  assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by P2");
+  assert.equal(highLine({ high: { seat: 1, bid: markBid(2) }, seat: 0 }, room), "High bid: 2x by Linda");
   assert.equal(highLine({ high: { seat: 0, bid: one(30) }, seat: 0 }, room), "High bid: 30 by You");
-  assert.equal(highLine({ high: { seat: 2, bid: one(31) }, seat: 0 }, null), "High bid: 31 by P3");
+  assert.equal(highLine({ high: { seat: 2, bid: one(31) }, seat: 0 }, null), "High bid: 31 by The Professor");
 });
 
 test("a card pins the rows of buttons at its foot and lets the parts above them scroll (D5)", () => {

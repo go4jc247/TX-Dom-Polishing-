@@ -42,13 +42,13 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
     3,
     { kind: "sure", keys: ["64"], points: 11, before: 0, outcome: "set" },
     "Your team is set.",
-    "P4's 6-4 is the top trump left, so it takes a trick. That's 11 points: your team can't make the 32.",
+    "The Professor's 6-4 is the top trump left, so it takes a trick. That's 11 points: your team can't make the 32.",
   ],
   [
     2,
     { kind: "sure", keys: ["64"], points: 11, before: 25, outcome: "made" },
     "Your team is sure to make its 32.",
-    "P3's 6-4 is the top trump left, so it takes a trick. Your team already has 25 points, and this makes 36: enough to make the 32.",
+    "The Professor's 6-4 is the top trump left, so it takes a trick. Your team already has 25 points, and this makes 36: enough to make the 32.",
   ],
   // John's screenshot: one trick of no count sets the bid, because of the points won before it; played to a lead of
   // fives, the 6-5 is "the top five left", not a walker (Winning 42: a walker is a domino led)
@@ -56,19 +56,19 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
     3,
     { kind: "sure", keys: ["65"], wins: "65", led: 5, points: 1, before: 11, outcome: "set" },
     "Your team is set.",
-    "P4's 6-5 is the top five left, so it takes this trick. Team 2 already has 11 points, and this makes 12: your team can't make the 32.",
+    "The Professor's 6-5 is the top five left, so it takes this trick. Team 2 already has 11 points, and this makes 12: your team can't make the 32.",
   ],
   [
     3,
     { kind: "sure", keys: ["33", "64"], wins: "33", counted: ["64"], points: 13, before: 0, outcome: "set" },
     "Your team is set.",
-    "P4's 3-3 is the high three, so it takes this trick and the 6-4 (10 count). The 6-4 is the top trump left, so it takes a trick too. That's 13 points: your team can't make the 32.",
+    "The Professor's 3-3 is the high three, so it takes this trick and the 6-4 (10 count). The 6-4 is the top trump left, so it takes a trick too. That's 13 points: your team can't make the 32.",
   ],
   [
     3,
     { kind: "outnumber", keys: ["43", "42", "41", "40"], against: 3, tricks: 1, points: 1, before: 0, outcome: "set" },
     "Your team is set.",
-    "P4 holds 4 trumps and only 3 more are out, so one of them takes a trick. That's 1 point: your team can't make the 32.",
+    "The Professor holds 4 trumps and only 3 more are out, so one of them takes a trick. That's 1 point: your team can't make the 32.",
   ],
   [
     0,
@@ -79,14 +79,14 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
   [
     3,
     { kind: "sweep", keys: ["44", "66", "00"], wins: "44", trumpsOut: 0 },
-    "P4 takes all remaining tricks.",
-    "P4's 4-4 is the top trump left, so it takes this trick. Then the 6-6 and the 0-0 take the last tricks.",
+    "The Professor takes all remaining tricks.",
+    "The Professor's 4-4 is the top trump left, so it takes this trick. Then the 6-6 and the 0-0 take the last tricks.",
   ],
   [
     3,
     { kind: "sweep", keys: ["64", "54", "11"], answers: [{ suit: "trump", tile: "64" }], trumpsOut: 1 },
-    "P4 takes all remaining tricks.",
-    "Whatever you lead, P4 takes it with the 6-4, the top trump left. Then P4 leads the 5-4 to pull in the last trump, and the 1-1 takes the last trick.",
+    "The Professor takes all remaining tricks.",
+    "Whatever you lead, The Professor takes it with the 6-4, the top trump left. Then The Professor leads the 5-4 to pull in the last trump, and the 1-1 takes the last trick.",
   ],
   [
     3,
@@ -100,13 +100,13 @@ const SAID: readonly [Seat, LayDownClaim, string, string][] = [
       ],
       trumpsOut: 1,
     },
-    "P4 takes all remaining tricks.",
-    "Whatever you lead, P4 can take it: the 1-1 takes a lead of ones; the 6-4 takes a trump or a lead of fives. Then P4 leads the trumps from the top, and the rest take the last tricks.",
+    "The Professor takes all remaining tricks.",
+    "Whatever you lead, The Professor can take it: the 1-1 takes a lead of ones; the 6-4 takes a trump or a lead of fives. Then The Professor leads the trumps from the top, and the rest take the last tricks.",
   ],
   [
     3,
     { kind: "sweep", keys: ["11", "20"], trumpsOut: 0 },
-    "P4 takes all remaining tricks.",
+    "The Professor takes all remaining tricks.",
     "The 1-1 and the 2-0 (a walker) take the last tricks.",
   ],
 ];
@@ -144,7 +144,10 @@ test("a Nello lay-down says the Nel-O is made and why, its button naming no tile
     button: "Lay Down",
   });
   const claim: LayDownClaim = { kind: "nello", keys: ["10"] };
-  assert.equal(claimWords(fromView(view(state, 0)), 1, claim, null).line, "P2 can't take a trick: the Nel-O is made.");
+  assert.equal(
+    claimWords(fromView(view(state, 0)), 1, claim, null).line,
+    "The Professor can't take a trick: the Nel-O is made.",
+  );
 });
 
 // Texas Moon (John, 2026-12-11): a lay-down says why there too, on the lay-down card and at the hand's end, and the
@@ -170,7 +173,7 @@ test("a Texas Moon lay-down says why on its card, at the hand's end, and at the 
   const handOver = applyMoon(five, 0, { type: "layDown" });
   assert.ok(handOver.ok && handOver.state.phase === "handOver");
   const end = panelOf(fromView(moonView(handOver.state, 1)), null, true);
-  assert.ok(end?.kind === "handEnd" && end.end.why?.line === "P1 takes all remaining tricks.");
+  assert.ok(end?.kind === "handEnd" && end.end.why?.line === "The Professor takes all remaining tricks.");
   const shoot = moonInPlay({
     hands: MOON_HANDS,
     widow: "00",
@@ -181,6 +184,9 @@ test("a Texas Moon lay-down says why on its card, at the hand's end, and at the 
   const won = applyMoon(shoot, 0, { type: "layDown" });
   assert.ok(won.ok && won.state.phase === "gameOver", "a made shoot wins the game");
   const over = panelOf(fromView(moonView(won.state, 1)), null, true);
-  assert.ok(over?.kind === "gameEnd" && over.why?.line === "P1 takes all remaining tricks.", JSON.stringify(over));
+  assert.ok(
+    over?.kind === "gameEnd" && over.why?.line === "The Professor takes all remaining tricks.",
+    JSON.stringify(over),
+  );
   assert.ok(over.why.why.length > 0, "and why, behind Why?");
 });

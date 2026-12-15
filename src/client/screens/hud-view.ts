@@ -176,6 +176,8 @@ function drawTag(node: HTMLElement, tag: Tag): void {
   node.classList.toggle("away", tag.away);
   node.classList.toggle("bot", tag.bot);
   node.classList.toggle("hasInfo", tag.signalInfo);
+  // Too narrow for the name: its initials instead of a cut-off letter or two (John, 2026-12-15).
+  if (name.scrollWidth > name.clientWidth + 1) name.textContent = tag.initials;
 }
 
 /**

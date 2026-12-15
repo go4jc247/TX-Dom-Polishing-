@@ -14,6 +14,7 @@ import type { Contract } from "../../engine/core/contract.ts";
 import { ledSuit } from "../../engine/core/contract.ts";
 import type { RoomInfo, SeatInfo } from "../../protocol/messages.ts";
 import type { PerPlace } from "./layout/frame.ts";
+import { characterOf } from "../../engine/ai/characters.ts";
 import type { MoonTable, PartnershipTable, Table } from "./table.ts";
 import { sittingOutOf } from "./table.ts";
 import { takenBy } from "./history.ts";
@@ -32,6 +33,8 @@ export interface Score {
 
 export interface Tag {
   readonly name: string;
+  /** The name's initials, for a tag too narrow for its name (John: "at minimum have their initials"). */
+  readonly initials: string;
   /** Whose colour it wears: the seat's team, or in Texas Moon the seat itself (its side). */
   readonly side: number;
   /** It is this seat's move. */
@@ -57,7 +60,8 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  | { readonly kind: "pip"; readonly pip: Pip }
+  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
@@ -103,21 +107,49 @@ export function teamName(team: Team): string {
 }
 
 /**
- * What a seat is called: you, a player's name, or a bot's seat in short form, "P3" (John, 2026-12-13: "it should have
- * in short form which player it is", the bid line's way, R-084).
+ * What a seat is called: you, a player's name, or a bot's by its character's name, The Professor when none was picked
+ * (John, 2026-12-15: "it should have their name ... and when it refers to them in the game, it should put in their
+ * actual name", in place of R-084's "P3").
  */
 export function nameOf(seat: Seat, me: Seat, info: SeatInfo | undefined): string {
   if (seat === me) return "You";
-  return info?.kind === "human" ? info.name : `P${seat + 1}`;
+  return info?.kind === "human" ? info.name : characterOf(info?.character).name;
 }
 
-/** The longest name a tag shows whole; a longer one is cut, its first word first. */
-const TAG_NAME_MAX = 8;
+/** A name's initials, a leading "The" left out: "Aunt Dot" AD, "The Professor" P, "Daisy" D. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const kept = words.length > 1 && words[0] === "The" ? words.slice(1) : words;
+  return kept
+    .map((w) => w[0] ?? "")
+    .join("")
+    .toUpperCase()
+    .slice(0, 3);
+}
 
-/** A name as a seat's tag shows it, short enough that every seat's fits (John, 2026-12-13): its first word, cut. */
-export function shortName(name: string): string {
-  const first = name.trim().split(/\s+/)[0] ?? name;
-  return first.length <= TAG_NAME_MAX ? first : `${first.slice(0, TAG_NAME_MAX - 1)}…`;
+/** The longest name a tag shows whole. */
+const TAG_NAME_MAX = 8;
+/** The longest name a Texas Moon score box shows whole. */
+const SCORE_NAME_MAX = 10;
+
+/**
+ * A name cut to `max` letters, so every seat's fits (John, 2026-12-13 and 2026-12-15: "a truncated version of their
+ * name if it's not going to fit, at minimum their initials"): whole if it fits; else its first word, a leading "The"
+ * dropped, as "Moonshine M." or "Professor"; else that word cut, "Moonsh…"; else its initials.
+ */
+export function shortName(name: string, max = TAG_NAME_MAX): string {
+  const whole = name.trim();
+  if (whole.length <= max) return whole;
+  const words = whole.split(/\s+/).filter((w, i, all) => !(i === 0 && w === "The" && all.length > 1));
+  const [first = whole, second] = words;
+  const initialled = second === undefined ? first : `${first} ${second[0] ?? ""}.`;
+  if (initialled.length <= max) return initialled;
+  if (first.length <= max) return first;
+  if (max >= 4) return `${first.slice(0, max - 1)}…`;
+  return words
+    .map((w) => w[0] ?? "")
+    .join("")
+    .slice(0, max);
 }
 
 /** Whether a bot plays `seat`: a bot's own, or a player's it covers while they are gone. */
@@ -134,8 +166,10 @@ function signalInfoAt(table: Table, seat: Seat, bot: boolean, signal: boolean): 
 function tagOf(table: Table, seat: Seat, info: SeatInfo | undefined, signal: boolean): Tag {
   const live = table.phase !== "handOver" && table.phase !== "gameOver";
   const bot = botAt(table, seat, info);
+  const full = nameOf(seat, table.seat, info);
   return {
-    name: shortName(nameOf(seat, table.seat, info)),
+    name: shortName(full),
+    initials: seat === table.seat ? full : initialsOf(full),
     side: GAMES[table.game].seatRing.sideOf(seat),
     turn: live && table.turn === seat,
     out: sittingOutOf(table).includes(seat),
@@ -204,7 +238,7 @@ function moonScores(table: MoonTable, room: RoomInfo | null): Score[] {
   const tricks = (seat: Seat): number =>
     table.result === null ? (taken[seat] ?? 0) : atSeat(table.result.tricks, seat);
   return seatsOf(GAMES.moon.seatRing).map((seat) => ({
-    name: nameOf(seat, table.seat, room?.seats[seat]),
+    name: shortName(nameOf(seat, table.seat, room?.seats[seat]), SCORE_NAME_MAX),
     side: seat,
     points: atSeat(table.scores, seat),
     marks: null,
@@ -247,13 +281,11 @@ function widowCaption(table: Table): string | null {
   return table.widowShown || table.traded === true ? "DISCARD" : "WIDOW";
 }
 
-/** The high bid as the line under the scores says it: "You bid 31", "P4 bid 84", a person's name for a person. */
+/** The high bid as the line under the scores says it: "You bid 31", "Aunt Dot bid 84", "Linda bid 2 marks". */
 function bidLineOf(table: Table, room: RoomInfo | null): string | null {
   if (table.game === "moon" || table.high === null || table.high.bid === null) return null;
   const { seat, bid } = table.high;
-  const info = room?.seats[seat];
-  const who = seat === table.seat ? "You" : info?.kind === "human" ? info.name : `P${seat + 1}`;
-  return `${who} bid ${bidText(bid)}`;
+  return `${nameOf(seat, table.seat, room?.seats[seat])} bid ${bidText(bid)}`;
 }
 
 /** The events whose bid, pass or trump the HUD shows moving as it lands (R-063, R-064). */

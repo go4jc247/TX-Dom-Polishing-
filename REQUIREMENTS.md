@@ -445,6 +445,28 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "we don't want a beginner that's like a rogue bidder ... one out of six times it would go higher, and the rest of
   > the time it would pass"
 
+- **R-101** Your own rating in each game, on the same scale as the characters', from every game you finish, single
+  player and online, against the ratings at the table (a bot by its character's, a person at the start, 1500); you
+  show on the tournament's leaderboard ranked among the characters. _(John, 2026-12-15)_
+  > "Yes I think you should get her rating"
+
+- **R-102** The bots' names in the game: the score boxes and tags show each bot's character name, cut short when it
+  doesn't fit, at the least its initials, and every message uses the full name, never "P2". _(John, 2026-12-15)_
+  > "It should have their name or a truncated version of their name if it's not going to fit. At minimum have their
+  > initials and when it refers to them in the game, it should put in their actual name."
+
+- **R-103** A tournament you play in, from Tournament on the home screen. You pick the game, the starting lineup
+  (4 to 16 teams; 6 to 18 Texas Moon players, in threes), the marks to win each match, the opponents (beginners,
+  mixed or experts) and, in Texas 42 and Tennessee 51, your bot partners. Texas 42 and Tennessee 51 are a knockout
+  bracket seeded by rating, the top seeds passing round one when the lineup isn't a power of two. Texas Moon is
+  three to a table: first a set rotation of three games, everyone meeting as many others as it can, standing by
+  games won, then rounds won by making your own bid, then points; then the top players play knockout tables of three,
+  the winner of each moving on, to a final table. Your tables are real games; the bots' play out on their own. The
+  bracket shows every round, the winners bold and those out greyed, your team marked all the way. _(John,
+  2026-12-15)_
+  > "it would be nice to have a way that you could play a tournament like a regular style tournament"
+  > "It should be an organized rotation. Like a predetermined list of who plays who"
+
 ## Josh's feedback, in order
 
 Every message the requirements above were built from, word for word.

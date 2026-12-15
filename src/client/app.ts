@@ -40,6 +40,12 @@ import { storedSeat } from "./state/memory.ts";
 import type { Change, ClientState } from "./state/state.ts";
 import { initialState } from "./state/state.ts";
 import { plan } from "./ui/plan.ts";
+import { finishedGame } from "./ui/my-rating.ts";
+import { keptOptions } from "./ui/rules.ts";
+import { BracketRun } from "./bracket-run.ts";
+import type { BracketActions } from "./screens/bracket-view.ts";
+import { BracketView } from "./screens/bracket-view.ts";
+import { OPTIONS_KEY } from "./screens/rules-card.ts";
 import { Playback } from "./ui/playback.ts";
 import type { Mode } from "./ui/route.ts";
 import { gone, screenOf } from "./ui/route.ts";
@@ -68,6 +74,9 @@ interface Play {
   started: string | null;
 }
 
+/** How long after your tournament table ends the bracket comes back, over the game's end card. */
+const BRACKET_BACK_MS = 3500;
+
 export class App {
   readonly #storage: KeyValue;
   readonly #sounds: Sounds;
@@ -77,6 +86,8 @@ export class App {
   readonly #banners: Banners;
   readonly #picker: DominoPicker;
   readonly #tourneyView: TourneyView;
+  readonly #bracket: BracketRun;
+  readonly #bracketView: BracketView;
   readonly #tint = new StatusTint(document);
   /** Where the solo room's bots and the Hint think: the page's bot worker (R-043). */
   /** The page's bots and the Hint think here; the bot tournament gives way while they do (R-099). */
@@ -106,6 +117,7 @@ export class App {
     const layers = new Layers(document);
     const tourney = new TourneyRun(storage, tourneyThread, navigator.hardwareConcurrency || 2);
     this.#tourney = tourney;
+    this.#bracket = new BracketRun(storage, tourney);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers, this.#thinker);
     this.#home = new HomeScreen(root, this.#homeActions(site), storage, this.#sounds, layers);
     this.#lobby = new LobbyScreen(
@@ -139,6 +151,7 @@ export class App {
     );
     // Last, so it lies over the game's table and panels.
     this.#tourneyView = new TourneyView(root, tourneyActions(tourney), this.#sounds, layers);
+    this.#bracketView = new BracketView(root, this.#bracketActions(), this.#sounds, layers);
     document.addEventListener("visibilitychange", () => this.#woke());
   }
 
@@ -150,10 +163,38 @@ export class App {
       create: (name, game, options) => this.#enter((c) => c.create(name, game, options)),
       join: (code, name) => this.#enter((c) => c.join(code, name)),
       cancel: () => this.#show("home"),
+      tournament: () => this.#bracketView.open(),
       checkForUpdate: () => site.checkForUpdate(),
       version: site.version,
       label: site.label,
     };
+  }
+
+  /** What the tournament's screen does (R-103): its bracket kept by BracketRun, your tables played here. */
+  #bracketActions(): BracketActions {
+    const run = this.#bracket;
+    return {
+      get bracket() {
+        return run.bracket;
+      },
+      get botsPlaying() {
+        return run.botsPlaying;
+      },
+      start: (setup) => run.start(setup),
+      quit: () => run.quit(),
+      play: () => this.#playTable(),
+      watch: (fn) => run.watch(fn),
+    };
+  }
+
+  /** Your next tournament table, as a single-player game with its bots, your house rules and the tournament's marks. */
+  #playTable(): void {
+    const game = this.#bracket.bracket?.game;
+    const table = this.#bracket.playYours();
+    if (game === undefined || table === null) return;
+    this.#bracketView.close();
+    const options = { ...keptOptions(readKey(this.#storage, OPTIONS_KEY)), marksToWin: table.target };
+    this.#newGame(game, options, table.bots);
   }
 
   /** What the game screen's card, menu and settings do. */
@@ -262,6 +303,10 @@ export class App {
 
   #changed(play: Play, mode: Mode, state: ClientState, change: Change | null): void {
     if (mode === "solo") this.#autoStart(play, state);
+    this.#rate(state);
+    const events = change?.kind === "events" ? change.events : [];
+    if (mode === "solo" && this.#bracket.seen(state.view, state.room?.code ?? null, events))
+      setTimeout(() => this.#bracketView.open(), BRACKET_BACK_MS);
     if (this.#mode !== mode) return;
     this.#draw(play, state, change);
     if (state.problem !== null) {
@@ -279,6 +324,15 @@ export class App {
     } else if (change !== null) play.playback.push(plan(play.drawn, change, view));
     play.drawn = view;
     this.#game.setRoom(state.room);
+  }
+
+  /** A game you finished counts into your rating (R-101), single player and online alike. */
+  #rate(state: ClientState): void {
+    const { view, room } = state;
+    const tourney = this.#tourney;
+    if (view === null || room === null || tourney === null) return;
+    const done = finishedGame(view, room, tourney.standings);
+    if (done !== null) tourney.rate(done.finished, done.key);
   }
 
   /**
@@ -401,6 +455,9 @@ function tourneyActions(run: TourneyRun): TourneyActions {
   return {
     get standings() {
       return run.standings;
+    },
+    get mine() {
+      return run.mine;
     },
     get level() {
       return LEVELS.indexOf(run.level);

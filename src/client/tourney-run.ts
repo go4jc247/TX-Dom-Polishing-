@@ -4,12 +4,15 @@
 // thinking, so play never waits on it; and the standings, kept in the device's storage.
 
 import type { Job, Result } from "../engine/ai/tournament.ts";
+import type { MatchJob, MatchResult } from "../engine/ai/bracket-match.ts";
 import type { Thinker } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { readKey, writeKey } from "./net/local-store.ts";
 import type { Tournament } from "./ui/tourney.ts";
 import { behind, freshTournament, nextJob, take, tournamentFrom } from "./ui/tourney.ts";
 import type { TourneyReply, TourneyThread } from "./web/tourney-thread.ts";
+import type { Finished, MyRating } from "./ui/my-rating.ts";
+import { myRatingFrom, rated } from "./ui/my-rating.ts";
 
 /** How hard it works: not at all; one thread resting as long as it plays; one thread; a thread per spare core. */
 export const LEVELS = ["off", "light", "medium", "full"] as const;
@@ -17,6 +20,7 @@ export type Level = (typeof LEVELS)[number];
 
 const LEVEL_KEY = "tx.tourney.level";
 const STANDINGS_KEY = "tx.tourney";
+const MINE_KEY = "tx.tourney.mine";
 /** The standings are written to storage at most this often, and when the page goes away. */
 const SAVE_MS = 10_000;
 /** The most threads Full starts. */
@@ -64,6 +68,7 @@ interface Lane {
 
 export class TourneyRun {
   #standings: Tournament;
+  #mine: MyRating;
   readonly #storage: KeyValue;
   readonly #start: () => TourneyThread | null;
   readonly #cores: number;
@@ -72,18 +77,36 @@ export class TourneyRun {
   #lanes: Lane[] = [];
   #savedAt = 0;
   readonly #watchers: (() => void)[] = [];
+  /** The thread playing out tournament matches (R-103), whatever the level; started at the first match. */
+  #matchThread: TourneyThread | null = null;
+  readonly #matchDone = new Map<string, (result: MatchResult) => void>();
 
   constructor(storage: KeyValue, start: () => TourneyThread | null, cores: number) {
     this.#storage = storage;
     this.#start = start;
     this.#cores = cores;
     this.#standings = tournamentFrom(readKey(storage, STANDINGS_KEY));
+    this.#mine = myRatingFrom(readKey(storage, MINE_KEY));
     this.#level = levelFrom(readKey(storage, LEVEL_KEY));
     this.#restart();
   }
 
   get standings(): Tournament {
     return this.#standings;
+  }
+
+  /** Your own rating in each game (R-101). */
+  get mine(): MyRating {
+    return this.#mine;
+  }
+
+  /** Counts a game you finished into your rating, once (`key` names the game). */
+  rate(finished: Finished, key: string): void {
+    const next = rated(this.#mine, finished, key);
+    if (next === this.#mine) return;
+    this.#mine = next;
+    writeKey(this.#storage, MINE_KEY, JSON.stringify(next));
+    this.#changed();
   }
 
   get level(): Level {
@@ -107,10 +130,42 @@ export class TourneyRun {
     return !this.#idle && this.#lanes.length > 0;
   }
 
+  /**
+   * Plays out a tournament match between bots (R-103) on a thread of its own, whatever the level, and hands `done` its
+   * result; false where no thread can start.
+   */
+  match(job: MatchJob, done: (result: MatchResult) => void): boolean {
+    this.#matchThread ??= this.#startMatches();
+    if (this.#matchThread === null) return false;
+    this.#matchDone.set(job.id, done);
+    this.#matchThread.post({ t: "match", match: job });
+    return true;
+  }
+
+  #startMatches(): TourneyThread | null {
+    const thread = this.#start();
+    if (thread === null) return null;
+    thread.listen(
+      (reply) => {
+        if (reply.t !== "match") return;
+        const done = this.#matchDone.get(reply.result.id);
+        this.#matchDone.delete(reply.result.id);
+        done?.(reply.result);
+      },
+      () => {
+        thread.stop();
+        this.#matchThread = null;
+      },
+    );
+    if (!this.#idle) thread.post({ t: "pause" });
+    return thread;
+  }
+
   /** The page's bots are idle (true) or thinking (false): the tournament plays only while they are idle. */
   idle(on: boolean): void {
     if (on === this.#idle) return;
     this.#idle = on;
+    this.#matchThread?.post({ t: on ? "resume" : "pause" });
     for (const lane of this.#lanes) lane.thread.post({ t: on ? "resume" : "pause" });
     this.#changed();
   }
@@ -161,7 +216,7 @@ export class TourneyRun {
   }
 
   #replied(lane: Lane, reply: TourneyReply): void {
-    if (!this.#lanes.includes(lane)) return;
+    if (!this.#lanes.includes(lane) || reply.t === "match") return;
     if (reply.t === "done") this.#done(reply.result);
     lane.job = null;
     this.#feed(lane);
