@@ -28,6 +28,7 @@ import { callsForDouble, tablePlay, trumpPlay } from "./play.ts";
 import { readLead } from "./lead-read.ts";
 import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
+import type { Skills } from "./character.ts";
 import { asCharacter, skills } from "./character.ts";
 import { asCharacterWould } from "./character-moves.ts";
 import { characterOf } from "./characters.ts";
@@ -148,7 +149,12 @@ export function chooseAction(view: MoonView, character?: string | null): MoonAct
 export function chooseAction(view: AnyView, character?: string | null): AnyAction | null;
 export function chooseAction(view: AnyView, character?: string | null): AnyAction | null {
   const who = characterOf(character);
-  return asCharacter(who.skills[view.game], who.name, () => asCharacterWould(view, fullMove(view)));
+  return chooseActionAs(view, who.name, who.skills[view.game]);
+}
+
+/** The bot's move for `view` played by a character named `name` with `skills` (the tournament's partners, R-099). */
+export function chooseActionAs(view: AnyView, name: string, skills: Skills): AnyAction | null {
+  return asCharacter(skills, name, () => asCharacterWould(view, fullMove(view)));
 }
 
 /** The full bot's move, before the character's own touches. */

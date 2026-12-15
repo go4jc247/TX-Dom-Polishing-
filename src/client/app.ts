@@ -16,6 +16,11 @@ import { LocalTransport } from "./net/local-transport.ts";
 import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
 import { pageThinker } from "./web/bot-thread.ts";
+import { tourneyThread } from "./web/tourney-thread.ts";
+import type { Level } from "./tourney-run.ts";
+import { LEVELS, TourneyRun, watched } from "./tourney-run.ts";
+import type { TourneyActions } from "./screens/tourney-view.ts";
+import { TourneyView } from "./screens/tourney-view.ts";
 import { Banners } from "./screens/banners.ts";
 import type { GameActions } from "./screens/game-screen.ts";
 import { GameScreen } from "./screens/game-screen.ts";
@@ -71,9 +76,15 @@ export class App {
   readonly #lobby: LobbyScreen;
   readonly #banners: Banners;
   readonly #picker: DominoPicker;
+  readonly #tourneyView: TourneyView;
   readonly #tint = new StatusTint(document);
   /** Where the solo room's bots and the Hint think: the page's bot worker (R-043). */
-  readonly #thinker = pageThinker(() => {});
+  /** The page's bots and the Hint think here; the bot tournament gives way while they do (R-099). */
+  readonly #thinker = watched(
+    pageThinker(() => {}),
+    (busy) => this.#tourney?.idle(!busy),
+  );
+  #tourney: TourneyRun | null = null;
   #mode: Mode = "home";
   #solo: Play | null = null;
   /** The bots for the single-player game the menu's New Game is starting; null when none is (R-098). */
@@ -93,6 +104,8 @@ export class App {
     this.#prefs = new DevicePrefs(storage, document.documentElement);
     this.#sounds = new Sounds(storage, FILES, pageOutput(window, ONSET_BY_URL), MUSIC);
     const layers = new Layers(document);
+    const tourney = new TourneyRun(storage, tourneyThread, navigator.hardwareConcurrency || 2);
+    this.#tourney = tourney;
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers, this.#thinker);
     this.#home = new HomeScreen(root, this.#homeActions(site), storage, this.#sounds, layers);
     this.#lobby = new LobbyScreen(
@@ -124,6 +137,8 @@ export class App {
       this.#sounds,
       layers,
     );
+    // Last, so it lies over the game's table and panels.
+    this.#tourneyView = new TourneyView(root, tourneyActions(tourney), this.#sounds, layers);
     document.addEventListener("visibilitychange", () => this.#woke());
   }
 
@@ -173,6 +188,13 @@ export class App {
         this.#prefs.trumps = on;
       },
       openPicker: () => this.#picker.open(),
+      get tourneyLevel() {
+        return LEVELS.indexOf(app.#tourney?.level ?? "off");
+      },
+      setTourneyLevel: (level) => {
+        if (this.#tourney !== null) this.#tourney.level = LEVELS[level] ?? "off";
+      },
+      openTourney: () => this.#tourneyView.open(),
       gameLog: () => this.#gameLog(site),
       historyCount: () => this.#history.count(),
       downloadHistory: async () => {
@@ -366,10 +388,35 @@ export class App {
   }
 
   #woke(): void {
+    // Going away: the tournament's standings are written now, not after the next mini game.
+    if (document.visibilityState === "hidden") this.#tourney?.save();
     if (document.visibilityState !== "visible") return;
     for (const play of [this.#solo, this.#online]) play?.client.wake();
     this.#front()?.playback.skip();
   }
+}
+
+/** What the tournament's screen shows and changes, from the tournament running. */
+function tourneyActions(run: TourneyRun): TourneyActions {
+  return {
+    get standings() {
+      return run.standings;
+    },
+    get level() {
+      return LEVELS.indexOf(run.level);
+    },
+    setLevel: (level) => {
+      run.level = LEVELS[level] ?? ("off" satisfies Level);
+    },
+    get threads() {
+      return run.threads;
+    },
+    get paused() {
+      return run.paused;
+    },
+    reset: () => run.reset(),
+    watch: (fn) => run.watch(fn),
+  };
 }
 
 function socketUrl(): string {

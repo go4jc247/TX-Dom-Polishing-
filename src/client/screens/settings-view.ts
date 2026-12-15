@@ -7,7 +7,9 @@ import type { RoomInfo } from "../../protocol/messages.ts";
 import { ruleLines } from "../ui/rules.ts";
 import type { Speed } from "../ui/settings.ts";
 import { SPEEDS } from "../ui/settings.ts";
+import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el } from "./dom.ts";
+import { LEVEL_NAMES } from "./tourney-view.ts";
 import type { HistoryActions } from "./history-row.ts";
 import { historyRow } from "./history-row.ts";
 import type { Layer, Layers } from "./layers.ts";
@@ -22,6 +24,11 @@ export interface SettingsActions extends HistoryActions {
   setTrumps(on: boolean): void;
   /** Opens the domino picker (R-017). */
   openPicker(): void;
+  /** How hard the bot tournament works in the background (R-099), as an index into LEVEL_NAMES. */
+  readonly tourneyLevel: number;
+  setTourneyLevel(level: number): void;
+  /** Opens the bot tournament's screen. */
+  openTourney(): void;
   /** This game's log to export (R-067), or null when there is none to give (an online game, or none started). */
   gameLog(): { readonly text: string; readonly fileName: string } | null;
 }
@@ -60,6 +67,7 @@ export class SettingsSheet {
   readonly #copy: HTMLButtonElement;
   readonly #download: HTMLButtonElement;
   readonly #history: { readonly row: HTMLElement; refresh(): void };
+  readonly #tourney: ChipGroup;
 
   constructor(root: HTMLElement, actions: SettingsActions, sounds: Sounds, layers: Layers) {
     this.#actions = actions;
@@ -72,22 +80,15 @@ export class SettingsSheet {
     this.#download = log.download;
     this.#history = historyRow(sounds, actions, download);
     const { sound, music } = soundRows(sounds);
-    const speed = chipGroup(
-      SPEEDS.map(([, label]) => label),
-      (i) => {
-        sounds.play("click");
-        const chosen = SPEEDS[i]?.[0];
-        if (chosen !== undefined) actions.setSpeed(chosen);
-        speed.paint(i);
-      },
-    );
-    speed.paint(SPEEDS.findIndex(([value]) => value === actions.speed));
+    const speed = speedChips(sounds, actions);
     const trumps = chipGroup(ON_OFF, (i) => {
       sounds.play("click");
       actions.setTrumps(i === 0);
       trumps.paint(i);
     });
     trumps.paint(actions.trumps ? 0 : 1);
+    const tourney = tourneyRows(sounds, actions, () => this.close());
+    this.#tourney = tourney.chips;
     const dominoes = button("Dominoes", "plain", () => {
       sounds.play("click");
       this.close();
@@ -100,6 +101,7 @@ export class SettingsSheet {
       setting("Game speed", speed.node),
       setting("Highlight trumps", trumps.node),
       dominoes,
+      ...tourney.rows,
       this.#log,
       this.#history.row,
       el("div", "ruleName", "Rules"),
@@ -124,6 +126,7 @@ export class SettingsSheet {
     this.#download.textContent = DOWNLOAD;
     this.#log.hidden = this.#actions.gameLog() === null;
     this.#history.refresh();
+    this.#tourney.paint(this.#actions.tourneyLevel);
     this.#layer.open();
   }
 
@@ -179,6 +182,40 @@ function logRow(
   const buttons = el("div", "logButtons");
   buttons.append(copyButton, downloadButton);
   return { row: setting("Game log", buttons), copy: copyButton, download: downloadButton };
+}
+
+/** The Game speed chips (R-019). */
+function speedChips(sounds: Sounds, actions: SettingsActions): ChipGroup {
+  const speed = chipGroup(
+    SPEEDS.map(([, label]) => label),
+    (i) => {
+      sounds.play("click");
+      const chosen = SPEEDS[i]?.[0];
+      if (chosen !== undefined) actions.setSpeed(chosen);
+      speed.paint(i);
+    },
+  );
+  speed.paint(SPEEDS.findIndex(([value]) => value === actions.speed));
+  return speed;
+}
+
+/** The bot tournament's rows (R-099): how hard it works in the background, and its screen. */
+function tourneyRows(
+  sounds: Sounds,
+  actions: SettingsActions,
+  close: () => void,
+): { rows: HTMLElement[]; chips: ChipGroup } {
+  const chips = chipGroup(LEVEL_NAMES, (i) => {
+    sounds.play("click");
+    actions.setTourneyLevel(i);
+    chips.paint(i);
+  });
+  const open = button("Bot tournament", "plain", () => {
+    sounds.play("click");
+    close();
+    actions.openTourney();
+  });
+  return { rows: [setting("Background bot games", chips.node), open], chips };
 }
 
 function setting(label: string, control: HTMLElement): HTMLElement {

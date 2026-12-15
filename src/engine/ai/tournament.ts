@@ -1,0 +1,181 @@
+// The bot tournament's mini games (R-099, John, 2026-12-15: "run games in the background when idle"), played by the
+// bot characters (characters.ts) one move at a time, so whoever runs them can stop between any two moves. A Texas 42 or
+// Tennessee 51 mini game: two characters on opposing teams, each with steady average partners (PARTNER), four deals
+// each played twice with the characters swapping seats and cards. A Texas Moon mini game: three characters, two deals,
+// each played three times so every character sits in every seat. A hand everyone passes is thrown in and dealt again,
+// as the rules say. Pure: the mini game's number fixes its deals, so any of them replays exactly.
+
+import type { GameId, GameState, SeatView } from "../games.ts";
+import { GAMES } from "../games.ts";
+import type { Seed } from "../rng.ts";
+import type { Seat } from "../seats.ts";
+import { seatsOf, teamOf } from "../seats.ts";
+import { DEFAULT_OPTIONS } from "../t42/options.ts";
+import type { HandResult } from "../t42/state.ts";
+import type { Skills } from "./character.ts";
+import { CHARACTERS } from "./characters.ts";
+import { chooseActionAs } from "./bot.ts";
+
+/** The steady average partner every character plays with: a little cautious, so the character does more bidding. */
+export const PARTNER: { readonly name: string; readonly skills: Skills } = {
+  name: "Partner",
+  skills: { bid: 5, nerve: 3, trump: 5, memory: 5, read: 5, team: 5, look: 5, steady: 5, special: 5 },
+};
+
+/** Deals in a partnership mini game (each played twice), and in a Texas Moon one (each played three times). */
+export const PAIR_DEALS = 4;
+export const MOON_DEALS = 2;
+/** How many times a hand everyone passed is dealt again before it is left out. */
+const REDEALS = 12;
+
+/** A mini game to play: its game, its number (which fixes its deals) and who plays, by index into CHARACTERS. */
+export interface Job {
+  readonly game: GameId;
+  readonly i: number;
+  readonly who: readonly number[];
+}
+
+/** A special bid: Nello, a mark bid, or a shot at the moon; "" for a plain bid. */
+export type Special = "" | "nello" | "marks" | "shoot";
+
+/** A partnership hand: the side that bid (0: the first character's), what it bid, the points each side took. */
+export interface PairHand {
+  readonly side: 0 | 1;
+  readonly made: boolean;
+  readonly level: number;
+  readonly special: Special;
+  readonly pts: readonly [number, number];
+  /** The character bid it, not a partner. */
+  readonly byChar: boolean;
+}
+
+/** A Texas Moon hand: who bid (an index into the job's `who`), what, and what each scored. */
+export interface MoonHand {
+  readonly bidder: number;
+  readonly made: boolean;
+  readonly level: number;
+  readonly special: Special;
+  readonly pts: readonly number[];
+}
+
+export type Result =
+  | {
+      readonly kind: "pair";
+      readonly game: GameId;
+      readonly i: number;
+      readonly who: readonly number[];
+      readonly marks: readonly [number, number];
+      readonly points: readonly [number, number];
+      readonly hands: readonly PairHand[];
+    }
+  | {
+      readonly kind: "moon";
+      readonly game: GameId;
+      readonly i: number;
+      readonly who: readonly number[];
+      readonly scores: readonly number[];
+      readonly hands: readonly MoonHand[];
+    };
+
+/** Who plays each seat: a character's index, or -1 for a partner. */
+type Seating = readonly number[];
+
+/** A deal's seed: the mini game's number, the deal, and the redeal. */
+const seedOf = (job: Job, deal: number, redeal: number): Seed => [100_000 + job.i, deal, redeal, 2026];
+
+function moveOf(view: SeatView, who: number): ReturnType<typeof chooseActionAs> {
+  const c = CHARACTERS[who];
+  return c === undefined
+    ? chooseActionAs(view, PARTNER.name, PARTNER.skills)
+    : chooseActionAs(view, c.name, c.skills[view.game]);
+}
+
+/** One hand from `seed` with `seating`, a move at a time; its end state, whose result is null when everyone passed. */
+function* hand(game: GameId, seed: Seed, seating: Seating): Generator<void, GameState> {
+  const rules = GAMES[game];
+  let state = rules.newGame(DEFAULT_OPTIONS, seed).state;
+  while (state.phase !== "handOver" && state.phase !== "gameOver") {
+    const seat = state.turn;
+    const action = moveOf(rules.view(state, seat), seating[seat] ?? -1);
+    const applied = rules.apply(state, seat, action);
+    if (!applied.ok) throw new Error(`a bot's move was refused: ${applied.message}`);
+    state = applied.state;
+    yield;
+  }
+  return state;
+}
+
+/** A hand dealt again while everyone passes; null when they passed every time. */
+function* biddenHand(job: Job, deal: number, seating: Seating): Generator<void, GameState | null> {
+  for (let redeal = 0; redeal <= REDEALS; redeal++) {
+    const state = yield* hand(job.game, seedOf(job, deal, redeal), seating);
+    if (state.result !== null) return state;
+  }
+  return null;
+}
+
+const specialOf = (bid: { readonly nello?: boolean; readonly marks?: number; readonly shoot?: boolean }): Special =>
+  bid.nello === true ? "nello" : (bid.marks ?? 1) > 1 ? "marks" : bid.shoot === true ? "shoot" : "";
+
+const partnershipResult = (end: GameState | null): HandResult | null =>
+  end === null || end.game === "moon" ? null : end.result;
+
+/** A partnership hand's result as the mini game counts it, from the first character's side (`mine`, its seat). */
+function pairHand(result: HandResult, seating: Seating, mine: Seat): PairHand {
+  const sideOf = (team: number): 0 | 1 => (team === teamOf(mine) ? 0 : 1);
+  const side = sideOf(teamOf(result.bidder));
+  const pts: [number, number] = [0, 0];
+  result.points.forEach((p, team) => (pts[sideOf(team)] += p));
+  const made = result.outcome === "made" || result.outcome === "nelloMade";
+  const byChar = seating[result.bidder] !== -1;
+  return { side, made, level: result.bid.points, special: specialOf(result.bid), pts, byChar };
+}
+
+/** The marks each side won (the bidders if they made it, else the defenders) and the points each took. */
+function totals(hands: readonly PairHand[]): { marks: [number, number]; points: [number, number] } {
+  const won = (side: 0 | 1): number => hands.filter((h) => (h.made ? h.side : 1 - h.side) === side).length;
+  const took = (side: 0 | 1): number => hands.reduce((sum, h) => sum + h.pts[side], 0);
+  return { marks: [won(0), won(1)], points: [took(0), took(1)] };
+}
+
+/** A partnership mini game, a move at a time. */
+function* pairGame(job: Job): Generator<void, Result> {
+  const [a = 0, b = 1] = job.who;
+  const seats = seatsOf(GAMES[job.game].seatRing);
+  const hands: PairHand[] = [];
+  for (let deal = 0; deal < PAIR_DEALS; deal++) {
+    for (const swap of [false, true]) {
+      const mine: Seat = swap ? 1 : 0;
+      const seating = seats.map((s) => (s === mine ? a : s === (swap ? 0 : 1) ? b : -1));
+      const result = partnershipResult(yield* biddenHand(job, deal, seating));
+      if (result !== null) hands.push(pairHand(result, seating, mine));
+    }
+  }
+  return { kind: "pair", game: job.game, i: job.i, who: [a, b], ...totals(hands), hands };
+}
+
+/** A Texas Moon mini game, a move at a time. */
+function* moonGame(job: Job): Generator<void, Result> {
+  const trio = job.who;
+  const scores = trio.map(() => 0);
+  const hands: MoonHand[] = [];
+  for (let k = 0; k < MOON_DEALS * 3; k++) {
+    const turn = k % 3;
+    const seating = [0, 1, 2].map((s) => trio[(s + turn) % 3] ?? 0);
+    const end = yield* biddenHand(job, Math.floor(k / 3), seating);
+    const result = end === null || end.game !== "moon" ? null : end.result;
+    if (result === null) continue;
+    const pts = trio.map((c) =>
+      seating.reduce((sum, at, seat) => sum + (at === c ? (result.scored[seat] ?? 0) : 0), 0),
+    );
+    pts.forEach((p, n) => (scores[n] = (scores[n] ?? 0) + p));
+    const bidder = trio.indexOf(seating[result.bidder] ?? 0);
+    hands.push({ bidder, made: result.made, level: result.bid.tricks, special: specialOf(result.bid), pts });
+  }
+  return { kind: "moon", game: job.game, i: job.i, who: trio, scores, hands };
+}
+
+/** Plays `job`'s mini game a move at a time: each `next()` makes one move; the last returns its result. */
+export function playMiniGame(job: Job): Generator<void, Result> {
+  return job.game === "moon" ? moonGame(job) : pairGame(job);
+}

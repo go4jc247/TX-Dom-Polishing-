@@ -1,7 +1,8 @@
 // Builds the client into dist/ (or the folder given): `node tools/build.ts [outDir]`.
 //
 // - index.html: the template with the bundled script and styles inline and a version stamp (tools/page.ts). The script
-//   carries the bot worker's own bundle as a string, which it starts as a Web Worker (src/client/web/bot-thread.ts).
+//   carries the bot worker's own bundle as a string, which it starts as a Web Worker (src/client/web/bot-thread.ts),
+//   and the bot tournament's worker's the same way (src/client/web/tourney-thread.ts).
 // - assets/<name>-<hash>.<ext>: images and sounds the client imports, named by content and cached for good. Files
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
 // - study.html: John's Tennessee 51 study page (src/study/), built the same way with its own worker; not linked from
@@ -79,11 +80,26 @@ async function bundleBotWorker(outDir: string): Promise<string> {
   return code;
 }
 
+/** Bundles the bot tournament's thread (R-099), which the page carries as TOURNEY_WORKER_SOURCE. */
+async function bundleTourneyWorker(outDir: string): Promise<string> {
+  const { outputFiles = [] } = await bundle({
+    ...COMMON,
+    entryPoints: [join(WEB, "tourney-worker.ts")],
+    outfile: join(outDir, "tourney-worker.js"),
+  });
+  const code = outputFiles[0]?.text ?? "";
+  if (code === "") throw new Error("the tournament worker's bundle came out empty");
+  return code;
+}
+
 /** Bundles the page's script and styles, and names each file they import by its content. */
 async function bundlePage(outDir: string): Promise<{ script: string; style: string; assets: readonly OutputFile[] }> {
   const { outputFiles = [] } = await bundle({
     ...COMMON,
-    define: { BOT_WORKER_SOURCE: JSON.stringify(await bundleBotWorker(outDir)) },
+    define: {
+      BOT_WORKER_SOURCE: JSON.stringify(await bundleBotWorker(outDir)),
+      TOURNEY_WORKER_SOURCE: JSON.stringify(await bundleTourneyWorker(outDir)),
+    },
     entryPoints: [join(ROOT, "src/client/main.ts")],
     outdir: outDir,
     entryNames: "[name]",

@@ -1,0 +1,185 @@
+/* The bot tournament's screen (tourney-view.ts): a card over a scrim; its body scrolls, its head and foot stay. Each
+   game's tiers as bars in the tiers' colours, the leaderboard as rows of buttons that open a character's stats. */
+.tourney {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(calc(100% - 24px), 560px);
+  max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  color: #fff;
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.tourney.off {
+  transform: translate(-50%, -50%) scale(0.96);
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.tnHead {
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+}
+.tnBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px;
+}
+.tnNote,
+.tnStatus {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.tnStatus {
+  font-weight: 700;
+}
+.tnHeading {
+  font-size: 17px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.tnGames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+}
+.tnGame {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+}
+.tnGameName {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.tnTier {
+  display: grid;
+  grid-template-columns: 7.5em 1fr 3em;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.tnTier b {
+  text-align: right;
+}
+.tnTrack {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.tnBar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.tnBar.tier0 {
+  background: #fca5a5;
+}
+.tnBar.tier1 {
+  background: #fdba74;
+}
+.tnBar.tier2 {
+  background: #fde68a;
+}
+.tnBar.tier3 {
+  background: #86efac;
+}
+.tnBar.tier4 {
+  background: #7dd3fc;
+}
+.tnBar.tier5 {
+  background: #d8b4fe;
+}
+.tnBoard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tnRow {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: 1fr 2.6em 2.6em 3.6em;
+  gap: 4px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 15px;
+  text-align: right;
+  color: #fff;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+.tnRow > :first-child {
+  text-align: left;
+}
+.tnRow.on {
+  border-color: #fde68a;
+}
+.tnRow:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+.tnHeadRow {
+  background: none;
+  cursor: default;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.tnName {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tnName small {
+  font-weight: 600;
+  opacity: 0.75;
+}
+.tnDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+}
+.tnCopy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.tnFoot {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
