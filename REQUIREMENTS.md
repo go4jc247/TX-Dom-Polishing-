@@ -398,6 +398,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   the bid can still be made with that trick and its count gone to the other side. Otherwise it keeps the lead. John's
   own run of 1,846 such hands in the tester page: bids made 1,501 against 1,480 (60 made only with the rule, 39 only
   without), and about a point more a hand. _(John, 2026-12-14)_
+  In Texas 42 too, on the deals its search reads (John: "Add it."): there it rarely changes the play, as the search
+  already picks the lead that makes the bid most often; John's run of 248 such hands: 158 bids made against 157.
   > "he should only come back in if he can afford to lose that trick"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and

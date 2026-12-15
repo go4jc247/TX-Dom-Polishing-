@@ -95,3 +95,21 @@ test("holding its last trump, the bidder gives up the lead with an off only when
   }
   assert.equal(kept, true, "the bidder kept the lead with its trump");
 });
+
+test("in Texas 42 too, the bidder on its last trump keeps the lead when it can't afford to lose an off's trick (John)", () => {
+  // A dealt Texas 42 hand (seed 1069) where the search would have led an off with its last trump in hand.
+  let match = startMatch({ game: "t42", options: DEFAULT_OPTIONS, seed: [1069, 41, 6, 8], firstEvent: 0 }).match;
+  let kept: boolean | null = null;
+  while (match.game.phase === "bidding" || match.game.phase === "contract" || match.game.phase === "play") {
+    const g = match.game as GameState;
+    const seat = g.turn;
+    const { result, why } = explained(() => chooseAction(viewOf(match, seat) as never));
+    const steps = why.advanced.map((s) => s.basic).join(" ");
+    if (steps.includes("Kept the lead"))
+      kept = result?.type === "play" && g.contract !== null && isTrump(result.tile, g.contract);
+    const step = playMove(match, seat, result);
+    if ("ok" in step) assert.fail(step.message);
+    match = step.match;
+  }
+  assert.equal(kept, true, "the bidder kept the lead with its trump");
+});

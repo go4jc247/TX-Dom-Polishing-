@@ -41,7 +41,7 @@ import { T42_CHANCES } from "./t42/chance-model.ts";
 import { seedOf } from "./view-seed.ts";
 import { note, noting, percent, short, tileWord } from "./why.ts";
 import type { Weighted as ReadDeal } from "./lead-read.ts";
-import { noteBeliefs } from "./lead-read.ts";
+import { canLose, noteBeliefs } from "./lead-read.ts";
 import { runOutPlan } from "./plan-lead.ts";
 
 /** The deals a search solved, and their total weight. */
@@ -232,7 +232,25 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
   if (noting()) noteSearch(k, made, best, { deals: solved, weight: weightTotal });
   // The bidder's read of its partner's signals, for the game's log (R-087).
   if (read.length > 0) noteBeliefs(view, k, read);
-  return { tile: breakTie(view, k, best, guarding, bidderHands), deals: solved };
+  const tile = breakTie(view, k, best, guarding, bidderHands);
+  return { tile: lastTrumpRule(view, k, tile, read), deals: solved };
+}
+
+/**
+ * John's rule, as in Tennessee 51 (R-097): holding its last trump with none out, the bidder gives up the lead with an
+ * off only when it can afford to lose that trick (lead-read.ts's canLose, on the deals the search read); otherwise it
+ * leads the trump.
+ */
+function lastTrumpRule(view: SeatView, k: Knowledge, tile: Tile, read: readonly ReadDeal[]): Tile {
+  const c = k.contract;
+  if (k.me !== k.bidder || view.trick.length > 0 || c.kind !== "pip" || isTrump(tile, c) || read.length === 0)
+    return tile;
+  const trumps = k.hand.filter((t) => isTrump(t, c));
+  const trump = trumps[0];
+  if (trumps.length !== 1 || trump === undefined || k.unseen.some((t) => isTrump(t, c))) return tile;
+  if (canLose(view, k, read, tile)) return tile;
+  note(`Kept the lead: losing the ${tileWord(tile)}'s trick could cost the bid`);
+  return trump;
 }
 
 /** Why the search played its tile: in what share of the sampled deals each tile makes (defending, sets) the bid. */
