@@ -196,3 +196,19 @@ test("a Nello defender that can't follow sheds a high tile and keeps its low one
   // Its highest tile is the 3-3, the top of the threes; the low 3-2 and 2-2 stay to play under the bidder later.
   assert.deepEqual(botPlays(state), { type: "play", tile: "33" });
 });
+
+test("a bot that can't win a trick throws its deadest tile first, so what it keeps tells true (John)", () => {
+  // John's hand: fives trump, P4 bid 34. His partner P3 threw the 6-0 and the 4-0 and kept the useless 1-0, so John
+  // took the 1-0 for the bidder's last off and threw the double six the bidder's 6-4 needed.
+  const hands: PerSeat<readonly Tile[]> = [
+    ["66", "61", "52", "51", "42", "20", "00"],
+    ["65", "43", "41", "32", "30", "21", "11"],
+    ["63", "62", "60", "54", "44", "40", "10"],
+    ["64", "55", "53", "50", "33", "31", "22"],
+  ];
+  const fives: Contract = { kind: "pip", pip: 5 };
+  const start = inPlay({ hands, bidder: 3, bid: { points: 34, marks: 1, nello: false }, contract: fives });
+  const seatView = view(playAll(start, ["55", "51", "65", "54", "53", "52", "41"]).state, 2);
+  const legal = seatView.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
+  assert.equal(trumpPlay.choose(know(seatView), legal), "10");
+});

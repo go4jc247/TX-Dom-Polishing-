@@ -85,7 +85,7 @@ function worthTrumping(k: Knowledge, t: Tile): boolean {
   return k.hand.filter((h) => isTrump(h, k.contract)).length >= 3;
 }
 
-function follow(k: Knowledge, legal: readonly Tile[]): Tile {
+function follow(k: Knowledge, legal: readonly Tile[], deadFirst = true): Tile {
   const winning = winningSoFar(k);
   const teamMateHasIt = winning !== null && onMyTeam(k, winning.seat);
   if (teamMateHasIt && !couldBeTaken(k, k.trick))
@@ -108,9 +108,19 @@ function follow(k: Knowledge, legal: readonly Tile[]): Tile {
       "fights for a trick with count, no help to come",
     );
   return said(
-    lowest(legal, (t) => costToThrow(k, t)),
+    lowest(legal, (t) => (deadFirst ? throwScore(k, t) : costToThrow(k, t))),
     "can't win it: throws the tile it needs least",
   );
+}
+
+/**
+ * Throwing off on a trick it can't win: the tile it needs least, and for a defender, among tiles it needs no more than
+ * each other, the lowest by pips, so its dead tiles go first and what it keeps tells its team-mates true (John, 2026-12-15: his
+ * partner threw the 6-0 and 4-0 and kept the useless 1-0 to the end, so John took the 1-0 for the bidder's last off,
+ * kept his 6-1 against it and threw the double six the bidder's 6-4 needed).
+ */
+function throwScore(k: Knowledge, t: Tile): number {
+  return costToThrow(k, t) + (weBid(k) ? 0 : (high(t) + low(t)) / 100);
 }
 
 /** Notes why `t` was played (why.ts) and answers it. */
@@ -191,3 +201,19 @@ export function tablePlay(options: { readonly botSignal: boolean }): PlayStrateg
 export const signalPlay: PlayStrategy = {
   choose: (k, legal) => (k.trick.length === 0 ? lead(k, legal) : (signal(k, legal) ?? follow(k, legal))),
 };
+
+/**
+ * The play a bot expects of the other seats when it weighs the deals by their plays (search-play.ts, lead-read.ts): the
+ * table's play, but a defender's throw-off by need alone, not dead tiles first. A person's throws keep no such order,
+ * and weighing by it moved the deals a bot solves away from the plays it was tested on.
+ */
+export function readPlay(options: { readonly botSignal: boolean }): PlayStrategy {
+  const table = tablePlay(options);
+  return {
+    choose: (k, legal) =>
+      k.trick.length === 0 ? lead(k, legal) : (signalsNow(table, k, legal) ?? follow(k, legal, false)),
+  };
+}
+
+const signalsNow = (table: PlayStrategy, k: Knowledge, legal: readonly Tile[]): Tile | null =>
+  table === signalPlay ? signal(k, legal) : null;

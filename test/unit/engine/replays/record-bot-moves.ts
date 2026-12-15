@@ -5,7 +5,8 @@
 // change to the bots is meant to change their moves. Recorded again when R-068 let a player lay down out of turn or
 // part way through a trick, which the bots do as soon as they may, and when John's 84 play and bidding came in
 // (off-guard.ts, sweep-odds.ts, sweep-tables.ts, 2026-12-05 to 07), and when the partner double signal (R-087) and
-// John's run-out (R-088) came to Texas 42's ties (2026-12-14).
+// John's run-out (R-088) came to Texas 42's ties (2026-12-14), and when a defender's throw-off began with its deadest
+// tile (John, 2026-12-15).
 
 import { writeFileSync } from "node:fs";
 import type { RecordedBotGame } from "./bot-moves.ts";

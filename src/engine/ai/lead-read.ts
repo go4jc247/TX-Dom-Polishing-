@@ -23,7 +23,7 @@ import type { Deal } from "./deals.ts";
 import { consistentDeals } from "./deals.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { know, knowFrom, onMyTeam } from "./knowledge.ts";
-import { sureWinners, tablePlay } from "./play.ts";
+import { readPlay, sureWinners, tablePlay } from "./play.ts";
 import { playFitOf } from "./play-fit.ts";
 import { lowest } from "./reading.ts";
 import { seedOf } from "./view-seed.ts";
@@ -48,7 +48,7 @@ export interface Weighted {
 /** The deals the bidder reads, each weighted by how well it explains the plays so far. */
 function readDeals(view: SeatView, k: Knowledge): Weighted[] {
   const pool = consistentDeals(k, view, DEAL_POOL, seedRng(seedOf(view))).deals;
-  const weighed = pool.map((deal) => ({ deal, weight: playFitOf(view, deal, tablePlay(view.options)) }));
+  const weighed = pool.map((deal) => ({ deal, weight: playFitOf(view, deal, readPlay(view.options)) }));
   return weighed.sort((a, b) => b.weight - a.weight).slice(0, READ_DEALS);
 }
 

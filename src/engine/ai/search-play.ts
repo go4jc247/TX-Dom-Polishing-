@@ -32,7 +32,7 @@ import { consistentDeals } from "./deals.ts";
 import type { Knowledge } from "./knowledge.ts";
 import { couldHold, know, onMyTeam, weBid } from "./knowledge.ts";
 import { bidderHandWeight, bidderLead, decoyChoice, guardChoice, suspectSuits, unblockChoice } from "./off-guard.ts";
-import { callsForDouble, tablePlay, trumpPlay } from "./play.ts";
+import { callsForDouble, readPlay, tablePlay, trumpPlay } from "./play.ts";
 import { playFitOf } from "./play-fit.ts";
 import type { Objective } from "./search/objective.ts";
 import type { Position } from "./search/position.ts";
@@ -130,7 +130,7 @@ function dealtHands(view: SeatView, deal: Deal): Tile[][] {
 function fitOfDeal(view: SeatView, deal: Deal): number {
   if (skills().read <= 3) return 1;
   if (skills().read <= 6) return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal));
-  return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal)) * playFitOf(view, deal, tablePlay(view.options));
+  return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal)) * playFitOf(view, deal, readPlay(view.options));
 }
 
 /** One deal to solve and how much its answer counts. */
