@@ -6,6 +6,7 @@ import type { GameId, Options } from "../engine/games.ts";
 import { GAMES } from "../engine/games.ts";
 import type { PerSeat, Seat } from "../engine/seats.ts";
 import { seatsOf } from "../engine/seats.ts";
+import { DEFAULT_CHARACTER } from "../engine/ai/characters.ts";
 import type { PlayerWho, RoomInfo, RoomPhase, SeatInfo } from "../protocol/messages.ts";
 import type { Match } from "./match.ts";
 import type { Series, SeriesOffer } from "./series.ts";
@@ -39,6 +40,11 @@ export interface RoomRecord {
   /** Texas Moon's best-of match, and a best-of offered and not yet agreed (series.ts); null with none. */
   readonly series: Series | null;
   readonly offer: SeriesOffer | null;
+  /**
+   * The character the bot in each seat plays as (R-098), by id; missing in a room saved before characters, and null
+   * for a seat never picked: The Professor, the full bot.
+   */
+  readonly bots?: PerSeat<string | null>;
 }
 
 /** The seats at the room's table. */
@@ -126,6 +132,17 @@ export function withConnectedLeader(rec: RoomRecord, connected: ReadonlySet<Seat
   return seat === undefined ? rec : { ...rec, leader: seat };
 }
 
+/** The character a bot plays as in `seat`: the one picked for it, The Professor for a player's seat or none picked. */
+export function botAt(rec: RoomRecord, seat: Seat): string {
+  return playerAt(rec, seat) === null ? (rec.bots?.[seat] ?? DEFAULT_CHARACTER) : DEFAULT_CHARACTER;
+}
+
+/** Sets the character the bot in `seat` plays as. */
+export function withBot(rec: RoomRecord, seat: Seat, character: string): RoomRecord {
+  const bots = seatsOfRoom(rec).map((s) => (s === seat ? character : (rec.bots?.[s] ?? null)));
+  return { ...rec, bots };
+}
+
 /** A bot moves for this seat: a game is on and nobody sits there, or its player is covered. */
 export function botPlays(rec: RoomRecord, seat: Seat): boolean {
   const player = playerAt(rec, seat);
@@ -139,7 +156,10 @@ export function readyToDeal(rec: RoomRecord, connected: ReadonlySet<Seat>): bool
 
 function seatInfo(rec: RoomRecord, seat: Seat, connected: ReadonlySet<Seat>): SeatInfo {
   const player = playerAt(rec, seat);
-  if (player === null) return botPlays(rec, seat) ? { kind: "bot" } : { kind: "empty" };
+  // Only a picked character is sent: a seat never picked plays The Professor, as from a host before characters.
+  const picked = rec.bots?.[seat] ?? null;
+  const character = picked === null ? {} : { character: picked };
+  if (player === null) return botPlays(rec, seat) ? { kind: "bot", ...character } : { kind: "empty", ...character };
   return { kind: "human", name: player.name, connected: connected.has(seat), covered: player.covered };
 }
 

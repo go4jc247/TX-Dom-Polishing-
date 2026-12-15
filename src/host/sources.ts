@@ -53,15 +53,16 @@ export interface Randomness {
 export interface Thinker {
   /**
    * Works out the move for the seat whose view this is and calls `done` with it (null: the bot found none), once, now
-   * or later, and never after the returned function was called.
+   * or later, and never after the returned function was called. The bot plays as `character` (R-098; The Professor,
+   * the full bot, when none is given).
    */
-  think(view: SeatView, done: (action: Action | null, why?: Why) => void): Cancel;
+  think(view: SeatView, done: (action: Action | null, why?: Why) => void, character?: string): Cancel;
 }
 
 /** Thinks on the caller's own thread, at once: for tests, and where no other thread can be had. */
 export const inlineThinker: Thinker = {
-  think(view, done) {
-    const { result, why } = explained(() => chooseAction(view));
+  think(view, done, character) {
+    const { result, why } = explained(() => chooseAction(view, character));
     done(result, why);
     return () => {};
   },

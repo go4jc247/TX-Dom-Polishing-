@@ -3,6 +3,7 @@
 // game screen draws whichever is in front, through that client's playback queue.
 
 import type { GameId, Options, SeatView } from "../engine/games.ts";
+import type { Seat } from "../engine/seats.ts";
 import { PACING } from "../host/pacing.ts";
 import { Rooms } from "../host/rooms.ts";
 import { cryptoRandomness, realTimers } from "../host/sources.ts";
@@ -75,6 +76,8 @@ export class App {
   readonly #thinker = pageThinker(() => {});
   #mode: Mode = "home";
   #solo: Play | null = null;
+  /** The bots for the single-player game the menu's New Game is starting; null when none is (R-098). */
+  #quickStart: readonly (string | null)[] | null = null;
   #online: Play | null = null;
   readonly #prefs: DevicePrefs;
   readonly #site: Site;
@@ -95,11 +98,13 @@ export class App {
     this.#lobby = new LobbyScreen(
       root,
       {
-        sit: (seat) => this.#online?.client.sit(seat),
-        start: () => this.#online?.client.start(),
+        sit: (seat) => this.#front()?.client.sit(seat),
+        start: () => this.#front()?.client.start(),
         leave: () => this.#exit(),
+        botAs: (seat, character) => this.#front()?.client.botAs(seat, character),
       },
       this.#sounds,
+      layers,
     );
     this.#banners = new Banners(root, layers, {
       dismiss: () => this.#front()?.client.dismiss(),
@@ -254,26 +259,37 @@ export class App {
     this.#game.setRoom(state.room);
   }
 
-  /** Single player starts its game as soon as the room exists; the player leads it. */
+  /**
+   * The menu's New Game starts its game as soon as the room exists, with the last game's bots (R-098); New Game on
+   * the home screen shows the table first, to pick them.
+   */
   #autoStart(play: Play, state: ClientState): void {
     const room = state.room;
-    if (room === null || room.phase !== "lobby" || room.leader !== state.seating?.seat) return;
+    const bots = this.#quickStart;
+    if (bots === null || room === null || room.phase !== "lobby" || room.leader !== state.seating?.seat) return;
     if (play.started === room.code) return;
     play.started = room.code;
+    this.#quickStart = null;
+    bots.forEach((id, seat) => {
+      if (id !== null && room.seats[seat]?.kind === "empty") play.client.botAs(seat as Seat, id);
+    });
     play.client.start();
   }
 
-  #newGame(game: GameId, options: Options): void {
+  #newGame(game: GameId, options: Options, bots: readonly (string | null)[] | null = null): void {
     const play = this.#soloPlay();
     if (play.client.state.seating !== null) play.client.leave();
+    this.#quickStart = bots;
     play.client.create(SOLO_NAME, game, options);
     this.#show("solo");
   }
 
-  /** The menu's New Game: a new single-player game of the game being played, with its rules. */
+  /** The menu's New Game: a new single-player game of the game being played, with its rules and bots. */
   #restart(): void {
     const room = this.#solo?.client.state.room ?? null;
-    if (this.#mode === "solo" && room !== null) this.#newGame(room.game, room.options);
+    if (this.#mode !== "solo" || room === null) return;
+    const bots = room.seats.map((info) => (info.kind === "human" ? null : (info.character ?? null)));
+    this.#newGame(room.game, room.options, bots);
   }
 
   #setSpeed(speed: Speed): void {
@@ -340,7 +356,7 @@ export class App {
       this.#lobby.hide();
       return;
     }
-    this.#lobby.draw(room, seating.seat);
+    this.#lobby.draw(room, seating.seat, this.#mode === "solo");
     this.#lobby.show();
   }
 

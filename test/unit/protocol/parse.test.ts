@@ -133,3 +133,17 @@ test("who a player is comes with create, join and resume when right, and is drop
     device: null,
   });
 });
+
+test("a bot's character is picked by its id, for a seat at a table (R-098)", () => {
+  assert.deepEqual(parseClientMessage({ t: "botAs", seat: 2, character: "hank-jr" }), {
+    t: "botAs",
+    seat: 2,
+    character: "hank-jr",
+  });
+  for (const bad of [
+    { t: "botAs", seat: 2, character: "Hank Jr." },
+    { t: "botAs", seat: 2 },
+    { t: "botAs", seat: 9, character: "tex" },
+  ])
+    assert.equal(typeof parseClientMessage(bad), "string", JSON.stringify(bad));
+});

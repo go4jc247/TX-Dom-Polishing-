@@ -9,7 +9,8 @@ export type ScreenName = "home" | "lobby" | "game";
 /** The screen a mode's client state calls for. Online without a seat (left, or the entry failed) shows home. */
 export function screenOf(mode: Mode, state: ClientState | null): ScreenName {
   if (mode === "home" || state === null) return "home";
-  if (mode === "solo") return "game";
+  // Single player shows its table first, to pick the bots (R-098), until its game starts.
+  if (mode === "solo") return state.seating !== null && state.room?.phase === "lobby" ? "lobby" : "game";
   if (state.seating === null) return "home";
   return state.room?.phase === "lobby" ? "lobby" : "game";
 }

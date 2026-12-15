@@ -99,6 +99,11 @@ export class GameClient {
     return this.#send({ t: "start" });
   }
 
+  /** Picks the character the bot in an empty seat plays as (R-098); the room's leader only. */
+  botAs(seat: Seat, character: string): boolean {
+    return this.#send({ t: "botAs", seat, character });
+  }
+
   /** Makes a move; the UI offers only the moves in the view's legal list. */
   act(action: Action): boolean {
     this.#actedAt = this.#state.next;

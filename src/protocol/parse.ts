@@ -19,6 +19,9 @@ export const PLAYER_TAG_PATTERN = new RegExp(`^[A-Z0-9]{${PLAYER_TAG_LENGTH}}$`)
 export const DEVICE_MAX = 300;
 
 export const JOIN_CODE_PATTERN = new RegExp(`^[${JOIN_CODE_LETTERS}]{${JOIN_CODE_LENGTH}}$`);
+
+/** A bot character's id (engine/ai/characters.ts): lowercase words joined by hyphens; the room checks it is known. */
+const CHARACTER_ID = /^[a-z]+(-[a-z]+){0,4}$/;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 const CONTROL_CHARACTERS_ALL = /[\u0000-\u001f\u007f]/g;
 
@@ -81,6 +84,12 @@ const PARSERS: { readonly [T in ClientMessage["t"]]: (m: Fields) => Parsed } = {
   },
   sit: (m) => (isSeat(m.seat) ? { t: "sit", seat: m.seat } : "seat must be 0 to 5"),
   start: () => ({ t: "start" }),
+  botAs: (m) => {
+    if (!isSeat(m.seat)) return "seat must be 0 to 5";
+    const character = m.character;
+    if (typeof character !== "string" || !CHARACTER_ID.test(character)) return "that is not a character";
+    return { t: "botAs", seat: m.seat, character };
+  },
   act: (m) => (m.action === undefined ? "act needs an action" : { t: "act", action: m.action }),
   ready: () => ({ t: "ready" }),
   chat: (m) => {

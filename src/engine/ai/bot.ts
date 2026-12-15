@@ -28,6 +28,9 @@ import { callsForDouble, tablePlay, trumpPlay } from "./play.ts";
 import { readLead } from "./lead-read.ts";
 import type { Player } from "./player.ts";
 import { movesBy } from "./player.ts";
+import { asCharacter, skills } from "./character.ts";
+import { asCharacterWould } from "./character-moves.ts";
+import { characterOf } from "./characters.ts";
 import { chooseOpponentOut } from "./sit-out.ts";
 import { TN51_BIDDING } from "./tn51/weights.ts";
 import { note } from "./why.ts";
@@ -92,7 +95,7 @@ function playAction(view: SeatView): Action | null {
 function tn51Play(view: SeatView): Action | null {
   if (view.contract === null || view.contract.kind === "nello") return playAction(view);
   if (!view.legal.every((a) => a.type === "play")) return playAction(view);
-  const read = readLead(view);
+  const read = skills().trump >= 6 && skills().look >= 4 ? readLead(view) : null;
   if (read !== null && view.legal.some((a) => a.type === "play" && a.tile === read))
     return { type: "play", tile: read };
   const tiles = view.legal.flatMap((a): Tile[] => (a.type === "play" ? [a.tile] : []));
@@ -136,11 +139,20 @@ const PLAYERS: { readonly [Game in SeatView["game"]]: Player } = {
   tn51: partnershipPlayer({ rules: TN51, model: TN51_BIDDING }, tn51Play),
 };
 
-/** The bot's move for `view`, or null when the view lists none (it isn't this seat's turn). */
-export function chooseAction(view: SeatView): Action | null;
-export function chooseAction(view: MoonView): MoonAction | null;
-export function chooseAction(view: AnyView): AnyAction | null;
-export function chooseAction(view: AnyView): AnyAction | null {
+/**
+ * The bot's move for `view`, or null when the view lists none (it isn't this seat's turn), as the character `character`
+ * plays it (characters.ts, R-098); The Professor, the full bot, when none is given.
+ */
+export function chooseAction(view: SeatView, character?: string | null): Action | null;
+export function chooseAction(view: MoonView, character?: string | null): MoonAction | null;
+export function chooseAction(view: AnyView, character?: string | null): AnyAction | null;
+export function chooseAction(view: AnyView, character?: string | null): AnyAction | null {
+  const who = characterOf(character);
+  return asCharacter(who.skills[view.game], who.name, () => asCharacterWould(view, fullMove(view)));
+}
+
+/** The full bot's move, before the character's own touches. */
+function fullMove(view: AnyView): AnyAction | null {
   if (view.game === "moon") return moonMove(view) ?? view.legal[0] ?? null;
   return movesBy(PLAYERS[view.game], view) ?? view.legal[0] ?? null;
 }

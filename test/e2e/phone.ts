@@ -201,9 +201,14 @@ export async function tapOnHome(target: Locator): Promise<void> {
 
 /**
  * On the game choice New Game or Create Game opens: taps `game`'s logo (none: the one already chosen), then Start or
- * Create.
+ * Create. A single-player Start shows the table's seats and bots first (R-098): Start Game there starts the game.
  */
 export async function pickGame(page: Page, go: "Start" | "Create", game?: "t42" | "tn51" | "moon"): Promise<void> {
+  await chooseGame(page, go, game);
+  if (go === "Start") await tapOnHome(page.getByRole("button", { name: "Start Game", exact: true }));
+}
+
+async function chooseGame(page: Page, go: "Start" | "Create", game?: "t42" | "tn51" | "moon"): Promise<void> {
   if (game !== undefined) {
     const logo = page.locator(`.gamePick .pickLogo[data-game="${game}"]`);
     await tapOnHome(logo);

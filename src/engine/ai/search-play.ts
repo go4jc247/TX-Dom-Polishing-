@@ -16,6 +16,8 @@
 // solves the deals drawn from the pool by weight. Measured in tx-dom-ref/scratch/r062: 55.4% of 2,000 games against
 // the uniform deals.
 
+import { skills } from "./character.ts";
+import type { Contract } from "../core/contract.ts";
 import { isTrump } from "../core/contract.ts";
 import { next, seedRng } from "../rng.ts";
 import type { Seat } from "../seats.ts";
@@ -66,7 +68,8 @@ export const GUARDING_SCALE = 4;
 
 /** The node budget for `view`'s decision: the larger one in the hand's first two tricks. */
 export function budgetOf(view: SeatView): number {
-  return view.tricks.length < 2 ? FIRST_TRICKS_BUDGET : NODE_BUDGET;
+  const scale = Math.min(1, (skills().look / 10) ** 2);
+  return Math.max(200, Math.round((view.tricks.length < 2 ? FIRST_TRICKS_BUDGET : NODE_BUDGET) * scale));
 }
 
 /** What the bidding side plays for: its bid's points, or every trick for a mark bid on all the points (84). */
@@ -125,6 +128,8 @@ function dealtHands(view: SeatView, deal: Deal): Tile[][] {
 
 /** How likely `deal` is (R-062): how well it fits the auction, times how well it fits the plays so far. */
 function fitOfDeal(view: SeatView, deal: Deal): number {
+  if (skills().read <= 3) return 1;
+  if (skills().read <= 6) return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal));
   return auctionFitOf(T42_CHANCES, view, dealtHands(view, deal)) * playFitOf(view, deal, tablePlay(view.options));
 }
 
@@ -243,14 +248,20 @@ export function searchTile(view: SeatView, k: Knowledge, legal: readonly Tile[])
  */
 function lastTrumpRule(view: SeatView, k: Knowledge, tile: Tile, read: readonly ReadDeal[]): Tile {
   const c = k.contract;
-  if (k.me !== k.bidder || view.trick.length > 0 || c.kind !== "pip" || isTrump(tile, c) || read.length === 0)
-    return tile;
-  const trumps = k.hand.filter((t) => isTrump(t, c));
-  const trump = trumps[0];
-  if (trumps.length !== 1 || trump === undefined || k.unseen.some((t) => isTrump(t, c))) return tile;
-  if (canLose(view, k, read, tile)) return tile;
+  // A character weaker at trumps (R-098) doesn't know the rule.
+  if (skills().trump < 8 || k.me !== k.bidder || view.trick.length > 0 || read.length === 0) return tile;
+  if (c.kind !== "pip" || isTrump(tile, c)) return tile;
+  const trump = lastTrump(k, c);
+  if (trump === null || canLose(view, k, read, tile)) return tile;
   note(`Kept the lead: losing the ${tileWord(tile)}'s trick could cost the bid`);
   return trump;
+}
+
+/** The bidder's one trump left, when no other trump is out; else null. */
+function lastTrump(k: Knowledge, c: Contract): Tile | null {
+  const trumps = k.hand.filter((t) => isTrump(t, c));
+  const [trump] = trumps;
+  return trumps.length === 1 && trump !== undefined && !k.unseen.some((t) => isTrump(t, c)) ? trump : null;
 }
 
 /** Why the search played its tile: in what share of the sampled deals each tile makes (defending, sets) the bid. */
@@ -392,6 +403,7 @@ function searchCall(view: SeatView, k: Knowledge): boolean {
  * seat's turn to play), so the caller can fall back on the old play.
  */
 export function searchPlay(view: SeatView): Action | null {
+  if (skills().look <= 3) return null;
   if (view.game !== "t42" || view.phase !== "play" || view.contract === null || view.contract.kind === "nello")
     return null;
   // A lay-down may be offered out of turn (R-068), where there is nothing to search.

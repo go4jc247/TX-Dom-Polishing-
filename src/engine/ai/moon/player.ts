@@ -3,6 +3,7 @@
 // and names the trump most likely to make the bid (judge.ts); then it plays (play.ts). Everything comes from the
 // seat's view, so like every bot it knows only what a person in its seat would.
 
+import { skills } from "../character.ts";
 import type { Tile } from "../../tiles.ts";
 import { moonContractChoices } from "../../moon/bidding.ts";
 import type { MoonAction, MoonBid } from "../../moon/state.ts";
@@ -97,6 +98,7 @@ function contractMove(view: MoonView): MoonAction | null {
 
 /** The bidder's lead by John's run-out or damage control while its bid is open, when playing it out does better (R-088). */
 function planMove(view: MoonView): MoonAction | null {
+  if (skills().trump < 8) return null;
   if (!bidIsOpen(view) || view.trick.length !== 0 || view.turn !== view.seat) return null;
   const tile = moonPlanLead(view, knowMoon(view), moonPlayMove);
   return tile === null ? null : { type: "play", tile };

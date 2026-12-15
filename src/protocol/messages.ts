@@ -42,6 +42,11 @@ export type ClientMessage =
   | { readonly t: "sit"; readonly seat: Seat }
   /** The leader starts a game; bots take the empty seats. */
   | { readonly t: "start" }
+  /**
+   * The leader picks the character a bot plays as in an empty seat (R-098), by its id (engine/ai/characters.ts), before
+   * a game or between games.
+   */
+  | { readonly t: "botAs"; readonly seat: Seat; readonly character: string }
   /** A move; the engine checks it against the seat's legal moves. */
   | { readonly t: "act"; readonly action: unknown }
   /** Done looking at the hand's result; the next hand is dealt once every connected player is ready. */
@@ -57,9 +62,10 @@ export type ClientMessage =
 /** lobby: no game yet; over: the last game ended and a new one may start. */
 export type RoomPhase = "lobby" | "playing" | "over";
 
+/** An empty seat, and a bot's: the character a bot plays as there (R-098); none from a host before characters. */
 export type SeatInfo =
-  | { readonly kind: "empty" }
-  | { readonly kind: "bot" }
+  | { readonly kind: "empty"; readonly character?: string }
+  | { readonly kind: "bot"; readonly character?: string }
   /** covered: the player dropped and the grace period ran out, so a bot plays for them until they come back. */
   | { readonly kind: "human"; readonly name: string; readonly connected: boolean; readonly covered: boolean };
 

@@ -5,6 +5,7 @@
 // surely can with its cheapest winner, and otherwise throws the tile it needs least. The reading of the table (who
 // may hold what) is the one every game shares, knowledge.ts and reading.ts, given Moon's set and seats.
 
+import { skills } from "../character.ts";
 import type { Seat, SeatRing } from "../../seats.ts";
 import type { Tile } from "../../tiles.ts";
 import { MOON_SET } from "../../tiles.ts";
@@ -83,12 +84,23 @@ function noTrumpLead(k: Knowledge, legal: readonly Tile[]): Tile {
  * first and keeps its live ones protected (throw.ts, John 2026-12-14).
  */
 function spare(k: Knowledge, legal: readonly Tile[], open: boolean, reads: Reads): Tile {
-  if (open && k.me === k.bidder) return cheapest(k, legal);
+  // A weak team player (R-098) throws as the bidder would: what it needs least.
+  if ((open && k.me === k.bidder) || skills().team <= 3) return cheapest(k, legal);
   // In a layout the bot only imagines, the quick throw: reading the bidder and playing out each throw there too would
   // repeat the search in every move of every layout.
   if (!open || legal.length < 2 || imagining()) return deadFirst(k, legal, open, null, reads.salt);
-  const best = reads.best(legal) ?? legal;
-  return deadFirst(k, best, open, best.length > 1 ? reads.odds() : null, reads.salt);
+  const best = (searches() ? reads.best(legal) : null) ?? legal;
+  return deadFirst(k, best, open, oddsFor(best, reads), reads.salt);
+}
+
+/** The bidder's odds to weigh a choice of throws by (R-091), for a character who reads hands well. */
+function oddsFor(best: readonly Tile[], reads: Reads): Odds | null {
+  return best.length > 1 && skills().read >= 6 ? reads.odds() : null;
+}
+
+/** Whether the character moving plays each throw out against the bidder's hands (R-092): it looks and defends well. */
+function searches(): boolean {
+  return skills().look >= 7 && skills().team >= 7;
 }
 
 /** What a player against the bidder reads of the bidder's hand, worked out only when a throw needs it. */
@@ -136,7 +148,7 @@ function drawTrump(k: Knowledge, legal: readonly Tile[], sure: readonly Tile[]):
  */
 function lead(k: Knowledge, legal: readonly Tile[], open: boolean): Tile {
   const bidding = open && k.me === k.bidder;
-  const planned = bidding ? playedAsNoTrump(k, legal) : null;
+  const planned = bidding && skills().special >= 6 ? playedAsNoTrump(k, legal) : null;
   if (planned !== null) return planned;
   const sure = sureWinners(k, legal);
   const drawing = drawTrump(k, legal, sure);

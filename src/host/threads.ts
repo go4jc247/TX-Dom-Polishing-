@@ -13,6 +13,8 @@ import type { Cancel, Log, Thinker, Timers } from "./sources.ts";
 export interface BotAsk {
   readonly id: number;
   readonly view: SeatView;
+  /** The character the bot plays as (R-098); The Professor when none. */
+  readonly character?: string;
 }
 
 /** What a thread answers: the bot's move (null: it found none), or what went wrong working it out. */
@@ -24,7 +26,7 @@ export type BotReply =
 export function answerAsk(ask: BotAsk): BotReply {
   try {
     // Why the bot moved as it did goes with the move, to the game's log (John, 2026-12-13).
-    const { result, why } = explained(() => chooseAction(ask.view));
+    const { result, why } = explained(() => chooseAction(ask.view, ask.character));
     return { id: ask.id, action: result, why };
   } catch (err) {
     return {
@@ -52,6 +54,7 @@ export const ANSWER_DEADLINE_MS = 60_000;
 /** One think, wherever it is sent: a cancel marks it, and the mark moves with it when a thread fails. */
 interface Open {
   readonly view: SeatView;
+  readonly character: string | undefined;
   readonly done: (action: Action | null, why?: Why) => void;
   cancelled: boolean;
 }
@@ -67,6 +70,11 @@ interface Lane {
   /** What the thread is working on, cancelled thinks too: a thread can't stop a think, so it is busy till it answers. */
   readonly open: Map<number, Sent>;
   alive: boolean;
+}
+
+/** The ask for an open think: its character only when it has one, so an ask is the same as before characters. */
+function askOf(id: number, open: Open): BotAsk {
+  return open.character === undefined ? { id, view: open.view } : { id, view: open.view, character: open.character };
 }
 
 /** A thinker over bot threads, falling back on thinking inline when it has none left. */
@@ -96,8 +104,8 @@ export class ThreadThinker implements Thinker {
     return this.#lanes.filter((lane) => lane.alive).length;
   }
 
-  think(view: SeatView, done: (action: Action | null, why?: Why) => void): Cancel {
-    const open: Open = { view, done, cancelled: false };
+  think(view: SeatView, done: (action: Action | null, why?: Why) => void, character?: string): Cancel {
+    const open: Open = { view, character, done, cancelled: false };
     this.#send(open);
     return () => {
       open.cancelled = true;
@@ -110,7 +118,7 @@ export class ThreadThinker implements Thinker {
     if (lane === null) return this.#inline(open);
     const id = ++this.#next;
     try {
-      lane.thread.post({ id, view: open.view });
+      lane.thread.post(askOf(id, open));
     } catch (err) {
       this.#log(`a view could not be sent to a bot thread: ${err instanceof Error ? err.message : String(err)}`);
       return this.#inline(open);
@@ -120,7 +128,7 @@ export class ThreadThinker implements Thinker {
   }
 
   #inline(open: Open): void {
-    this.#answer(answerAsk({ id: 0, view: open.view }), open);
+    this.#answer(answerAsk(askOf(0, open)), open);
   }
 
   /** Ends every thread; later views are thought through inline. */

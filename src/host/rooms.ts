@@ -140,8 +140,8 @@ export class Rooms {
       now: () => this.#deps.timers.now(),
     };
     const thinker: Thinker = {
-      think: (view, done) =>
-        this.#deps.thinker.think(view, (action, why) => guarded(room, () => done(action, why), undefined)),
+      think: (view, done, character) =>
+        this.#deps.thinker.think(view, (action, why) => guarded(room, () => done(action, why), undefined), character),
     };
     const room = new Room(rec, { ...this.#deps, timers, thinker }, () => {
       if (this.#rooms.get(code) === room) this.#rooms.delete(code);

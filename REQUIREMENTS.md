@@ -401,6 +401,15 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   In Texas 42 too, on the deals its search reads (John: "Add it."): there it rarely changes the play, as the search
   already picks the lead that makes the bid most often; John's run of 248 such hands: 158 bids made against 157.
   > "he should only come back in if he can afford to lose that trick"
+- **R-098** Bot characters: thirty in six tiers of five (Newcomers, Kitchen table, Club regulars, Seasoned, Sharks,
+  Masters), each with nine skills from 1 to 10 in each game (bid, nerve, trump, memory, read, team, look, steady,
+  special) that turn parts of the full bot down; The Professor is the full bot, unchanged, and plays any seat nobody
+  picked a character for. Before a game, the leader taps an empty seat's bot to pick its character, online in the
+  lobby and in single player on a table shown first (New Game on the home screen); the menu's New Game starts at once
+  with the last game's bots. A room keeps its picks in its saved file. _(John, 2026-12-14 and 2026-12-15)_
+  > "six categories and each category have five different players ... about 30 different characters"
+  > "it'll take you to the same menu when starting a player game essentially it'll have the same setup and you can
+  > click a bot and pick which AI personality you want to play against or be your partner"
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

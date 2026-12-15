@@ -3,6 +3,7 @@
 // safe, and otherwise throws the tile it needs least. Nello is played differently (nello.ts). Seats, teams and tiles
 // come from the game's ruleset, so Texas 42's partner and Tennessee 51's two team-mates are played alike.
 
+import { skills } from "./character.ts";
 import type { Pip, Tile } from "../tiles.ts";
 import { countPoints, high, isDouble, low, tile } from "../tiles.ts";
 import type { Contract } from "../core/contract.ts";
@@ -183,7 +184,7 @@ export const trumpPlay: PlayStrategy = {
 
 /** The trump play a table's bots use: signalling (signalPlay) when its options turn the bot signal on (R-087). */
 export function tablePlay(options: { readonly botSignal: boolean }): PlayStrategy {
-  return options.botSignal ? signalPlay : trumpPlay;
+  return options.botSignal && skills().team >= 6 ? signalPlay : trumpPlay;
 }
 
 /** Tennessee 51's trump play: the old play, with the bidder's team-mates signalling their doubles (`signal`). */

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_OPTIONS } from "../../../src/engine/t42/options.ts";
 import type { Reason } from "../../../src/protocol/messages.ts";
-import { Client, host, joiner, PACING, table } from "./harness.ts";
+import { Client, host, joiner, onDisk, PACING, table } from "./harness.ts";
 
 function lastError(client: Client): Reason {
   return client.last("error").reason;
@@ -211,4 +211,24 @@ test("chat goes to everyone in the room with the sender's seat and name, trimmed
   assert.deepEqual(ann.last("chat"), expected);
   assert.deepEqual(bo.last("chat"), expected);
   assert.equal(outsider.all("chat").length, 0);
+});
+
+test("the leader picks the character of an empty seat's bot; it shows in the room, survives a restart, and others are refused", () => {
+  const t = table();
+  const ann = host(t);
+  const bo = joiner(t, ann.room.code, "Bo");
+  ann.say({ t: "botAs", seat: 2, character: "miss-pearl" });
+  assert.deepEqual(ann.room.seats[2], { kind: "empty", character: "miss-pearl" });
+  assert.deepEqual(bo.room.seats[2], { kind: "empty", character: "miss-pearl" });
+  bo.say({ t: "botAs", seat: 3, character: "tex" });
+  assert.equal(lastError(bo), "notLeader");
+  ann.say({ t: "botAs", seat: 1, character: "tex" });
+  assert.equal(lastError(ann), "seatTaken");
+  ann.say({ t: "botAs", seat: 3, character: "nobody-yet" });
+  assert.equal(lastError(ann), "badMessage");
+  assert.deepEqual(onDisk(t, ann.room.code)["bots"], [null, null, "miss-pearl", null]);
+  ann.say({ t: "start" });
+  assert.deepEqual(ann.room.seats[2], { kind: "bot", character: "miss-pearl" });
+  ann.say({ t: "botAs", seat: 3, character: "tex" });
+  assert.equal(lastError(ann), "inProgress");
 });

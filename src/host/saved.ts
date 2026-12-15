@@ -18,7 +18,8 @@ import type { Series, SeriesOffer } from "./series.ts";
 /**
  * Bumped when the saved form changes. Format 2 names the room's game; a format-1 file is a Texas 42 room. Format 2
  * later gained `emptySince`, which older code ignores: a file without it loads as a room someone was connected to.
- * It later gained Texas Moon's best-of match and offer (`series`, `offer`): a file without them has none.
+ * It later gained Texas Moon's best-of match and offer (`series`, `offer`): a file without them has none. And later
+ * each seat's bot character (`bots`, R-098): a file without it plays The Professor everywhere.
  */
 export const SAVED_FORMAT = 2;
 const TEXAS_42_ONLY_FORMAT = 1;
@@ -41,6 +42,8 @@ interface Seating {
   /** Texas Moon's best-of match and offer. */
   readonly series: Series | null;
   readonly offer: SeriesOffer | null;
+  /** Each seat's bot character (R-098). */
+  readonly bots?: PerSeat<string | null>;
 }
 
 export interface SavedRoom extends Seating {
@@ -64,7 +67,20 @@ function saveMatch(match: Match): SavedMatch {
 export function toSaved(rec: RoomRecord): SavedRoom {
   const { code, game, options, leader, players, ready, emptySince, series, offer } = rec;
   const match = rec.match && saveMatch(rec.match);
-  return { format: SAVED_FORMAT, code, game, options, leader, players, ready, match, emptySince, series, offer };
+  const saved: SavedRoom = {
+    format: SAVED_FORMAT,
+    code,
+    game,
+    options,
+    leader,
+    players,
+    ready,
+    match,
+    emptySince,
+    series,
+    offer,
+  };
+  return rec.bots === undefined ? saved : { ...saved, bots: rec.bots };
 }
 
 /** Since when nobody was connected: null when the file doesn't say (it was written before rooms kept it). */
@@ -106,7 +122,13 @@ function loadSeating(raw: Fields, ring: SeatRing): Seating | string {
   const emptySince = loadEmptySince(raw.emptySince);
   if (emptySince === undefined) return "the time the room emptied is wrong";
   const best = loadSeries(raw, ring);
-  return typeof best === "string" ? best : { leader, players, ready, emptySince, ...best };
+  return typeof best === "string" ? best : { leader, players, ready, emptySince, ...best, ...loadBots(raw.bots, ring) };
+}
+
+/** Each seat's bot character; none kept when the file has none or they are not a list of ids. */
+function loadBots(value: unknown, ring: SeatRing): { bots?: PerSeat<string | null> } {
+  if (!Array.isArray(value) || value.length !== ring.seats) return {};
+  return value.every((id) => id === null || typeof id === "string") ? { bots: value as (string | null)[] } : {};
 }
 
 function loadMove(value: unknown, ring: SeatRing): SavedMove | null {

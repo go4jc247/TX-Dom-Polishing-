@@ -16,6 +16,7 @@ import { pauseBefore } from "./pacing.ts";
 import { Presence } from "./presence.ts";
 import type { Player, RoomRecord } from "./room-record.ts";
 import {
+  botAt,
   botPlays,
   hasPlayers,
   movePlayer,
@@ -29,11 +30,13 @@ import {
   withConnectedLeader,
   withEmptySince,
   withoutCovered,
+  withBot,
   withPlayer,
 } from "./room-record.ts";
 import { afterGame, agreed, allAgreed, hasSeries, nextTarget, seriesWinner } from "./series.ts";
 import type { Cancel, Log, Randomness, RoomStore, Thinker, Timers } from "./sources.ts";
 import type { Why } from "../engine/ai/why.ts";
+import { characterOf } from "../engine/ai/characters.ts";
 
 /**
  * One client's link, whatever carries it (a WebSocket, or a function call in single player).
@@ -173,11 +176,17 @@ export class Room {
       refuse(conn, "notInRoom", "this connection has no seat here");
       return;
     }
+    this.#handle(conn, seat, message);
+  }
+
+  #handle(conn: Connection, seat: Seat, message: RoomMessage): void {
     switch (message.t) {
       case "sit":
         return this.#sit(conn, seat, message.seat);
       case "start":
         return this.#start(conn, seat);
+      case "botAs":
+        return this.#botAs(conn, seat, message.seat, message.character);
       case "act":
         return this.#act(conn, seat, message.action);
       case "ready":
@@ -212,6 +221,18 @@ export class Room {
     this.#update(movePlayer(this.#rec, from, to));
     this.#presence.move(from, to, conn);
     conn.send({ t: "joined", code: this.#rec.code, token, seat: to });
+    this.#refreshRoom();
+  }
+
+  /** The leader picks the character for an empty seat's bot (R-098), outside a game. */
+  #botAs(conn: Connection, from: Seat, to: Seat, character: string): void {
+    if (this.#rec.leader !== from) return refuse(conn, "notLeader", "only the room's leader picks the bots");
+    if (!isSeatAt(GAMES[this.#rec.game].seatRing, to))
+      return refuse(conn, "badMessage", `this table has no seat ${to}`);
+    if (phaseOf(this.#rec) === "playing") return refuse(conn, "inProgress", "bots can't change during a game");
+    if (playerAt(this.#rec, to) !== null) return refuse(conn, "seatTaken", "someone sits there");
+    if (characterOf(character).id !== character) return refuse(conn, "badMessage", "no character has that id");
+    this.#update(withBot(this.#rec, to, character));
     this.#refreshRoom();
   }
 
@@ -346,12 +367,13 @@ export class Room {
     this.#stopThinking();
     const thinking: Thinking = { match, seat, answer: undefined, why: undefined, cancel: () => {} };
     this.#thinking = thinking;
-    thinking.cancel = this.#deps.thinker.think(viewOf(match, seat), (action, why) => {
+    const done = (action: Action | null, why?: Why): void => {
       if (this.#thinking !== thinking) return;
       thinking.answer = action;
       thinking.why = why;
       this.#botMove();
-    });
+    };
+    thinking.cancel = this.#deps.thinker.think(viewOf(match, seat), done, botAt(this.#rec, seat));
   }
 
   #stopThinking(): void {

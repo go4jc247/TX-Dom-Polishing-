@@ -9,6 +9,7 @@
 //   off's suit before those that can), the winner in an off's own suit just before that off.
 // It answers null where the old play's lead stands (play.ts).
 
+import { skills } from "./character.ts";
 import type { Contract, Play } from "../core/contract.ts";
 import { isTrump, ledSuit, legalPlays, trickWinner } from "../core/contract.ts";
 import { seedRng } from "../rng.ts";
@@ -149,7 +150,7 @@ interface OffChoice {
 
 /** The off, unless the bidder holds its last trump and can't afford to lose the off's trick (then null). */
 function offIfAffordable(view: SeatView, k: Knowledge, deals: readonly Weighted[], c: OffChoice): Tile | null {
-  if (c.trumpsOut === 0 && !canLose(view, k, deals, c.off)) {
+  if (c.trumpsOut === 0 && skills().trump >= 8 && !canLose(view, k, deals, c.off)) {
     note(`Kept the lead: losing the ${tileWord(c.off)}'s trick could cost the bid`);
     return null;
   }

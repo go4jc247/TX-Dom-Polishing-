@@ -1,0 +1,128 @@
+/* Picking a bot's character (bot-pick.ts): a card over a scrim, the characters by tier from Masters down, each a row
+   with its name, its strength in this game as stars, and its line. */
+.botPick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(calc(100% - 24px), 480px);
+  max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 220ms var(--ease),
+    transform 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.botPick.off {
+  transform: translate(-50%, -50%) scale(0.96);
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.bpHead {
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+}
+.bpList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px;
+}
+.bpTierName {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  margin: 0 0 6px 4px;
+}
+.bpTier {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bpRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  color: #fff;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+.bpRow.on {
+  border-color: #fde68a;
+  background: rgba(0, 0, 0, 0.34);
+}
+.bpRow:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+.bpName {
+  font-size: 17px;
+  font-weight: 700;
+}
+.bpStars {
+  color: #fde68a;
+  font-size: 14px;
+  align-self: center;
+}
+.bpAbout {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.9;
+}
+.bpFoot {
+  display: flex;
+  justify-content: center;
+}
+/* The bot under an empty seat in the lobby: its character, and a tap to change it (lobby.ts). */
+.seatBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.botChip {
+  min-height: 36px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.botChip:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+.botChip:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}

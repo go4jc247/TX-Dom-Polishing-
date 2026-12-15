@@ -6,6 +6,7 @@
 // that makes the bid most often is taken. The layouts are drawn from a seed made from the view, so the same view always
 // gets the same answer.
 
+import { skills } from "../character.ts";
 import type { Contract } from "../../core/contract.ts";
 import { applyMoon } from "../../moon/game.ts";
 import type { MoonAction, MoonState } from "../../moon/state.ts";
@@ -88,7 +89,7 @@ function makes(start: MoonState, seat: Seat, plan: Plan): boolean {
 /** Of `plans` (best by the formula first), the one that makes the bid on the most sampled layouts; the first on a tie. */
 export function bestPlan(view: MoonView, plans: readonly Plan[]): Plan | undefined {
   const [first] = plans;
-  if (plans.length < 2) return first;
+  if (plans.length < 2 || skills().look <= 4) return first;
   const made = plans.map(() => 0);
   let rng = seedRng(seedOf(view));
   for (let n = 0; n < LAYOUTS; n++) {

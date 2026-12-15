@@ -161,3 +161,21 @@ test("a bot that finds no move closes its own room, and the other rooms carry on
   t.clock.advance(PACING.afterTrickMs);
   assert.ok(zed.lastEvent > before, "the other room's bot still moves");
 });
+
+test("a bot thinks as the character picked for its seat, and as The Professor where none was picked", () => {
+  const asked = new Map<number, string | undefined>();
+  const recording: Thinker = {
+    think(view, done, character) {
+      asked.set(view.seat, character);
+      done(chooseAction(view, character));
+      return () => {};
+    },
+  };
+  const t = table(undefined, 0, recording);
+  const ann = host(t);
+  ann.say({ t: "botAs", seat: 1, character: "gigi" });
+  ann.say({ t: "start" });
+  for (let i = 0; i < 200 && asked.size < 3; i++) if (!ann.takeTurn()) t.clock.step();
+  assert.equal(asked.get(1), "gigi");
+  assert.equal(asked.get(2), "the-professor");
+});

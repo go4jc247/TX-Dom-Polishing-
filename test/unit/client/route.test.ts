@@ -35,9 +35,11 @@ test("home mode, or no client, shows home", () => {
   assert.equal(screenOf("online", null), "home");
 });
 
-test("single player always shows the table", () => {
+test("single player shows its seats to pick the bots before the game (R-098), and the table otherwise", () => {
   assert.equal(screenOf("solo", initialState(null)), "game");
-  assert.equal(screenOf("solo", seated("lobby")), "game");
+  assert.equal(screenOf("solo", seated("lobby")), "lobby");
+  assert.equal(screenOf("solo", seated("playing")), "game");
+  assert.equal(screenOf("solo", seated("over")), "game");
 });
 
 test("online shows the lobby before the game, the table after, and home without a seat", () => {
