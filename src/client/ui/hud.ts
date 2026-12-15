@@ -60,8 +60,7 @@ export interface BidLabel {
  * doubles has its own marker, so the table tells the two Nellos apart at a glance (R-033).
  */
 export type Mark =
-  | { readonly kind: "pip"; readonly pip: Pip }
-  | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
+  { readonly kind: "pip"; readonly pip: Pip } | { readonly kind: "doubles" | "noTrump" | "nello" | "nelloDoubles" };
 
 export interface Hud {
   readonly scores: readonly Score[];
