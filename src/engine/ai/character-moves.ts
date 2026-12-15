@@ -47,21 +47,39 @@ const FACE_POINTS = {
 
 function facePoints(view: SeatView): number | null {
   const fv = faceValue(view.hand);
+  if (skills().bid === 0 && fv < LEARNER_FACE[view.game]) return null;
   let points: number | null = null;
   for (const [at, p] of FACE_POINTS[view.game]) if (fv >= at) points = p;
   return points;
 }
 
-/** A partnership bid of at least `points` from the plain bids on offer, else a pass. */
+/**
+ * A partnership bid of `points` (or the next plain bid up) from the bids on offer. When the bidding is already past
+ * `points`, the next bid up now and then by its Nerve, else a pass (John, 2026-12-15: a weak bot wanting 30 always bid 35 over a
+ * 34): a player bids up to its own number, now and then a step over.
+ */
 function pickFrom(view: SeatView, points: number | null): Action {
   const pass: Action = { type: "pass" };
-  if (points === null) return view.legal.find((a) => a.type === "pass") ?? pass;
   const plain = view.legal.flatMap((a): Bid[] =>
     a.type === "bid" && !a.bid.nello && a.bid.marks === 1 ? [a.bid] : [],
   );
-  const at = plain.filter((b) => b.points >= points).sort((a, b) => a.points - b.points)[0];
-  return at === undefined ? (view.legal.find((a) => a.type === "pass") ?? pass) : { type: "bid", bid: at };
+  const lowest = Math.min(...plain.map((b) => b.points));
+  const at = plain.filter((b) => points !== null && b.points >= points).sort((a, b) => a.points - b.points)[0];
+  const passed = view.legal.find((a) => a.type === "pass") ?? pass;
+  if (at === undefined || points === null) return passed;
+  if (points >= lowest) return { type: "bid", bid: at };
+  return overbids(view) ? { type: "bid", bid: at } : passed;
 }
+
+/**
+ * Whether a bot the bidding has passed goes over its number anyway, by its Nerve, the risk-taker scale: one time in
+ * six at Nerve 5, like a die (John, 2026-12-15: "one out of six times it would go higher, and the rest of the time it
+ * would pass"), one in thirty at Nerve 1, one in three at Nerve 10.
+ */
+const overbids = (view: AnyView): boolean => draw(`overbid${keyOf(view)}`) < skills().nerve / 30;
+
+/** A Learner's (Bid 0) face value to bid at: only about one hand in ten looks this strong (R-100). */
+const LEARNER_FACE = { t42: 7, tn51: 6, moon: 7 } as const;
 
 const lowestBid = (view: SeatView): number | null =>
   view.legal.find((a): a is Extract<Action, { type: "bid" }> => a.type === "bid")?.bid.points ?? null;
@@ -111,11 +129,15 @@ function partnerBid(view: SeatView, action: Action): Action {
   return listed(view.legal, chosen) ? chosen : action;
 }
 
-/** A Texas Moon bid of at least `tricks`, never a shoot, else a pass. */
+/**
+ * A Texas Moon bid of `tricks`, never a shoot. When the bidding is already past it, the next bid up now and then by
+ * its Nerve, else a pass (John, 2026-12-15: weak bots wanting 4 always bid 6 over a 5, so even the Newcomers bid 6 and 7).
+ */
 function moonPick(view: MoonView, tricks: number | null): AnyAction {
   const pass = view.legal.find((a) => a.type === "pass") ?? { type: "pass" as const };
   if (tricks === null) return pass;
   const bids = view.legal.flatMap((a): MoonBid[] => (a.type === "bid" && !a.bid.shoot ? [a.bid] : []));
+  if (tricks < Math.min(...bids.map((b) => b.tricks)) && !overbids(view)) return pass;
   const at = bids.filter((b) => b.tricks >= tricks).sort((a, b) => a.tricks - b.tricks)[0];
   return at === undefined ? pass : { type: "bid", bid: at };
 }
@@ -124,11 +146,17 @@ function moonPick(view: MoonView, tricks: number | null): AnyAction {
 const moonTricks = (a: AnyAction): number | null =>
   a.type === "bid" && "tricks" in a.bid && !a.bid.shoot ? a.bid.tricks : null;
 
+/** The tricks a Texas Moon hand is worth by its look (face value less 2); a Learner bids only a strong one. */
+function moonFace(view: MoonView, s: Skills): number | null {
+  const face = faceValue(view.hand);
+  const least = s.bid === 0 ? LEARNER_FACE.moon : 6;
+  return face >= least ? Math.min(7, face - 2) : null;
+}
+
 function moonJudged(view: MoonView, action: AnyAction, s: Skills): AnyAction {
   const shoots = action.type === "bid" && "shoot" in action.bid && action.bid.shoot;
   const chosen = shoots && s.special <= 3 ? moonPick(view, 7) : action;
-  const fv = faceValue(view.hand) - 2;
-  if (s.bid <= 3) return moonPick(view, fv >= 4 ? Math.min(7, fv) : null);
+  if (s.bid <= 3) return moonPick(view, moonFace(view, s));
   const tricks = moonTricks(chosen);
   if (tricks === null || !misjudges(view, s)) return chosen;
   return moonPick(view, tricks + (draw(`dir${keyOf(view)}`) < 0.5 ? 1 : -1));

@@ -39,7 +39,7 @@ test("a win moves the ratings, counts the character's own bid and the defence, a
   assert.deepEqual([s.won[0], s.lost[1]], [1, 1]);
   assert.deepEqual([s.bids[0], s.made[0], s.bids[1]], [1, 1, 0], "a partner's bid counts for neither character");
   assert.deepEqual([s.defended[0], s.setThem[0], s.defended[1]], [1, 1, 1]);
-  assert.match(s.log[0] ?? "", /^#0 Tilly Mae vs Bo: marks 2-0.*Bo's partner bid 34, set/);
+  assert.match(s.log[0] ?? "", /^#0 Pip vs Lulu: marks 2-0.*Lulu's partner bid 34, set/);
 });
 
 test("level on marks is a draw, whatever the points", () => {
@@ -81,7 +81,7 @@ test("the results and the log read as text, and each tier has an average", () =>
   const t = freshTournament();
   take(t, pair([2, 0]));
   assert.match(resultsText(t), /^Tournament: Texas 42 0 mini games, Tennessee 51 1 mini games/);
-  assert.match(resultsText(t), /Tilly Mae \(Newcomers\): .*Tennessee 51 15\d\d #1 1-0-0/);
+  assert.match(resultsText(t), /Pip \(Learners\): .*Tennessee 51 15\d\d #1 1-0-0/);
   assert.match(logText(t), /== Tennessee 51: 1 mini games ==/);
-  assert.equal(tierAverages(t.t42).length, 6);
+  assert.equal(tierAverages(t.t42).length, 7);
 });

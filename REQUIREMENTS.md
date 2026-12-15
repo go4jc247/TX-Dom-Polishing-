@@ -437,6 +437,14 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "game log doesnt log the deal(this should only be logged after game is over to avoid peaking. This is important
   > for reviewing for errors."
 
+- **R-100** A seventh tier under the Newcomers, the Learners: five characters who bid only a plainly strong hand, about
+  one hand in ten, and play much as the Newcomers do. And every bot bids up to its own number: when the bidding is
+  already past it, it passes, and goes over only now and then, more often the higher its Nerve (the risk-taker scale:
+  one time in six at Nerve 5). Weak bots had always jumped to the next bid, so even the Newcomers bid 6 and 7 in Texas
+  Moon all the time. _(John, 2026-12-15)_
+  > "we don't want a beginner that's like a rogue bidder ... one out of six times it would go higher, and the rest of
+  > the time it would pass"
+
 ## Josh's feedback, in order
 
 Every message the requirements above were built from, word for word.

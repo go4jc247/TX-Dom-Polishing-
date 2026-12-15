@@ -1,4 +1,4 @@
-// The bot characters (R-098): thirty in six tiers; The Professor plays exactly as the full bot; every character's moves
+// The bot characters (R-098, R-100): thirty-five in seven tiers; The Professor plays exactly as the full bot; every character's moves
 // are legal and the same for the same view; and the low skills show: face-value bidding, no special bids, slips.
 
 import { test } from "node:test";
@@ -10,6 +10,11 @@ import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { FULL } from "../../../../src/engine/ai/character.ts";
 import { CHARACTERS, characterOf, DEFAULT_CHARACTER, TIERS } from "../../../../src/engine/ai/characters.ts";
 import { faceValue } from "../../../../src/engine/ai/character-moves.ts";
+import type { Tile } from "../../../../src/engine/tiles.ts";
+import { MOON_SET } from "../../../../src/engine/tiles.ts";
+import { applyMoon, newMoonGame } from "../../../../src/engine/moon/game.ts";
+import type { MoonView } from "../../../../src/engine/moon/view.ts";
+import { moonView } from "../../../../src/engine/moon/view.ts";
 import { DEFAULT_OPTIONS } from "../../../../src/engine/t42/options.ts";
 import { TN51 } from "../../../../src/engine/tn51/ruleset.ts";
 import { MOON_SEAT_RING } from "../../../../src/engine/moon/state.ts";
@@ -35,11 +40,66 @@ function checked(id: string, seen: AnyAction[][]): (view: AnyView) => AnyAction 
   };
 }
 
-test("thirty characters in six tiers of five, each with a unique id", () => {
-  assert.equal(CHARACTERS.length, 30);
+test("thirty-five characters in seven tiers of five, the Learners first, each with a unique id", () => {
+  assert.equal(CHARACTERS.length, 35);
+  assert.equal(TIERS[0], "Learners");
   for (let tier = 0; tier < TIERS.length; tier++)
-    assert.equal(CHARACTERS.filter((c) => c.tier === tier).length, 5, TIERS[tier]);
-  assert.equal(new Set(CHARACTERS.map((c) => c.id)).size, 30);
+    assert.equal(CHARACTERS.filter((c) => c.tier === tier).length, 5, TIERS[tier] ?? "");
+  assert.equal(new Set(CHARACTERS.map((c) => c.id)).size, 35);
+});
+
+/** A Texas Moon game's next bidder after a bid of `high` (none: the opening bid), holding `hand` (empty: as dealt). */
+function moonSpot(hand: readonly Tile[], high: number | null, seed = 4): MoonView {
+  let state = newMoonGame(DEFAULT_OPTIONS, [seed, 1, 2, 3]).state;
+  if (high !== null) {
+    const r = applyMoon(state, state.turn, { type: "bid", bid: { tricks: high, shoot: false } });
+    assert.ok(r.ok);
+    state = r.state;
+  }
+  const seat = state.turn;
+  const others = MOON_SET.filter((t) => !hand.includes(t));
+  if (hand.length === 0) return moonView(state, seat);
+  const hands = state.hands.map((h, s) => (s === seat ? [...hand] : others.splice(0, h.length)));
+  return moonView({ ...state, hands }, seat);
+}
+
+test("a weak bot bids up to its own number; past it, it goes over now and then by its Nerve (John: Newcomers bid 6 and 7)", () => {
+  // Longest suit 3 and three doubles: face value 6, a bid of 4 by the look of it.
+  const hand: Tile[] = ["66", "65", "64", "11", "22", "43", "21"];
+  assert.deepEqual(chooseAction(moonSpot(hand, null), "tilly-mae"), {
+    type: "bid",
+    bid: { tricks: 4, shoot: false },
+  });
+  // Over a 5, hands that by their look want a 4 (face value 6): most pass, now and then one bids 6.
+  let over = 0;
+  let deals = 0;
+  for (let seed = 1; deals < 120; seed++) {
+    const view = moonSpot([], 5, seed);
+    if (faceValue(view.hand) !== 6) continue;
+    deals++;
+    const move = chooseAction(view, "tilly-mae");
+    if (move?.type === "bid") {
+      over++;
+      assert.deepEqual(move.bid, { tricks: 6, shoot: false }, "one step over the 5");
+    } else assert.deepEqual(move, { type: "pass" });
+  }
+  // Tilly Mae's Texas Moon Nerve is 7: over about one time in four.
+  assert.ok(over > deals / 8 && over < deals / 2.5, `went over ${over} times in ${deals}`);
+});
+
+test("a Learner bids about one Texas Moon hand in ten, and only a strong one (R-100)", () => {
+  let bids = 0;
+  const deals = 300;
+  for (let seed = 1; seed <= deals; seed++) {
+    const state = newMoonGame(DEFAULT_OPTIONS, [seed, 9, 9, 9]).state;
+    const view = moonView(state, state.turn);
+    const move = chooseAction(view, "pip");
+    if (move?.type === "bid") {
+      bids++;
+      assert.ok(faceValue(view.hand) >= 7, `a strong hand: ${view.hand.join(" ")}`);
+    }
+  }
+  assert.ok(bids > deals * 0.05 && bids < deals * 0.2, `bid ${bids} of ${deals}`);
 });
 
 test("The Professor is the full bot in every game, and an unknown id plays as The Professor", () => {

@@ -4,7 +4,7 @@
 // the way why.ts's `explained` works: set for the length of one call on one thread, never kept.
 
 export interface Skills {
-  /** How well it judges a hand when bidding (1: by the look of it). */
+  /** How well it judges a hand when bidding (1: by the look of it; 0, a Learner: only a plainly strong hand). */
   readonly bid: number;
   /** How boldly it bids: 5 is the full bot, lower passes and bids less, higher bids more and opens near hands. */
   readonly nerve: number;
