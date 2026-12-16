@@ -6,8 +6,7 @@
 import type { Action } from "../../engine/games.ts";
 import type { Contract } from "../../engine/core/contract.ts";
 import type { RoomInfo } from "../../protocol/messages.ts";
-import type { Pip, Tile } from "../../engine/tiles.ts";
-import { suitSquare } from "../ui/domino.ts";
+import type { Tile } from "../../engine/tiles.ts";
 import { HINT_MS, moveKey } from "../ui/hint.ts";
 import type { Geometry } from "../ui/layout/frame.ts";
 import type { BidMenu, ContractMenu, Marks, Panel, SitOutChoice } from "../ui/panels.ts";
@@ -30,6 +29,9 @@ import { Card, spotOf } from "./card.ts";
 import { button, el, row, withChildren } from "./dom.ts";
 import { explained, handEndParts, teamEndParts } from "./hand-end.ts";
 import { WhyBox } from "./why-box.ts";
+import type { TrumpPick } from "./trump-pick.ts";
+import { trumpCard } from "./trump-pick.ts";
+import type { Tried } from "../ui/try-trump.ts";
 import type { Sounds } from "./sound.ts";
 import type { SeriesCard } from "../ui/series-words.ts";
 import { seriesCard } from "../ui/series-words.ts";
@@ -52,10 +54,6 @@ export interface PanelActions {
 }
 
 type Content = Panel | { readonly kind: "layDown" };
-
-function pipButtonMarkup(pip: Pip): string {
-  return `${suitSquare(pip)}<span class="sr">${pip}</span>`;
-}
 
 /** What the card shows depends on: a new key redraws it. */
 function cardKey(
@@ -99,6 +97,9 @@ export class PanelView {
   /** The tile swiped up to trade for Texas Moon's widow, and the widow card's Confirm, which sends that trade. */
   #trade: Tile | null = null;
   #confirm: HTMLButtonElement | null = null;
+  /** The trump card's selection (trump-pick.ts), while it shows. */
+  #pick: TrumpPick | null = null;
+  #proposed: Tried | null = null;
 
   /** A lay-down's reason, in its own box over the trick history while the card hides (why-box.ts, John). */
   readonly #why: WhyBox;
@@ -163,6 +164,15 @@ export class PanelView {
     this.#enable();
   }
 
+  /** The trump tried in your hand (try-trump.ts): the trump card selects it, if your hand still holds it. */
+  propose(tried: Tried | null): void {
+    this.#proposed = tried;
+    this.#pick?.selectTried(tried);
+  }
+
+  /** A trump selected on the card: your hand sorts as if it were tried (set by the game screen). */
+  onPropose: (tried: Tried) => void = () => undefined;
+
   /** The tile chosen to trade for the widow (null: none): the widow card's button sends that trade, or keeps. */
   trade(tile: Tile | null): void {
     this.#trade = tile;
@@ -192,11 +202,12 @@ export class PanelView {
     this.#hints.clear();
     this.#bidHint = null;
     this.#confirm = null;
+    this.#pick = null;
     switch (content.kind) {
       case "bid":
         return this.#bid(content.menu, content.high);
       case "contract":
-        return this.#contract(content.menu);
+        return this.#contract(content.menu, table.hand);
       case "nelloOnly":
         return this.#nelloOnly(content.menu);
       case "widow":
@@ -267,17 +278,16 @@ export class PanelView {
     return [...heading, choose, row([bid, ...(extra === null ? [] : [extra]), ...pass])];
   }
 
-  #contract(menu: ContractMenu): HTMLElement[] {
-    const pips = menu.pips.map((pip) => {
-      const b = this.#move("", "pip", contractMove({ kind: "pip", pip }, null));
-      b.innerHTML = pipButtonMarkup(pip);
-      return b;
+  #contract(menu: ContractMenu, hand: readonly Tile[]): HTMLElement[] {
+    const card = trumpCard(menu, hand, this.#proposed, {
+      tap: (label, kind, onTap) => this.#tap(label, kind, onTap),
+      send: (action) => this.#send(action),
+      variants: (label, kind, choices, sitOut) => this.#variants(label, kind, choices, sitOut),
+      hint: (action, node) => this.#hints.set(moveKey(action), () => node),
+      propose: (tried) => this.onPropose(tried),
     });
-    const others: HTMLElement[] = [];
-    if (menu.doubles.length > 0) others.push(this.#variants("Doubles", "go", menu.doubles, []));
-    if (menu.noTrump !== null) others.push(this.#move("No Trump", "go", contractMove(menu.noTrump, null)));
-    if (menu.nello.length > 0) others.push(this.#variants("Low", "nello", menu.nello, menu.sitOut));
-    return [el("div", "head", "Choose trump"), withChildren(el("div", "pips"), pips), row(others)];
+    this.#pick = card.pick;
+    return card.nodes;
   }
 
   /** A Nello declared with the bid: the card asks only what is left, the doubles rule if the bidder picks it, and who

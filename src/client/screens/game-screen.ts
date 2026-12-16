@@ -28,7 +28,8 @@ import { cast, pile, transition } from "../ui/stage.ts";
 import type { Arrangement, Table } from "../ui/table.ts";
 import { swipeTrade, withArranged, withTrade } from "../ui/table.ts";
 import { TileLayer } from "../ui/tile-layer.ts";
-import { nextTried } from "../ui/try-trump.ts";
+import type { Trial, Tried } from "../ui/try-trump.ts";
+import { nextTrial } from "../ui/try-trump.ts";
 import type { Reading } from "../ui/viewport.ts";
 import { ScreenWatch } from "../ui/viewport.ts";
 import { BonesView } from "./bones-view.ts";
@@ -100,6 +101,8 @@ export class GameScreen implements Screen {
    * the hand afresh, so what you chose in the bidding goes then; what you chose after holds to the end of the hand.
    */
   #arranged: Arranged | null = null;
+  /** The run of taps trying trumps (R-106), so a tile shows both its trumps before no trumps. */
+  #trial: Trial | null = null;
 
   constructor(parent: HTMLElement, actions: GameActions, sounds: Sounds, layers: Layers, thinker: Thinker) {
     this.#actions = actions;
@@ -131,6 +134,7 @@ export class GameScreen implements Screen {
       this.#tiles,
     );
     this.#panel = new PanelView(this.#root, actions, sounds);
+    this.#panel.onPropose = (tried) => this.#propose(tried);
     this.#bones = new BonesView(this.#root, layers);
     this.#setAlert = new SetAlertView(this.#root);
     const items = { hint: () => this.#hint(), settings: () => this.#settings.open(this.#room) };
@@ -307,6 +311,7 @@ export class GameScreen implements Screen {
     const table = this.#table;
     if (table === null) return 0;
     const moving = this.#hud.draw(hud(this.#shown(), this.#room), historyStrips(table, this.#geo.history), motion);
+    this.#panel.propose(this.#shown().tried ?? null);
     this.#panel.draw(table, this.#room, this.#latest, fresh);
     this.#bones.draw(table);
     this.#hintable();
@@ -343,9 +348,21 @@ export class GameScreen implements Screen {
    */
   #tryTrump(table: Table, tile: Tile): boolean {
     if (table.contract !== null || !TRYING.has(table.phase)) return false;
-    this.#arrange({ order: null, turned: [], tried: nextTried(tile, this.#shown().tried ?? null) });
+    const now = this.#shown().tried ?? null;
+    const known = now === null || this.#trial?.tried === now ? this.#trial : { tried: now, tile: null, seen: [now] };
+    const trial = nextTrial(tile, now === null ? null : known);
+    this.#trial = trial;
+    this.#arrange({ order: null, turned: [], tried: trial.tried });
     this.#slide(SORT_PACE);
+    this.#panel.propose(trial.tried);
     return true;
+  }
+
+  /** A trump selected on the trump card: your hand sorts as if you'd tried it with a tap. */
+  #propose(tried: Tried): void {
+    this.#trial = { tried, tile: null, seen: [tried] };
+    this.#arrange({ order: null, turned: [], tried });
+    this.#slide(SORT_PACE);
   }
 
   /** Your tiles arranged with `change`, for the hand showing. */

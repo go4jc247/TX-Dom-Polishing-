@@ -160,16 +160,19 @@ export class Player {
     return "Confirm";
   }
 
-  /** The trump card: Low when the script calls for one and the card offers it, else the first pip. */
+  /** The trump card (R-108): Low when the script calls for one and the card offers it, else the first pip; then Confirm. */
   async chooseTrump(): Promise<string> {
     const page = this.phone.page;
     const nello = page.locator(".panel button.nello:enabled");
+    const confirm = page.locator(".panel button.confirm");
     if (this.#script.nelloFirst === true && !this.#declaredNello && (await nello.count()) > 0) {
       this.#declaredNello = true;
       await fingerTap(page, nello.first());
+      await fingerTap(page, confirm);
       return "Low";
     }
     await fingerTap(page, page.locator(".panel button.pip").first());
+    await fingerTap(page, confirm);
     return "pip";
   }
 

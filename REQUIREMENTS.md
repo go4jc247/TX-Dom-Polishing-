@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (65)
+## Active (67)
 
 ### Architecture
 
@@ -543,6 +543,16 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > hand. I don't want any of them to be overbidders all the time, especially not in training or beginners."
   > "A logical raise is fine and an illogical raise is not. Just limit how bold bold can be."
 
+- **R-108** Naming trump asks for Confirm: "when you click it, it selects, highlights and you have to confirm it. If
+  you have a proposed Trump and it's still in your hand, this Trump will automatically be selected and you just hit
+  confirm; if you tap the dominoes in your hand proposing a different Trump, it will highlight that Trump on the menu
+  also. So there's two ways to select the Trump … You always have to hit confirm." And trying trumps (R-106): a tile
+  shows both its trumps before no trumps, "you click the double six for sixes, and then you click the double six again
+  for doubles. If you click one of the other doubles … it should switch to the alternate." _(John, 2026-12-16)_
+- **R-109** The weaker bots bid on a hand's look only with an even chance by the full bot's own reckoning, a risky bid
+  now and then by Nerve; the bold ones open on a near hand only now and then, with an even chance (John's bot
+  tournament: Hank Jr. bid 1028 times in Texas 42 and made 39%). "I don't want any of them to be overbidders all the
+  time especially not in training or beginners." _(John, 2026-12-16)_
 ## Josh's feedback, in order
 
 Every message the requirements above were built from, word for word.

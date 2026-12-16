@@ -13,8 +13,8 @@ import { fromView, withArranged } from "../../../src/client/ui/table.ts";
 import { randomGame } from "./games.ts";
 import { PHONE } from "./phone.ts";
 import { handOrder, liesTurned } from "../../../src/client/ui/hand-order.ts";
-import type { Tried } from "../../../src/client/ui/try-trump.ts";
-import { nextTried, triedOrder, trumpCycle } from "../../../src/client/ui/try-trump.ts";
+import type { Trial, Tried } from "../../../src/client/ui/try-trump.ts";
+import { nextTrial, triedOrder, trumpCycle } from "../../../src/client/ui/try-trump.ts";
 
 const HAND: Tile[] = ["21", "55", "64", "50", "66", "31", "52"];
 const pip = (p: 0 | 1 | 2 | 3 | 4 | 5 | 6): Tried => ({ kind: "pip", pip: p });
@@ -26,37 +26,37 @@ test("a non-double tries its high end, then its low end, then no trumps; a doubl
   assert.deepEqual(trumpCycle("55"), [pip(5), DOUBLES, NONE]);
 });
 
+/** The trumps a run of taps tries, from nothing tried. */
+function taps(...tiles: Tile[]): Tried[] {
+  let trial: Trial | null = null;
+  return tiles.map((t) => {
+    trial = nextTrial(t, trial);
+    return trial.tried;
+  });
+}
+/** The trial when `tried` was reached through another tile. */
+const through = (tried: Tried): Trial => ({ tried, tile: null, seen: [tried] });
+
 test("tapping the same tile goes round its cycle, the fourth tap back to the start", () => {
-  let tried: Tried | null = null;
-  const seen: Tried[] = [];
-  for (let i = 0; i < 4; i += 1) {
-    tried = nextTried("64", tried);
-    seen.push(tried);
-  }
-  assert.deepEqual(seen, [pip(6), pip(4), NONE, pip(6)]);
-  tried = null;
-  seen.length = 0;
-  for (let i = 0; i < 4; i += 1) {
-    tried = nextTried("66", tried);
-    seen.push(tried);
-  }
-  assert.deepEqual(seen, [pip(6), DOUBLES, NONE, pip(6)]);
+  assert.deepEqual(taps("64", "64", "64", "64"), [pip(6), pip(4), NONE, pip(6)]);
+  assert.deepEqual(taps("66", "66", "66", "66"), [pip(6), DOUBLES, NONE, pip(6)]);
 });
 
-test("a tile marked trump under the trump tried goes on to the next in its own cycle", () => {
-  // Sixes tried through the 6-6: the 6-5 is a six, so it goes on to fives.
-  assert.deepEqual(nextTried("65", pip(6)), pip(5));
-  // Fours tried: the 6-4 is a four, the second in its cycle, so it goes on to no trumps.
-  assert.deepEqual(nextTried("64", pip(4)), NONE);
-  // Doubles tried: the 5-5 is a double, so it goes on to no trumps.
-  assert.deepEqual(nextTried("55", DOUBLES), NONE);
+test("a tile marked trump shows whichever of its two trumps hasn't shown, then no trumps (John, 2026-12-16)", () => {
+  // The 6-6 for sixes, again for doubles; the 4-4 then tries fours, not no trumps; again, no trumps.
+  assert.deepEqual(taps("66", "66", "44", "44", "44"), [pip(6), DOUBLES, pip(4), NONE, pip(4)]);
+  // Sixes tried through the 6-6: the 6-5 goes on to fives, then no trumps.
+  assert.deepEqual(taps("66", "65", "65"), [pip(6), pip(5), NONE]);
+  // Fours tried through another tile: the 6-4 goes back to sixes, its first; the 5-5 under doubles to fives.
+  assert.deepEqual(nextTrial("64", through(pip(4))).tried, pip(6));
+  assert.deepEqual(nextTrial("55", through(DOUBLES)).tried, pip(5));
 });
 
 test("a tile not marked trump under the trump tried starts its cycle afresh", () => {
-  assert.deepEqual(nextTried("52", pip(6)), pip(5));
-  assert.deepEqual(nextTried("52", DOUBLES), pip(5));
-  assert.deepEqual(nextTried("55", NONE), pip(5));
-  assert.deepEqual(nextTried("31", null), pip(3));
+  assert.deepEqual(nextTrial("52", through(pip(6))).tried, pip(5));
+  assert.deepEqual(nextTrial("52", through(DOUBLES)).tried, pip(5));
+  assert.deepEqual(nextTrial("55", through(NONE)).tried, pip(5));
+  assert.deepEqual(nextTrial("31", null).tried, pip(3));
 });
 
 test("under a tried pip the trumps lie first, highest first, then the other doubles, then the rest high to low", () => {

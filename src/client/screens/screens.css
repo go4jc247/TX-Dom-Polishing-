@@ -844,6 +844,16 @@
   height: 100%;
   display: block;
 }
+/* The trump selected on the trump card (trump-pick.ts), waiting for Confirm: a gold ring, lifted a little. */
+.panel .btn.picked {
+  outline: calc(3px * var(--k, 1)) solid #ffd54a;
+  outline-offset: calc(2px * var(--k, 1));
+  box-shadow: 0 0 calc(14px * var(--k, 1)) rgba(255, 210, 60, 0.85);
+  transform: translateY(-2px);
+}
+.panel .btn.confirm:disabled {
+  opacity: 0.45;
+}
 /* The hand's end in John's round-end layout (R-011): points side by side with a line between, the marks under a rule,
    and the button under a rule across the card. Our text sizes: 22 for the points, the card's 14 and 15 for the rest. */
 .panel .endScores {
