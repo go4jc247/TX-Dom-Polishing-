@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (61)
+## Active (65)
 
 ### Architecture
 
@@ -495,6 +495,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   the winner of each moving on, to a final table. Your tables are real games; the bots' play out on their own. The
   bracket shows every round, the winners bold and those out greyed, your team marked all the way. _(John,
   2026-12-15)_
+  > "it would be nice to have a way that you could play a tournament like a regular style tournament"
+  > "It should be an organized rotation. Like a predetermined list of who plays who"
 - **R-104** The tournament screen in John's look: a gold-framed navy stage, the game's name in shiny gold, a red
   TOURNAMENT plaque, a red banner with your next match, glossy blue tables with gold edges and gold lines, and raised
   Play, Give up and Close buttons. "Think of it as a whole tournament is an area where all the text fits … it's
@@ -510,8 +512,6 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   individuals", and it shows when the tournament ends whether or not you got that far ("you should always be able to
   see the final"). Only the trophies move, "more epic animation instead of bouncy fun": each comes down out of its
   spotlight onto its step, 1st last with a burst of light. A Results button opens it again. _(John, 2026-12-15)_
-  > "it would be nice to have a way that you could play a tournament like a regular style tournament"
-  > "It should be an organized rotation. Like a predetermined list of who plays who"
 
 - **R-106** Try a trump before it is named: from the deal until trump is named, in every game, a quick tap on one of
   your tiles sorts your hand as if a trump were named, to practise reading the hand. A non-double tries its high end,
@@ -532,6 +532,14 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Yes the fourth tap goes back to the beginning."
   > "If you tap an unhighlighted domino it cycles from the start; if it's already highlighted like it's a proposed
   > Trump then it will cycle to the next number."
+- **R-107** A bold bot raises its bid only when the raise is logical, and only now and then: at most one step (2
+  points, a trick in Texas Moon) past the full bot's own bid, only when the full bot's own numbers give the higher bid
+  a fair chance (an even chance in Texas 42), and by chance, more often the higher its Nerve and the better its
+  bidding, so the Newcomers almost never do. Bold bots had always jumped above their own reckoning: a bot bid 34 in
+  Texas 42 where its own reckoning said 30. _(John, 2026-12-15)_
+  > "Bots should have a risk slider and that would be how often they would go against their risk to bid on a lower
+  > hand. I don't want any of them to be overbidders all the time, especially not in training or beginners."
+  > "A logical raise is fine and an illogical raise is not. Just limit how bold bold can be."
 
 ## Josh's feedback, in order
 
