@@ -497,6 +497,8 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   2026-12-15)_
   > "it would be nice to have a way that you could play a tournament like a regular style tournament"
   > "It should be an organized rotation. Like a predetermined list of who plays who"
+  > "Make sure the bots don't play their tournament hand until you finish your game." (2026-12-15: the bots'
+  > tables of a round wait until your table of that round is played; once you're out they all play on.)
 - **R-104** The tournament screen in John's look: a gold-framed navy stage, the game's name in shiny gold, a red
   TOURNAMENT plaque, a red banner with your next match, glossy blue tables with gold edges and gold lines, and raised
   Play, Give up and Close buttons. "Think of it as a whole tournament is an area where all the text fits … it's

@@ -9,6 +9,7 @@ import { CHARACTERS } from "../../../src/engine/ai/characters.ts";
 const LINDA = CHARACTERS.findIndex((c) => c.id === "linda");
 import {
   BYE,
+  botTablesReady,
   bracketFrom,
   newBracket,
   pending,
@@ -158,4 +159,18 @@ test("a kept tournament reads back; anything else is none", () => {
   assert.deepEqual(bracketFrom(JSON.stringify(b)), b);
   assert.equal(bracketFrom("nope"), null);
   assert.equal(bracketFrom(null), null);
+});
+
+test("the bots' tables wait until your table is played, then go on; once you're out, all of them go", () => {
+  const b = make(setup("t42", 8, [LINDA]));
+  assert.deepEqual(botTablesReady(b), [], "round one waits for your table");
+  const mine = yourNext(b);
+  assert.ok(mine !== null);
+  const won = record(b, mine, { winner: 0, scores: [7, 3], bidsMade: [] });
+  assert.equal(botTablesReady(won).length, 3, "your table played: the other three of round one go");
+  const lost = record(b, mine, { winner: b.rounds[0]?.tables[mine.table]?.who[1] ?? 1, scores: [3, 7], bidsMade: [] });
+  assert.equal(yourNext(lost), null);
+  assert.equal(botTablesReady(lost).length, 3, "you're out: they all go");
+  const moon = make(setup("moon", 9, []));
+  assert.deepEqual(botTablesReady(moon), [], "Texas Moon's rotation waits for your first game too");
 });

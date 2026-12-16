@@ -253,6 +253,19 @@ export function pending(b: Bracket): Pending[] {
   );
 }
 
+/**
+ * The bots' tables that may be played now (John, 2026-12-15: "make sure the bots don't play their tournament hand
+ * until you finish your game"): none in your next table's round or after it while that table is still to play;
+ * every one once you're out.
+ */
+export function botTablesReady(b: Bracket): Pending[] {
+  const yours = yourNext(b);
+  return pending(b).filter((p) => {
+    const mine = b.rounds[p.round]?.tables[p.table]?.who.includes(0) === true;
+    return !mine && (yours === null || p.round < yours.round);
+  });
+}
+
 /** Your next table, if you are still in. */
 export const yourNext = (b: Bracket): Pending | null =>
   pending(b).find((p) => b.rounds[p.round]?.tables[p.table]?.who.includes(0) === true) ?? null;

@@ -8,7 +8,7 @@ import { CHARACTERS } from "../engine/ai/characters.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { readKey, writeKey } from "./net/local-store.ts";
 import type { Bracket, Pending, Setup } from "./ui/bracket.ts";
-import { bracketFrom, newBracket, pending, record, resultAt, seatsAt, YOU, yourNext } from "./ui/bracket.ts";
+import { botTablesReady, bracketFrom, newBracket, record, resultAt, seatsAt, YOU, yourNext } from "./ui/bracket.ts";
 import type { TourneyRun } from "./tourney-run.ts";
 
 const BRACKET_KEY = "tx.bracket";
@@ -139,10 +139,9 @@ export class BracketRun {
   #schedule(): void {
     const b = this.#bracket;
     if (b === null) return;
-    for (const at of pending(b)) {
+    for (const at of botTablesReady(b)) {
       const id = `${b.seed}:${at.round}:${at.table}`;
-      const who = b.rounds[at.round]?.tables[at.table]?.who ?? [];
-      if (who.includes(0) || this.#queued.has(id)) continue;
+      if (this.#queued.has(id)) continue;
       const job = {
         game: b.game,
         id,
