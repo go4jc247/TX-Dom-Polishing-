@@ -19,6 +19,7 @@ import { BoardView } from "./bracket-board-view.ts";
 import { boardOf } from "../ui/bracket-board.ts";
 import { podiumOf } from "../ui/podium.ts";
 import { PodiumView } from "./podium-view.ts";
+import { ConfirmCard } from "./confirm-card.ts";
 
 export interface BracketActions {
   readonly bracket: Bracket | null;
@@ -51,6 +52,7 @@ export class BracketView {
   #drawing = false;
   readonly #board = new BoardView();
   readonly #podium: PodiumView;
+  readonly #confirm: ConfirmCard;
   /** The tournaments whose results have popped up (John: shown when it ends, whether or not you got that far). */
   readonly #resultsShown = new Set<number>();
 
@@ -63,6 +65,10 @@ export class BracketView {
     root.append(this.#scrim, this.#card);
     this.#layer = scrimLayer(layers, this.#scrim, this.#card);
     this.#podium = new PodiumView(root, layers, this.#layer);
+    this.#confirm = new ConfirmCard(root, layers, this.#layer, () => {
+      this.#sounds.play("click");
+      this.#actions.quit();
+    });
     actions.watch(() => this.#soon());
   }
 
@@ -260,18 +266,20 @@ export class BracketView {
     return `${what} · ${bots === 1 ? "1 table playing" : `${bots} tables playing`}`;
   }
 
+  /** Give up asks first, on a card of its own (John: "just have a pop up to confirm or cancel"); Start over, once this
+   * one is over, doesn't. */
   #quitButton(b: Bracket): HTMLButtonElement {
-    const label = b.champion === null ? "Give up" : "New tournament";
-    const quit = button(label, "no", () => {
-      this.#sounds.play("click");
-      if (b.champion !== null || quit.dataset["armed"] === "1") {
-        this.#actions.quit();
-        return;
-      }
-      quit.dataset["armed"] = "1";
-      quit.textContent = "Tap again to give up";
-    });
-    return quit;
+    if (b.champion !== null)
+      return button(
+        "Start over",
+        "no",
+        this.#tap(() => this.#actions.quit()),
+      );
+    return button(
+      "Give up",
+      "no",
+      this.#tap(() => this.#confirm.open()),
+    );
   }
 }
 
