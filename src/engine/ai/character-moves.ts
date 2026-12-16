@@ -10,11 +10,20 @@ import type { SeatView } from "../t42/view.ts";
 import type { MoonBid } from "../moon/state.ts";
 import type { MoonView } from "../moon/view.ts";
 import { trickWinner } from "../core/contract.ts";
+import { moonContractChoices } from "../moon/bidding.ts";
 import { teamOf } from "../seats.ts";
+import { TN51 } from "../tn51/ruleset.ts";
+import { chanceOf, choicesOf, outlookOf, partnerSaid } from "./auction.ts";
+import { chanceOfBid } from "./bidding.ts";
+import { maskOf } from "./hand-features.ts";
 import { know } from "./knowledge.ts";
 import { trumpPlay } from "./play.ts";
 import type { Skills } from "./character.ts";
 import { draw, skills } from "./character.ts";
+import { chanceOfMoonBid } from "./moon/bidding.ts";
+import { MOON_BIDDING } from "./moon/weights.ts";
+import { T42_CHANCES } from "./t42/chance-model.ts";
+import { TN51_BIDDING } from "./tn51/weights.ts";
 
 /** A key for the position, so each of the character's chances is drawn once per position. */
 const keyOf = (view: AnyView): string =>
@@ -108,14 +117,49 @@ function judged(view: SeatView, action: Action, s: Skills): Action {
   return lower < (lowestBid(view) ?? 0) ? pickFrom(view, null) : pickFrom(view, lower);
 }
 
-/** Its nerve: timid players bid lower or pass; bold ones bid higher, or open on a near hand. */
-function dared(view: SeatView, chosen: Action, s: Skills): Action {
+/**
+ * A bold player's stretch past its bid (R-107, John, 2026-12-15: "A logical raise is fine and an illogical raise is
+ * not. Just limit how bold bold can be"): a step up (2 points, a trick in Texas Moon), never more than a step past the
+ * full bot's own bid, and only when the full bot's own numbers give the higher bid a fair chance: at least an even
+ * chance in Texas 42 (where a mark made is worth a mark set), and within 0.1 of the confidence the full bot bids on in
+ * Tennessee 51 (0.7) and Texas Moon (0.6).
+ */
+const STRETCH = { t42: 0.5, tn51: 0.6, moon: 0.5 } as const;
+
+/**
+ * Whether a character takes a logical stretch here, by chance, never always: more often the higher its Nerve over 5
+ * (one time in five at Nerve 7, one in two at 10), and far less the weaker its bidding (by its Bid squared), so the
+ * Newcomers almost never do and The Professor (Nerve 5) never does.
+ */
+const stretches = (view: AnyView, s: Skills): boolean =>
+  s.nerve > 5 && draw(`stretch${keyOf(view)}`) < ((s.nerve - 5) / 10) * (s.bid / 10) ** 2;
+
+/** The full bot's own chance of making a plain partnership bid of `points` with this hand. */
+function chanceAt(view: SeatView, points: number): number {
+  const bid = { points, marks: 1, nello: false };
+  if (view.game === "tn51") return chanceOfBid({ rules: TN51, model: TN51_BIDDING }, view.hand, bid, []);
+  return chanceOf(outlookOf(T42_CHANCES, maskOf(view.hand), choicesOf(view), partnerSaid(view), true), bid);
+}
+
+/** `chosen` (a bid of `points`), or now and then a logical step over it, at most a step past the full bot's `full`. */
+function stretched(view: SeatView, chosen: Action, points: number, full: number | null, s: Skills): Action {
+  if (!stretches(view, s)) return chosen;
+  const raised = plainPoints(pickFrom(view, points + 2));
+  if (raised === null || raised > (full ?? points) + 2) return chosen;
+  return chanceAt(view, raised) >= STRETCH[view.game]
+    ? { type: "bid", bid: { points: raised, marks: 1, nello: false } }
+    : chosen;
+}
+
+/** Its nerve: timid players bid lower or pass; bold ones now and then stretch a step (R-107), or open on a near hand. */
+function dared(view: SeatView, chosen: Action, full: Action, s: Skills): Action {
   const shift = Math.trunc((s.nerve - 5) / 2);
   const points = plainPoints(chosen);
-  if (points !== null && shift !== 0) {
+  if (points !== null && shift < 0) {
     const target = points + shift * 2;
-    return shift < 0 && target < (lowestBid(view) ?? 0) ? pickFrom(view, null) : pickFrom(view, target);
+    return target < (lowestBid(view) ?? 0) ? pickFrom(view, null) : pickFrom(view, target);
   }
+  if (points !== null) return stretched(view, chosen, points, plainPoints(full), s);
   const near = faceValue(view.hand) >= (view.game === "tn51" ? 4 : 5);
   return chosen.type === "pass" && s.nerve >= 8 && near ? pickFrom(view, lowestBid(view)) : chosen;
 }
@@ -125,7 +169,7 @@ const listed = <A>(legal: readonly A[], action: A): boolean =>
 
 function partnerBid(view: SeatView, action: Action): Action {
   const s = skills();
-  const chosen = dared(view, judged(view, action, s), s);
+  const chosen = dared(view, judged(view, action, s), action, s);
   return listed(view.legal, chosen) ? chosen : action;
 }
 
@@ -162,11 +206,25 @@ function moonJudged(view: MoonView, action: AnyAction, s: Skills): AnyAction {
   return moonPick(view, tricks + (draw(`dir${keyOf(view)}`) < 0.5 ? 1 : -1));
 }
 
-/** Its nerve in Texas Moon: a trick a step for every three of Nerve from 5; bold players open on a near hand. */
-function moonDared(view: MoonView, chosen: AnyAction, s: Skills): AnyAction {
+/** A Texas Moon stretch (R-107): now and then a trick over `tricks`, at most one past the full bot's `full`, if logical. */
+function moonStretched(view: MoonView, chosen: AnyAction, tricks: number, full: number | null, s: Skills): AnyAction {
+  if (!stretches(view, s)) return chosen;
+  const raised = moonPick(view, tricks + 1);
+  const at = moonTricks(raised);
+  if (at === null || at > (full ?? tricks) + 1) return chosen;
+  const chance = chanceOfMoonBid(MOON_BIDDING, view.hand, moonContractChoices(view.options), {
+    tricks: at,
+    shoot: false,
+  });
+  return chance >= STRETCH.moon ? raised : chosen;
+}
+
+/** Its nerve in Texas Moon: timid players a trick lower for every three of Nerve under 5; bold ones stretch now and then. */
+function moonDared(view: MoonView, chosen: AnyAction, full: AnyAction, s: Skills): AnyAction {
   const shift = Math.trunc((s.nerve - 5) / 3);
   const tricks = moonTricks(chosen);
-  if (tricks !== null && shift !== 0) return moonPick(view, tricks + shift);
+  if (tricks !== null && shift < 0) return moonPick(view, tricks + shift);
+  if (tricks !== null) return moonStretched(view, chosen, tricks, moonTricks(full), s);
   if (chosen.type !== "pass" || s.nerve < 8 || faceValue(view.hand) - 2 < 3) return chosen;
   const lowest = view.legal.flatMap((a) => (moonTricks(a) === null ? [] : [moonTricks(a)]))[0];
   return moonPick(view, lowest ?? null);
@@ -174,7 +232,7 @@ function moonDared(view: MoonView, chosen: AnyAction, s: Skills): AnyAction {
 
 function moonBid(view: MoonView, action: AnyAction): AnyAction {
   const s = skills();
-  const dared = moonDared(view, moonJudged(view, action, s), s);
+  const dared = moonDared(view, moonJudged(view, action, s), action, s);
   return listed(view.legal, dared) ? dared : action;
 }
 

@@ -10,6 +10,13 @@ import { chooseAction } from "../../../../src/engine/ai/bot.ts";
 import { FULL } from "../../../../src/engine/ai/character.ts";
 import { CHARACTERS, characterOf, DEFAULT_CHARACTER, TIERS } from "../../../../src/engine/ai/characters.ts";
 import { faceValue } from "../../../../src/engine/ai/character-moves.ts";
+import { chanceOf, choicesOf, outlookOf, partnerSaid } from "../../../../src/engine/ai/auction.ts";
+import { maskOf } from "../../../../src/engine/ai/hand-features.ts";
+import { T42_CHANCES } from "../../../../src/engine/ai/t42/chance-model.ts";
+import { newGame } from "../../../../src/engine/t42/game.ts";
+import { T42 } from "../../../../src/engine/t42/ruleset.ts";
+import type { SeatView } from "../../../../src/engine/t42/view.ts";
+import { view as t42View } from "../../../../src/engine/t42/view.ts";
 import type { Tile } from "../../../../src/engine/tiles.ts";
 import { MOON_SET } from "../../../../src/engine/tiles.ts";
 import { applyMoon, newMoonGame } from "../../../../src/engine/moon/game.ts";
@@ -85,6 +92,67 @@ test("a weak bot bids up to its own number; past it, it goes over now and then b
   }
   // Tilly Mae's Texas Moon Nerve is 7: over about one time in four.
   assert.ok(over > deals / 8 && over < deals / 2.5, `went over ${over} times in ${deals}`);
+});
+
+/** The opening bidder's view of a Texas 42 deal, holding `hand` (empty: as dealt), the rest dealt in order. */
+function t42Opening(hand: readonly Tile[], seed = 1): SeatView {
+  const state = newGame(T42, DEFAULT_OPTIONS, [seed, 1, 2, 3]).state;
+  if (hand.length === 0) return t42View(state, state.turn);
+  const others = T42.tiles.filter((t) => !hand.includes(t));
+  const hands = state.hands.map((h, s) => (s === state.turn ? [...hand] : others.splice(0, h.length)));
+  return t42View({ ...state, hands }, state.turn);
+}
+
+/** The points of a plain bid move; null for a pass or anything else. */
+const pointsOf = (move: AnyAction | null): number | null =>
+  move?.type === "bid" && "points" in move.bid && move.bid.marks === 1 && !move.bid.nello ? move.bid.points : null;
+
+/** The full bot's chance of making a plain bid of `points` with `view`'s hand. */
+const chanceAt = (view: SeatView, points: number): number =>
+  chanceOf(outlookOf(T42_CHANCES, maskOf(view.hand), choicesOf(view), partnerSaid(view), true), {
+    points,
+    marks: 1,
+    nello: false,
+  });
+
+test("a bold bot doesn't bid 34 on a hand the full bot bids 30 on (R-107, John's game log)", () => {
+  // The full bot's own reckoning: 30 makes about half the time, 32 a third, 34 under a quarter.
+  const view = t42Opening(["65", "61", "51", "43", "33", "31", "22"]);
+  assert.equal(pointsOf(chooseAction(view)), 30);
+  assert.ok(chanceAt(view, 34) < 0.3);
+  // Tex has Nerve 9 in Texas 42: he jumped two steps to 34 every time.
+  assert.equal(pointsOf(chooseAction(view, "tex")), 30);
+});
+
+/** Over many opening hands the full bot bids, how far `id` bids past it: each raise with its chance. */
+function raisesOver(id: string, deals: number): { bids: number; raises: { step: number; chance: number }[] } {
+  const raises: { step: number; chance: number }[] = [];
+  let bids = 0;
+  for (let seed = 1; seed <= deals; seed++) {
+    const view = t42Opening([], seed);
+    const full = pointsOf(chooseAction(view));
+    if (full === null) continue;
+    bids++;
+    const own = pointsOf(chooseAction(view, id));
+    if (own !== null && own > full) raises.push({ step: own - full, chance: chanceAt(view, own) });
+  }
+  return { bids, raises };
+}
+
+test("a bold bot still takes a logical one-step stretch now and then, never always (R-107)", () => {
+  // Big Jim: Bid 10, Nerve 8 in Texas 42.
+  const { bids, raises } = raisesOver("big-jim", 150);
+  assert.ok(raises.length > 0, "some logical stretches");
+  assert.ok(raises.length < bids / 4, `stretched ${raises.length} times in ${bids}`);
+  for (const r of raises)
+    assert.ok(r.chance >= 0.5, `a stretch the full bot gives at least an even chance: ${r.chance}`);
+});
+
+test("even the boldest bot goes at most one step (2 points) past the full bot's bid (R-107)", () => {
+  // Tex (Nerve 9) used to jump two steps every time; a raise now is one step at most.
+  const { raises } = raisesOver("tex", 150);
+  assert.ok(raises.length > 0);
+  for (const r of raises) assert.equal(r.step, 2, "one step over");
 });
 
 test("a Learner bids about one Texas Moon hand in ten, and only a strong one (R-100)", () => {

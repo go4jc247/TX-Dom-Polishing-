@@ -4,7 +4,7 @@ What Josh asked for during the rebuild (2026-11-28 to 2026-11-30), each requirem
 plain record now, edited by hand. New decisions by John go in `docs/GUIDELINES.md`. Earlier wordings of
 clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requirements.yaml`.
 
-## Active (61)
+## Active (62)
 
 ### Architecture
 
@@ -466,6 +466,15 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   2026-12-15)_
   > "it would be nice to have a way that you could play a tournament like a regular style tournament"
   > "It should be an organized rotation. Like a predetermined list of who plays who"
+
+- **R-107** A bold bot raises its bid only when the raise is logical, and only now and then: at most one step (2
+  points, a trick in Texas Moon) past the full bot's own bid, only when the full bot's own numbers give the higher bid
+  a fair chance (an even chance in Texas 42), and by chance, more often the higher its Nerve and the better its
+  bidding, so the Newcomers almost never do. Bold bots had always jumped above their own reckoning: a bot bid 34 in
+  Texas 42 where its own reckoning said 30. _(John, 2026-12-15)_
+  > "Bots should have a risk slider and that would be how often they would go against their risk to bid on a lower
+  > hand. I don't want any of them to be overbidders all the time, especially not in training or beginners."
+  > "A logical raise is fine and an illogical raise is not. Just limit how bold bold can be."
 
 ## Josh's feedback, in order
 
