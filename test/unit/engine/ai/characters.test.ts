@@ -155,6 +155,22 @@ test("even the boldest bot goes at most one step (2 points) past the full bot's 
   for (const r of raises) assert.equal(r.step, 2, "one step over");
 });
 
+test("a Newcomer bids on a hand's look only with a fair chance, now and then a risky one: no bidding every hand", () => {
+  // John's bot tournament (2026-12-16): Hank Jr. (Newcomer, Nerve 10) bid 1028 times in Texas 42 and made 39%.
+  let bids = 0;
+  let poor = 0;
+  const deals = 300;
+  for (let seed = 1; seed <= deals; seed++) {
+    const view = t42Opening([], seed);
+    const own = pointsOf(chooseAction(view, "hank-jr"));
+    if (own === null) continue;
+    bids++;
+    if (chanceAt(view, own) < 1 / 3) poor++;
+  }
+  assert.ok(bids < deals * 0.55, `bid ${bids} of ${deals} openings`);
+  assert.ok(poor < bids / 6, `${poor} of ${bids} bids with a poor chance`);
+});
+
 test("a Learner bids about one Texas Moon hand in ten, and only a strong one (R-100)", () => {
   let bids = 0;
   const deals = 300;
