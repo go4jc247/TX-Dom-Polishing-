@@ -318,7 +318,7 @@ export class GameScreen implements Screen {
     const table = this.#table;
     const key = keyOf(this.#cast, this.#tiles.idOf(target));
     if (table === null || key === null) return;
-    const mine = table.hand.find((t) => t === key);
+    const mine = this.#tappable(key);
     if (mine === undefined || this.#tryTrump(table, mine)) return;
     const legal = this.#latest && table.legal.some((a) => a.type === "play" && a.tile === mine);
     if (legal && this.#actions.act({ type: "play", tile: mine })) {
@@ -328,6 +328,13 @@ export class GameScreen implements Screen {
       return;
     }
     if (table.phase === "play") this.#sounds.play("invalid");
+  }
+
+  /** The tile keyed `key` as shown, if a tap may try it as trump: yours, or in Texas Moon the widow on the table. */
+  #tappable(key: string): Tile | undefined {
+    const shown = this.#shown();
+    if (shown.game === "moon" && shown.widow === key) return shown.widow;
+    return shown.hand.find((t) => t === key);
   }
 
   /**
