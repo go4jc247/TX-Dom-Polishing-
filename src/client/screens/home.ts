@@ -161,19 +161,29 @@ export class HomeScreen {
   }
 
   #land(): void {
-    // Resume, New Game and Multiplayer rise; the links after them fade in.
-    const buttons = this.#main.children.length - 1;
+    // The buttons rise; the links after them fade in.
     const style = this.#layer.style;
     style.setProperty("--burst-in", `${LANDING.burstMs}ms`);
     style.setProperty("--rise", `${LANDING.riseMs}ms`);
-    style.setProperty("--stagger", `${LANDING.staggerMs}ms`);
     style.setProperty("--links-in", `${LANDING.linksMs}ms`);
-    style.setProperty("--links-at", `${linksAt(LANDING, buttons)}ms`);
+    // Each shown button rises after the one above it, however many there are (Resume, New Game, Multiplayer,
+    // Tournament: John, 2026-12-16, "make sure that they all come onto the screen the same way").
+    const rising = [...this.#main.children].filter(
+      (b): b is HTMLElement => b instanceof HTMLElement && b.classList.contains("btn") && b.offsetParent !== null,
+    );
+    rising.forEach((b, k) => (b.style.transitionDelay = `${LANDING.staggerMs * k}ms`));
+    style.setProperty("--links-at", `${linksAt(LANDING, rising.length)}ms`);
     // Settle the waiting places first, so the change below runs as transitions.
     void this.#layer.offsetHeight;
     this.#layer.classList.replace("intro", "landing");
     this.#burst.burstIn();
-    setTimeout(() => this.#layer.classList.remove("landing"), landingMs(LANDING, buttons) + 100);
+    setTimeout(
+      () => {
+        this.#layer.classList.remove("landing");
+        rising.forEach((b) => (b.style.transitionDelay = ""));
+      },
+      landingMs(LANDING, rising.length) + 100,
+    );
   }
 
   /** Re-enables the buttons after a failed create/join (the app calls it when an error arrives). */

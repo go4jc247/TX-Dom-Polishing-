@@ -208,12 +208,6 @@
 .home.landing .view > .btn {
   transition: transform var(--rise) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.home.landing .view > :nth-child(2) {
-  transition-delay: var(--stagger);
-}
-.home.landing .view > :nth-child(3) {
-  transition-delay: calc(var(--stagger) * 2);
-}
 .home.landing .homeLinks {
   transition: opacity var(--links-in) ease-out var(--links-at);
 }
