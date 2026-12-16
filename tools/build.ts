@@ -7,6 +7,7 @@
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
 // - study.html: John's Tennessee 51 study page (src/study/), built the same way with its own worker; not linked from
 //   the game. Installable: study.webmanifest and its own service worker, study-sw.js, for that page only.
+// - table-3d.html: John's 3D table scene, copied as it is (assets/table-3d/), a page of its own for now.
 // - bracket-preview.html: the tournament screen on its own (src/preview/), its script and styles inline; not linked
 //   from the game.
 // - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
@@ -33,6 +34,9 @@ const ICONS: readonly (readonly [string, string])[] = [
   ["assets/images/manifest-icon-512.png", "icons/icon-512.png"],
   ["assets/images/icon-180.png", "icons/apple-touch-icon.png"],
 ];
+
+/** John's 3D table scene (2026-12-16), a page of its own until it draws the real game: [from, to]. */
+const PAGES: readonly (readonly [string, string])[] = [["assets/table-3d/table-scene.html", "table-3d.html"]];
 
 const COMMON: BuildOptions = {
   bundle: true,
@@ -202,6 +206,7 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "sw.js", await bundleWorker(outDir));
   write(outDir, "manifest.json", readFileSync(join(WEB, "manifest.json")));
   for (const [from, to] of ICONS) write(outDir, to, readFileSync(join(ROOT, from)));
+  for (const [from, to] of PAGES) write(outDir, to, readFileSync(join(ROOT, from)));
   write(outDir, "study-sw.js", await bundleOne(join(ROOT, "src/study/sw.ts"), join(outDir, "study-sw.js")));
   write(outDir, "study.webmanifest", readFileSync(join(ROOT, "src/study/study.webmanifest")));
   write(outDir, "study.html", await buildStudy(outDir, label));
@@ -215,6 +220,7 @@ export async function buildClient(outDir: string): Promise<Built> {
     "sw.js",
     "manifest.json",
     ...ICONS.map(([, to]) => to),
+    ...PAGES.map(([, to]) => to),
     "index.html",
   );
   return { version: page.version, files };

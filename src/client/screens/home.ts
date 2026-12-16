@@ -204,7 +204,9 @@ export class HomeScreen {
       updateButton("link", () => this.#actions.checkForUpdate(), this.#sounds),
     );
     // Resume on top (John): with no game to resume, its hidden box leaves the space above the buttons, not between.
-    this.#main.append(this.#resume, newGame, multiplayer, tournament, links);
+    // John's 3D table (2026-12-16), on the 3-D UI copy: its own page for now, until it draws the real Texas 42 game.
+    const table3d = button("3D Table", "blue", () => this.#tap(() => location.assign("table-3d.html")));
+    this.#main.append(this.#resume, newGame, multiplayer, tournament, table3d, links);
   }
 
   #buildOnline(): void {
