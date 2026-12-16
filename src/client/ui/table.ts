@@ -21,6 +21,7 @@ import type { SeatView as PartnershipView } from "../../engine/t42/view.ts";
 import type { MoonEvent } from "../../engine/moon/state.ts";
 import { NEW_MOON_HAND } from "../../engine/moon/state.ts";
 import type { MoonView } from "../../engine/moon/view.ts";
+import type { Tried } from "./try-trump.ts";
 
 /** What the table shows beyond the seat's view. */
 interface Shown {
@@ -34,6 +35,8 @@ interface Shown {
   readonly arranged?: readonly Tile[];
   /** The tiles you turned end for end with a long press (R-055, hand-order.ts). Only the game screen sets it. */
   readonly turned?: readonly Tile[];
+  /** The trump you are trying before trump is named (R-106, try-trump.ts). Only the game screen sets it. */
+  readonly tried?: Tried;
   /** Texas Moon: the widow spot holds a tile you swiped down from your hand, not yet confirmed. Only the game screen. */
   readonly traded?: boolean;
 }
@@ -42,6 +45,8 @@ interface Shown {
 export interface Arrangement {
   readonly order: readonly Tile[] | null;
   readonly turned: readonly Tile[];
+  /** The trump being tried until trump is named (R-106); absent or null, none. */
+  readonly tried?: Tried | null;
 }
 
 export type PartnershipTable = PartnershipView & Shown;
@@ -270,7 +275,13 @@ export function withTrade(table: Table, tile: Tile | null): Table {
 /** The table with your tiles arranged as you chose, or as it is with nothing chosen (null). */
 export function withArranged(table: Table, chosen: Arrangement | null): Table {
   if (chosen === null) return table;
-  return { ...table, ...(chosen.order === null ? {} : { arranged: chosen.order }), turned: chosen.turned };
+  const tried = table.contract === null ? (chosen.tried ?? null) : null;
+  return {
+    ...table,
+    ...(chosen.order === null ? {} : { arranged: chosen.order }),
+    ...(tried === null ? {} : { tried }),
+    turned: chosen.turned,
+  };
 }
 
 /**
