@@ -16,6 +16,8 @@ import type { Tile } from "../../engine/tiles.ts";
 import { byHighFirst, isDouble, low } from "../../engine/tiles.ts";
 import type { Row } from "./layout/frame.ts";
 import { tileInRow } from "./layout/frame.ts";
+import type { Tried } from "./try-trump.ts";
+import { triedOrder } from "./try-trump.ts";
 
 /** A press on your tile that moves this far, more across than up or down, is a drag (a tap moves less). */
 export const DRAG_PX = 10;
@@ -59,10 +61,15 @@ export function sortedHand(tiles: readonly Tile[], contract: Contract | null): T
 
 /**
  * The order `dealt` lies in: the order chosen, for the tiles it holds, with any tile it lacks (Texas Moon's widow
- * traded in) at its place in the sorted order.
+ * traded in) at its place in the sorted order. Before trump is named, a trump being tried (try-trump.ts) sorts them.
  */
-export function handOrder(dealt: readonly Tile[], contract: Contract | null, chosen: readonly Tile[] | null): Tile[] {
-  const sorted = sortedHand(dealt, contract);
+export function handOrder(
+  dealt: readonly Tile[],
+  contract: Contract | null,
+  chosen: readonly Tile[] | null,
+  tried: Tried | null = null,
+): Tile[] {
+  const sorted = contract === null && tried !== null ? triedOrder(dealt, tried) : sortedHand(dealt, contract);
   if (chosen === null) return sorted;
   const order = chosen.filter((t) => dealt.includes(t));
   sorted.forEach((t, i) => {

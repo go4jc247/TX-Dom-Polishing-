@@ -28,6 +28,7 @@ import { cast, pile, transition } from "../ui/stage.ts";
 import type { Arrangement, Table } from "../ui/table.ts";
 import { swipeTrade, withArranged, withTrade } from "../ui/table.ts";
 import { TileLayer } from "../ui/tile-layer.ts";
+import { nextTried } from "../ui/try-trump.ts";
 import type { Reading } from "../ui/viewport.ts";
 import { ScreenWatch } from "../ui/viewport.ts";
 import { BonesView } from "./bones-view.ts";
@@ -47,6 +48,9 @@ import "./screens.css";
 import "./set-alert.css";
 import { SetAlertView } from "./set-alert-view.ts";
 import { SignalInfo } from "./signal-info.ts";
+
+/** The phases from the deal until trump is named, when a tap on your tile tries a trump (R-106). */
+const TRYING: ReadonlySet<Table["phase"]> = new Set(["bidding", "widow", "contract"]);
 
 export interface GameActions extends PanelActions, MenuActions, SettingsActions {}
 
@@ -315,7 +319,7 @@ export class GameScreen implements Screen {
     const key = keyOf(this.#cast, this.#tiles.idOf(target));
     if (table === null || key === null) return;
     const mine = table.hand.find((t) => t === key);
-    if (mine === undefined) return;
+    if (mine === undefined || this.#tryTrump(table, mine)) return;
     const legal = this.#latest && table.legal.some((a) => a.type === "play" && a.tile === mine);
     if (legal && this.#actions.act({ type: "play", tile: mine })) {
       this.#latest = false;
@@ -326,6 +330,17 @@ export class GameScreen implements Screen {
     if (table.phase === "play") this.#sounds.play("invalid");
   }
 
+  /**
+   * From the deal until trump is named, a tap on your tile sorts your hand under the next trump it tries (R-106): its
+   * cycle from the start, or the next in it when the tile is a trump under the one being tried. Trump named drops it.
+   */
+  #tryTrump(table: Table, tile: Tile): boolean {
+    if (table.contract !== null || !TRYING.has(table.phase)) return false;
+    this.#arrange({ order: null, turned: [], tried: nextTried(tile, this.#shown().tried ?? null) });
+    this.#slide(SORT_PACE);
+    return true;
+  }
+
   /** Your tiles arranged with `change`, for the hand showing. */
   #arrange(change: Partial<Arrangement>): void {
     const table = this.#table;
@@ -334,12 +349,15 @@ export class GameScreen implements Screen {
     this.#arranged = { ...was, ...change, handNo: table.handNo, trumped: table.contract !== null };
   }
 
-  /** The tiles slide to the table as drawn now, with no sound: a drag or a trade being chosen moved them. */
-  #slide(): void {
+  /**
+   * The tiles slide to the table as drawn now, with no sound: a drag or a trade being chosen moved them, or a trump
+   * being tried sorted them (at the sort's pace).
+   */
+  #slide(pace = 1): void {
     if (this.#cast === null) return;
     const next = transition(this.#cast, this.#shown(), this.#geo);
     this.#cast = next.cast;
-    this.#tiles.run(next.steps, this.#speed, reducedMotion(), []);
+    this.#tiles.run(next.steps, this.#speed * pace, reducedMotion(), []);
     // The widow spot's word follows the tile in it while a trade is chosen (John): Discard for one swiped down.
     if (this.#table?.phase === "widow") this.#redraw();
   }

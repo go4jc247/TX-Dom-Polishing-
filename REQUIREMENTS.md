@@ -513,6 +513,26 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "it would be nice to have a way that you could play a tournament like a regular style tournament"
   > "It should be an organized rotation. Like a predetermined list of who plays who"
 
+- **R-106** Try a trump before it is named: from the deal until trump is named, in every game, a quick tap on one of
+  your tiles sorts your hand as if a trump were named, to practise reading the hand. A non-double tries its high end,
+  then its low end, then no trumps; a double tries its number, then doubles, then no trumps; the fourth tap goes back
+  to the start. A tap on a tile not marked as the trump tried starts its cycle afresh; on one marked, it goes on to
+  the next in that tile's cycle. Under a tried trump the trumps lie first, marked as trumps are, the trump number on
+  top, then your other doubles, then the rest; under no trumps nothing is marked, the doubles first, then the rest.
+  The tiles glide to their places. A long press and drag still moves a tile; once trump is named the hand sorts as
+  before and the trial is dropped. _(John, 2026-12-15)_
+  > "if you just tap on it, this is the behavior it will have. When it organizes your dominoes, it should start with
+  > Trumps like it does, making the Trump on top like it does, then it should be all of your doubles, and then your
+  > non-doubles on the right. As soon as it deals, after the deal and before the game starts, if you click on a
+  > domino, whatever the high number is on that, it will organize your dominoes as if that is the Trump."
+  > "If a domino has two numbers on it and it is currently a Trump and you click on that it'll make the opposite
+  > number as the presumed Trump. If you click on a double it'll make that number the presumed Trump. If you click on
+  > it again, it will presume that doubles is Trumps. If you click it a third time it presumes no Trumps and it
+  > unhighlights everything and organizes them doubles first and then non-doubles."
+  > "Yes the fourth tap goes back to the beginning."
+  > "If you tap an unhighlighted domino it cycles from the start; if it's already highlighted like it's a proposed
+  > Trump then it will cycle to the next number."
+
 ## Josh's feedback, in order
 
 Every message the requirements above were built from, word for word.

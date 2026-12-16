@@ -118,13 +118,21 @@ export function transition(was: Cast, table: Table, geo: Geometry): { readonly c
   return { cast: { ids, poses: last.map((m) => m.to), areas, handNo: table.handNo }, steps };
 }
 
+/** Whether a face-up tile is marked trump: under the trump named, or in your hand under the trump you are trying. */
+function marked(s: Sprite, table: Table): boolean {
+  if (s.face === null) return false;
+  if (table.contract !== null) return isTrump(s.face, table.contract);
+  const tried = s.area === "hand" && s.from === table.seat ? table.tried : undefined;
+  return tried !== undefined && isTrump(s.face, tried);
+}
+
 /** Every element's pose, by element: one element per sprite, as every tile of the set is on the table. */
 function posesOf(list: readonly Sprite[], ids: ReadonlyMap<string, number>, table: Table): Pose[] {
   const poses = new Map<number, Pose>();
   list.forEach((s, z) => {
     const id = ids.get(s.key);
     if (id === undefined) throw new Error(`no element for ${s.key}`);
-    const trump = s.face !== null && table.contract !== null && isTrump(s.face, table.contract);
+    const trump = marked(s, table);
     poses.set(id, {
       x: s.x,
       y: s.y,

@@ -96,7 +96,8 @@ function laidDown(table: Table, seat: Seat): boolean {
  */
 export function yourOrder(table: Table): Tile[] {
   const played = [...table.tricks.flatMap((t) => t.plays), ...table.trick].filter((p) => p.seat === table.seat);
-  return handOrder([...table.hand, ...played.map((p) => p.tile)], table.contract, table.arranged ?? null);
+  const dealt = [...table.hand, ...played.map((p) => p.tile)];
+  return handOrder(dealt, table.contract, table.arranged ?? null, table.tried ?? null);
 }
 
 /**
@@ -111,7 +112,7 @@ function yourHand(table: Table, geo: Geometry): Sprite[] {
   const playable = new Set(table.legal.flatMap((a) => (a.type === "play" ? [a.tile] : [])));
   const glow = laidDown(table, me);
   const lie = (tile: Tile): Lie => ({
-    rot: row.rot + (liesTurned(tile, table.contract, table.turned ?? []) ? 180 : 0),
+    rot: row.rot + (liesTurned(tile, table.contract ?? table.tried ?? null, table.turned ?? []) ? 180 : 0),
     scale: row.scale,
   });
   const tiles = dealt.flatMap((tile, i): Sprite[] =>
