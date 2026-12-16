@@ -1,6 +1,5 @@
 /* The tournament you play in (bracket-view.ts): a card over a scrim like the bot tournament's; its setup as rows of
-   chips, then the rounds left to right in a sideways scroller, each table a box with the winner bold and the loser
-   greyed, your team in blue all the way; in Texas Moon the rotation's standings under them. */
+   chips. Once it starts, the card becomes the full-screen stage of bracket-board.css. */
 /* Over the home screen (layer 5) as well as the table: it opens from both. */
 .scrim.brScrim {
   z-index: 6;
@@ -62,10 +61,6 @@
   font-size: 15px;
   line-height: 1.35;
 }
-.brStatus {
-  font-size: 16px;
-  font-weight: 700;
-}
 .brSelect {
   min-height: 44px;
   font: inherit;
@@ -73,93 +68,6 @@
   padding: 6px 10px;
   border-radius: 10px;
   border: 0;
-}
-.brRounds {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scroll-snap-type: x proximity;
-}
-.brRound {
-  flex: 0 0 auto;
-  width: 150px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  gap: 8px;
-  scroll-snap-align: start;
-}
-.brRoundName {
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  opacity: 0.85;
-}
-.brMatch {
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.24);
-  overflow: hidden;
-  font-size: 13px;
-}
-.brMatch.mine {
-  outline: 2px solid #93c5fd;
-}
-.brLine {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
-}
-.brLine + .brLine {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-.brLine span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.brLine.won {
-  font-weight: 700;
-}
-.brLine.lost {
-  opacity: 0.45;
-}
-.brLine.you {
-  color: #bfdbfe;
-}
-.brWait {
-  padding: 3px 8px 5px;
-  font-size: 12px;
-  opacity: 0.7;
-  text-align: center;
-}
-.brStandings {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 14px;
-}
-.brStand {
-  display: grid;
-  grid-template-columns: 1fr 3em 3em 4em;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.18);
-  text-align: right;
-}
-.brStand > :first-child {
-  text-align: left;
-}
-.brStand.head {
-  background: none;
-  font-weight: 700;
-  font-size: 13px;
-}
-.brStand.you {
-  background: rgba(59, 130, 246, 0.3);
-  font-weight: 700;
 }
 .brFoot {
   display: flex;

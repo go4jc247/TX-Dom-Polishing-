@@ -1,20 +1,22 @@
 // The tournament you play in (R-103): its setup (the game, the lineup, the marks, the opponents and your partners),
-// then the bracket, round by round left to right, each table with its players and scores, the winner in bold and
-// whoever went out greyed; your team marked all the way; in Texas Moon the rotation's standings. Play starts your
-// next table; New tournament, tapped twice, gives this one up. A card over a scrim (layers.ts).
+// then the stage (John's look, 2026-12-15): the game's name in gold, a banner with your next match, and the whole
+// tournament on a board you drag and zoom (bracket-board-view.ts). Play starts your next table; Give up, tapped
+// twice, gives this one up. A card over a scrim (layers.ts), full screen once the tournament starts.
 
 import "./bracket.css";
 import type { GameId } from "../../engine/games.ts";
 import { GAME_IDS } from "../../engine/games.ts";
 import { CHARACTERS, TIERS } from "../../engine/ai/characters.ts";
-import type { Bracket, Opponents, Round, Setup, Table } from "../ui/bracket.ts";
-import { BYE, ROTATION_GAMES, SIZES, standings, teamSize, yourNext } from "../ui/bracket.ts";
+import type { Bracket, Opponents, Setup } from "../ui/bracket.ts";
+import { BYE, ROTATION_GAMES, SIZES, teamSize, yourNext } from "../ui/bracket.ts";
 import { GAME_NAMES } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
 import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
+import { BoardView } from "./bracket-board-view.ts";
+import { boardOf } from "../ui/bracket-board.ts";
 
 export interface BracketActions {
   readonly bracket: Bracket | null;
@@ -33,7 +35,7 @@ const MOON_NOTE = `${ROTATION_GAMES} set games each first; the top players go on
 
 export class BracketView {
   readonly #actions: BracketActions;
-  readonly #sounds: Sounds;
+  readonly #sounds: Pick<Sounds, "play">;
   readonly #scrim = el("div", "scrim brScrim off");
   readonly #card = el("div", "bracket off");
   readonly #body = el("div", "brBody");
@@ -45,8 +47,9 @@ export class BracketView {
   #opponents = 1;
   #partners: number[] = [];
   #drawing = false;
+  readonly #board = new BoardView();
 
-  constructor(root: HTMLElement, actions: BracketActions, sounds: Sounds, layers: Layers) {
+  constructor(root: HTMLElement, actions: BracketActions, sounds: Pick<Sounds, "play">, layers: Layers) {
     this.#actions = actions;
     this.#sounds = sounds;
     this.#card.setAttribute("role", "dialog");
@@ -58,6 +61,7 @@ export class BracketView {
   }
 
   open(): void {
+    this.#board.opened();
     this.#draw();
     this.#layer.open();
   }
@@ -99,6 +103,8 @@ export class BracketView {
   }
 
   #drawSetup(): void {
+    this.#card.classList.remove("staged");
+    this.#board.stop();
     this.#body.replaceChildren(...this.#setupFields());
     const start = button(
       "Start",
@@ -187,16 +193,14 @@ export class BracketView {
   }
 
   #drawBracket(b: Bracket): void {
-    const what =
-      b.game === "moon" ? `${b.entrants.length} players` : `${b.entrants.length} teams · to ${b.target} marks`;
-    const parts: HTMLElement[] = [el("div", "brNote", `${GAME_NAMES[b.game]} · ${what}`), this.#status(b), rounds(b)];
-    if (b.game === "moon") parts.push(table(b));
-    this.#body.replaceChildren(...parts);
+    this.#card.classList.add("staged");
+    this.#body.replaceChildren(this.#stage(b));
+    this.#board.show(boardOf(b), String(b.seed));
     const buttons: HTMLElement[] = [];
     if (yourNext(b) !== null)
       buttons.push(
         button(
-          "Play",
+          "▶ Play",
           "go",
           this.#tap(() => this.#actions.play()),
         ),
@@ -212,11 +216,24 @@ export class BracketView {
     this.#foot.replaceChildren(...buttons);
   }
 
-  #status(b: Bracket): HTMLElement {
+  /** John's look: the game's name in gold, the plaque, the banner with your next match, then the board's window. */
+  #stage(b: Bracket): HTMLElement {
+    const title = el("div", "bsTitle");
+    title.append(el("div", "bsGame", GAME_NAMES[b.game]), el("div", "bsPlaque", "TOURNAMENT"));
+    const [lead, big, vs] = bannerWords(b);
+    const banner = el("div", "bsBanner");
+    banner.append(el("div", "bsLead", lead), el("div", "bsBig", big), el("div", "bsVs", vs));
+    const stage = el("div", "bsStage");
+    stage.append(title, banner, el("div", "bsInfo", this.#info(b)), this.#board.node);
+    return stage;
+  }
+
+  #info(b: Bracket): string {
+    const what =
+      b.game === "moon" ? `${b.entrants.length} players` : `${b.entrants.length} teams · to ${b.target} marks`;
     const bots = this.#actions.botsPlaying;
-    const line = statusLine(b);
-    const playing = bots === 1 ? "1 bot table playing" : `${bots} bot tables playing`;
-    return el("div", "brStatus", bots > 0 && b.champion === null ? `${line} (${playing})` : line);
+    if (bots === 0 || b.champion !== null) return what;
+    return `${what} · ${bots === 1 ? "1 table playing" : `${bots} tables playing`}`;
   }
 
   #quitButton(b: Bracket): HTMLButtonElement {
@@ -234,13 +251,14 @@ export class BracketView {
   }
 }
 
-/** Where you stand: champion, your next table, or out. */
-function statusLine(b: Bracket): string {
-  if (b.champion === 0) return "You won the tournament!";
-  if (b.champion !== null) return `${b.entrants[b.champion]?.name ?? "?"} won the tournament.`;
+/** The banner's three lines: what it is, the round or the winner, and against whom. */
+function bannerWords(b: Bracket): [string, string, string] {
+  if (b.champion === 0) return ["Champions!", "You won", "the tournament"];
+  if (b.champion !== null) return ["Tournament over", b.entrants[b.champion]?.name ?? "?", "won the tournament"];
   const next = yourNext(b);
-  if (next === null) return "You're out. The others play on.";
-  return `Your next: ${b.rounds[next.round]?.name ?? ""} against ${opponents(b, next.round, next.table)}.`;
+  if (next === null) return ["You're out", "Good games", "The others play on"];
+  const lead = b.game === "moon" ? "Your next table" : "Your next match";
+  return [lead, b.rounds[next.round]?.name ?? "", `against ${opponents(b, next.round, next.table)}`];
 }
 
 function field(label: string, control: ChipGroup | HTMLElement): HTMLElement {
@@ -255,62 +273,4 @@ function opponents(b: Bracket, round: number, at: number): string {
     .filter((e) => e !== 0 && e !== BYE)
     .map((e) => b.entrants[e]?.name ?? "?")
     .join(" and ");
-}
-
-/** The rounds, left to right, each a column of its tables. */
-function rounds(b: Bracket): HTMLElement {
-  const box = el("div", "brRounds");
-  box.append(...b.rounds.map((r) => column(b, r)));
-  return box;
-}
-
-function column(b: Bracket, r: Round): HTMLElement {
-  const col = el("div", "brRound");
-  col.append(el("div", "brRoundName", r.name), ...r.tables.map((t) => match(b, t, r.kind === "knockout")));
-  return col;
-}
-
-/** A table; in a knockout round whoever didn't win is greyed out, in Texas Moon's rotation nobody is. */
-function match(b: Bracket, t: Table, knockout: boolean): HTMLElement {
-  const mine = t.who.includes(0);
-  const box = el("div", mine ? "brMatch mine" : "brMatch");
-  box.append(...t.who.map((e, k) => matchLine(b, t, e, k, knockout)));
-  if (t.result === null && !t.who.includes(BYE)) box.append(el("div", "brWait", mine ? "your table" : "playing"));
-  return box;
-}
-
-/** One entrant's line at a table: its name and score, bold if it won, greyed if it went out. */
-function matchLine(b: Bracket, t: Table, e: number, k: number, out: boolean): HTMLElement {
-  const line = el("div", lineClasses(t, e, out));
-  const name = e === BYE ? "bye" : (b.entrants[e]?.name ?? "?");
-  const score = t.result === null || e === BYE ? "" : String(t.result.scores[k] ?? "");
-  line.append(el("span", "", name), el("span", "", score));
-  return line;
-}
-
-function lineClasses(t: Table, e: number, out: boolean): string {
-  const classes = ["brLine"];
-  if (t.result?.winner === e) classes.push("won");
-  else if (t.result !== null && out) classes.push("lost");
-  if (e === 0) classes.push("you");
-  return classes.join(" ");
-}
-
-/** Texas Moon's rotation standings: games won, bids made, points. */
-function table(b: Bracket): HTMLElement {
-  const box = el("div", "brStandings");
-  const head = el("div", "brStand head");
-  head.append(el("span", "", "Standings"), el("span", "", "Won"), el("span", "", "Bids"), el("span", "", "Points"));
-  box.append(head);
-  for (const s of standings(b)) {
-    const line = el("div", s.entrant === 0 ? "brStand you" : "brStand");
-    line.append(
-      el("span", "", b.entrants[s.entrant]?.name ?? "?"),
-      el("span", "", String(s.won)),
-      el("span", "", String(s.bidsMade)),
-      el("span", "", String(s.points)),
-    );
-    box.append(line);
-  }
-  return box;
 }

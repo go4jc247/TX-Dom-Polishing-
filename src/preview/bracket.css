@@ -1,0 +1,12 @@
+/* The preview page's own bits: the note left on the page when the tournament screen is closed. */
+.pvNote {
+  padding: 40px 20px;
+  text-align: center;
+  color: #fff;
+}
+.pvNote button {
+  padding: 12px 20px;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: 999px;
+}

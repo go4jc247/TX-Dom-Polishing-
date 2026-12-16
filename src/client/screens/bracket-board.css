@@ -1,0 +1,404 @@
+/* The tournament's board (bracket-board-view.ts) and the stage round it (bracket-view.ts): John's look of
+   2026-12-15, a gold-framed navy screen, a gold title and red plaque, a red banner for your next match, glossy blue
+   tables with gold edges, gold lines, and raised gold-rimmed buttons. The board is fixed in size; the window onto it
+   is dragged and zoomed, so nothing squeezes. Sideways, the board takes the left and the rest stands on the right. */
+
+.bracket.staged {
+  left: 0;
+  top: 0;
+  width: 100%;
+  max-height: none;
+  height: 100%;
+  padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  border-radius: 0;
+  background: radial-gradient(130% 70% at 50% 30%, #1d3f99 0%, #0d2160 45%, #060f33 100%);
+  transform: none;
+}
+.bracket.staged.off {
+  transform: scale(0.98);
+}
+.bracket.staged > .brHead {
+  display: none;
+}
+.bracket.staged > .brBody {
+  overflow: hidden;
+  padding: 0;
+}
+.bsStage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas: "title" "banner" "info" "port";
+  gap: 8px;
+  padding: 10px;
+  border: 3px solid #e9b93c;
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 2px #6d4d0c,
+    inset 0 0 0 2px rgba(255, 230, 150, 0.25),
+    inset 0 0 40px rgba(0, 0, 0, 0.6);
+}
+.bsTitle {
+  grid-area: title;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.bsGame {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  font-size: 40px;
+  line-height: 1.05;
+  background: linear-gradient(180deg, #fffef2 0%, #fff3a8 28%, #ffd84a 55%, #ffc21a 72%, #ffe680 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.5px #b87a00;
+  filter: drop-shadow(0 2px 0 #7a4a00) drop-shadow(0 0 10px rgba(255, 210, 80, 0.45));
+}
+.bsPlaque {
+  margin-top: 4px;
+  padding: 2px 18px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 5px;
+  color: #ffe9a8;
+  border: 2px solid #e9b93c;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #d1262b, #8e0f13 55%, #6c0a0d);
+  box-shadow:
+    0 3px 0 #6d4d0c,
+    0 6px 10px rgba(0, 0, 0, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+.bsBanner {
+  grid-area: banner;
+  padding: 8px 10px;
+  text-align: center;
+  color: #fff;
+  border: 3px solid #f0c24a;
+  border-radius: 14px;
+  background: radial-gradient(120% 140% at 50% 0%, #e3363b 0%, #a3151a 45%, #6a080c 100%);
+  box-shadow:
+    0 0 0 2px #7a520c,
+    0 5px 0 #5e3f08,
+    0 10px 22px rgba(0, 0, 0, 0.6),
+    0 0 26px rgba(255, 190, 40, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+.bsLead {
+  font-style: italic;
+  font-weight: 800;
+  font-size: 15px;
+  color: #ffd96b;
+}
+.bsBig {
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1.15;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.bsVs {
+  font-weight: 800;
+  font-size: 15px;
+}
+.bsInfo {
+  grid-area: info;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd96b;
+}
+
+/* The window onto the board. */
+.bdPort {
+  grid-area: port;
+  position: relative;
+  min-height: 120px;
+  overflow: hidden;
+  touch-action: none;
+  border-radius: 12px;
+  background: rgba(3, 10, 36, 0.35);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+}
+.bdBoard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bdBoard > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+.bdZoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+.bdZoomBtn {
+  width: 36px;
+  height: 36px;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffd96b;
+  border: 1.5px solid #e9b93c;
+  border-radius: 50%;
+  background: rgba(6, 15, 51, 0.85);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+}
+.bdHead {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 30px;
+  color: #ffd96b;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
+}
+.bdWire {
+  border-radius: 2px;
+  background: #7d6320;
+  transition:
+    background 350ms ease-out,
+    box-shadow 350ms ease-out;
+}
+.bdWire.lit {
+  background: #ffd54a;
+  box-shadow: 0 0 6px 1px rgba(255, 200, 40, 0.6);
+}
+.bdBox {
+  overflow: hidden;
+  padding: 2px 0;
+  border: 2px solid #e9b93c;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2f63d8 0%, #1b3f9e 48%, #132e78 52%, #183a92 100%);
+  box-shadow:
+    0 4px 0 #6d4d0c,
+    0 7px 12px rgba(0, 0, 0, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+}
+.bdBox.next {
+  animation: bdGlow 1.3s ease-in-out infinite;
+}
+@keyframes bdGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px #ffd54a,
+      0 0 14px 3px rgba(255, 200, 40, 0.55),
+      inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px #fff3b0,
+      0 0 28px 8px rgba(255, 210, 60, 0.9),
+      inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  }
+}
+.bdLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #fff;
+  transition:
+    color 400ms ease-out,
+    opacity 400ms ease-out;
+}
+.bdLine + .bdLine {
+  border-top: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.bdName {
+  transform-origin: left center;
+}
+.bdScore {
+  margin-left: 8px;
+  font-weight: 900;
+}
+.bdLine.won {
+  font-weight: 900;
+  color: #ffd54a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.bdLine.lost {
+  font-weight: 600;
+  color: #8c9bc4;
+  opacity: 0.6;
+}
+.bdLine.open,
+.bdLine.bye {
+  font-weight: 600;
+  color: #8fa3d6;
+}
+.bdLine.you:not(.lost) .bdName::before {
+  content: "★ ";
+  color: #ffd54a;
+}
+
+/* The round's end (bracket-board-view.ts): even, then the winners, then the lines, then the names. */
+.bdEven .bdLine.fresh {
+  font-weight: 800;
+  color: #fff;
+  opacity: 1;
+}
+.bdEven .bdLine.fresh .bdScore {
+  opacity: 0;
+}
+.bdEven .bdWire.fresh,
+.bdWinners .bdWire.fresh {
+  background: #7d6320;
+  box-shadow: none;
+}
+.bdEven .bdLine.landing,
+.bdWinners .bdLine.landing,
+.bdLines .bdLine.landing {
+  color: transparent;
+}
+.bdEven .bdLine.landing .bdName::before,
+.bdWinners .bdLine.landing .bdName::before,
+.bdLines .bdLine.landing .bdName::before {
+  color: transparent;
+}
+.bdWinners .bdLine.fresh.won .bdName {
+  display: inline-block;
+  animation: bdHello 600ms ease-in-out 350ms;
+}
+.bdNames .bdLine.landing .bdName {
+  display: inline-block;
+  animation: bdLand 500ms ease-out;
+}
+@keyframes bdHello {
+  45% {
+    transform: scale(1.14);
+  }
+}
+@keyframes bdLand {
+  0% {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: translateX(3px) scale(1.04);
+  }
+}
+
+.bdStandings {
+  padding: 4px 0;
+  border: 2px solid #e9b93c;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1f4bb0, #132e78);
+  box-shadow: 0 4px 0 #6d4d0c;
+}
+.bdStand {
+  display: grid;
+  grid-template-columns: 1fr 44px 44px 44px;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+.bdStand > span + span {
+  text-align: right;
+}
+.bdStand.head {
+  color: #ffd96b;
+  font-weight: 900;
+}
+.bdStand.you {
+  color: #ffd54a;
+}
+
+/* The stage's buttons: raised pills with gold rims. */
+.bracket.staged > .brFoot {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.bracket.staged > .brFoot > .btn {
+  flex: 1 1 0;
+  max-width: 170px;
+  min-height: 48px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.5);
+  border: 2.5px solid #f0c24a;
+  border-radius: 999px;
+}
+.bracket.staged > .brFoot > .btn.go {
+  background: linear-gradient(180deg, #7ee36b 0%, #2fa62d 50%, #1d7b1e 100%);
+  box-shadow:
+    0 5px 0 #0f4d12,
+    0 8px 14px rgba(0, 0, 0, 0.55),
+    inset 0 3px 0 rgba(255, 255, 255, 0.45);
+}
+.bracket.staged > .brFoot > .btn.no {
+  background: linear-gradient(180deg, #ff7a6e 0%, #d1262b 50%, #93121a 100%);
+  box-shadow:
+    0 5px 0 #5c0a0e,
+    0 8px 14px rgba(0, 0, 0, 0.55),
+    inset 0 3px 0 rgba(255, 255, 255, 0.4);
+}
+.bracket.staged > .brFoot > .btn.plain {
+  background: linear-gradient(180deg, #78a8ff 0%, #2c5fd6 50%, #163a94 100%);
+  box-shadow:
+    0 5px 0 #0c235e,
+    0 8px 14px rgba(0, 0, 0, 0.55),
+    inset 0 3px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Sideways on a phone: the board on the left, the title, banner and buttons standing on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .bracket.staged {
+    display: grid;
+    grid-template-columns: 1fr minmax(220px, 34%);
+    grid-template-rows: 1fr auto;
+    gap: 8px;
+  }
+  .bracket.staged > .brBody {
+    grid-column: 1 / 3;
+    grid-row: 1 / 3;
+  }
+  .bsStage {
+    grid-template-columns: 1fr minmax(210px, 34%);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "port title" "port banner" "port info" "port .";
+  }
+  .bracket.staged > .brFoot {
+    grid-column: 2;
+    grid-row: 2;
+    z-index: 1;
+    margin: 0 14px 14px 0;
+    gap: 6px;
+  }
+  .bracket.staged > .brFoot > .btn {
+    min-height: 40px;
+    font-size: 15px;
+  }
+  .bsGame {
+    font-size: 30px;
+  }
+  .bsBig {
+    font-size: 22px;
+  }
+}

@@ -7,6 +7,8 @@
 //   from earlier builds are kept, so a page saved on a phone still finds what it refers to.
 // - study.html: John's Tennessee 51 study page (src/study/), built the same way with its own worker; not linked from
 //   the game. Installable: study.webmanifest and its own service worker, study-sw.js, for that page only.
+// - bracket-preview.html: the tournament screen on its own (src/preview/), its script and styles inline; not linked
+//   from the game.
 // - sw.js, the service worker; manifest.json and icons/, at fixed addresses, checked on every load.
 //
 // Every file is written whole and renamed into place, and the page last, so it never refers to files not yet written.
@@ -139,6 +141,26 @@ async function buildStudy(outDir: string, label: string): Promise<string> {
   return `${head}<script>${script}</script>\n  </body>${tail}`;
 }
 
+/** The tournament screen's preview page (src/preview/): its template with its script and styles inline. */
+async function buildPreview(outDir: string): Promise<string> {
+  const { outputFiles = [] } = await bundle({
+    ...COMMON,
+    entryPoints: [join(ROOT, "src/preview/bracket.ts")],
+    outdir: join(outDir, "preview"),
+    entryNames: "[name]",
+  });
+  const script = only(outputFiles, outDir, "preview/bracket.js");
+  const style = only(outputFiles, outDir, "preview/bracket.css");
+  if (script === "") throw new Error("the preview page's bundle came out empty");
+  if (/<\/script|<!--/i.test(script)) throw new Error("the preview page's script would end its element early");
+  if (/<\/style/i.test(style)) throw new Error("the preview page's styles would end their element early");
+  const template = readFileSync(join(ROOT, "src/preview/bracket.html"), "utf8");
+  const [head, tail] = template.split("</body>");
+  if (head === undefined || tail === undefined) throw new Error("the preview page's template has no </body>");
+  const withStyle = head.replace("</head>", `<style>${style}</style>\n  </head>`);
+  return `${withStyle}<script>${script}</script>\n  </body>${tail}`;
+}
+
 async function bundleWorker(outDir: string): Promise<string> {
   const { outputFiles = [] } = await bundle({
     ...COMMON,
@@ -183,11 +205,13 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "study-sw.js", await bundleOne(join(ROOT, "src/study/sw.ts"), join(outDir, "study-sw.js")));
   write(outDir, "study.webmanifest", readFileSync(join(ROOT, "src/study/study.webmanifest")));
   write(outDir, "study.html", await buildStudy(outDir, label));
+  write(outDir, "bracket-preview.html", await buildPreview(outDir));
   write(outDir, "index.html", page.html);
   files.push(
     "study-sw.js",
     "study.webmanifest",
     "study.html",
+    "bracket-preview.html",
     "sw.js",
     "manifest.json",
     ...ICONS.map(([, to]) => to),
