@@ -1,0 +1,438 @@
+/* The tournament's results pop-up (podium-view.ts): John's picture of 2026-12-15, drawn at 390 by 734 and scaled to
+   the screen. Only the trophies and their light move. */
+.scrim.pdScrim {
+  z-index: 8;
+  background: rgba(2, 6, 20, 0.7);
+}
+.pdCard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 9;
+  width: 390px;
+  height: 734px;
+  transform: translate(-50%, -50%) scale(var(--pd-scale, 1));
+  transition:
+    opacity 250ms var(--ease),
+    visibility 0s linear 0s;
+}
+.pdCard.off {
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s linear 200ms;
+}
+.pdFrame {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  border: 3.5px solid #f2bf27;
+  border-radius: 24px;
+  box-shadow:
+    inset 0 0 0 1.5px #8a5a00,
+    0 0 0 1.5px #8a5a00,
+    0 20px 50px rgba(0, 0, 0, 0.7);
+  background: radial-gradient(75% 55% at 50% 48%, #0c3a8c 0%, #08296e 40%, #051a4d 75%, #03123a 100%);
+}
+.pdFrame > * {
+  position: absolute;
+}
+.pdGame {
+  left: 0;
+  right: 0;
+  top: 14px;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  font-size: 52px;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.4px #f3b400;
+  background: linear-gradient(180deg, #fff7c0 0%, #ffe55a 30%, #ffc61a 60%, #f0a800 80%, #ffd84a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #8a5a00) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+}
+.pdPlaque {
+  left: 70px;
+  top: 72px;
+  width: 241px;
+  height: 35px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 6px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: 6.5px;
+  color: #fff1c8;
+  border: 2.5px solid #f2bf27;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #d8282d 0%, #a3151a 55%, #7a0c10 100%);
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+.pdRibbon {
+  inset: 0;
+  pointer-events: none;
+}
+.pdRibbon > * {
+  position: absolute;
+}
+.pdTail {
+  top: 136px;
+  width: 44px;
+  height: 46px;
+  background: linear-gradient(180deg, #c41d22, #8a0e12);
+}
+.pdTail.left {
+  left: 15px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 16px 50%);
+}
+.pdTail.right {
+  right: 15px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%);
+}
+.pdFold {
+  top: 173px;
+  width: 22px;
+  height: 9px;
+  background: #5e080b;
+}
+.pdFold.left {
+  left: 36px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.pdFold.right {
+  right: 36px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.pdBand {
+  left: 41px;
+  top: 127px;
+  width: 298px;
+  height: 48px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  font-size: 24px;
+  color: #fff;
+  -webkit-text-stroke: 0.4px #fff;
+  text-shadow:
+    0 2px 0 #4a0508,
+    0 0 3px rgba(0, 0, 0, 0.5);
+  border-top: 2.5px solid #f2bf27;
+  border-bottom: 2.5px solid #f2bf27;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #e8323a 0%, #c41d22 45%, #94101a 100%);
+  box-shadow:
+    0 5px 8px rgba(0, 0, 0, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+.pdStage {
+  overflow: hidden;
+}
+.pdStep {
+  position: absolute;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #ffe066 0%, #ffcf1f 6%, #f9c315 40%, #eeb007 80%, #e3a200 100%);
+  box-shadow:
+    inset 0 3px 0 #fff0a0,
+    inset 0 -3px 6px rgba(150, 90, 0, 0.35),
+    0 6px 12px rgba(0, 0, 0, 0.45);
+}
+.pdPlate {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.8px;
+  -webkit-text-stroke: 0.3px currentColor;
+  border-radius: 7px;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.pdPlate.silver {
+  color: #151515;
+  background: linear-gradient(180deg, #ffffff 0%, #eceef1 45%, #c9cdd3 100%);
+}
+.pdPlate.gold {
+  color: #6a0e06;
+  border: 1.5px solid #d99a06;
+  background: linear-gradient(180deg, #ffe77a 0%, #ffd326 45%, #f2b80c 100%);
+}
+.pdPlate.bronze {
+  color: #2a1608;
+  background: linear-gradient(180deg, #ffeedd 0%, #ffd3aa 45%, #f0a868 100%);
+}
+.pdSay {
+  left: 0;
+  right: 0;
+  top: 572px;
+  text-align: center;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 26px;
+  color: #ffd21a;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+.pdClose {
+  left: 73px;
+  top: 620px;
+  width: 233px;
+  height: 62px;
+  font-weight: 900;
+  font-size: 31px;
+  color: #fff;
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.4);
+  border: 3.5px solid #f2bf27;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3d8cff 0%, #1466ea 45%, #0a4cc2 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -4px 8px rgba(0, 30, 110, 0.5),
+    0 5px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* Light round the trophies. */
+.pdBeam {
+  filter: blur(3px);
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 240, 190, 0) 0%,
+    rgba(255, 236, 170, 0.22) 55%,
+    rgba(255, 230, 150, 0.32) 100%
+  );
+}
+.pdRays {
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 226, 140, 0.22) 0deg 5deg,
+    rgba(255, 226, 140, 0) 5deg 15deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 12%, transparent 62%);
+}
+.pdBloom {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 224, 120, 0.5),
+    rgba(255, 200, 60, 0.18) 40%,
+    rgba(255, 200, 60, 0) 68%
+  );
+}
+.pdFlash {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf0 0%, rgba(255, 236, 160, 0.85) 25%, rgba(255, 210, 80, 0) 70%);
+}
+.pdRing {
+  border-radius: 50%;
+  border: 3px solid rgba(255, 236, 160, 0.9);
+  box-shadow: 0 0 18px rgba(255, 220, 120, 0.8);
+}
+.pdSpark {
+  background: #fff8d0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 4px #ffe680);
+}
+
+/* The trophies come down: 3rd, 2nd, then 1st with its burst of light. */
+.pdCup,
+.pdBeam,
+.pdFlash,
+.pdRing,
+.pdRays,
+.pdBloom,
+.pdSpark {
+  opacity: 0;
+}
+.pdOn .pdCup {
+  transform-origin: 50% 100%;
+  animation: pdLower 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.pdOn .pdCup.first {
+  animation: pdDescend 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.pdOn .pdBeam {
+  animation: pdBeam 1.6s ease-out both;
+}
+.pdOn .pdFlash {
+  animation: pdFlash 1.1s ease-out 2.35s both;
+}
+.pdOn .pdRing {
+  animation: pdRing 1.3s cubic-bezier(0.2, 0.8, 0.3, 1) 2.35s both;
+}
+.pdOn .pdRays {
+  animation:
+    pdRaysIn 1.4s cubic-bezier(0.16, 1, 0.3, 1) 2.3s both,
+    pdSpin 60s linear 3.7s infinite;
+}
+.pdOn .pdBloom {
+  animation:
+    pdBloom 1.2s ease-out 2.3s both,
+    pdBreathe 4s ease-in-out 3.5s infinite;
+}
+.pdOn .pdShine {
+  animation: pdShine 4s ease-in-out 3s infinite;
+}
+.pdOn .pdSpark {
+  animation: pdTwinkle 3.2s ease-in-out infinite both;
+}
+@keyframes pdLower {
+  0% {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.92);
+    filter: brightness(3) blur(6px);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.6) blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes pdDescend {
+  0% {
+    opacity: 0;
+    transform: translateY(-130px) scale(0.88);
+    filter: brightness(4) blur(8px);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.8) blur(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes pdBeam {
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.35;
+  }
+}
+@keyframes pdFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes pdRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+@keyframes pdRaysIn {
+  0% {
+    opacity: 0;
+    transform: rotate(0) scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(25deg) scale(1);
+  }
+}
+@keyframes pdSpin {
+  from {
+    opacity: 1;
+    transform: rotate(25deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(385deg);
+  }
+}
+@keyframes pdBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+@keyframes pdBreathe {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+@keyframes pdShine {
+  0% {
+    transform: skewX(-20deg) translateX(0);
+  }
+  22%,
+  100% {
+    transform: skewX(-20deg) translateX(230px);
+  }
+}
+@keyframes pdTwinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1) rotate(45deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdOn .pdCup,
+  .pdOn .pdRays,
+  .pdOn .pdBloom {
+    animation: none;
+    opacity: 1;
+  }
+  .pdOn .pdBeam,
+  .pdOn .pdFlash,
+  .pdOn .pdRing,
+  .pdOn .pdShine,
+  .pdOn .pdSpark {
+    animation: none;
+  }
+}

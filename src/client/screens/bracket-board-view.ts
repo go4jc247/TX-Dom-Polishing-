@@ -39,6 +39,8 @@ const GLIDE_IN_MS = 1200;
 const GLIDE_OVER_MS = 900;
 /** A round's end waits for the camera to arrive. */
 const PLAY_AFTER_MS = 1000;
+/** A pause before what follows a board with nothing playing. */
+const SETTLE_MS = 600;
 
 export class BoardView {
   readonly node = el("div", "bdPort");
@@ -54,6 +56,7 @@ export class BoardView {
   #opening = true;
   #cues: ReturnType<typeof setTimeout>[] = [];
   #glide = 0;
+  #after: (() => void)[] = [];
 
   constructor() {
     const zoom = el("div", "bdZoom");
@@ -67,6 +70,12 @@ export class BoardView {
       this.node.addEventListener(kind, (e) => this.#pointers.delete(e.pointerId));
     this.node.addEventListener("wheel", (e) => this.#wheel(e), { passive: false });
     new ResizeObserver(() => this.#fit()).observe(this.node);
+  }
+
+  /** Runs `fn` once the round's end playing now (if any) is over. */
+  afterward(fn: () => void): void {
+    if (this.#playing) this.#after.push(fn);
+    else setTimeout(fn, SETTLE_MS);
   }
 
   /** The screen opened: the next board shown starts on the whole tree. */
@@ -164,6 +173,9 @@ export class BoardView {
     this.#timers = [];
     const board = this.#shown;
     if (board !== null && this.#waiting === null) this.#glideTo(startView(board, this.#port()), GLIDE_IN_MS);
+    const after = this.#after;
+    this.#after = [];
+    after.forEach((fn) => fn());
     const next = this.#waiting;
     this.#waiting = null;
     if (next !== null) this.show(next, this.#key);

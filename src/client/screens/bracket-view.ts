@@ -17,6 +17,8 @@ import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 import { BoardView } from "./bracket-board-view.ts";
 import { boardOf } from "../ui/bracket-board.ts";
+import { podiumOf } from "../ui/podium.ts";
+import { PodiumView } from "./podium-view.ts";
 
 export interface BracketActions {
   readonly bracket: Bracket | null;
@@ -48,6 +50,9 @@ export class BracketView {
   #partners: number[] = [];
   #drawing = false;
   readonly #board = new BoardView();
+  readonly #podium: PodiumView;
+  /** The tournaments whose results have popped up (John: shown when it ends, whether or not you got that far). */
+  readonly #resultsShown = new Set<number>();
 
   constructor(root: HTMLElement, actions: BracketActions, sounds: Pick<Sounds, "play">, layers: Layers) {
     this.#actions = actions;
@@ -57,6 +62,7 @@ export class BracketView {
     this.#card.append(el("div", "brHead", "Tournament"), this.#body, this.#foot);
     root.append(this.#scrim, this.#card);
     this.#layer = scrimLayer(layers, this.#scrim, this.#card);
+    this.#podium = new PodiumView(root, layers, this.#layer);
     actions.watch(() => this.#soon());
   }
 
@@ -196,7 +202,19 @@ export class BracketView {
     this.#card.classList.add("staged");
     this.#body.replaceChildren(this.#stage(b));
     this.#board.show(boardOf(b), String(b.seed));
+    if (b.champion !== null && !this.#resultsShown.has(b.seed)) {
+      this.#resultsShown.add(b.seed);
+      this.#board.afterward(() => this.#results(b));
+    }
     const buttons: HTMLElement[] = [];
+    if (b.champion !== null)
+      buttons.push(
+        button(
+          "Results",
+          "go",
+          this.#tap(() => this.#results(b)),
+        ),
+      );
     if (yourNext(b) !== null)
       buttons.push(
         button(
@@ -214,6 +232,12 @@ export class BracketView {
       ),
     );
     this.#foot.replaceChildren(...buttons);
+  }
+
+  /** The results pop-up over the tournament screen, if it is still open. */
+  #results(b: Bracket): void {
+    const places = podiumOf(b);
+    if (places !== null && this.#layer.isOpen) this.#podium.open(GAME_NAMES[b.game], places);
   }
 
   /** John's look: the game's name in gold, the plaque, the banner with your next match, then the board's window. */

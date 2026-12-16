@@ -120,85 +120,112 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
 ### Added in tx-dom after the handoff
 
 - **R-042** Competent, efficient, strong bots in every game, not just fixes for the symptoms: bidding that weighs what each bid means (32 can't lose a ten count; 33 is about as easy as 32), 84 (a straight off versus the double to the off), Nello regular and doubles-catch-doubles; defence against each bid (against 84, save a double or an off to the double); partner play in 84 (save a domino to catch partner; save an off so it looks like partner could hold it); walkers (when a domino becomes a walker, making walkers by pulling a suit or waiting); tracking who played what to read hands and decide from what is left; no partner conventions: bots keep information hidden from the other team as long as possible (e.g. holding a blank-one keeps the other side guessing about ones instead of letting them throw off the double-one). Claude designs the approach. Tuned in tx-dom first, then brought to the fork _(clarified 2026-12-01)_
+
   > "No real partner conventions. It's more about changing the information that can be read about the game. For example, if somebody bids 84 their whole hand is basically set out there's nothing to do but ..."
 
 - **R-043** Bots think on the same thread as the game (no Web Worker or worker_thread) for now; their decisions stay fast enough for that.
+
   > "For now we will keep the bots on the same thread"
 
 - **R-044** Refreshing the site must not stutter or block buttons while the home starburst plays, on desktop as well as phone; Josh sees the stutter on desktop, phone seems fine. _(clarified 2026-12-01)_
+
   > "it actually seems fine on phone, it's desktop that is stuttering"
 
 - **R-045** The Nel-O button on the bid card is never blocked while a Nello may be bid: with the slider under the high bid it bids Nello at the lowest legal level.
+
   > "also nelo is blocked when the bid is below the high bid. nelo shouldn't ever be blocked"
 
 - **R-046** Texas 42 Nello ranking: a Nello bid has no point number (never '30 Nello' or '42 Nello'); it is just Nello. It beats every points bid, 42 included, and no points bid beats it. The first Nello is always 1 mark; its marks rise only from the bids before it, never by the bidder's choice: over a Nello only 2 marks (84 or a 2-mark Nello), and from any mark bid the next bid is exactly one mark more, Nello or not (a 3-mark Nello beats 84). _(clarified 2026-12-01)_
+
   > "hmm... I am realizing when I bid nello it says "30 nello" or "42 nello". that is not a real thing. there is nello which starts at 1 mark and can increase from there only based on previous bids. is tha..."
 
 - **R-047** The bid card never shows a scroll bar when its content fits (on desktop it showed one that scrolled only a few pixels).
+
   > "see screenshot from desktop where this scroll bar does nothing (scrolls a few pixels)"
 
 - **R-048** The lead and trump shown during play, and the trump choices on the trump selection screen, are drawn in the domino style the player has selected. _(clarified 2026-12-01)_
+
   > "I assume the R-048 will also apply to trump selection. just make sure it does"
 
 - **R-049** Texas 42 bot: while the other team may still hold a trump, the bidder keeps leading trumps (bleeding them) rather than cashing an off or leading a side suit, unless another lead is clearly better; this hand is a test position
+
   > "Why did the bot throw off ok turn two instead of bleeding the rest if the trumps? [I proposed a test position from his hand plus a tie-break: the bidder keeps leading trumps while the other team might..."
 
 - **R-050** Texas 42 bot bidding: a bot overbids its partner's bid only with high confidence; it never bids more marks than the team needs to win the game; it doesn't gamble a mark bid on getting its partner into the lead with a hand that can't make it; and a weak hand (such as 2-2, 6-5, 3-0, 2-0, 4-3, 6-4, 0-0) is never rated as able to take every trick _(clarified 2026-12-01)_
+
   > "Well hold on. Before you go claiming it just over rated its odds, what on earth is this hand? In what world does it win 84?"
 
 - **R-051** The hand-end card's tally marks lean only slightly (the slant on a phone was too drastic), and nothing on the team tabs and boxes is clipped at the left, right or bottom. _(clarified 2026-12-02)_
+
   > "A few issues. Slant of tally's looks too drastic on phone. We have clipping o the left right and bottom of the team objects"
 
 - **R-052** Each team's colour is defined in one place and every part of the UI that shows a team's colour uses it, so changing it there changes it everywhere
+
   > "Team colors need to be reusable (change it one place to change everywhere)"
 
 - **R-053** After R-051 and R-052, the remaining one-off UI pieces are made reusable: colours typed in by hand become shared colour definitions, and pieces built separately in each place (score boxes, seat tags, buttons' styles and the like) become shared components
+
   > "okay go ahead and note that we will need to handle the other one offs afterwards"
 
 - **R-054** Once trump is named the hand sorts itself, slowly enough to follow: trumps first, highest to lowest, then each other suit together with its double leading, and each tile turned so the suit it is sorted under is at the top. The player can also drag a tile sideways to move it in the hand; the others slide over, a tap still plays and a swipe up still trades. A drag after trump is named keeps that order until the next hand. Played tiles still leave their spot empty. _(clarified 2026-12-02)_
+
   > "the auto sort is a little too fast, and it should put the sorting suit at the top (flip the domino). also before you build that I want your perspective on how we could allow flipping the dominoes manu..."
 
 - **R-055** A long press on one of your tiles, without moving it, lifts it up off the table and turns it end over end (the other end on top) right away, while it is still held. Once raised it can be moved along the hand like a drag; letting go puts it back down. A press that starts by moving is a drag and never turns the tile. _(changed 2026-12-02)_
+
   > "make the spin happen before I release instead. allow me to change the position of the domino once it is raised, just don't let me spin if I start by moving it"
 
 - **R-056** When you drag one of your tiles along the hand and another tile slides out of its way, the shuffle sound plays.
+
   > "When moving a domino and a domino moves out of the way play the Shuffle."
 
 - **R-057** On desktop a right click on one of your tiles turns it end over end (the other end on top) in place, one click per turn, with no lift.
+
   > "on desktop I want right click to rotate as well (just one click)."
 
 - **R-058** Custom's dot colours to pick from include the Original dominoes' pip colours (one to seven), shown first
+
   > "Add the original domino colors in with the optional dots colors"
 
 - **R-059** Texas 42 bots get a larger search budget for every play in the first two tricks of a hand (the opening lead and trick 2), enough to fully solve all of the deals they sample; fewer than a minimum number of solved deals never overrules the old play; afterwards the bidding correction is re-run against the stronger play _(clarified 2026-12-03)_
+
   > "Also I assume it's extra budget for turns 1 and 2"
 
 - **R-060** Texas 42 bot bidding, tried and not shipped: a bot reading a bot partner's bids with the bots' own bidding (would I have bid this in my partner's seat?), with or without the 70% rule between bot partners, tied the old bots in matches of two new bots against two old (best variant 50.1% of 4000 games, 95% interval 49.2-51.0%) and costs about 0.2 s a bid, so the bots keep today's reading and the 70% rule for every partner. The variants stay in git history (81448ba, c5c114e, 7b2e579) to match again _(changed 2026-12-03)_
+
   > "update the requirement"
 
 - **R-061** The BONES drawer lays out the set as in John's game: the doubles across the top row, highest first, and under each double that suit's tiles in trump order, down the column and then right along its row (an L), so each suit reads highest to lowest. Once trump is named, trump tiles in the drawer are highlighted like trumps in the hand (following the Highlight trumps option, R-024)
+
   > "then do the bones drawer fix [relayed from his brother: "The idea was the top row was all of the doubles, and then you follow the top row down until it gets to an elbow and then to the right, so it's ..."
 
 - **R-062** Find a way to make the bots much better through thorough exploration and testing (prompted by a Texas 42 hand where the bot partner led into a suit nobody had shown instead of toward the suit its partner had thrown count from); a change ships only if bot matches show it plays better
+
   > "Do thorough exploration and testing to find a way to make the bots much better"
 
 - **R-063** When a seat bids or passes, its bid space, the white outline together with the bid in it, animates to catch the player's attention: a pass makes it vibrate, at a pace that matches the bid's wiggle (fewer, slower shakes than the first version); a bid pops up off the table and does a cute 'look at me' wiggle, lively but not frantic, above everything near it (the LEAD box's outline never shows through it). The next bid is not shown until the animation has finished. Josh approved the look of the bid (2026-12-04). The mock-up recreates the game's real table components. Mock-up first for Josh to see. _(clarified 2026-12-04)_
+
   > "it looks good. now a few additional things: 1. the pass is now a little too fast compared to the wobble (maybe it does one too many shakes 2. next bid should not start until the animation has complete..."
 
 - **R-064** When trump is named, the trump marker animates to show the trump that was selected: it pops up big in the middle of the table, wiggles to catch the eye like a bid, then glides down to its usual corner. Only the marker's square moves; the caption under it (TRUMP, Regular, Doubles catch doubles) is hidden while the marker pops, wiggles and glides, and fades in once the marker has settled in its corner. Not on a game reopened or caught up; the first lead waits for it. Mock-up first for Josh to see. _(changed 2026-12-04)_
+
   > "the trump word should also be hidden and fade into place"
 
 - **R-065** The game calls the Nello contract 'Low' everywhere a player sees it: the bid ('Low', '2x Low'), the bid card's button, the doubles question and the rules settings. In a Low hand the trump marker says 'Low', and the caption under it says 'Regular' or 'Doubles catch doubles' instead of TRUMP, stacked and centred, the lines set close together. When the Low marker is shown as trump is named, that caption is hidden until the marker has settled in its corner, then fades in. Nel-O and Nello no longer appear. _(clarified 2026-12-04)_
+
   > "hide the regular/dcd text until it falls in place, then fade it in"
 
 - **R-066** The win or lose music fades out when the player starts a new game or leaves to the menu
+
   > "deploy these changes along with fading the win/lose music out on new game or leave to menu"
 
 - **R-067** Game settings has an export of the current game's log (the full record that replays it: seed and every move) with two buttons: copy it to the clipboard, and download it as a JSON file, so a hand can be sent off and analysed exactly. _(clarified 2026-12-05)_
+
   > "Okay build the log export. It can go in game settings. Copy to clipboard or download the json or whatever it is"
   > "The copy game option was supposed to have a json export, that was my requirement"
 
 - **R-068** A player or a bot may lay down when it is not their turn, not only the bidder on their lead: whenever their hand is certain to take every remaining trick from what they can see (holding all the remaining trumps and the rest doubles is one such hand), the lay down is offered to a player and taken by a bot at once, and the remaining tricks go to their team. Certain counts what every seat can hold: no seat holds more tiles than it has left, so the lay down is offered as early as it is sure (e.g. the top trump to win this trick and the only trump left that can lead the last one). _(clarified 2026-12-05)_
+
   > "Also allow players and bots to trigger laydown hand if it's not their turn (all remaining trumps and doubles is a lay down)"
   > "I want the early lay down fix done"
 
@@ -434,6 +461,7 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > silence and then the losing song start, no Crossfade ... then there will be a slight pause before the new song"
 - **R-071** Once a game is over, its game log (R-067) also lists every hand's deal, plain to read, for reviewing the
   play for errors; never while the game is played, which would show the other hands. _(John, 2026-12-07)_
+
   > "game log doesnt log the deal(this should only be logged after game is over to avoid peaking. This is important
   > for reviewing for errors."
 
@@ -442,16 +470,19 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   already past it, it passes, and goes over only now and then, more often the higher its Nerve (the risk-taker scale:
   one time in six at Nerve 5). Weak bots had always jumped to the next bid, so even the Newcomers bid 6 and 7 in Texas
   Moon all the time. _(John, 2026-12-15)_
+
   > "we don't want a beginner that's like a rogue bidder ... one out of six times it would go higher, and the rest of
   > the time it would pass"
 
 - **R-101** Your own rating in each game, on the same scale as the characters', from every game you finish, single
   player and online, against the ratings at the table (a bot by its character's, a person at the start, 1500); you
   show on the tournament's leaderboard ranked among the characters. _(John, 2026-12-15)_
+
   > "Yes I think you should get her rating"
 
 - **R-102** The bots' names in the game: the score boxes and tags show each bot's character name, cut short when it
   doesn't fit, at the least its initials, and every message uses the full name, never "P2". _(John, 2026-12-15)_
+
   > "It should have their name or a truncated version of their name if it's not going to fit. At minimum have their
   > initials and when it refers to them in the game, it should put in their actual name."
 
@@ -464,6 +495,21 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   the winner of each moving on, to a final table. Your tables are real games; the bots' play out on their own. The
   bracket shows every round, the winners bold and those out greyed, your team marked all the way. _(John,
   2026-12-15)_
+- **R-104** The tournament screen in John's look: a gold-framed navy stage, the game's name in shiny gold, a red
+  TOURNAMENT plaque, a red banner with your next match, glossy blue tables with gold edges and gold lines, and raised
+  Play, Give up and Close buttons. "Think of it as a whole tournament is an area where all the text fits … it's
+  unchangeable and you can zoom in and zoom out": every round to the Final laid out once at one size, names whole,
+  dragged and pinched. A round's end: "after it highlights all of them then you can animate the arrows": the winners
+  turn gold together with a little hello, the losers grey out, then the lines light at once, then the names land.
+  The camera: "when you start out, it should be a wide angle show you the whole tree and then it should zoom in on
+  the relevant section with you in it … when something is happening, it zooms in and focuses on what is necessary";
+  dragging or pinching takes over until the next thing happens. _(John, 2026-12-15)_
+- **R-105** The tournament's results: "a large pop up … with name plaques for winners", his picture copied: the
+  game's name, TOURNAMENT, a "Tournament results" ribbon, a podium of gold steps with gold, silver and bronze
+  trophies and plaques. Only the final stands on it, "whoever was in the very final, two teams or three
+  individuals", and it shows when the tournament ends whether or not you got that far ("you should always be able to
+  see the final"). Only the trophies move, "more epic animation instead of bouncy fun": each comes down out of its
+  spotlight onto its step, 1st last with a burst of light. A Results button opens it again. _(John, 2026-12-15)_
   > "it would be nice to have a way that you could play a tournament like a regular style tournament"
   > "It should be an organized rotation. Like a predetermined list of who plays who"
 
