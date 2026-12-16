@@ -844,12 +844,11 @@
   height: 100%;
   display: block;
 }
-/* The trump selected on the trump card (trump-pick.ts), waiting for Confirm: a gold ring, lifted a little. */
+/* The trump selected on the trump card (trump-pick.ts), waiting for Confirm: the button's own border turns gold
+   (John, 2026-12-16: "the border that is already on the domino is where the highlight should be"), inside the
+   button, so nothing beside it can cut it off. */
 .panel .btn.picked {
-  outline: calc(3px * var(--k, 1)) solid #ffd54a;
-  outline-offset: calc(2px * var(--k, 1));
-  box-shadow: 0 0 calc(14px * var(--k, 1)) rgba(255, 210, 60, 0.85);
-  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 calc(4px * var(--k, 1)) #ffd54a;
 }
 .panel .btn.confirm:disabled {
   opacity: 0.45;
