@@ -373,15 +373,82 @@ export function zoomAt(v: View, factor: number, point: Point, board: Board, port
 export const panBy = (v: View, dx: number, dy: number, board: Board, port: Size): View =>
   clampView({ ...v, x: v.x + dx, y: v.y + dy }, board, port);
 
+/** A part of the board, in board pixels. */
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** Room left round a part of the board the camera frames. */
+const FRAME_MARGIN = 24;
+
+/** The smallest part of the board holding every one of `boxes`; null for none. */
+export function rectOf(boxes: readonly BoardBox[]): Rect | null {
+  if (boxes.length === 0) return null;
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  const right = Math.max(...boxes.map((b) => b.x + b.w));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+  return { x, y, w: right - x, h: bottom - y };
+}
+
+/** The view framing `rect` whole, centred, never past full size nor smaller than the whole board. */
+export function viewOn(rect: Rect, board: Board, port: Size): View {
+  const fit = Math.min(port.w / (rect.w + 2 * FRAME_MARGIN), port.h / (rect.h + 2 * FRAME_MARGIN));
+  const scale = Math.max(fitScale(board, port), Math.min(1, fit));
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  return clampView({ scale, x: port.w / 2 - cx * scale, y: port.h / 2 - cy * scale }, board, port);
+}
+
+/** The whole tree, the wide shot a board opens on. */
+export const wideView = (board: Board, port: Size): View => clampView({ scale: 0, x: 0, y: 0 }, board, port);
+
+/** The tables a round's end changes, and the tables their winners go on to: what the camera frames while it plays. */
+export function changedRect(board: Board, changes: Changes): Rect | null {
+  const touched = (box: BoardBox): boolean =>
+    box.lines.some((_, k) => changes.results.has(`${box.key}.${k}`) || changes.names.has(`${box.key}.${k}`));
+  return rectOf(board.boxes.filter(touched));
+}
+
 /**
- * The view a board opens at: your table and most of the next round's across the window, never past full size nor
- * smaller than the whole board, centred on your next table, else your last one, else the start.
+ * The table the camera settles on: your next table, else (you're out) the first table still being played, else your
+ * last table, else the last on the board (the final once it is played).
+ */
+export function focusBox(board: Board): BoardBox | undefined {
+  const playing = (bx: BoardBox): boolean => bx.lines.every((l) => l.state === "even");
+  const yours = (bx: BoardBox): boolean => bx.lines.some((l) => l.you);
+  return (
+    board.boxes.find((bx) => bx.next) ?? board.boxes.find(playing) ?? board.boxes.findLast(yours) ?? board.boxes.at(-1)
+  );
+}
+
+const easeInOut = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+
+/**
+ * The camera part-way, `t` from 0 to 1, from one view to another: eased, zooming at an even pace (by the scale's
+ * ratio), and moving the point at the window's middle straight across the board.
+ */
+export function between(from: View, to: View, t: number, port: Size): View {
+  const e = easeInOut(Math.min(1, Math.max(0, t)));
+  const scale = from.scale * (to.scale / from.scale) ** e;
+  const mid = (v: View, axis: "x" | "y", length: number): number => (length / 2 - v[axis]) / v.scale;
+  const cx = mid(from, "x", port.w) + (mid(to, "x", port.w) - mid(from, "x", port.w)) * e;
+  const cy = mid(from, "y", port.h) + (mid(to, "y", port.h) - mid(from, "y", port.h)) * e;
+  return { scale, x: port.w / 2 - cx * scale, y: port.h / 2 - cy * scale };
+}
+
+/**
+ * The view the camera settles on: the table that matters (focusBox) and most of the next round's across the window,
+ * never past full size nor smaller than the whole board; tables above and below may be cut off.
  */
 export function startView(board: Board, port: Size): View {
   const boxW = board.boxes[0]?.w ?? BOX_W;
   const across = port.w / (1.6 * boxW + GAP);
   const scale = Math.max(fitScale(board, port), Math.min(1, across));
-  const mine = board.boxes.find((bx) => bx.next) ?? board.boxes.findLast((bx) => bx.lines.some((l) => l.you));
+  const mine = focusBox(board);
   if (mine === undefined) return clampView({ scale, x: 0, y: 0 }, board, port);
   const cx = mine.x + mine.w / 2;
   const cy = mine.y + mine.h / 2;

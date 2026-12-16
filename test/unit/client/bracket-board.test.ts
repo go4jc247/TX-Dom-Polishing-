@@ -9,12 +9,17 @@ import { CHARACTERS } from "../../../src/engine/ai/characters.ts";
 import {
   BOX_W,
   MAX_SCALE,
+  between,
   boardOf,
+  changedRect,
   changesOf,
   clampView,
   fitScale,
   isQuiet,
+  focusBox,
   startView,
+  viewOn,
+  wideView,
   zoomAt,
 } from "../../../src/client/ui/bracket-board.ts";
 
@@ -134,4 +139,34 @@ test("the board opens with your next table in view", () => {
   const [left, top] = [mine.x * v.scale + v.x, mine.y * v.scale + v.y];
   assert.ok(left >= 0 && left + mine.w * v.scale <= port.w, "across");
   assert.ok(top >= 0 && top + mine.h * v.scale <= port.h, "down");
+});
+
+test("the camera: the whole tree, a round's end framed whole, and a glide that starts and ends where asked", () => {
+  const before = boardOf(make(setup("t42", 16, [LINDA])));
+  const board = boardOf(endRound(make(setup("t42", 16, [LINDA]))));
+  const port = { w: 340, h: 500 };
+  const wide = wideView(board, port);
+  assert.ok(board.width * wide.scale <= port.w + 0.5 && board.height * wide.scale <= port.h + 0.5);
+  const rect = changedRect(board, changesOf(before, board));
+  assert.ok(rect !== null);
+  const v = viewOn(rect, board, port);
+  assert.ok(rect.x * v.scale + v.x >= -0.5 && (rect.x + rect.w) * v.scale + v.x <= port.w + 0.5, "every changed table");
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+  const start = between(wide, v, 0, port);
+  const end = between(wide, v, 1, port);
+  assert.ok(near(start.scale, wide.scale) && near(start.x, wide.x) && near(start.y, wide.y));
+  assert.ok(near(end.scale, v.scale) && near(end.x, v.x) && near(end.y, v.y));
+});
+
+test("the camera settles on your next table, or when you're out on the tables still being played", () => {
+  const b = make(setup("t42", 8, [LINDA]));
+  assert.equal(focusBox(boardOf(b))?.next, true);
+  // Every table won by its first place: you lose where you sit second.
+  let now = b;
+  while (now.champion === null && pending(now).some((p) => now.rounds[p.round]?.tables[p.table]?.who.includes(0)))
+    now = endRound(now);
+  const board = boardOf(now);
+  const focus = focusBox(board);
+  assert.ok(focus !== undefined);
+  assert.ok(focus.next || focus.lines.every((l) => l.state === "even") || now.champion !== null);
 });

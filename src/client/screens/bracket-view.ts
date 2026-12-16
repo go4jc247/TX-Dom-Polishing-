@@ -61,6 +61,7 @@ export class BracketView {
   }
 
   open(): void {
+    this.#board.opened();
     this.#draw();
     this.#layer.open();
   }

@@ -1,11 +1,27 @@
 // The tournament's board on the page (bracket-board.ts lays it out): one fixed-size board in a window you drag, pinch
 // or wheel to zoom, with − and + buttons for a mouse. When results come in since it was last shown, the round's end
 // plays (John, 2026-12-15): the new winners turn gold together with a little hello and the losers grey out, then the
-// lines to the next round light all at once, then the names land in their new places.
+// lines to the next round light all at once, then the names land in their new places. A camera moves the window by
+// itself (John: "it should be a wide angle show you the whole tree and then it should zoom in on the relevant section
+// with you in it"): the whole tree when the screen opens, then a glide to your table; to the tables a round's end
+// changes while it plays, then on to your next table. Dragging or zooming stops a glide; the next one moves on.
 
 import "./bracket-board.css";
 import type { Board, BoardBox, BoardLine, Changes, Size, View } from "../ui/bracket-board.ts";
-import { LINE_H, STANDING_H, changesOf, clampView, isQuiet, panBy, startView, zoomAt } from "../ui/bracket-board.ts";
+import {
+  LINE_H,
+  STANDING_H,
+  between,
+  changedRect,
+  changesOf,
+  clampView,
+  isQuiet,
+  panBy,
+  startView,
+  viewOn,
+  wideView,
+  zoomAt,
+} from "../ui/bracket-board.ts";
 import { el, reducedMotion } from "./dom.ts";
 
 /** The round's end: winners at once, the lines after, the names after them (ms after the board is shown). */
@@ -16,6 +32,13 @@ const STEPS: readonly { readonly at: number; readonly stage: string }[] = [
   { at: 3300, stage: "" },
 ];
 const ZOOM_STEP = 1.25;
+/** How long the whole tree shows when the screen opens, before the camera moves in. */
+const WIDE_HOLD_MS = 1400;
+/** The camera's glides: in to your table, over to a round's end. */
+const GLIDE_IN_MS = 1200;
+const GLIDE_OVER_MS = 900;
+/** A round's end waits for the camera to arrive. */
+const PLAY_AFTER_MS = 1000;
 
 export class BoardView {
   readonly node = el("div", "bdPort");
@@ -27,17 +50,28 @@ export class BoardView {
   #timers: ReturnType<typeof setTimeout>[] = [];
   #playing = false;
   #key = "";
+  /** The screen just opened: show the whole tree first. */
+  #opening = true;
+  #cues: ReturnType<typeof setTimeout>[] = [];
+  #glide = 0;
 
   constructor() {
     const zoom = el("div", "bdZoom");
     zoom.append(this.#zoomButton("−", 1 / ZOOM_STEP, "Zoom out"), this.#zoomButton("+", ZOOM_STEP, "Zoom in"));
     this.node.append(this.#board, zoom);
     this.node.addEventListener("pointerdown", (e) => this.#down(e));
+    this.node.addEventListener("pointerdown", () => this.#still(), true);
+    this.node.addEventListener("wheel", () => this.#still(), true);
     this.node.addEventListener("pointermove", (e) => this.#move(e));
     for (const kind of ["pointerup", "pointercancel", "pointerleave"] as const)
       this.node.addEventListener(kind, (e) => this.#pointers.delete(e.pointerId));
     this.node.addEventListener("wheel", (e) => this.#wheel(e), { passive: false });
     new ResizeObserver(() => this.#fit()).observe(this.node);
+  }
+
+  /** The screen opened: the next board shown starts on the whole tree. */
+  opened(): void {
+    this.#opening = true;
   }
 
   /** Shows `board`, playing the round's end for what changed since the last; `key` names the tournament. */
@@ -46,6 +80,7 @@ export class BoardView {
       this.#key = key;
       this.#shown = null;
       this.#view = null;
+      this.#opening = true;
     }
     if (this.#playing) {
       this.#waiting = board;
@@ -54,31 +89,81 @@ export class BoardView {
     const changes = changesOf(this.#shown, board);
     this.#shown = board;
     this.#draw(board, changes);
-    if (!isQuiet(changes) && !reducedMotion()) this.#play();
+    const port = this.#port();
+    if (port.w === 0 || port.h === 0) return;
+    const quiet = isQuiet(changes) || reducedMotion();
+    if (this.#opening) this.#openOn(board, port, quiet ? null : changes);
+    else if (!quiet) this.#follow(board, port, changes, 0);
+  }
+
+  /** The whole tree, held a moment, then either the round's end or the glide in to your table. */
+  #openOn(board: Board, port: Size, changes: Changes | null): void {
+    this.#opening = false;
+    this.#still();
+    this.#view = wideView(board, port);
+    this.#apply();
+    if (changes === null) this.#cue(WIDE_HOLD_MS, () => this.#glideTo(startView(board, this.#port()), GLIDE_IN_MS));
+    else this.#follow(board, port, changes, WIDE_HOLD_MS);
+  }
+
+  /** A round's end: the camera over the tables it changes, the end played there, then on to your next table. */
+  #follow(board: Board, port: Size, changes: Changes, after: number): void {
+    const rect = changedRect(board, changes);
+    if (rect !== null) this.#cue(after, () => this.#glideTo(viewOn(rect, board, this.#port()), GLIDE_OVER_MS));
+    this.#play(after + PLAY_AFTER_MS);
+  }
+
+  #cue(ms: number, fn: () => void): void {
+    this.#cues.push(setTimeout(fn, ms));
+  }
+
+  /** The camera glides to `to`; a press or the wheel stops it. */
+  #glideTo(to: View, ms: number): void {
+    const from = this.#view;
+    if (from === null) return;
+    cancelAnimationFrame(this.#glide);
+    const start = performance.now();
+    const step = (now: number): void => {
+      const t = (now - start) / ms;
+      this.#view = between(from, to, t, this.#port());
+      this.#apply();
+      if (t < 1) this.#glide = requestAnimationFrame(step);
+    };
+    this.#glide = requestAnimationFrame(step);
+  }
+
+  /** You took over the window: the camera stops where it is until the next thing happens. */
+  #still(): void {
+    cancelAnimationFrame(this.#glide);
+    this.#cues.forEach(clearTimeout);
+    this.#cues = [];
   }
 
   /** Stops a round's end that is playing, leaving the board as it ends. */
   stop(): void {
+    this.#still();
     this.#timers.forEach(clearTimeout);
     this.#timers = [];
     this.#playing = false;
     this.#board.className = "bdBoard";
   }
 
-  #play(): void {
+  #play(after: number): void {
     this.#playing = true;
     this.#board.className = "bdBoard bdEven";
     this.#timers = STEPS.map(({ at, stage }) =>
       setTimeout(() => {
         this.#board.className = stage === "" ? "bdBoard" : `bdBoard ${stage}`;
         if (stage === "") this.#done();
-      }, at),
+      }, after + at),
     );
   }
 
   #done(): void {
     this.#playing = false;
     this.#timers = [];
+    const board = this.#shown;
+    if (board !== null && this.#waiting === null) this.#glideTo(startView(board, this.#port()), GLIDE_IN_MS);
     const next = this.#waiting;
     this.#waiting = null;
     if (next !== null) this.show(next, this.#key);
@@ -96,15 +181,24 @@ export class BoardView {
     for (const box of board.boxes) parts.push(boxNode(box, changes));
     if (board.standings !== null) parts.push(standingsNode(board));
     this.#board.replaceChildren(...parts);
-    this.#fit();
+    this.#keep();
   }
 
-  /** The window kept on the board: the starting view the first time, else the same view held within it. */
+  /** The window's size changed: the opening shot if the screen just opened, else the view held. */
   #fit(): void {
     const board = this.#shown;
     const port = this.#port();
     if (board === null || port.w === 0 || port.h === 0) return;
-    this.#view = this.#view === null ? startView(board, port) : clampView(this.#view, board, port);
+    if (this.#opening && !this.#playing) this.#openOn(board, port, null);
+    else this.#keep();
+  }
+
+  /** The same view held within the board (the whole tree if there is none yet). */
+  #keep(): void {
+    const board = this.#shown;
+    const port = this.#port();
+    if (board === null || port.w === 0 || port.h === 0) return;
+    this.#view = this.#view === null ? wideView(board, port) : clampView(this.#view, board, port);
     this.#apply();
   }
 
