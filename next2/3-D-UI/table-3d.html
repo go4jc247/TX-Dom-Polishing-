@@ -95,7 +95,7 @@ body{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none}
 <body>
 <div id="fill"></div>
 <div id="world"><div id="hist-panel"></div><div id="slide" hidden><div></div><div></div></div><canvas id="gl" width="1536" height="1124"></canvas><div id="hist-labels" aria-live="polite"><div id="lab-us" style="top:28px">Us<span>0</span></div><div id="lab-them" style="top:72px">Them<span>0</span></div></div><div id="msg">Setting the table…</div></div>
-<button id="qq-menu" type="button" aria-label="Menu" aria-expanded="false" onclick="var l=document.getElementById('qq-menu-list');l.hidden=!l.hidden;this.setAttribute('aria-expanded',String(!l.hidden))">&#9776;</button><div id="qq-menu-list" hidden onclick="this.hidden=true;document.getElementById('qq-menu').setAttribute('aria-expanded','false')"><button type="button" onclick="document.getElementById('deal').click()">New game</button><button type="button" onclick="document.getElementById('look').click()">Table &amp; tiles</button><a href="./">Back to the game</a></div><div id="qq-land">Turn your phone upright to play</div><div id="turn">Turn your phone sideways for a bigger table</div>
+<button id="qq-menu" type="button" aria-label="Menu" aria-expanded="false" onclick="var l=document.getElementById('qq-menu-list');l.hidden=!l.hidden;this.setAttribute('aria-expanded',String(!l.hidden))">&#9776;</button><div id="qq-menu-list" hidden onclick="this.hidden=true;document.getElementById('qq-menu').setAttribute('aria-expanded','false')"><button type="button" onclick="document.getElementById('deal').click()">New game</button><button type="button" onclick="document.getElementById('look').click()">Table &amp; tiles</button><a href="./">Back to the game <span style="opacity:.6;font-weight:400;font-size:12px">15.150</span></a></div><div id="qq-land">Turn your phone upright to play</div><div id="turn">Turn your phone sideways for a bigger table</div>
 <div id="viewer" hidden role="dialog" aria-label="3D domino viewer"><canvas id="vgl"></canvas>
 <div class="vtop"><button id="v-close" type="button">Close</button><div class="vname" id="v-name"></div><button id="v-spin" type="button" aria-pressed="true">Stop turning</button></div>
 <div class="vhint">Drag to turn it any way. Pinch to zoom.</div>
@@ -3960,6 +3960,6 @@ three/build/three.module.js:
    *)
 */
 </script>
-<a href="./" id="back-to-game" style="position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:20;padding:8px 14px;border-radius:999px;background:rgba(22,11,6,.78);border:1px solid rgba(220,181,101,.35);color:#f0d28c;font:600 15px -apple-system,system-ui,sans-serif;text-decoration:none">&#8249; Game<span style="opacity:.65;font-weight:400;font-size:12px"> 15.149</span></a>
+<a href="./" id="back-to-game" style="position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:20;padding:8px 14px;border-radius:999px;background:rgba(22,11,6,.78);border:1px solid rgba(220,181,101,.35);color:#f0d28c;font:600 15px -apple-system,system-ui,sans-serif;text-decoration:none">&#8249; Game<span style="opacity:.65;font-weight:400;font-size:12px"> 15.150</span></a>
 </body>
 </html>
