@@ -206,7 +206,7 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "sw.js", await bundleWorker(outDir));
   write(outDir, "manifest.json", readFileSync(join(WEB, "manifest.json")));
   for (const [from, to] of ICONS) write(outDir, to, readFileSync(join(ROOT, from)));
-  for (const [from, to] of PAGES) write(outDir, to, readFileSync(join(ROOT, from)));
+  for (const [from, to] of PAGES) write(outDir, to, readFileSync(join(ROOT, from), "utf8").replace("{{label}}", label));
   write(outDir, "study-sw.js", await bundleOne(join(ROOT, "src/study/sw.ts"), join(outDir, "study-sw.js")));
   write(outDir, "study.webmanifest", readFileSync(join(ROOT, "src/study/study.webmanifest")));
   write(outDir, "study.html", await buildStudy(outDir, label));
