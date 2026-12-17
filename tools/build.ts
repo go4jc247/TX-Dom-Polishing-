@@ -43,7 +43,7 @@ const PAGES: readonly (readonly [string, string])[] = [
 
 /** A page of PAGES with its version label and, where it asks for it, the engine for the 3D table (src/table3d/). */
 function pageOf(html: string, label: string, engine: string): string {
-  return html.replace("{{label}}", label).replace("<!--tx42-engine-->", () => `<script>${engine}</script>`);
+  return html.replaceAll("{{label}}", label).replace("<!--tx42-engine-->", () => `<script>${engine}</script>`);
 }
 
 const COMMON: BuildOptions = {
