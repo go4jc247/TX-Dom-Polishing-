@@ -41,6 +41,11 @@ const PAGES: readonly (readonly [string, string])[] = [
   ["assets/table-3d/domino-kit.html", "domino-kit.html"],
 ];
 
+/** A page of PAGES with its version label and, where it asks for it, the engine for the 3D table (src/table3d/). */
+function pageOf(html: string, label: string, engine: string): string {
+  return html.replace("{{label}}", label).replace("<!--tx42-engine-->", () => `<script>${engine}</script>`);
+}
+
 const COMMON: BuildOptions = {
   bundle: true,
   write: false,
@@ -123,8 +128,19 @@ async function bundlePage(outDir: string): Promise<{ script: string; style: stri
 }
 
 /** One script bundled on its own, as text. */
-async function bundleOne(entry: string, outfile: string, define: Record<string, string> = {}): Promise<string> {
-  const { outputFiles = [] } = await bundle({ ...COMMON, define, entryPoints: [entry], outfile });
+async function bundleOne(
+  entry: string,
+  outfile: string,
+  define: Record<string, string> = {},
+  globalName?: string,
+): Promise<string> {
+  const { outputFiles = [] } = await bundle({
+    ...COMMON,
+    define,
+    entryPoints: [entry],
+    outfile,
+    ...(globalName === undefined ? {} : { globalName }),
+  });
   const code = outputFiles[0]?.text ?? "";
   if (code === "") throw new Error(`the bundle of ${entry} came out empty`);
   return code;
@@ -209,7 +225,8 @@ export async function buildClient(outDir: string): Promise<Built> {
   write(outDir, "sw.js", await bundleWorker(outDir));
   write(outDir, "manifest.json", readFileSync(join(WEB, "manifest.json")));
   for (const [from, to] of ICONS) write(outDir, to, readFileSync(join(ROOT, from)));
-  for (const [from, to] of PAGES) write(outDir, to, readFileSync(join(ROOT, from), "utf8").replace("{{label}}", label));
+  const engine = await bundleOne(join(ROOT, "src/table3d/engine.ts"), join(outDir, "table3d-engine.js"), {}, "TX42");
+  for (const [from, to] of PAGES) write(outDir, to, pageOf(readFileSync(join(ROOT, from), "utf8"), label, engine));
   write(outDir, "study-sw.js", await bundleOne(join(ROOT, "src/study/sw.ts"), join(outDir, "study-sw.js")));
   write(outDir, "study.webmanifest", readFileSync(join(ROOT, "src/study/study.webmanifest")));
   write(outDir, "study.html", await buildStudy(outDir, label));
