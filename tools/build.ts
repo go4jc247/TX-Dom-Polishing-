@@ -35,8 +35,11 @@ const ICONS: readonly (readonly [string, string])[] = [
   ["assets/images/icon-180.png", "icons/apple-touch-icon.png"],
 ];
 
-/** John's 3D table scene (2026-12-16), a page of its own until it draws the real game: [from, to]. */
-const PAGES: readonly (readonly [string, string])[] = [["assets/table-3d/table-scene.html", "table-3d.html"]];
+/** John's 3D table scene (2026-12-16), a page of its own until it draws the real game, and the domino set it carves from: [from, to]. */
+const PAGES: readonly (readonly [string, string])[] = [
+  ["assets/table-3d/table-scene.html", "table-3d.html"],
+  ["assets/table-3d/domino-kit.html", "domino-kit.html"],
+];
 
 const COMMON: BuildOptions = {
   bundle: true,

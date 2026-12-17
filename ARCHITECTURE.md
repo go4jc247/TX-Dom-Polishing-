@@ -4,7 +4,7 @@ The module map. Agents read this before adding code, and put new code where it s
 Keep it current: update it in the same change that adds, moves or removes a module.
 
 The game was rebuilt (R-006, R-007) as a server-client app with one rules engine for Texas 42, Tennessee 51 and Texas
-Moon. The code lives in `src/`, `test/` and `tools/`; `assets/` holds the images and sounds the client imports, and John's 3D table scene (`assets/table-3d/`, a page of its own on the 3-D UI copy, built as `table-3d.html`).
+Moon. The code lives in `src/`, `test/` and `tools/`; `assets/` holds the images and sounds the client imports, and John's 3D table scene (`assets/table-3d/`, a page of its own on the 3-D UI copy, built as `table-3d.html`, with his twelve-style domino set as `domino-kit.html`, which the table loads hidden to carve its dominoes).
 The old app was retired by R-038 (its files are in git history at fa3a0a4). The rebuild's history: `docs/REBUILD.md`.
 Rules: `docs/RULES-T42.md`, `docs/RULES-TN51.md`, `docs/RULES-MOON.md`.
 
