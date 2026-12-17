@@ -205,7 +205,7 @@ export class HomeScreen {
     );
     // Resume on top (John): with no game to resume, its hidden box leaves the space above the buttons, not between.
     // John's 3D table (2026-12-16), on the 3-D UI copy: its own page for now, until it draws the real Texas 42 game.
-    const table3d = button("3D Table", "blue", () => this.#tap(() => location.assign("table-3d.html")));
+    const table3d = button("3D Table", "blue", () => this.#tap(() => location.assign(table3dHref(document))));
     this.#main.append(this.#resume, newGame, multiplayer, tournament, table3d, links);
   }
 
@@ -422,4 +422,13 @@ export class HomeScreen {
     this.#refresh();
     this.#actions.join(code, name);
   }
+}
+
+/**
+ * The 3D table page's address, carrying this page's version so the browser never opens a copy it kept from before an
+ * update (that page goes to the network, not the offline copy, and phones keep it for minutes).
+ */
+function table3dHref(page: Document): string {
+  const label = page.querySelector('meta[name="tx42-label"]')?.getAttribute("content") ?? "";
+  return `table-3d.html?v=${encodeURIComponent(label)}`;
 }
