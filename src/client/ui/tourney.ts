@@ -186,6 +186,7 @@ function takeMoon(st: Standings, r: MoonResult): void {
 
 /** Adds a mini game's result to its game's standings (changing them in place). */
 export function take(t: Tournament, r: Result): void {
+  if (r.kind === "offDef") return;
   const st = t[r.game];
   st.games += 1;
   if (r.kind === "pair") takePair(st, r);
@@ -213,6 +214,7 @@ export function logLine(r: Result): string {
         : special === "shoot"
           ? "a moon shot"
           : `${level}`;
+  if (r.kind === "offDef") return `#${r.i} offense vs defense: ${r.who.map(nameOf).join(" vs ")}`;
   if (r.kind === "pair") {
     const hands = r.hands.map((h, k) => {
       const who = h.byChar ? nameOf(r.who[h.side] ?? 0) : `${nameOf(r.who[h.side] ?? 0)}'s partner`;

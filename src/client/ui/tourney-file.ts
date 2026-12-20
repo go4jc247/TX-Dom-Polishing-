@@ -28,6 +28,8 @@ export interface KeptGame {
   readonly who: readonly string[];
   readonly version: string;
   readonly lines: readonly string[];
+  /** The test it was played for: "offDef" an offense-against-defense mini game; standard when left out. */
+  readonly test?: string;
 }
 
 const tileWord = (t: string): string => `${t[0]}-${t[1]}`;
@@ -66,6 +68,11 @@ Tennessee 51 each team is three copies of its character.
 Texas Moon: three characters, A, B and C, each playing alone; each deal is played three times so each character
 sits in every seat.
 A deal everyone passes is thrown in and dealt again; thrown-in deals are left out of the record.
+Offense-vs-defense mini games (marked "offense-vs-defense" after the version): every seat is one of the two
+characters (or one character against itself). One side is the offense and bids as it would; the other is the
+defense and never bids (its passes are marked D). In Texas 42 and Tennessee 51 the offense is the even team (seats 0,
+2, 4); in Texas Moon it is seat 0 alone, or seats 0 and 1 together. Each deal is played again with the characters'
+roles swapped, so each holds the offense's cards once; a deal the offense passes out is dealt again until it bids.
 Rules options in force: ${JSON.stringify(DEFAULT_OPTIONS)}.
 
 ==== 2. A MINI GAME ====
@@ -222,7 +229,8 @@ function workedExample(kept: { readonly [Game in GameId]: readonly KeptGame[] })
 
 /** One finished mini game as it is kept: who played by name, the app's version and the hand lines. */
 export function keptGame(r: Result, version: string): KeptGame {
-  return { i: r.i, who: r.who.map((c) => CHARACTERS[c]?.name ?? "?"), version, lines: r.record };
+  const who = r.who.map((c) => CHARACTERS[c]?.name ?? "?");
+  return { i: r.i, who, version, lines: r.record, ...(r.kind === "offDef" ? { test: "offDef" } : {}) };
 }
 
 /** The whole file: the guide, one hand decoded, then every game's kept mini games. */
@@ -235,7 +243,8 @@ export function tourneyFileText(
   const parts = GAME_IDS.map((g) => {
     const games = kept[g].map((k) => {
       const names = k.who.map((n, x) => `${"ABC"[x] ?? "?"}=${n}`).join(" ");
-      return [`#${k.i} ${names} v${k.version}`, ...k.lines].join("\n");
+      const test = k.test === "offDef" ? " offense-vs-defense" : "";
+      return [`#${k.i} ${names} v${k.version}${test}`, ...k.lines].join("\n");
     });
     return `==== ${GAME_NAMES[g].toUpperCase()}: ${kept[g].length} mini games (${SEATS[g]} seats) ====\n${games.join("\n")}`;
   });

@@ -30,12 +30,40 @@ export const PAIR_DEALS = 4;
 export const MOON_DEALS = 2;
 /** How many times a hand everyone passed is dealt again before it is left out. */
 const REDEALS = 12;
+/** An offense-against-defense deal is dealt again until the offense bids, this many times at most. */
+const OFFENSE_REDEALS = 60;
 
 /** A mini game to play: its game, its number (which fixes its deals) and who plays, by index into CHARACTERS. */
 export interface Job {
   readonly game: GameId;
   readonly i: number;
   readonly who: readonly number[];
+  /** The test it belongs to; a standard mini game when left out. */
+  readonly test?: Test;
+}
+
+/**
+ * What the tournament tests: the standard mini games, or offense against defense (John, 2026-12-20: "one team never
+ * bids and the other team only bids when they normally would ... then switching whose defensive offensive"): two
+ * characters (or one against itself), every seat one of them, one side bidding as it would and the other never; each
+ * deal played again with the characters' roles and cards swapped.
+ */
+export type Test = "standard" | "offDef";
+
+/**
+ * An offense-against-defense hand: which character was on offense (0 the first of `who`), how many seats it had (Texas
+ * Moon: 1 or 2 of the 3; else half), its bid, made or set, and the points (Moon: the scores) each side took.
+ */
+export interface OffDefHand {
+  readonly offense: 0 | 1;
+  readonly offSeats: number;
+  readonly made: boolean;
+  readonly level: number;
+  readonly special: Special;
+  readonly offPts: number;
+  readonly defPts: number;
+  /** Deals the offense passed out before this one, its bid: how often it dares to bid. */
+  readonly passed: number;
 }
 
 /** A special bid: Nello, a mark bid, or a shot at the moon; "" for a plain bid. */
@@ -81,6 +109,14 @@ export type Result =
       readonly scores: readonly number[];
       readonly hands: readonly MoonHand[];
       readonly record: readonly string[];
+    }
+  | {
+      readonly kind: "offDef";
+      readonly game: GameId;
+      readonly i: number;
+      readonly who: readonly number[];
+      readonly hands: readonly OffDefHand[];
+      readonly record: readonly string[];
     };
 
 /** Who plays each seat: a character's index, or -1 for a partner. */
@@ -114,33 +150,56 @@ function seatLetters(job: Job, seating: Seating): string {
 
 interface Played {
   readonly state: GameState;
+  /** The deals thrown in before this one. */
+  readonly passed: number;
   /** The hand's line of the full record. */
   readonly line: string;
 }
 
 /** One hand from `seed` with `seating`, a move at a time; its end state, whose result is null when everyone passed. */
-function* hand(job: Job, seed: Seed, seating: Seating): Generator<void, Played> {
+function* hand(job: Job, seed: Seed, seating: Seating, defends: Defends): Generator<void, Played> {
   const rules = GAMES[job.game];
   let state = rules.newGame(DEFAULT_OPTIONS, seed).state;
   const record = new HandRecord(state, seatLetters(job, seating));
   while (state.phase !== "handOver" && state.phase !== "gameOver") {
     const seat = state.turn;
-    const view = rules.view(state, seat);
-    const move = moveOf(view, seating[seat] ?? -1);
-    const applied = rules.apply(state, seat, move.action);
+    const applied =
+      defends(seat) && state.phase === "bidding" ? defend(state, record) : botMove(state, seating, record);
     if (!applied.ok) throw new Error(`a bot's move was refused: ${applied.message}`);
-    if (move.action !== null) record.move(state, view, move.action, move.full, move.why);
     state = applied.state;
     yield;
   }
-  return { state, line: record.line(state) };
+  return { state, line: record.line(state), passed: 0 };
+}
+
+/** Which seats only defend: they pass every bid (an offense-against-defense test); none in a standard mini game. */
+type Defends = (seat: Seat) => boolean;
+const NOBODY: Defends = () => false;
+
+function defend(state: GameState, record: HandRecord): ReturnType<(typeof GAMES)[GameId]["apply"]> {
+  record.defend();
+  return GAMES[state.game].apply(state, state.turn, { type: "pass" });
+}
+
+function botMove(state: GameState, seating: Seating, record: HandRecord): ReturnType<(typeof GAMES)[GameId]["apply"]> {
+  const rules = GAMES[state.game];
+  const view = rules.view(state, state.turn);
+  const move = moveOf(view, seating[state.turn] ?? -1);
+  if (move.action !== null) record.move(state, view, move.action, move.full, move.why);
+  return rules.apply(state, state.turn, move.action);
 }
 
 /** A hand dealt again while everyone passes; null when they passed every time. */
-function* biddenHand(job: Job, deal: number, seating: Seating): Generator<void, Played | null> {
-  for (let redeal = 0; redeal <= REDEALS; redeal++) {
-    const played = yield* hand(job, seedOf(job, deal, redeal), seating);
-    if (played.state.result !== null) return played;
+function* biddenHand(
+  job: Job,
+  deal: number,
+  seating: Seating,
+  defends: Defends = NOBODY,
+  redeals = REDEALS,
+): Generator<void, Played | null> {
+  for (let redeal = 0; redeal <= redeals; redeal++) {
+    const played = yield* hand(job, seedOf(job, deal, redeal), seating, defends);
+    if (played.state.result !== null) return { ...played, passed: redeal };
   }
   return null;
 }
@@ -212,7 +271,60 @@ function* moonGame(job: Job): Generator<void, Result> {
   return { kind: "moon", game: job.game, i: job.i, who: trio, scores, hands, record };
 }
 
+/**
+ * The ways an offense-against-defense deal is played: which seats are on offense (in Texas 42 and Tennessee 51 the
+ * even team; in Texas Moon one seat, then two), each with the first character on offense and then the second, so each
+ * holds the offense's cards once. A character against itself plays each way once.
+ */
+function offDefWays(job: Job): { offense: 0 | 1; seats: readonly Seat[] }[] {
+  const all = seatsOf(GAMES[job.game].seatRing);
+  const sides: (readonly Seat[])[] = job.game === "moon" ? [[0], [0, 1]] : [all.filter((s) => teamOf(s) === 0)];
+  const [a, b] = job.who;
+  const roles: (0 | 1)[] = a === b ? [0] : [0, 1];
+  return sides.flatMap((seats) => roles.map((offense) => ({ offense, seats })));
+}
+
+/** An offense-against-defense mini game, a move at a time: the same deals for every way of playing them. */
+function* offDefGame(job: Job): Generator<void, Result> {
+  const [a = 0, b = 1] = job.who;
+  const hands: OffDefHand[] = [];
+  const record: string[] = [];
+  const ways = offDefWays(job);
+  const deals = Math.ceil(8 / ways.length);
+  for (let deal = 0; deal < deals; deal++)
+    for (const way of ways) {
+      const [off, def] = way.offense === 0 ? [a, b] : [b, a];
+      const seating = seatsOf(GAMES[job.game].seatRing).map((s) => (way.seats.includes(s) ? off : def));
+      const played = yield* biddenHand(job, deal, seating, (s) => !way.seats.includes(s), OFFENSE_REDEALS);
+      const h = played === null ? null : offDefHand(played.state, way.offense, way.seats, played.passed);
+      if (h === null || played === null) continue;
+      hands.push(h);
+      record.push(played.line);
+    }
+  return { kind: "offDef", game: job.game, i: job.i, who: [a, b], hands, record };
+}
+
+/** A hand's result as the offense-against-defense test counts it. */
+function offDefHand(end: GameState, offense: 0 | 1, seats: readonly Seat[], passed: number): OffDefHand | null {
+  if (end.game === "moon") {
+    const r = end.result;
+    if (r === null) return null;
+    const off = r.scored.reduce((sum, p, seat) => sum + (seats.includes(seat as Seat) ? p : 0), 0);
+    const def = r.scored.reduce((sum, p, seat) => sum + (seats.includes(seat as Seat) ? 0 : p), 0);
+    const bid = { level: r.bid.tricks, special: specialOf(r.bid) };
+    return { offense, offSeats: seats.length, made: r.made, ...bid, offPts: off, defPts: def, passed };
+  }
+  const r = end.result;
+  if (r === null) return null;
+  const made = r.outcome === "made" || r.outcome === "nelloMade";
+  const offTeam = teamOf(seats[0] ?? 0);
+  const [offPts = 0, defPts = 0] = offTeam === 0 ? r.points : [r.points[1], r.points[0]];
+  const bid = { level: r.bid.points, special: specialOf(r.bid) };
+  return { offense, offSeats: seats.length, made, ...bid, offPts, defPts, passed };
+}
+
 /** Plays `job`'s mini game a move at a time: each `next()` makes one move; the last returns its result. */
 export function playMiniGame(job: Job): Generator<void, Result> {
+  if (job.test === "offDef") return offDefGame(job);
   return job.game === "moon" ? moonGame(job) : pairGame(job);
 }

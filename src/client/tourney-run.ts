@@ -3,7 +3,9 @@
 // and handed the next as it finishes (ui/tourney.ts picks which); paused whenever a bot of the page's own games is
 // thinking, so play never waits on it; and the standings, kept in the device's storage.
 
-import type { Job, Result } from "../engine/ai/tournament.ts";
+import type { Job, Result, Test } from "../engine/ai/tournament.ts";
+import type { OffDefTournament } from "./ui/offdef.ts";
+import { freshOffDef, nextOffDefJob, offDefFrom, takeOffDef } from "./ui/offdef.ts";
 import type { MatchJob, MatchResult } from "../engine/ai/bracket-match.ts";
 import type { Thinker } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
@@ -28,6 +30,8 @@ export type Level = (typeof LEVELS)[number];
 
 const LEVEL_KEY = "tx.tourney.level";
 const STANDINGS_KEY = "tx.tourney";
+const OFFDEF_KEY = "tx.tourney.offdef";
+const TEST_KEY = "tx.tourney.test";
 const MINE_KEY = "tx.tourney.mine";
 const GAMES_KEY = "tx.tourney.games";
 /** The standings are written to storage at most this often, and when the page goes away. */
@@ -83,6 +87,10 @@ interface Lane {
 
 export class TourneyRun {
   #standings: Tournament;
+  /** The offense-against-defense test's standings, kept apart from the ratings (ui/offdef.ts). */
+  #offDef: OffDefTournament;
+  /** What it tests (John, 2026-12-20: "you pick your game and then you pick what you're testing"). */
+  #test: Test;
   #mine: MyRating;
   readonly #storage: KeyValue;
   readonly #start: () => TourneyThread | null;
@@ -112,6 +120,8 @@ export class TourneyRun {
     this.#start = start;
     this.#cores = cores;
     this.#standings = tournamentFrom(readKey(storage, STANDINGS_KEY));
+    this.#offDef = offDefFrom(readKey(storage, OFFDEF_KEY));
+    this.#test = readKey(storage, TEST_KEY) === "offDef" ? "offDef" : "standard";
     this.#mine = myRatingFrom(readKey(storage, MINE_KEY));
     this.#level = levelFrom(readKey(storage, LEVEL_KEY));
     this.#games = playedGamesFrom(readKey(storage, GAMES_KEY));
@@ -120,6 +130,24 @@ export class TourneyRun {
 
   get standings(): Tournament {
     return this.#standings;
+  }
+
+  get offDef(): OffDefTournament {
+    return this.#offDef;
+  }
+
+  get test(): Test {
+    return this.#test;
+  }
+
+  /** Switches what the tournament tests; the mini games under way stop and the new test's start. */
+  set test(test: Test) {
+    if (test === this.#test) return;
+    this.#test = test;
+    writeKey(this.#storage, TEST_KEY, test);
+    this.save();
+    this.#restart();
+    this.#changed();
   }
 
   /** Your own rating in each game (R-101). */
@@ -220,6 +248,8 @@ export class TourneyRun {
   /** Starts the standings of `games` again (every game when none is given), keeping the others. */
   reset(games: readonly GameId[] = GAME_IDS): void {
     this.#standings = resetGames(this.#standings, games);
+    const fresh = freshOffDef();
+    for (const g of games) this.#offDef[g] = fresh[g];
     void this.#keeper?.store.clear(games);
     this.#restart();
     this.save();
@@ -230,6 +260,7 @@ export class TourneyRun {
   save(): void {
     this.#savedAt = Date.now();
     writeKey(this.#storage, STANDINGS_KEY, JSON.stringify(this.#standings));
+    writeKey(this.#storage, OFFDEF_KEY, JSON.stringify(this.#offDef));
   }
 
   #restart(): void {
@@ -253,8 +284,14 @@ export class TourneyRun {
 
   #feed(lane: Lane): void {
     const playing = this.#lanes.flatMap((l) => (l.job === null ? [] : [l.job]));
-    const game = behind(this.#standings, playing, this.#games);
-    lane.job = nextJob(this.#standings, game, playing, Math.random);
+    if (this.#test === "offDef") {
+      const least = (a: GameId, g: GameId): GameId => (this.#offDef[g].games < this.#offDef[a].games ? g : a);
+      const game = this.#games.reduce(least, this.#games[0] ?? "tn51");
+      lane.job = nextOffDefJob(this.#offDef, game);
+    } else {
+      const game = behind(this.#standings, playing, this.#games);
+      lane.job = nextJob(this.#standings, game, playing, Math.random);
+    }
     lane.thread.post({ t: "job", job: lane.job });
   }
 
@@ -266,7 +303,8 @@ export class TourneyRun {
   }
 
   #done(result: Result): void {
-    take(this.#standings, result);
+    if (result.kind === "offDef") takeOffDef(this.#offDef, result);
+    else take(this.#standings, result);
     if (this.#keeper !== null) void this.#keeper.store.keep(result.game, keptGame(result, this.#keeper.version));
     if (Date.now() - this.#savedAt > SAVE_MS) this.save();
     this.#changed();
@@ -294,7 +332,7 @@ export function tourneyActions(
     const [t42, tn51, moon] = await Promise.all([records.all("t42"), records.all("tn51"), records.all("moon")]);
     return { t42, tn51, moon };
   };
-  return {
+  const actions: Omit<TourneyActions, "test" | "setTest" | "offDef"> = {
     keptGames: kept,
     async gamesFile() {
       const now = Date.now();
@@ -325,5 +363,23 @@ export function tourneyActions(
     },
     reset: (games) => run.reset(games),
     watch: (fn) => run.watch(fn),
+  };
+  // The test's getters copied as getters, so they read the tournament live (a spread would freeze them).
+  const live: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(testActions(run));
+  return Object.defineProperties(actions, live) as TourneyActions;
+}
+
+/** The screen's test choice and the offense-against-defense standings, from the tournament running. */
+function testActions(run: TourneyRun): Pick<TourneyActions, "test" | "setTest" | "offDef"> {
+  return {
+    get test() {
+      return run.test;
+    },
+    setTest: (test) => {
+      run.test = test;
+    },
+    get offDef() {
+      return run.offDef;
+    },
   };
 }

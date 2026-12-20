@@ -468,6 +468,12 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   face up and steps through the deal, every bid, the trump and every play with the bot's reason, from any seat.
   > "add a face up replay button that allows you to watch any game with all dominoes face up and view from any
   > perspective. And filter games by details. You will see bidding, trump pick and playing" _(John, 2026-12-20)_
+  The tournament can run a second test, offense against defense: every seat one of two characters (or one against
+  itself), one side bidding as it would and the other never bidding; each deal played again with the roles and cards
+  swapped; in Texas Moon one seat or two on offense. Every pair meets equally. Its standings (bid rate, made, sets on
+  defense, against itself) are kept apart from the ratings.
+  > "one team never bids and the other team only bids when they normally would ... this will be offensive versus
+  > defensive data ... you pick your game and then you pick what you're testing" _(John, 2026-12-20)_
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

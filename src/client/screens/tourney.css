@@ -210,3 +210,17 @@
 .tnCopy .tnSave {
   flex: 1 1 100%;
 }
+
+/* The standard tournament's part and the offense-against-defense test's (tourney-view.ts): one shows at a time. */
+.tnPart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tnPart[hidden] {
+  display: none;
+}
+/* The offense-against-defense table: name, then four figures. */
+.odRow {
+  grid-template-columns: minmax(0, 1fr) repeat(4, 3.2em);
+}

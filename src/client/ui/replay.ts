@@ -156,6 +156,8 @@ export interface HandSummary {
   readonly hand: number;
   readonly who: readonly string[];
   readonly line: string;
+  /** The test the hand was played for. */
+  readonly test: "standard" | "offDef";
   readonly bidder: string;
   /** The winning bid as it reads ("36", "Nello", "Shoot"). */
   readonly bid: string;
@@ -170,7 +172,7 @@ export interface HandSummary {
   readonly layDown: boolean;
 }
 
-const BID_TOKEN = /([.s]|[0-9]{1,2}|[mn][0-9])([FBC])/g;
+const BID_TOKEN = /([.s]|[0-9]{1,2}|[mn][0-9])([FBCD])/g;
 
 function bidReads(token: string): string {
   if (token === "s") return "Shoot";
@@ -213,6 +215,7 @@ export function summaries(game: GameId, kept: readonly KeptGame[]): HandSummary[
         hand,
         who: k.who,
         line,
+        test: k.test === "offDef" ? "offDef" : "standard",
         bidder: n < 0 ? "Partner" : (k.who[n] ?? "?"),
         bid: bidReads(won.token),
         contract: parsed.contract,
@@ -241,9 +244,10 @@ export interface HandFilter {
   readonly outcome: "any" | "made" | "set";
   readonly contract: "any" | "pip" | "doubles" | "noTrump" | "nello";
   readonly touch: "any" | "slip" | "bolder" | "cautious" | "layDown";
+  readonly test: "any" | "standard" | "offDef";
 }
 
-export const NO_FILTER: HandFilter = { who: null, outcome: "any", contract: "any", touch: "any" };
+export const NO_FILTER: HandFilter = { who: null, outcome: "any", contract: "any", touch: "any", test: "any" };
 
 const CONTRACT_KIND: Readonly<Record<string, HandFilter["contract"]>> = {
   D: "doubles",
@@ -267,6 +271,7 @@ const TOUCHES: { readonly [T in HandFilter["touch"]]: (s: HandSummary) => boolea
 
 export function matches(s: HandSummary, f: HandFilter): boolean {
   if (f.who !== null && !s.who.includes(f.who)) return false;
+  if (f.test !== "any" && s.test !== f.test) return false;
   if (f.outcome !== "any" && s.made !== (f.outcome === "made")) return false;
   if (f.contract !== "any" && contractKind(s.contract) !== f.contract) return false;
   return TOUCHES[f.touch](s);

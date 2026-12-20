@@ -21,6 +21,10 @@ import type { Sounds } from "./sound.ts";
 import { ResetCard } from "./tourney-reset.ts";
 import type { KeptGames } from "./replay-view.ts";
 import { ReplayView } from "./replay-view.ts";
+import type { Test } from "../../engine/ai/tournament.ts";
+import type { OffDefTournament } from "../ui/offdef.ts";
+import { offDefText } from "../ui/offdef.ts";
+import { offDefBoard } from "./offdef-board.ts";
 
 export const LEVEL_NAMES = ["Off", "Light", "Medium", "Full"] as const;
 
@@ -37,6 +41,11 @@ export interface TourneyActions {
   setGame(game: GameId, on: boolean): void;
   readonly threads: number;
   readonly paused: boolean;
+  /** What the tournament tests, and switching it (John, 2026-12-20: "you pick your game and then what you're testing"). */
+  readonly test: Test;
+  setTest(test: Test): void;
+  /** The offense-against-defense test's standings. */
+  readonly offDef: OffDefTournament;
   /** Every kept mini game in full, to watch (replay-view.ts). */
   keptGames(): Promise<KeptGames>;
   /** Every kept mini game in full, as a zipped text file with its guide (tourney-file.ts). */
@@ -60,6 +69,10 @@ export class TourneyView {
   readonly #levels: ChipGroup;
   readonly #playing = el("div", "chips tnPlaying");
   readonly #resetCard: ResetCard;
+  readonly #tests: ChipGroup;
+  /** The standard tournament's part of the screen, and the offense-against-defense test's. */
+  readonly #standard = el("div", "tnPart");
+  readonly #offDefPart = el("div", "tnPart");
   readonly #replay: ReplayView;
   readonly #sorts: ChipGroup;
   readonly #layer: Layer;
@@ -85,20 +98,11 @@ export class TourneyView {
       this.#sorts.paint(k);
       this.#drawBoard();
     });
-    const body = el("div", "tnBody");
-    body.append(
-      el("div", "tnNote", "Plays the bot characters against each other while no bot of yours is thinking."),
-      this.#levels.node,
-      el("div", "tnNote", "Games it plays: tap one to skip it."),
-      this.#playing,
-      this.#status,
-      this.#games,
-      el("div", "tnHeading", "Leaderboard"),
-      el("div", "tnNote", "Sort by:"),
-      this.#sorts.node,
-      this.#board,
-      this.#copyRow(),
-    );
+    this.#tests = chipGroup(TESTS, (k) => {
+      sounds.play("click");
+      actions.setTest(k === 1 ? "offDef" : "standard");
+    });
+    const body = this.#body();
     const close = button("Close", "plain", () => {
       sounds.play("click");
       this.#layer.close();
@@ -113,6 +117,31 @@ export class TourneyView {
     this.#replay = new ReplayView(root, () => actions.keptGames(), sounds, layers, this.#layer);
     this.#resetCard = new ResetCard(root, layers, this.#layer, sounds, (games) => actions.reset(games));
     actions.watch(() => this.#soon());
+  }
+
+  /** The screen's scrolling body: the level, the games, the test, its standings, the Watch, Save and Copy buttons. */
+  #body(): HTMLElement {
+    this.#standard.append(
+      this.#games,
+      el("div", "tnHeading", "Leaderboard"),
+      el("div", "tnNote", "Sort by:"),
+      this.#sorts.node,
+      this.#board,
+    );
+    const body = el("div", "tnBody");
+    body.append(
+      el("div", "tnNote", "Plays the bot characters against each other while no bot of yours is thinking."),
+      this.#levels.node,
+      el("div", "tnNote", "Games it plays: tap one to skip it."),
+      this.#playing,
+      el("div", "tnNote", "What it tests:"),
+      this.#tests.node,
+      this.#status,
+      this.#standard,
+      this.#offDefPart,
+      this.#copyRow(),
+    );
+    return body;
   }
 
   open(): void {
@@ -143,6 +172,14 @@ export class TourneyView {
         : a.paused
           ? "Paused while your bots think."
           : `Playing on ${a.threads} thread${a.threads === 1 ? "" : "s"}.`;
+    this.#tests.paint(a.test === "offDef" ? 1 : 0);
+    const offDef = a.test === "offDef";
+    this.#standard.hidden = offDef;
+    this.#offDefPart.hidden = !offDef;
+    if (offDef) {
+      this.#offDefPart.replaceChildren(...offDefBoard(a.offDef, a.games));
+      return;
+    }
     this.#games.replaceChildren(...GAME_IDS.map((g) => gameBox(g, a.standings[g], a.games.includes(g))));
     this.#drawBoard();
   }
@@ -263,7 +300,9 @@ export class TourneyView {
     row.append(
       watch,
       this.#saveButton(),
-      copy("Copy results", () => resultsText(t())),
+      copy("Copy results", () =>
+        this.#actions.test === "offDef" ? offDefText(this.#actions.offDef) : resultsText(t()),
+      ),
       copy("Copy log", () => logText(t())),
       copy("Copy both", () => `==== RESULTS ====\n${resultsText(t())}\n\n==== GAME LOG ====\n${logText(t())}`),
     );
@@ -273,6 +312,9 @@ export class TourneyView {
 
 /** The Save button's labels, in one place so the button doesn't change size (UI-010). */
 const SAVE_LABELS = ["Save every game (zip)", "Preparing the file…", "Share the file", "Couldn't make the file"];
+
+/** The tests it can run (ui/offdef.ts for the second). */
+const TESTS = ["Standard", "Offense vs defense"];
 
 const SHORT: { readonly [Game in GameId]: string } = { t42: "42", tn51: "51", moon: "Moon" };
 /** The leaderboard's sorts: the average of the three games, then each game alone. */

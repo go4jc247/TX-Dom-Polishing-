@@ -31,6 +31,8 @@ const TOUCHES = ["Any", "Slips", "Bold bids", "Cautious bids", "Lay-downs"] as c
 const OUTCOME_OF: readonly HandFilter["outcome"][] = ["any", "made", "set"];
 const CONTRACT_OF: readonly HandFilter["contract"][] = ["any", "pip", "doubles", "noTrump", "nello"];
 const TOUCH_OF: readonly HandFilter["touch"][] = ["any", "slip", "bolder", "cautious", "layDown"];
+const TESTS = ["Any", "Standard", "Offense vs defense"] as const;
+const TEST_OF: readonly HandFilter["test"][] = ["any", "standard", "offDef"];
 
 export class ReplayView {
   readonly #sounds: Sounds;
@@ -122,6 +124,10 @@ export class ReplayView {
       row(
         "Look for",
         group(TOUCHES, TOUCH_OF, (touch) => ({ touch })),
+      ),
+      row(
+        "Test",
+        group(TESTS, TEST_OF, (test) => ({ test })),
       ),
     );
     return box;

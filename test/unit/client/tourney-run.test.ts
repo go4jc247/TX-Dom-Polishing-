@@ -3,8 +3,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { TourneyRecords } from "../../../src/client/net/tourney-records.ts";
 import type { Result } from "../../../src/engine/ai/tournament.ts";
-import { TourneyRun } from "../../../src/client/tourney-run.ts";
+import { TourneyRun, tourneyActions } from "../../../src/client/tourney-run.ts";
 import type { TourneyAsk, TourneyReply, TourneyThread } from "../../../src/client/web/tourney-thread.ts";
 import { MapStorage } from "./fakes.ts";
 
@@ -178,4 +179,26 @@ test("every finished mini game is kept in full, and a reset clears only the game
   assert.equal(kept[0]?.game, job.job.game);
   run.reset(["tn51"]);
   assert.deepEqual(cleared, [["tn51"]]);
+});
+
+test("the test chosen is kept, and offense-against-defense mini games count apart from the ratings", () => {
+  const { run, threads, storage } = started(3);
+  run.test = "offDef";
+  run.level = "medium";
+  const lane = threads.filter((t) => !t.stopped).at(-1);
+  const job = lane?.jobs.at(-1);
+  assert.ok(job?.t === "job" && job.job.test === "offDef");
+  lane?.answer({ kind: "offDef", game: job.job.game, i: job.job.i, who: job.job.who, hands: [], record: [] });
+  assert.equal(run.offDef[job.job.game].games, 1);
+  assert.equal(run.standings[job.job.game].games, 0, "the ratings are untouched");
+  assert.equal(new TourneyRun(storage, () => null, 3).test, "offDef");
+});
+
+test("the screen reads the test live: switching it shows at once", () => {
+  const { run } = started(3);
+  const actions = tourneyActions(run, new TourneyRecords(undefined), { version: "v", label: "" });
+  assert.equal(actions.test, "standard");
+  actions.setTest("offDef");
+  assert.equal(actions.test, "offDef");
+  assert.equal(actions.offDef, run.offDef);
 });

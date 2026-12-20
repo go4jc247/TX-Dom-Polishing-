@@ -61,6 +61,7 @@ export const BID_REASONS = [
   ["F", "as the full bot would bid"],
   ["B", "bolder than the full bot: a higher bid, or a bid where it would pass"],
   ["C", "more cautious than the full bot: a lower bid, or a pass where it would bid"],
+  ["D", "defending: never bids (the offense-against-defense test)"],
 ] as const;
 
 const REASONS_PER_PLAY = 8;
@@ -177,6 +178,11 @@ export class HandRecord {
     const touched = full?.type === "play" && full.tile !== tile;
     const reason = touched ? touch(view, before, tile) : playReason(why);
     return ALPHABET[position * REASONS_PER_PLAY + reason] ?? "?";
+  }
+
+  /** A pass by a seat that only defends (the offense-against-defense test). */
+  defend(): void {
+    this.#bids.push(".D");
   }
 
   /** The hand as one line, with its result after a bar: M or S (made or set) and the points or scores. */
@@ -317,7 +323,7 @@ class Replayer {
   }
 
   bids(bids: string): string | null {
-    for (const [, token = "", reason = ""] of bids.matchAll(/([.s]|[0-9]{1,2}|[mn][0-9])([FBC])/g)) {
+    for (const [, token = "", reason = ""] of bids.matchAll(/([.s]|[0-9]{1,2}|[mn][0-9])([FBCD])/g)) {
       const wrong = this.step(bidAction(this.#game, token), reason);
       if (wrong !== null) return `bid ${token}: ${wrong}`;
     }
