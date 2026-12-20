@@ -1,7 +1,9 @@
 // The bot tournament's mini games (R-099, John, 2026-12-15: "run games in the background when idle"), played by the
-// bot characters (characters.ts) one move at a time, so whoever runs them can stop between any two moves. A Texas 42 or
-// Tennessee 51 mini game: two characters on opposing teams, each with steady average partners (PARTNER), four deals
-// each played twice with the characters swapping seats and cards. A Texas Moon mini game: three characters, two deals,
+// bot characters (characters.ts) one move at a time, so whoever runs them can stop between any two moves. A Texas 42
+// mini game: two characters on opposing teams, each with a steady average partner (PARTNER). A Tennessee 51 one: two
+// characters, each team three copies of its character (John, 2026-12-20: "three of the same versus three", since two
+// average partners drowned out each character's style). Both: four deals, each played twice with the characters
+// swapping seats and cards. A Texas Moon mini game: three characters, two deals,
 // each played three times so every character sits in every seat. A hand everyone passes is thrown in and dealt again,
 // as the rules say. Pure: the mini game's number fixes its deals, so any of them replays exactly.
 
@@ -16,7 +18,7 @@ import type { Skills } from "./character.ts";
 import { CHARACTERS } from "./characters.ts";
 import { chooseActionAs } from "./bot.ts";
 
-/** The steady average partner every character plays with: a little cautious, so the character does more bidding. */
+/** The steady average partner every character plays with in Texas 42: a little cautious, so the character does more bidding. */
 export const PARTNER: { readonly name: string; readonly skills: Skills } = {
   name: "Partner",
   skills: { bid: 5, nerve: 3, trump: 5, memory: 5, read: 5, team: 5, look: 5, steady: 5, special: 5 },
@@ -80,6 +82,17 @@ export type Result =
 /** Who plays each seat: a character's index, or -1 for a partner. */
 type Seating = readonly number[];
 
+/**
+ * Who sits where in a partnership mini game: the first character in seat `mine`, the second in the seat after it. In
+ * Texas 42 the other seats are partners; in Tennessee 51 each team is all one character, its own team-mates.
+ */
+export function pairSeating(game: GameId, a: number, b: number, mine: Seat): Seating {
+  const seats = seatsOf(GAMES[game].seatRing);
+  const other: Seat = mine === 0 ? 1 : 0;
+  if (game === "tn51") return seats.map((s) => (teamOf(s) === teamOf(mine) ? a : b));
+  return seats.map((s) => (s === mine ? a : s === other ? b : -1));
+}
+
 /** A deal's seed: the mini game's number, the deal, and the redeal. */
 const seedOf = (job: Job, deal: number, redeal: number): Seed => [100_000 + job.i, deal, redeal, 2026];
 
@@ -141,12 +154,11 @@ function totals(hands: readonly PairHand[]): { marks: [number, number]; points: 
 /** A partnership mini game, a move at a time. */
 function* pairGame(job: Job): Generator<void, Result> {
   const [a = 0, b = 1] = job.who;
-  const seats = seatsOf(GAMES[job.game].seatRing);
   const hands: PairHand[] = [];
   for (let deal = 0; deal < PAIR_DEALS; deal++) {
     for (const swap of [false, true]) {
       const mine: Seat = swap ? 1 : 0;
-      const seating = seats.map((s) => (s === mine ? a : s === (swap ? 0 : 1) ? b : -1));
+      const seating = pairSeating(job.game, a, b, mine);
       const result = partnershipResult(yield* biddenHand(job, deal, seating));
       if (result !== null) hands.push(pairHand(result, seating, mine));
     }

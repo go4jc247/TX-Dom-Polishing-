@@ -275,10 +275,13 @@ export function resultsText(t: Tournament): string {
 /** Every game's log as text to copy. */
 export function logText(t: Tournament): string {
   const parts = GAME_IDS.map((g) => {
+    const swapped = "Four deals, each played twice with the sides swapped; points listed first player first.";
     const how =
       g === "moon"
         ? "Two deals, each played three times, every character in every seat; hand points in the order the players are listed."
-        : "Each character plays with steady average partners. Four deals, each played twice with the sides swapped; points listed first player first.";
+        : g === "tn51"
+          ? `Each team is three copies of its character. ${swapped}`
+          : `Each character plays with a steady average partner. ${swapped}`;
     return `== ${GAME_NAMES[g]}: ${t[g].log.length} mini games ==\n${how}\n${t[g].log.join("\n")}`;
   });
   return `Tournament game log. A mini game's number fixes its deals, so any of them can be replayed move by move.\n\n${parts.join("\n\n")}`;
