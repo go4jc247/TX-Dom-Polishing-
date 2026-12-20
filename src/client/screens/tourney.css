@@ -205,3 +205,8 @@
   color: #fde68a;
   opacity: 1;
 }
+
+/* Save every game (tourney-view.ts): its own row above the Copy buttons. */
+.tnCopy .tnSave {
+  flex: 1 1 100%;
+}

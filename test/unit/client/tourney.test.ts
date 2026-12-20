@@ -32,6 +32,7 @@ const pair = (marks: [number, number], i = 0): Result => ({
     { side: 0, made: true, level: 36, special: "", pts: [40, 11], byChar: true },
     { side: 1, made: false, level: 34, special: "", pts: [30, 21], byChar: false },
   ],
+  record: [],
 });
 
 test("a win moves the ratings, counts the character's own bid and the defence, and is logged", () => {

@@ -16,7 +16,8 @@ import { DEFAULT_OPTIONS } from "../t42/options.ts";
 import type { HandResult } from "../t42/state.ts";
 import type { Skills } from "./character.ts";
 import { CHARACTERS } from "./characters.ts";
-import { chooseActionAs } from "./bot.ts";
+import { chooseActionWhy } from "./bot.ts";
+import { HandRecord } from "./tourney-record.ts";
 
 /** The steady average partner every character plays with in Texas 42: a little cautious, so the character does more bidding. */
 export const PARTNER: { readonly name: string; readonly skills: Skills } = {
@@ -69,6 +70,8 @@ export type Result =
       readonly marks: readonly [number, number];
       readonly points: readonly [number, number];
       readonly hands: readonly PairHand[];
+      /** Every hand as one line of the full record (tourney-record.ts). */
+      readonly record: readonly string[];
     }
   | {
       readonly kind: "moon";
@@ -77,6 +80,7 @@ export type Result =
       readonly who: readonly number[];
       readonly scores: readonly number[];
       readonly hands: readonly MoonHand[];
+      readonly record: readonly string[];
     };
 
 /** Who plays each seat: a character's index, or -1 for a partner. */
@@ -96,33 +100,47 @@ export function pairSeating(game: GameId, a: number, b: number, mine: Seat): Sea
 /** A deal's seed: the mini game's number, the deal, and the redeal. */
 const seedOf = (job: Job, deal: number, redeal: number): Seed => [100_000 + job.i, deal, redeal, 2026];
 
-function moveOf(view: SeatView, who: number): ReturnType<typeof chooseActionAs> {
+function moveOf(view: SeatView, who: number): ReturnType<typeof chooseActionWhy> {
   const c = CHARACTERS[who];
   return c === undefined
-    ? chooseActionAs(view, PARTNER.name, PARTNER.skills)
-    : chooseActionAs(view, c.name, c.skills[view.game]);
+    ? chooseActionWhy(view, PARTNER.name, PARTNER.skills)
+    : chooseActionWhy(view, c.name, c.skills[view.game]);
+}
+
+/** Who sits where as the record writes it: A, B (and C) the job's characters in order, - a partner. */
+function seatLetters(job: Job, seating: Seating): string {
+  return seating.map((c) => (c === -1 ? "-" : (["A", "B", "C"][job.who.indexOf(c)] ?? "?"))).join("");
+}
+
+interface Played {
+  readonly state: GameState;
+  /** The hand's line of the full record. */
+  readonly line: string;
 }
 
 /** One hand from `seed` with `seating`, a move at a time; its end state, whose result is null when everyone passed. */
-function* hand(game: GameId, seed: Seed, seating: Seating): Generator<void, GameState> {
-  const rules = GAMES[game];
+function* hand(job: Job, seed: Seed, seating: Seating): Generator<void, Played> {
+  const rules = GAMES[job.game];
   let state = rules.newGame(DEFAULT_OPTIONS, seed).state;
+  const record = new HandRecord(state, seatLetters(job, seating));
   while (state.phase !== "handOver" && state.phase !== "gameOver") {
     const seat = state.turn;
-    const action = moveOf(rules.view(state, seat), seating[seat] ?? -1);
-    const applied = rules.apply(state, seat, action);
+    const view = rules.view(state, seat);
+    const move = moveOf(view, seating[seat] ?? -1);
+    const applied = rules.apply(state, seat, move.action);
     if (!applied.ok) throw new Error(`a bot's move was refused: ${applied.message}`);
+    if (move.action !== null) record.move(state, view, move.action, move.full, move.why);
     state = applied.state;
     yield;
   }
-  return state;
+  return { state, line: record.line(state) };
 }
 
 /** A hand dealt again while everyone passes; null when they passed every time. */
-function* biddenHand(job: Job, deal: number, seating: Seating): Generator<void, GameState | null> {
+function* biddenHand(job: Job, deal: number, seating: Seating): Generator<void, Played | null> {
   for (let redeal = 0; redeal <= REDEALS; redeal++) {
-    const state = yield* hand(job.game, seedOf(job, deal, redeal), seating);
-    if (state.result !== null) return state;
+    const played = yield* hand(job, seedOf(job, deal, redeal), seating);
+    if (played.state.result !== null) return played;
   }
   return null;
 }
@@ -155,15 +173,19 @@ function totals(hands: readonly PairHand[]): { marks: [number, number]; points: 
 function* pairGame(job: Job): Generator<void, Result> {
   const [a = 0, b = 1] = job.who;
   const hands: PairHand[] = [];
+  const record: string[] = [];
   for (let deal = 0; deal < PAIR_DEALS; deal++) {
     for (const swap of [false, true]) {
       const mine: Seat = swap ? 1 : 0;
       const seating = pairSeating(job.game, a, b, mine);
-      const result = partnershipResult(yield* biddenHand(job, deal, seating));
-      if (result !== null) hands.push(pairHand(result, seating, mine));
+      const played = yield* biddenHand(job, deal, seating);
+      const result = partnershipResult(played?.state ?? null);
+      if (result === null || played === null) continue;
+      hands.push(pairHand(result, seating, mine));
+      record.push(played.line);
     }
   }
-  return { kind: "pair", game: job.game, i: job.i, who: [a, b], ...totals(hands), hands };
+  return { kind: "pair", game: job.game, i: job.i, who: [a, b], ...totals(hands), hands, record };
 }
 
 /** A Texas Moon mini game, a move at a time. */
@@ -171,12 +193,15 @@ function* moonGame(job: Job): Generator<void, Result> {
   const trio = job.who;
   const scores = trio.map(() => 0);
   const hands: MoonHand[] = [];
+  const record: string[] = [];
   for (let k = 0; k < MOON_DEALS * 3; k++) {
     const turn = k % 3;
     const seating = [0, 1, 2].map((s) => trio[(s + turn) % 3] ?? 0);
-    const end = yield* biddenHand(job, Math.floor(k / 3), seating);
+    const played = yield* biddenHand(job, Math.floor(k / 3), seating);
+    const end = played?.state ?? null;
     const result = end === null || end.game !== "moon" ? null : end.result;
-    if (result === null) continue;
+    if (result === null || played === null) continue;
+    record.push(played.line);
     const pts = trio.map((c) =>
       seating.reduce((sum, at, seat) => sum + (at === c ? (result.scored[seat] ?? 0) : 0), 0),
     );
@@ -184,7 +209,7 @@ function* moonGame(job: Job): Generator<void, Result> {
     const bidder = trio.indexOf(seating[result.bidder] ?? 0);
     hands.push({ bidder, made: result.made, level: result.bid.tricks, special: specialOf(result.bid), pts });
   }
-  return { kind: "moon", game: job.game, i: job.i, who: trio, scores, hands };
+  return { kind: "moon", game: job.game, i: job.i, who: trio, scores, hands, record };
 }
 
 /** Plays `job`'s mini game a move at a time: each `next()` makes one move; the last returns its result. */

@@ -457,6 +457,13 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "When I click reset, give me an option to reset just one of the games or have a check box where I can select the
   > games I want to reset and preserve another one. Also in the leaderboard, I want to be able to sort it by game"
   > _(John, 2026-12-20)_
+  Every mini game is kept on the device in full, a line per hand: the deal, every bid, the contract and every play,
+  each bid and play with the bot's reason in one character. Save every game zips them into one text file whose guide
+  explains every character, with a hand decoded step by step, and hands it to the Share sheet.
+  > "Invent a compact way that you could list what each player was dealt, and showing who won the lead and each trick"
+  > "Could you also add the bots decisions why they chose that decision?" "Let's go simpler 85 characters make sure
+  > you have an explanation in the text and export as a zip file ... make sure you're exporting it to the share sheet"
+  > _(John, 2026-12-20)_
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

@@ -10,6 +10,9 @@ import { cryptoRandomness, realTimers } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { HistoryStore } from "../host/history.ts";
 import { HistoryDb, historyFile, historyFileName } from "./net/history-db.ts";
+import { TourneyRecords } from "./net/tourney-records.ts";
+import { zipText } from "./net/zip.ts";
+import { tourneyFileName, tourneyFileText } from "./ui/tourney-file.ts";
 import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
 import { pageDevice, PlayerIdentity } from "./net/player-who.ts";
 import { LocalTransport } from "./net/local-transport.ts";
@@ -115,7 +118,11 @@ export class App {
     this.#prefs = new DevicePrefs(storage, document.documentElement);
     this.#sounds = new Sounds(storage, FILES, pageOutput(window, ONSET_BY_URL), MUSIC);
     const layers = new Layers(document);
-    const tourney = new TourneyRun(storage, tourneyThread, navigator.hardwareConcurrency || 2);
+    const records = new TourneyRecords(typeof indexedDB === "undefined" ? undefined : indexedDB);
+    const tourney = new TourneyRun(storage, tourneyThread, navigator.hardwareConcurrency || 2, {
+      store: records,
+      version: site.label === "" ? site.version : site.label,
+    });
     this.#tourney = tourney;
     this.#bracket = new BracketRun(storage, tourney);
     this.#game = new GameScreen(root, this.#gameActions(site), this.#sounds, layers, this.#thinker);
@@ -150,7 +157,7 @@ export class App {
       layers,
     );
     // Last, so it lies over the game's table and panels.
-    this.#tourneyView = new TourneyView(root, tourneyActions(tourney), this.#sounds, layers);
+    this.#tourneyView = new TourneyView(root, tourneyActions(tourney, records, site), this.#sounds, layers);
     this.#bracketView = new BracketView(root, this.#bracketActions(), this.#sounds, layers);
     document.addEventListener("visibilitychange", () => this.#woke());
   }
@@ -451,8 +458,14 @@ export class App {
 }
 
 /** What the tournament's screen shows and changes, from the tournament running. */
-function tourneyActions(run: TourneyRun): TourneyActions {
+function tourneyActions(run: TourneyRun, records: TourneyRecords, site: Site): TourneyActions {
   return {
+    async gamesFile() {
+      const now = Date.now();
+      const [t42, tn51, moon] = await Promise.all([records.all("t42"), records.all("tn51"), records.all("moon")]);
+      const text = tourneyFileText({ t42, tn51, moon }, site.label === "" ? site.version : site.label, now);
+      return { bytes: await zipText(tourneyFileName(now, "txt"), text), name: tourneyFileName(now, "zip") };
+    },
     get standings() {
       return run.standings;
     },

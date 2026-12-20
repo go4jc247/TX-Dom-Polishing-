@@ -13,6 +13,8 @@ import { GAME_IDS } from "../engine/games.ts";
 import type { Tournament } from "./ui/tourney.ts";
 import { behind, resetGames, nextJob, playedGamesFrom, switchedGames, take, tournamentFrom } from "./ui/tourney.ts";
 import type { TourneyReply, TourneyThread } from "./web/tourney-thread.ts";
+import type { KeptGame } from "./ui/tourney-file.ts";
+import { keptGame } from "./ui/tourney-file.ts";
 import type { Finished, MyRating } from "./ui/my-rating.ts";
 import { myRatingFrom, rated } from "./ui/my-rating.ts";
 
@@ -64,6 +66,12 @@ export function watched(thinker: Thinker, busy: (on: boolean) => void): Thinker 
 
 const levelFrom = (text: string | null): Level => LEVELS.find((l) => l === text) ?? "off";
 
+/** Where every finished mini game is kept in full (client/net/tourney-records.ts), and cleared by Reset. */
+export interface GameKeeper {
+  keep(game: GameId, kept: KeptGame): Promise<void>;
+  clear(games: readonly GameId[]): Promise<void>;
+}
+
 interface Lane {
   readonly thread: TourneyThread;
   job: Job | null;
@@ -86,7 +94,16 @@ export class TourneyRun {
   #matchThread: TourneyThread | null = null;
   readonly #matchDone = new Map<string, (result: MatchResult) => void>();
 
-  constructor(storage: KeyValue, start: () => TourneyThread | null, cores: number) {
+  /** Keeps every mini game in full, stamped with the app's version; none in tests. */
+  readonly #keeper: { readonly store: GameKeeper; readonly version: string } | null;
+
+  constructor(
+    storage: KeyValue,
+    start: () => TourneyThread | null,
+    cores: number,
+    keeper: { readonly store: GameKeeper; readonly version: string } | null = null,
+  ) {
+    this.#keeper = keeper;
     this.#storage = storage;
     this.#start = start;
     this.#cores = cores;
@@ -199,6 +216,7 @@ export class TourneyRun {
   /** Starts the standings of `games` again (every game when none is given), keeping the others. */
   reset(games: readonly GameId[] = GAME_IDS): void {
     this.#standings = resetGames(this.#standings, games);
+    void this.#keeper?.store.clear(games);
     this.#restart();
     this.save();
     this.#changed();
@@ -245,6 +263,7 @@ export class TourneyRun {
 
   #done(result: Result): void {
     take(this.#standings, result);
+    if (this.#keeper !== null) void this.#keeper.store.keep(result.game, keptGame(result, this.#keeper.version));
     if (Date.now() - this.#savedAt > SAVE_MS) this.save();
     this.#changed();
   }

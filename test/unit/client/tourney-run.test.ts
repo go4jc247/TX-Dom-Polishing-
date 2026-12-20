@@ -65,7 +65,7 @@ test("a finished mini game goes into the standings and the thread gets the next;
   assert.ok(job?.t === "job");
   const result: Result =
     job.job.game === "moon"
-      ? { kind: "moon", game: "moon", i: job.job.i, who: job.job.who, scores: [3, 1, 0], hands: [] }
+      ? { kind: "moon", game: "moon", i: job.job.i, who: job.job.who, scores: [3, 1, 0], hands: [], record: [] }
       : {
           kind: "pair",
           game: job.job.game,
@@ -74,6 +74,7 @@ test("a finished mini game goes into the standings and the thread gets the next;
           marks: [1, 0],
           points: [30, 12],
           hands: [],
+          record: [],
         };
   thread.answer(result);
   assert.equal(run.standings[job.job.game].games, 1);
@@ -90,7 +91,15 @@ test("the level and the standings are kept on the device", () => {
   run.level = "medium";
   const ask = threads[0]?.jobs[0];
   assert.ok(ask?.t === "job");
-  threads[0]?.answer({ kind: "moon", game: "moon", i: ask.job.i, who: [0, 1, 2], scores: [1, 0, 0], hands: [] });
+  threads[0]?.answer({
+    kind: "moon",
+    game: "moon",
+    i: ask.job.i,
+    who: [0, 1, 2],
+    scores: [1, 0, 0],
+    hands: [],
+    record: [],
+  });
   run.save();
   const again = new TourneyRun(storage, () => null, 3);
   assert.equal(again.level, "medium");
@@ -120,4 +129,53 @@ test("a reset of some games keeps the others", () => {
   assert.deepEqual([run.standings.t42.games, run.standings.tn51.games], [4, 0]);
   run.reset();
   assert.equal(run.standings.t42.games, 0);
+});
+
+test("every finished mini game is kept in full, and a reset clears only the games reset", () => {
+  const kept: { game: string; lines: readonly string[] }[] = [];
+  const cleared: (readonly string[])[] = [];
+  const threads: FakeThread[] = [];
+  const run = new TourneyRun(
+    new MapStorage(),
+    () => {
+      const t = new FakeThread();
+      threads.push(t);
+      return t;
+    },
+    3,
+    {
+      store: {
+        keep: async (game, k) => void kept.push({ game, lines: k.lines }),
+        clear: async (games) => void cleared.push(games),
+      },
+      version: "15.134",
+    },
+  );
+  run.level = "medium";
+  const job = threads[0]?.jobs[0];
+  assert.ok(job?.t === "job");
+  const pair = {
+    kind: "pair" as const,
+    game: job.job.game,
+    i: job.job.i,
+    who: job.job.who,
+    marks: [1, 0] as [number, number],
+    points: [30, 12] as [number, number],
+    hands: [],
+    record: ["ABABAB d0 line |M30-12"],
+  };
+  const moon = {
+    kind: "moon" as const,
+    game: "moon" as const,
+    i: job.job.i,
+    who: job.job.who,
+    scores: [1, 0, 0],
+    hands: [],
+    record: ["ABC d0 line |M1,0,0"],
+  };
+  threads[0]?.answer(job.job.game === "moon" ? moon : pair);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0]?.game, job.job.game);
+  run.reset(["tn51"]);
+  assert.deepEqual(cleared, [["tn51"]]);
 });

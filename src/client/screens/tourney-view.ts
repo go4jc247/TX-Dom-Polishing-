@@ -14,7 +14,7 @@ import type { MyRating } from "../ui/my-rating.ts";
 import { myRank } from "../ui/my-rating.ts";
 import { GAME_NAMES } from "../ui/rules.ts";
 import type { ChipGroup } from "./dom.ts";
-import { button, chipGroup, el } from "./dom.ts";
+import { button, chipGroup, el, stackedLabels } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
@@ -35,6 +35,8 @@ export interface TourneyActions {
   setGame(game: GameId, on: boolean): void;
   readonly threads: number;
   readonly paused: boolean;
+  /** Every kept mini game in full, as a zipped text file with its guide (tourney-file.ts). */
+  gamesFile(): Promise<{ readonly bytes: Uint8Array<ArrayBuffer>; readonly name: string }>;
   /** Starts the standings of `games` again, keeping the others. */
   reset(games: readonly GameId[]): void;
   watch(fn: () => void): void;
@@ -201,6 +203,40 @@ export class TourneyView {
     return row;
   }
 
+  /**
+   * Save every game (John, 2026-12-20: "export it to the share sheet"): the first tap makes the zip, the second hands it
+   * to the phone's Share sheet (Save to Files, AirDrop, Mail...). Two taps, because a phone opens the Share sheet only
+   * straight from a tap, and making the file takes a moment. A browser that can't share files downloads it instead.
+   */
+  #saveButton(): HTMLButtonElement {
+    let file: File | null = null;
+    const b = button("", "plain tnSave", () => {
+      this.#sounds.play("click");
+      if (file === null) {
+        show(1);
+        b.disabled = true;
+        this.#actions.gamesFile().then(
+          ({ bytes, name }) => {
+            file = new File([bytes], name, { type: "application/zip" });
+            b.disabled = false;
+            show(2);
+          },
+          () => {
+            b.disabled = false;
+            show(3);
+          },
+        );
+        return;
+      }
+      const sending = file;
+      file = null;
+      show(0);
+      shareFile(sending);
+    });
+    const show = stackedLabels(b, SAVE_LABELS);
+    return b;
+  }
+
   #copyRow(): HTMLElement {
     const row = el("div", "tnCopy");
     const copy = (label: string, text: () => string): HTMLButtonElement => {
@@ -215,6 +251,7 @@ export class TourneyView {
     };
     const t = (): Tournament => this.#actions.standings;
     row.append(
+      this.#saveButton(),
       copy("Copy results", () => resultsText(t())),
       copy("Copy log", () => logText(t())),
       copy("Copy both", () => `==== RESULTS ====\n${resultsText(t())}\n\n==== GAME LOG ====\n${logText(t())}`),
@@ -222,6 +259,9 @@ export class TourneyView {
     return row;
   }
 }
+
+/** The Save button's labels, in one place so the button doesn't change size (UI-010). */
+const SAVE_LABELS = ["Save every game (zip)", "Preparing the file…", "Share the file", "Couldn't make the file"];
 
 const SHORT: { readonly [Game in GameId]: string } = { t42: "42", tn51: "51", moon: "Moon" };
 /** The leaderboard's sorts: the average of the three games, then each game alone. */
@@ -272,4 +312,21 @@ function flash(b: HTMLButtonElement, text: string, back: string, ms = 1500, afte
     b.textContent = back;
     after?.();
   }, ms);
+}
+
+/** Hands `file` to the Share sheet; where the browser can't share files, downloads it. */
+function shareFile(file: File): void {
+  const data = { files: [file], title: file.name };
+  if (typeof navigator.canShare === "function" && navigator.canShare(data)) {
+    navigator.share(data).catch(() => {
+      // Closed without sharing, or refused: nothing to do.
+    });
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const link = el("a");
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

@@ -34,7 +34,8 @@ import { asCharacterWould } from "./character-moves.ts";
 import { characterOf } from "./characters.ts";
 import { chooseOpponentOut } from "./sit-out.ts";
 import { TN51_BIDDING } from "./tn51/weights.ts";
-import { note } from "./why.ts";
+import type { Why } from "./why.ts";
+import { explained, note } from "./why.ts";
 
 function strategyFor(c: Contract): PlayStrategy {
   return c.kind === "nello" ? nelloPlay : trumpPlay;
@@ -155,6 +156,22 @@ export function chooseAction(view: AnyView, character?: string | null): AnyActio
 /** The bot's move for `view` played by a character named `name` with `skills` (the tournament's partners, R-099). */
 export function chooseActionAs(view: AnyView, name: string, skills: Skills): AnyAction | null {
   return asCharacter(skills, name, () => asCharacterWould(view, fullMove(view)));
+}
+
+/**
+ * `chooseActionAs`, explained (the tournament's full record, John, 2026-12-20: "add the bots' decisions, why they
+ * chose"): the move, the full bot's move before the character's own touches, and why the full bot chose it. The move
+ * is the same as `chooseActionAs`'s: noting only keeps the bot's words.
+ */
+export function chooseActionWhy(
+  view: AnyView,
+  name: string,
+  skills: Skills,
+): { readonly action: AnyAction | null; readonly full: AnyAction | null; readonly why: Why } {
+  return asCharacter(skills, name, () => {
+    const { result: full, why } = explained(() => fullMove(view));
+    return { action: asCharacterWould(view, full), full, why };
+  });
 }
 
 /** The full bot's move, before the character's own touches. */
