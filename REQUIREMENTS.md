@@ -450,6 +450,9 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Have a setting that will let you select different options of how aggressive it searches."
   > "Tennessee 51 just do three copies of the same player ... three of the same versus three, that's probably the
   > best option" _(John, 2026-12-20)_
+  The Bot tournament screen switches each game on or off, so it can play only some of them; the last one on stays on.
+  > "choose which ones I want to run and exclude certain ones ... I could skip those and just do tn 51"
+  > _(John, 2026-12-20)_
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

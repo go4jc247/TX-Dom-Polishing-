@@ -8,8 +8,17 @@ import type { MatchJob, MatchResult } from "../engine/ai/bracket-match.ts";
 import type { Thinker } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { readKey, writeKey } from "./net/local-store.ts";
+import type { GameId } from "../engine/games.ts";
 import type { Tournament } from "./ui/tourney.ts";
-import { behind, freshTournament, nextJob, take, tournamentFrom } from "./ui/tourney.ts";
+import {
+  behind,
+  freshTournament,
+  nextJob,
+  playedGamesFrom,
+  switchedGames,
+  take,
+  tournamentFrom,
+} from "./ui/tourney.ts";
 import type { TourneyReply, TourneyThread } from "./web/tourney-thread.ts";
 import type { Finished, MyRating } from "./ui/my-rating.ts";
 import { myRatingFrom, rated } from "./ui/my-rating.ts";
@@ -21,6 +30,7 @@ export type Level = (typeof LEVELS)[number];
 const LEVEL_KEY = "tx.tourney.level";
 const STANDINGS_KEY = "tx.tourney";
 const MINE_KEY = "tx.tourney.mine";
+const GAMES_KEY = "tx.tourney.games";
 /** The standings are written to storage at most this often, and when the page goes away. */
 const SAVE_MS = 10_000;
 /** The most threads Full starts. */
@@ -73,6 +83,8 @@ export class TourneyRun {
   readonly #start: () => TourneyThread | null;
   readonly #cores: number;
   #level: Level;
+  /** The games it plays (John, 2026-12-20: skip the ones already played plenty). */
+  #games: GameId[];
   #idle = true;
   #lanes: Lane[] = [];
   #savedAt = 0;
@@ -88,6 +100,7 @@ export class TourneyRun {
     this.#standings = tournamentFrom(readKey(storage, STANDINGS_KEY));
     this.#mine = myRatingFrom(readKey(storage, MINE_KEY));
     this.#level = levelFrom(readKey(storage, LEVEL_KEY));
+    this.#games = playedGamesFrom(readKey(storage, GAMES_KEY));
     this.#restart();
   }
 
@@ -116,6 +129,21 @@ export class TourneyRun {
   set level(level: Level) {
     this.#level = level;
     writeKey(this.#storage, LEVEL_KEY, level);
+    this.#restart();
+    this.#changed();
+  }
+
+  /** The games the tournament plays. */
+  get games(): readonly GameId[] {
+    return this.#games;
+  }
+
+  /** Switches a game on or off; the last game left on stays on. Mini games of a game switched off stop. */
+  setGame(game: GameId, on: boolean): void {
+    const next = switchedGames(this.#games, game, on);
+    if (next.length === this.#games.length) return;
+    this.#games = next;
+    writeKey(this.#storage, GAMES_KEY, JSON.stringify(next));
     this.#restart();
     this.#changed();
   }
@@ -210,7 +238,7 @@ export class TourneyRun {
 
   #feed(lane: Lane): void {
     const playing = this.#lanes.flatMap((l) => (l.job === null ? [] : [l.job]));
-    const game = behind(this.#standings, playing);
+    const game = behind(this.#standings, playing, this.#games);
     lane.job = nextJob(this.#standings, game, playing, Math.random);
     lane.thread.post({ t: "job", job: lane.job });
   }

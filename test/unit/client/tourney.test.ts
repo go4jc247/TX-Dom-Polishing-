@@ -11,7 +11,9 @@ import {
   freshTournament,
   logText,
   nextJob,
+  playedGamesFrom,
   resultsText,
+  switchedGames,
   take,
   tierAverages,
   tournamentFrom,
@@ -84,4 +86,18 @@ test("the results and the log read as text, and each tier has an average", () =>
   assert.match(resultsText(t), /Pip \(Learners\): .*Tennessee 51 15\d\d #1 1-0-0/);
   assert.match(logText(t), /== Tennessee 51: 1 mini games ==/);
   assert.equal(tierAverages(t.t42).length, 7);
+});
+
+test("only the games switched on are played; the last one left on stays on; the choice survives storage", () => {
+  const t = freshTournament();
+  t.tn51.games = 50;
+  assert.equal(behind(t, [], ["tn51"]), "tn51", "Tennessee 51 alone, however far ahead");
+  assert.equal(behind(t, [], ["t42", "tn51"]), "t42");
+  assert.deepEqual(switchedGames(["t42", "tn51", "moon"], "t42", false), ["tn51", "moon"]);
+  assert.deepEqual(switchedGames(["tn51"], "moon", true), ["tn51", "moon"]);
+  assert.deepEqual(switchedGames(["tn51"], "tn51", false), ["tn51"]);
+  assert.deepEqual(playedGamesFrom(JSON.stringify(["tn51"])), ["tn51"]);
+  assert.deepEqual(playedGamesFrom(null), ["t42", "tn51", "moon"]);
+  assert.deepEqual(playedGamesFrom("[]"), ["t42", "tn51", "moon"]);
+  assert.deepEqual(playedGamesFrom("not json"), ["t42", "tn51", "moon"]);
 });

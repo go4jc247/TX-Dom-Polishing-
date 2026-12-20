@@ -1,7 +1,7 @@
 // The bot tournament's screen (R-099): how hard the background tournament works, whether it is playing, each game's
 // mini games and its tiers' average ratings, and the leaderboard (each character's rank in each game, sorted by the
 // average); a character's row opens its stats. Copy results, Copy log and Copy both give them as text; Reset, tapped
-// twice, starts the standings again. A card over a scrim (layers.ts).
+// twice, starts the standings again. A chip per game switches it on or off, to play only some of them. A card over a scrim (layers.ts).
 
 import "./tourney.css";
 import type { GameId } from "../../engine/games.ts";
@@ -28,6 +28,9 @@ export interface TourneyActions {
   /** The level as an index into LEVEL_NAMES. */
   readonly level: number;
   setLevel(level: number): void;
+  /** The games it plays; switching one off skips it. */
+  readonly games: readonly GameId[];
+  setGame(game: GameId, on: boolean): void;
   readonly threads: number;
   readonly paused: boolean;
   reset(): void;
@@ -46,6 +49,7 @@ export class TourneyView {
   readonly #games = el("div", "tnGames");
   readonly #board = el("div", "tnBoard");
   readonly #levels: ChipGroup;
+  readonly #playing = el("div", "chips tnPlaying");
   readonly #reset: HTMLButtonElement;
   readonly #layer: Layer;
   #open = -1;
@@ -63,6 +67,8 @@ export class TourneyView {
     body.append(
       el("div", "tnNote", "Plays the bot characters against each other while no bot of yours is thinking."),
       this.#levels.node,
+      el("div", "tnNote", "Games it plays: tap one to skip it."),
+      this.#playing,
       this.#status,
       this.#games,
       el("div", "tnHeading", "Leaderboard"),
@@ -101,6 +107,7 @@ export class TourneyView {
   #draw(): void {
     const a = this.#actions;
     this.#levels.paint(a.level);
+    this.#drawPlaying();
     this.#status.textContent =
       a.level === 0 || a.threads === 0
         ? a.level === 0
@@ -109,8 +116,25 @@ export class TourneyView {
         : a.paused
           ? "Paused while your bots think."
           : `Playing on ${a.threads} thread${a.threads === 1 ? "" : "s"}.`;
-    this.#games.replaceChildren(...GAME_IDS.map((g) => gameBox(g, a.standings[g])));
+    this.#games.replaceChildren(...GAME_IDS.map((g) => gameBox(g, a.standings[g], a.games.includes(g))));
     this.#drawBoard();
+  }
+
+  /** A chip per game, lit while the tournament plays it; the last one lit stays on when tapped. */
+  #drawPlaying(): void {
+    const a = this.#actions;
+    this.#playing.replaceChildren(
+      ...GAME_IDS.map((g) => {
+        const on = a.games.includes(g);
+        const chip = button(SHORT[g], on ? "chip blue" : "chip plain", () => {
+          this.#sounds.play("click");
+          a.setGame(g, !on);
+        });
+        chip.setAttribute("aria-pressed", String(on));
+        chip.setAttribute("aria-label", GAME_NAMES[g]);
+        return chip;
+      }),
+    );
   }
 
   #drawBoard(): void {
@@ -193,9 +217,10 @@ export class TourneyView {
 const SHORT: { readonly [Game in GameId]: string } = { t42: "42", tn51: "51", moon: "Moon" };
 
 /** A game's box: its mini games played and each tier's average rating as a bar. */
-function gameBox(game: GameId, st: Standings): HTMLElement {
+function gameBox(game: GameId, st: Standings, played: boolean): HTMLElement {
   const box = el("div", "tnGame");
-  box.append(el("div", "tnGameName", `${GAME_NAMES[game]} · ${st.games.toLocaleString()} mini games`));
+  const skipped = played ? "" : " · skipped";
+  box.append(el("div", "tnGameName", `${GAME_NAMES[game]} · ${st.games.toLocaleString()} mini games${skipped}`));
   const avg = tierAverages(st);
   const lo = Math.min(...avg) - 30;
   const hi = Math.max(...avg) + 30;

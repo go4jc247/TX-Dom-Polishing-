@@ -97,3 +97,17 @@ test("the level and the standings are kept on the device", () => {
   assert.equal(again.standings.moon.games + again.standings.t42.games + again.standings.tn51.games, 1);
   assert.equal(again.threads, 0, "no thread could start");
 });
+
+test("games switched off aren't played, and the choice is kept on the device", () => {
+  const { run, threads, storage } = started(5);
+  run.setGame("t42", false);
+  run.setGame("moon", false);
+  run.level = "full";
+  const games = threads.filter((t) => !t.stopped).flatMap((t) => t.jobs.map((a) => (a.t === "job" ? a.job.game : "")));
+  assert.ok(games.length > 1);
+  assert.ok(games.every((g) => g === "tn51"));
+  run.setGame("tn51", false);
+  assert.deepEqual(run.games, ["tn51"], "the last game on stays on");
+  const again = new TourneyRun(storage, () => null, 5);
+  assert.deepEqual(again.games, ["tn51"]);
+});

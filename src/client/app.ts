@@ -465,6 +465,10 @@ function tourneyActions(run: TourneyRun): TourneyActions {
     setLevel: (level) => {
       run.level = LEVELS[level] ?? ("off" satisfies Level);
     },
+    get games() {
+      return run.games;
+    },
+    setGame: (game, on) => run.setGame(game, on),
     get threads() {
       return run.threads;
     },

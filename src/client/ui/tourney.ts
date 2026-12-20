@@ -211,10 +211,32 @@ export function logLine(r: Result): string {
   return `#${r.i} ${r.who.map(nameOf).join(", ")}: points ${r.scores.join(", ")} | ${hands.join("; ") || "every hand passed"}`;
 }
 
-/** The game furthest behind in mini games, counting those being played now, so the games keep level. */
-export function behind(t: Tournament, playing: readonly Job[]): GameId {
+/**
+ * The game furthest behind in mini games among `games` (those switched on, every game when none is given), counting
+ * those being played now, so the games keep level.
+ */
+export function behind(t: Tournament, playing: readonly Job[], games: readonly GameId[] = GAME_IDS): GameId {
   const load = (g: GameId): number => t[g].games + playing.filter((j) => j.game === g).length;
-  return GAME_IDS.reduce((a, g) => (load(g) < load(a) ? g : a));
+  const [first = GAME_IDS[0], ...rest] = games;
+  return rest.reduce((a, g) => (load(g) < load(a) ? g : a), first);
+}
+
+/** The games the tournament plays, read back from storage: every game when nothing (or nothing usable) is kept. */
+export function playedGamesFrom(text: string | null): GameId[] {
+  if (text === null) return [...GAME_IDS];
+  try {
+    const kept: unknown = JSON.parse(text);
+    const games = GAME_IDS.filter((g) => Array.isArray(kept) && kept.includes(g));
+    return games.length > 0 ? games : [...GAME_IDS];
+  } catch {
+    return [...GAME_IDS];
+  }
+}
+
+/** The games played after switching `game` on or off; the last game left on can't be switched off. */
+export function switchedGames(games: readonly GameId[], game: GameId, on: boolean): GameId[] {
+  const next = GAME_IDS.filter((g) => (g === game ? on : games.includes(g)));
+  return next.length > 0 ? next : [...games];
 }
 
 function shuffled(xs: readonly number[], random: () => number): number[] {
