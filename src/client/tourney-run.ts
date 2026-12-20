@@ -14,7 +14,11 @@ import type { Tournament } from "./ui/tourney.ts";
 import { behind, resetGames, nextJob, playedGamesFrom, switchedGames, take, tournamentFrom } from "./ui/tourney.ts";
 import type { TourneyReply, TourneyThread } from "./web/tourney-thread.ts";
 import type { KeptGame } from "./ui/tourney-file.ts";
-import { keptGame } from "./ui/tourney-file.ts";
+import { keptGame, tourneyFileName, tourneyFileText } from "./ui/tourney-file.ts";
+import type { TourneyRecords } from "./net/tourney-records.ts";
+import { zipText } from "./net/zip.ts";
+import type { KeptGames } from "./screens/replay-view.ts";
+import type { TourneyActions } from "./screens/tourney-view.ts";
 import type { Finished, MyRating } from "./ui/my-rating.ts";
 import { myRatingFrom, rated } from "./ui/my-rating.ts";
 
@@ -278,4 +282,48 @@ export class TourneyRun {
   #changed(): void {
     for (const fn of this.#watchers) fn();
   }
+}
+
+/** What the tournament's screen shows and changes, from the tournament running. */
+export function tourneyActions(
+  run: TourneyRun,
+  records: TourneyRecords,
+  site: { readonly version: string; readonly label: string },
+): TourneyActions {
+  const kept = async (): Promise<KeptGames> => {
+    const [t42, tn51, moon] = await Promise.all([records.all("t42"), records.all("tn51"), records.all("moon")]);
+    return { t42, tn51, moon };
+  };
+  return {
+    keptGames: kept,
+    async gamesFile() {
+      const now = Date.now();
+      const text = tourneyFileText(await kept(), site.label === "" ? site.version : site.label, now);
+      return { bytes: await zipText(tourneyFileName(now, "txt"), text), name: tourneyFileName(now, "zip") };
+    },
+    get standings() {
+      return run.standings;
+    },
+    get mine() {
+      return run.mine;
+    },
+    get level() {
+      return LEVELS.indexOf(run.level);
+    },
+    setLevel: (level) => {
+      run.level = LEVELS[level] ?? ("off" satisfies Level);
+    },
+    get games() {
+      return run.games;
+    },
+    setGame: (game, on) => run.setGame(game, on),
+    get threads() {
+      return run.threads;
+    },
+    get paused() {
+      return run.paused;
+    },
+    reset: (games) => run.reset(games),
+    watch: (fn) => run.watch(fn),
+  };
 }

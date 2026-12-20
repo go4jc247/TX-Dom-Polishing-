@@ -11,8 +11,6 @@ import type { KeyValue } from "./net/local-store.ts";
 import { HistoryStore } from "../host/history.ts";
 import { HistoryDb, historyFile, historyFileName } from "./net/history-db.ts";
 import { TourneyRecords } from "./net/tourney-records.ts";
-import { zipText } from "./net/zip.ts";
-import { tourneyFileName, tourneyFileText } from "./ui/tourney-file.ts";
 import { gameLog, LocalStore, readKey } from "./net/local-store.ts";
 import { pageDevice, PlayerIdentity } from "./net/player-who.ts";
 import { LocalTransport } from "./net/local-transport.ts";
@@ -20,9 +18,7 @@ import { SocketTransport } from "./net/socket-transport.ts";
 import { timerLater } from "./net/transport.ts";
 import { pageThinker } from "./web/bot-thread.ts";
 import { tourneyThread } from "./web/tourney-thread.ts";
-import type { Level } from "./tourney-run.ts";
-import { LEVELS, TourneyRun, watched } from "./tourney-run.ts";
-import type { TourneyActions } from "./screens/tourney-view.ts";
+import { LEVELS, TourneyRun, tourneyActions, watched } from "./tourney-run.ts";
 import { TourneyView } from "./screens/tourney-view.ts";
 import { Banners } from "./screens/banners.ts";
 import type { GameActions } from "./screens/game-screen.ts";
@@ -455,42 +451,6 @@ export class App {
     for (const play of [this.#solo, this.#online]) play?.client.wake();
     this.#front()?.playback.skip();
   }
-}
-
-/** What the tournament's screen shows and changes, from the tournament running. */
-function tourneyActions(run: TourneyRun, records: TourneyRecords, site: Site): TourneyActions {
-  return {
-    async gamesFile() {
-      const now = Date.now();
-      const [t42, tn51, moon] = await Promise.all([records.all("t42"), records.all("tn51"), records.all("moon")]);
-      const text = tourneyFileText({ t42, tn51, moon }, site.label === "" ? site.version : site.label, now);
-      return { bytes: await zipText(tourneyFileName(now, "txt"), text), name: tourneyFileName(now, "zip") };
-    },
-    get standings() {
-      return run.standings;
-    },
-    get mine() {
-      return run.mine;
-    },
-    get level() {
-      return LEVELS.indexOf(run.level);
-    },
-    setLevel: (level) => {
-      run.level = LEVELS[level] ?? ("off" satisfies Level);
-    },
-    get games() {
-      return run.games;
-    },
-    setGame: (game, on) => run.setGame(game, on),
-    get threads() {
-      return run.threads;
-    },
-    get paused() {
-      return run.paused;
-    },
-    reset: (games) => run.reset(games),
-    watch: (fn) => run.watch(fn),
-  };
 }
 
 function socketUrl(): string {

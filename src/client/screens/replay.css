@@ -1,0 +1,214 @@
+/* Watch games (replay-view.ts, replay-table.ts): a full-screen card over a scrim. The list side in the pop-ups' blue;
+   the watch side a green table with every hand face up round it, the trick in the middle, the controls under it. */
+.replay {
+  position: absolute;
+  inset: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 12px;
+  color: #fff;
+  border-radius: 16px;
+  background: linear-gradient(var(--pop-top), var(--pop-bottom));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transition:
+    opacity 220ms var(--ease),
+    visibility 0s linear 0s;
+}
+.replay.off {
+  transition:
+    opacity 180ms var(--ease),
+    visibility 0s linear 180ms;
+}
+.rpList,
+.rpWatch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.rpWatch,
+.replay.watching .rpList {
+  display: none;
+}
+.replay.watching .rpWatch {
+  display: flex;
+}
+.replay.watching {
+  background: radial-gradient(120% 90% at 50% 45%, #2f7d4a 0%, #1c5531 70%, #133d23 100%);
+}
+.rpFilters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rpFilter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rpLabel {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.rpFilter .chips .btn,
+.rpViews .btn {
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.rpWho {
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+.rpRows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rpRows .rpRow {
+  flex: 0 0 auto;
+  white-space: normal;
+  line-height: 1.3;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 14px;
+  text-align: left;
+  border-radius: 10px;
+}
+.rpRows .rpRow.set {
+  box-shadow: inset 4px 0 0 #fca5a5;
+}
+.rpTop {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rpBack {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+.rpHead {
+  font-size: 15px;
+  font-weight: 700;
+}
+.rpScore,
+.rpStep {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.rpSaid {
+  min-height: 3.9em;
+  font-size: 14px;
+  line-height: 1.3;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+}
+.rpControls {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.rpControls .btn {
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 18px;
+}
+.rpControls .rpPlay {
+  min-width: 110px;
+}
+.rpViews {
+  gap: 6px;
+}
+.rpViews .btn[aria-pressed="true"] {
+  background: #fde68a;
+  color: #1f2937;
+}
+
+/* The table: each seat at its place round the middle, the trick in front of the seats that played it. */
+.rpTable {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 300px;
+  --tw: clamp(14px, 4.4vw, 26px);
+}
+.rpTable.seats4,
+.rpTable.seats3 {
+  --tw: clamp(13px, 3.9vw, 24px);
+}
+.rpSeat,
+.rpPlayed,
+.rpContract {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.rpSeat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.rpSeat.out {
+  opacity: 0.45;
+}
+.rpTag {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: var(--team);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.rpSeat.moved .rpTag {
+  outline: 3px solid #fde68a;
+}
+.rpSeat.won .rpTag::after {
+  content: "★";
+  color: #fde68a;
+}
+.rpBid {
+  font-weight: 700;
+  color: #fde68a;
+}
+.rpHand {
+  display: flex;
+  gap: 1px;
+}
+.rpTile {
+  display: block;
+  width: var(--tw);
+}
+.rpTile svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rpPlayed {
+  width: calc(var(--tw) * 1.25);
+}
+.rpPlayed.winning {
+  filter: drop-shadow(0 0 4px #fde68a) drop-shadow(0 0 2px #fde68a);
+}
+.rpContract {
+  left: 50%;
+  top: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0.85;
+  transform: translate(-50%, -50%) translateY(-0.2em);
+}

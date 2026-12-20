@@ -464,6 +464,10 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   > "Could you also add the bots decisions why they chose that decision?" "Let's go simpler 85 characters make sure
   > you have an explanation in the text and export as a zip file ... make sure you're exporting it to the share sheet"
   > _(John, 2026-12-20)_
+  Watch games: every kept hand, filtered by game, character, outcome, contract and the characters' own touches, opens
+  face up and steps through the deal, every bid, the trump and every play with the bot's reason, from any seat.
+  > "add a face up replay button that allows you to watch any game with all dominoes face up and view from any
+  > perspective. And filter games by details. You will see bidding, trump pick and playing" _(John, 2026-12-20)_
 - **R-080** A study page for Tennessee 51 bots that runs on a phone (`study.html`, not linked from the game): every trump
   holding, with a covered off or with doubles only, played many times at all points to measure trump control and
   overall control. Games per hand can be raised (50, then 500, then 2,000) and only the new games are played; the hands

@@ -143,7 +143,7 @@ seat scored (Texas Moon).
 `;
 
 /** What one move of a replayed hand says, in words; null for a move said elsewhere (a play). */
-function moveWords(a: Action, reason: string): string | null {
+export function moveWords(a: Action, reason: string): string | null {
   const why = `[${reason}: ${BID_REASONS.find(([l]) => l === reason)?.[1] ?? ""}]`;
   if (a.type === "bid") return `${bidSaid(a.bid)} ${why}`;
   if (a.type === "pass") return `passes ${why}`;
@@ -199,7 +199,7 @@ function bidWords(bid: { points: number; marks: number; nello: boolean }): strin
   return bid.marks > 1 ? `${bid.marks} marks` : String(bid.points);
 }
 
-function contractWords(c: { kind: string; pip?: number; followMe?: boolean; doublesOwnSuit?: boolean }): string {
+export function contractWords(c: { kind: string; pip?: number; followMe?: boolean; doublesOwnSuit?: boolean }): string {
   if (c.kind === "pip") return `${c.pip ?? 0}s as trump`;
   if (c.kind === "doubles") return `doubles as trump${c.followMe === true ? " (follow me)" : ""}`;
   if (c.kind === "noTrump") return "no trump";

@@ -19,6 +19,8 @@ import type { Layer, Layers } from "./layers.ts";
 import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
 import { ResetCard } from "./tourney-reset.ts";
+import type { KeptGames } from "./replay-view.ts";
+import { ReplayView } from "./replay-view.ts";
 
 export const LEVEL_NAMES = ["Off", "Light", "Medium", "Full"] as const;
 
@@ -35,6 +37,8 @@ export interface TourneyActions {
   setGame(game: GameId, on: boolean): void;
   readonly threads: number;
   readonly paused: boolean;
+  /** Every kept mini game in full, to watch (replay-view.ts). */
+  keptGames(): Promise<KeptGames>;
   /** Every kept mini game in full, as a zipped text file with its guide (tourney-file.ts). */
   gamesFile(): Promise<{ readonly bytes: Uint8Array<ArrayBuffer>; readonly name: string }>;
   /** Starts the standings of `games` again, keeping the others. */
@@ -56,6 +60,7 @@ export class TourneyView {
   readonly #levels: ChipGroup;
   readonly #playing = el("div", "chips tnPlaying");
   readonly #resetCard: ResetCard;
+  readonly #replay: ReplayView;
   readonly #sorts: ChipGroup;
   readonly #layer: Layer;
   /** The game the leaderboard is sorted by; null: the average of the three. */
@@ -105,6 +110,7 @@ export class TourneyView {
     this.#card.append(el("div", "tnHead", "Bot tournament"), body, foot);
     root.append(this.#scrim, this.#card);
     this.#layer = scrimLayer(layers, this.#scrim, this.#card);
+    this.#replay = new ReplayView(root, () => actions.keptGames(), sounds, layers, this.#layer);
     this.#resetCard = new ResetCard(root, layers, this.#layer, sounds, (games) => actions.reset(games));
     actions.watch(() => this.#soon());
   }
@@ -250,7 +256,12 @@ export class TourneyView {
       return b;
     };
     const t = (): Tournament => this.#actions.standings;
+    const watch = button("Watch games face up", "blue tnSave", () => {
+      this.#sounds.play("click");
+      this.#replay.open();
+    });
     row.append(
+      watch,
       this.#saveButton(),
       copy("Copy results", () => resultsText(t())),
       copy("Copy log", () => logText(t())),
