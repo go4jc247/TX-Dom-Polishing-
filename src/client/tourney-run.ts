@@ -9,16 +9,9 @@ import type { Thinker } from "../host/sources.ts";
 import type { KeyValue } from "./net/local-store.ts";
 import { readKey, writeKey } from "./net/local-store.ts";
 import type { GameId } from "../engine/games.ts";
+import { GAME_IDS } from "../engine/games.ts";
 import type { Tournament } from "./ui/tourney.ts";
-import {
-  behind,
-  freshTournament,
-  nextJob,
-  playedGamesFrom,
-  switchedGames,
-  take,
-  tournamentFrom,
-} from "./ui/tourney.ts";
+import { behind, resetGames, nextJob, playedGamesFrom, switchedGames, take, tournamentFrom } from "./ui/tourney.ts";
 import type { TourneyReply, TourneyThread } from "./web/tourney-thread.ts";
 import type { Finished, MyRating } from "./ui/my-rating.ts";
 import { myRatingFrom, rated } from "./ui/my-rating.ts";
@@ -203,9 +196,9 @@ export class TourneyRun {
     this.#watchers.push(fn);
   }
 
-  /** Starts the standings again. */
-  reset(): void {
-    this.#standings = freshTournament();
+  /** Starts the standings of `games` again (every game when none is given), keeping the others. */
+  reset(games: readonly GameId[] = GAME_IDS): void {
+    this.#standings = resetGames(this.#standings, games);
     this.#restart();
     this.save();
     this.#changed();

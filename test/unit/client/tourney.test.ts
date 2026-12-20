@@ -8,10 +8,12 @@ import type { Result } from "../../../src/engine/ai/tournament.ts";
 import { CHARACTERS } from "../../../src/engine/ai/characters.ts";
 import {
   behind,
+  boardOrder,
   freshTournament,
   logText,
   nextJob,
   playedGamesFrom,
+  resetGames,
   resultsText,
   switchedGames,
   take,
@@ -100,4 +102,18 @@ test("only the games switched on are played; the last one left on stays on; the 
   assert.deepEqual(playedGamesFrom(null), ["t42", "tn51", "moon"]);
   assert.deepEqual(playedGamesFrom("[]"), ["t42", "tn51", "moon"]);
   assert.deepEqual(playedGamesFrom("not json"), ["t42", "tn51", "moon"]);
+});
+
+test("a reset starts only the chosen games again; the leaderboard sorts by one game or by all three", () => {
+  const t = freshTournament();
+  take(t, pair([2, 0]));
+  t.moon.games = 9;
+  t.moon.rating[3] = 1700;
+  const kept = resetGames(t, ["tn51"]);
+  assert.equal(kept.tn51.games, 0);
+  assert.equal(kept.moon.games, 9, "Texas Moon is kept");
+  assert.equal(t.tn51.games, 1, "the standings given aren't changed");
+  assert.equal(boardOrder(t, "tn51")[0], 0, "Pip won the Tennessee 51 game");
+  assert.equal(boardOrder(t, "moon")[0], 3);
+  assert.equal(boardOrder(t, null).length, CHARACTERS.length);
 });

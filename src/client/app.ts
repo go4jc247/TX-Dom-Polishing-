@@ -475,7 +475,7 @@ function tourneyActions(run: TourneyRun): TourneyActions {
     get paused() {
       return run.paused;
     },
-    reset: () => run.reset(),
+    reset: (games) => run.reset(games),
     watch: (fn) => run.watch(fn),
   };
 }

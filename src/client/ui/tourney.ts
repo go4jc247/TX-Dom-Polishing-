@@ -73,6 +73,23 @@ export function freshTournament(): Tournament {
   return { t42: freshStandings(), tn51: freshStandings(), moon: freshStandings() };
 }
 
+/** The standings with `games` started again and the others kept. */
+export function resetGames(t: Tournament, games: readonly GameId[]): Tournament {
+  const fresh = { ...t };
+  for (const g of games) fresh[g] = freshStandings();
+  return fresh;
+}
+
+/**
+ * The leaderboard's order: by one game's rank, or (null) by the average of the three; ties keep CHARACTERS' order.
+ */
+export function boardOrder(t: Tournament, game: GameId | null): number[] {
+  const rk = { t42: ranks(t.t42), tn51: ranks(t.tn51), moon: ranks(t.moon) };
+  const of = (i: number): number =>
+    game === null ? GAME_IDS.reduce((sum, g) => sum + (rk[g][i] ?? 0), 0) / GAME_IDS.length : (rk[game][i] ?? 0);
+  return CHARACTERS.map((_, i) => i).sort((x, y) => of(x) - of(y));
+}
+
 /** Standings read back from storage: a game missing or kept by another version of the app starts again. */
 export function tournamentFrom(text: string | null): Tournament {
   const fresh = freshTournament();

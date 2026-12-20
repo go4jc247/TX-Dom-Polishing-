@@ -111,3 +111,13 @@ test("games switched off aren't played, and the choice is kept on the device", (
   const again = new TourneyRun(storage, () => null, 5);
   assert.deepEqual(again.games, ["tn51"]);
 });
+
+test("a reset of some games keeps the others", () => {
+  const { run } = started();
+  run.standings.t42.games = 4;
+  run.standings.tn51.games = 6;
+  run.reset(["tn51"]);
+  assert.deepEqual([run.standings.t42.games, run.standings.tn51.games], [4, 0]);
+  run.reset();
+  assert.equal(run.standings.t42.games, 0);
+});

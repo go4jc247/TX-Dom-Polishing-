@@ -192,3 +192,16 @@
   background: rgba(59, 130, 246, 0.22);
   font-weight: 700;
 }
+
+/* Reset's question (tourney-reset.ts): a small card in the same look over the tournament screen. */
+.tourney.tnReset {
+  z-index: 4;
+  width: min(calc(100% - 40px), 360px);
+  gap: 12px;
+  padding: 16px;
+}
+/* The game the leaderboard is sorted by. */
+.tnHeadRow .tnSorted {
+  color: #fde68a;
+  opacity: 1;
+}

@@ -1,14 +1,15 @@
 // The bot tournament's screen (R-099): how hard the background tournament works, whether it is playing, each game's
 // mini games and its tiers' average ratings, and the leaderboard (each character's rank in each game, sorted by the
-// average); a character's row opens its stats. Copy results, Copy log and Copy both give them as text; Reset, tapped
-// twice, starts the standings again. A chip per game switches it on or off, to play only some of them. A card over a scrim (layers.ts).
+// average, or by one game's rank when a Sort chip picks it); a character's row opens its stats. Copy results, Copy log
+// and Copy both give them as text; Reset asks which games to start again (tourney-reset.ts). A chip per game switches
+// it on or off, to play only some of them. A card over a scrim (layers.ts).
 
 import "./tourney.css";
 import type { GameId } from "../../engine/games.ts";
 import { GAME_IDS } from "../../engine/games.ts";
 import { CHARACTERS, TIERS } from "../../engine/ai/characters.ts";
 import type { Standings, Tournament } from "../ui/tourney.ts";
-import { logText, ranks, resultsText, tierAverages } from "../ui/tourney.ts";
+import { boardOrder, logText, ranks, resultsText, tierAverages } from "../ui/tourney.ts";
 import type { MyRating } from "../ui/my-rating.ts";
 import { myRank } from "../ui/my-rating.ts";
 import { GAME_NAMES } from "../ui/rules.ts";
@@ -17,6 +18,7 @@ import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import { scrimLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
+import { ResetCard } from "./tourney-reset.ts";
 
 export const LEVEL_NAMES = ["Off", "Light", "Medium", "Full"] as const;
 
@@ -33,7 +35,8 @@ export interface TourneyActions {
   setGame(game: GameId, on: boolean): void;
   readonly threads: number;
   readonly paused: boolean;
-  reset(): void;
+  /** Starts the standings of `games` again, keeping the others. */
+  reset(games: readonly GameId[]): void;
   watch(fn: () => void): void;
 }
 
@@ -50,8 +53,11 @@ export class TourneyView {
   readonly #board = el("div", "tnBoard");
   readonly #levels: ChipGroup;
   readonly #playing = el("div", "chips tnPlaying");
-  readonly #reset: HTMLButtonElement;
+  readonly #resetCard: ResetCard;
+  readonly #sorts: ChipGroup;
   readonly #layer: Layer;
+  /** The game the leaderboard is sorted by; null: the average of the three. */
+  #sortBy: GameId | null = null;
   #open = -1;
   #drawing = false;
 
@@ -62,7 +68,16 @@ export class TourneyView {
       sounds.play("click");
       actions.setLevel(i);
     });
-    this.#reset = button("Reset", "no", () => this.#tapReset());
+    const reset = button("Reset", "no", () => {
+      sounds.play("click");
+      this.#resetCard.open();
+    });
+    this.#sorts = chipGroup(SORTS, (k) => {
+      sounds.play("click");
+      this.#sortBy = k === 0 ? null : (GAME_IDS[k - 1] ?? null);
+      this.#sorts.paint(k);
+      this.#drawBoard();
+    });
     const body = el("div", "tnBody");
     body.append(
       el("div", "tnNote", "Plays the bot characters against each other while no bot of yours is thinking."),
@@ -72,6 +87,8 @@ export class TourneyView {
       this.#status,
       this.#games,
       el("div", "tnHeading", "Leaderboard"),
+      el("div", "tnNote", "Sort by:"),
+      this.#sorts.node,
       this.#board,
       this.#copyRow(),
     );
@@ -80,12 +97,13 @@ export class TourneyView {
       this.#layer.close();
     });
     const foot = el("div", "tnFoot");
-    foot.append(this.#reset, close);
+    foot.append(reset, close);
     this.#card.setAttribute("role", "dialog");
     this.#card.setAttribute("aria-label", "Bot tournament");
     this.#card.append(el("div", "tnHead", "Bot tournament"), body, foot);
     root.append(this.#scrim, this.#card);
     this.#layer = scrimLayer(layers, this.#scrim, this.#card);
+    this.#resetCard = new ResetCard(root, layers, this.#layer, sounds, (games) => actions.reset(games));
     actions.watch(() => this.#soon());
   }
 
@@ -107,6 +125,7 @@ export class TourneyView {
   #draw(): void {
     const a = this.#actions;
     this.#levels.paint(a.level);
+    this.#sorts.paint(this.#sortBy === null ? 0 : GAME_IDS.indexOf(this.#sortBy) + 1);
     this.#drawPlaying();
     this.#status.textContent =
       a.level === 0 || a.threads === 0
@@ -140,10 +159,12 @@ export class TourneyView {
   #drawBoard(): void {
     const t = this.#actions.standings;
     const rk = { t42: ranks(t.t42), tn51: ranks(t.tn51), moon: ranks(t.moon) };
-    const avg = (i: number): number => (at(rk.t42, i) + at(rk.tn51, i) + at(rk.moon, i)) / 3;
-    const order = CHARACTERS.map((_, i) => i).sort((x, y) => avg(x) - avg(y));
+    const order = boardOrder(t, this.#sortBy);
     const head = el("div", "tnRow tnHeadRow");
-    head.append(el("span", "", "Character"), ...GAME_IDS.map((g) => el("span", "", SHORT[g])));
+    head.append(
+      el("span", "", "Character"),
+      ...GAME_IDS.map((g) => el("span", g === this.#sortBy ? "tnSorted" : "", SHORT[g])),
+    );
     const rows = order.flatMap((i) => {
       const row = el("button", this.#open === i ? "tnRow on" : "tnRow");
       row.type = "button";
@@ -200,21 +221,11 @@ export class TourneyView {
     );
     return row;
   }
-
-  #tapReset(): void {
-    this.#sounds.play("click");
-    if (this.#reset.dataset["armed"] !== "1") {
-      this.#reset.dataset["armed"] = "1";
-      flash(this.#reset, "Tap again to erase", "Reset", 4000, () => (this.#reset.dataset["armed"] = ""));
-      return;
-    }
-    this.#reset.dataset["armed"] = "";
-    this.#reset.textContent = "Reset";
-    this.#actions.reset();
-  }
 }
 
 const SHORT: { readonly [Game in GameId]: string } = { t42: "42", tn51: "51", moon: "Moon" };
+/** The leaderboard's sorts: the average of the three games, then each game alone. */
+const SORTS = ["All games", ...GAME_IDS.map((g) => SHORT[g])];
 
 /** A game's box: its mini games played and each tier's average rating as a bar. */
 function gameBox(game: GameId, st: Standings, played: boolean): HTMLElement {
