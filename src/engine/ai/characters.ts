@@ -2,7 +2,9 @@
 // thirty-five characters in seven tiers, each with its skills in each game (character.ts), as nine figures in the order
 // bid, nerve, trump, memory, read, team, look, steady, special, "A" for 10. The Professor is the full bot in every
 // game. The Learners (R-100, John, 2026-12-15) sit under the Newcomers: Bid 0, so they bid only a plainly strong hand,
-// about one in ten, and play much as the Newcomers do.
+// about one in ten, and play much as the Newcomers do. Mae, Miss Pearl and Nadine bid with the full bot's Nerve (5) in
+// Tennessee 51, not their timid 3 (John's tournament, 2026-12-20: they passed over a hundred hands each that the full
+// bot bids, and ranked far under their tiers); in the other games they stay cautious.
 
 import type { GameId } from "../games.ts";
 import type { Skills } from "./character.ts";
@@ -54,18 +56,18 @@ const ROWS: readonly (readonly [string, string, number, string, string, string])
   ["walt", "Walt", 4, "857768686", "756767575", "556655474"],
   ["rosa", "Rosa", 4, "656796565", "656796565", "656798565"],
   ["clint", "Clint", 4, "797666748", "797665747", "797666749"],
-  ["nadine", "Nadine", 4, "536777684", "536777684", "536789784"],
+  ["nadine", "Nadine", 4, "536777684", "556777684", "536789784"],
   ["gus", "Gus", 4, "759753575", "758753575", "658756574"],
   ["vera", "Vera", 5, "868988878", "868988878", "868988777"],
   ["tex", "Tex", 5, "89887787A", "798877878", "89887787A"],
-  ["mae", "Mae", 5, "8388887A5", "8388887A5", "8388887A5"],
+  ["mae", "Mae", 5, "8388887A5", "8588887A5", "8388887A5"],
   ["calvin", "Calvin", 5, "859A57A87", "759A57886", "758A57986"],
   ["lorraine", "Lorraine", 5, "85888A786", "85888A786", "657766675"],
   ["the-professor", "The Professor", 6, "A5AAAAAAA", "A5AAAAAAA", "A5AAAAAAA"],
   ["big-jim", "Big Jim", 6, "A8AA9A99A", "989999999", "888988898"],
   ["ada", "Ada", 6, "959A999A8", "A5AAAAAA9", "859A999A7"],
   ["moonshine-mo", "Moonshine Mo", 6, "878998898", "878998898", "A7AAAAAAA"],
-  ["miss-pearl", "Miss Pearl", 6, "93AAAA9A7", "93AAAA9A7", "939AAA9A6"],
+  ["miss-pearl", "Miss Pearl", 6, "93AAAA9A7", "95AAAA9A7", "939AAA9A6"],
 ];
 
 function skillsOf(figures: string): Skills {
