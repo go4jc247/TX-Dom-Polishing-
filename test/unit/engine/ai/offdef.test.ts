@@ -50,3 +50,11 @@ test("a character against itself plays each deal once, every seat its own", () =
   assert.ok(r.kind === "offDef" && r.hands.length === 8 && r.hands.every((h) => h.offense === 0));
   assert.ok(r.record.every((line) => line.startsWith("AAAAAA ")));
 });
+
+test("t42: a timid offense still gets all 8 hands (Pip against himself needs 62 deals on one; the limit was 60)", () => {
+  const r = played({ game: "t42", i: 5, who: [0, 0], test: "offDef" });
+  assert.equal(r.kind, "offDef");
+  if (r.kind !== "offDef") return;
+  assert.equal(r.hands.length, 8);
+  assert.ok(Math.max(...r.hands.map((h) => h.passed)) > 60);
+});

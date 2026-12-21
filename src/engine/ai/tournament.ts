@@ -30,8 +30,11 @@ export const PAIR_DEALS = 4;
 export const MOON_DEALS = 2;
 /** How many times a hand everyone passed is dealt again before it is left out. */
 const REDEALS = 12;
-/** An offense-against-defense deal is dealt again until the offense bids, this many times at most. */
-const OFFENSE_REDEALS = 60;
+/**
+ * An offense-against-defense deal is dealt again until the offense bids, this many times at most. 60 left about one
+ * Texas 42 game in 17 short a hand (Pip and Bo bid about one deal in 25); a deal nobody bids on costs only its bidding.
+ */
+const OFFENSE_REDEALS = 400;
 
 /** A mini game to play: its game, its number (which fixes its deals) and who plays, by index into CHARACTERS. */
 export interface Job {
