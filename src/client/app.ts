@@ -28,6 +28,7 @@ import type { HomeActions } from "./screens/home.ts";
 import { HomeScreen } from "./screens/home.ts";
 import { Layers } from "./screens/layers.ts";
 import { LobbyScreen } from "./screens/lobby.ts";
+import { keepLaunch, table3dHref, wants3d } from "./screens/table3d-link.ts";
 import { DominoPicker } from "./screens/picker-view.ts";
 import { DevicePrefs } from "./screens/prefs.ts";
 import { FILES, MUSIC, ONSET_BY_URL } from "./screens/sound-files.ts";
@@ -124,7 +125,7 @@ export class App {
       root,
       {
         sit: (seat) => this.#front()?.client.sit(seat),
-        start: () => this.#front()?.client.start(),
+        start: () => this.#startGame(),
         leave: () => this.#exit(),
         botAs: (seat, character) => this.#front()?.client.botAs(seat, character),
       },
@@ -358,6 +359,20 @@ export class App {
     this.#quickStart = bots;
     play.client.create(SOLO_NAME, game, options);
     this.#show("solo");
+  }
+
+  /** Start Game: single-player Texas 42 with the 3D table chosen opens the 3D page with these rules and bots (R-200). */
+  #startGame(): void {
+    const play = this.#front();
+    const room = play?.client.state.room ?? null;
+    if (this.#mode === "solo" && room !== null && wants3d(this.#storage, room.game)) {
+      const bots = room.seats.map((info) => (info.kind === "human" ? null : (info.character ?? null)));
+      keepLaunch(this.#storage, room.options, bots, Date.now());
+      const label = document.querySelector('meta[name="tx42-label"]')?.getAttribute("content") ?? "";
+      location.assign(table3dHref(label));
+      return;
+    }
+    play?.client.start();
   }
 
   /** The menu's New Game: a new single-player game of the game being played, with its rules and bots. */
