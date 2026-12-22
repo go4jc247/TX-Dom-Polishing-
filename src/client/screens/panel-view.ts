@@ -471,20 +471,17 @@ export class PanelView {
     this.#hints.set(moveKey(action), () => node);
     return node;
   }
-
   #tap(label: string, kind: string, onTap: () => void): HTMLButtonElement {
     return button(label, kind, () => {
       if (this.#latest && !this.#busy) onTap();
     });
   }
-
   #send(action: Action): void {
     this.#sounds.play("click");
     if (!this.#actions.act(action)) return;
     this.#busy = true;
     this.#enable();
   }
-
   /** Builds the card again from what it shows now (the variant question's Back). */
   #rebuild(): void {
     const last = this.#last;
@@ -492,12 +489,10 @@ export class PanelView {
     this.#key = "";
     this.draw(last.table, last.room, last.latest);
   }
-
   #fill(nodes: readonly HTMLElement[]): void {
     this.#card.fill(nodes, this.#spot);
     this.#enable();
   }
-
   /** Buttons work only on the latest frame and before a choice is sent; a button's own disabling stays. */
   #enable(): void {
     this.#card.lock(!this.#latest || this.#busy);

@@ -423,7 +423,6 @@ export class GameScreen implements Screen {
     this.#chooseTrade(tile);
     this.#slide();
   }
-
   /**
    * The table is laid out again whenever the screen's size or safe areas change (R-014, ui/viewport.ts). Each of
    * these says they may have: the table's own box changing size (it covers the screen), the inset probe's padding
@@ -441,7 +440,6 @@ export class GameScreen implements Screen {
     addEventListener("pageshow", changed);
     document.addEventListener("visibilitychange", changed);
   }
-
   /** Reads the screen every frame until the readings hold still, laying the table out for each new one. */
   #changed(): void {
     this.#watch.poke();
@@ -449,7 +447,6 @@ export class GameScreen implements Screen {
     this.#watching = true;
     requestAnimationFrame(() => this.#frame());
   }
-
   #frame(): void {
     const reading = this.#read();
     const verdict = this.#watch.frame(reading);
@@ -457,7 +454,6 @@ export class GameScreen implements Screen {
     if (verdict.done) this.#watching = false;
     else requestAnimationFrame(() => this.#frame());
   }
-
   /** The screen's size (the table's own box: it covers the screen) and safe areas, from the probe's padding. */
   #read(): Reading {
     const style = getComputedStyle(this.#probe);
@@ -470,12 +466,10 @@ export class GameScreen implements Screen {
     };
     return { w: this.#root.clientWidth || innerWidth, h: this.#root.clientHeight || innerHeight, insets };
   }
-
   #layOut(reading: Reading): Geometry {
     this.#watch.frame(reading);
     return layout(reading.w, reading.h, reading.insets, boardOf(this.#game));
   }
-
   /**
    * Everything placed from the new geometry: the HUD, the card, the BONES button and drawer, the menu and its sheets
    * (open or not), and the tiles. The tiles are drawn at once where the frame showing leaves them on the new layout:
@@ -492,7 +486,6 @@ export class GameScreen implements Screen {
     }
     this.#redraw();
   }
-
   #place(): void {
     this.#hud.place(this.#geo);
     this.#panel.place(this.#geo, boardOf(this.#game).tricks);
