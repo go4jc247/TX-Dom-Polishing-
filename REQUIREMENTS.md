@@ -555,14 +555,21 @@ clarified or changed requirements are in git: `git show ee8e3ce:.palladium/requi
   time especially not in training or beginners." _(John, 2026-12-16)_
 - **R-200** The 3D table is a whole game of Texas 42 of its own, reached only by its 3D Table button (not a view of the
   2D game, for now): the same game with real 3D dominoes, tables and scenery. The look (table, dominoes, the hand's
-  style) and the game's rules and players are chosen on a setup screen before play, never during the game. The
-  player's hand sits along the bottom of the screen with room, like the 2D Texas 42 (layout still to settle). At the end
-  of a game the win or lose dance plays, danced by the dominoes the player picked.
+  style) and the game's rules and players are chosen on a setup screen before play, never during the game. On an
+  upright phone the player's hand sits in a big strip along the bottom of the screen, like the 2D Texas 42: the real 3D
+  dominoes moved down there, standing face-on and tapped to play (the setup screen can put the hand back on the table).
+  A lay-down plays its deciding domino to the middle of the table, where it lands as the winner. At the end of a game
+  the win or lose dance plays, danced by the dominoes the player picked.
 
   > "This was just a um, kind of a proof of concept ... I want this to actually be a playable game. Like the Texas 42
   > that you would get to if you click new game, and then click Texas 42." "the buttons at the top where you can change
   > your dominoes and the table ... should not be during gameplay. That should be something that you can select before
   > you play" "whatever dominoes you pick, those are the ones that do the animating." (John, 2026-12-21, by voice)
+  > "If someone has a hand that they can lay down, you need to take their actual dominoes or at least the one that is
+  > deciding, and have it either play in the center of the table with a little bit of action showing that it's the
+  > winner." "Technically, it should go on a big strip at the bottom, but you were really just going to manipulate the
+  > tiles 3-D location to go down to the bottom ... you have to be able to tap on that view also." (John, 2026-12-22, by
+  > voice)
 
 ## Josh's feedback, in order
 
