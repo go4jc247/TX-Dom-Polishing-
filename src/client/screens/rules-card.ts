@@ -18,6 +18,7 @@ import { button, chipGroup, el } from "./dom.ts";
 import type { Layer, Layers } from "./layers.ts";
 import { sheetLayer } from "./layers.ts";
 import type { Sounds } from "./sound.ts";
+import { offers3d, seen3d, set3d, wants3d } from "./table3d-link.ts";
 
 export const OPTIONS_KEY = "tx42.options";
 const GAME_KEY = "tx42.game";
@@ -50,6 +51,10 @@ export class RulesCard {
   #options: Options;
   /** The rules as they were when editing them on the home screen began, for Cancel. */
   #before: Options | null = null;
+  /** Texas 42's 3D table choice (R-200): Off or On, tagged New until 3D is first chosen. */
+  readonly #row3d = el("div", "rule rule3d");
+  readonly #new3d = el("span", "newTag", "New");
+  readonly #group3d: ChipGroup;
 
   constructor(storage: KeyValue, sounds: Sounds, actions: RulesCardActions, layers: Layers) {
     this.#storage = storage;
@@ -68,6 +73,10 @@ export class RulesCard {
     const settings = button("Game Settings", "plain", () => this.openSettings());
     this.#games = this.#gameRow();
     for (const rule of everyRule()) this.#row(rule);
+    this.#group3d = chipGroup(["Off", "On"], (i) => this.#pick3d(i === 1));
+    const name3d = el("div", "ruleName", "3D table");
+    if (!seen3d(storage)) name3d.append(this.#new3d);
+    this.#row3d.append(name3d, this.#group3d.node);
     const buttons = el("div", "pair");
     buttons.append(back, this.#go);
     const card = el("div", "sheet off");
@@ -156,7 +165,7 @@ export class RulesCard {
   openSettings(): void {
     this.#sounds.play("click");
     const rules = rulesFor(this.#game);
-    this.#list.replaceChildren(...rules.flatMap((rule) => this.#rows.get(rule.key) ?? []));
+    this.#list.replaceChildren(...this.#rows3d(), ...rules.flatMap((rule) => this.#rows.get(rule.key) ?? []));
     this.#list.scrollTop = 0;
     this.#paintRules();
     void this.#settings.offsetHeight;
@@ -170,7 +179,19 @@ export class RulesCard {
   editRows(): HTMLElement[] {
     this.#before ??= this.#options;
     this.#paintRules();
-    return rulesFor(this.#game).flatMap((rule) => this.#rows.get(rule.key) ?? []);
+    return [...this.#rows3d(), ...rulesFor(this.#game).flatMap((rule) => this.#rows.get(rule.key) ?? [])];
+  }
+
+  /** The 3D table's row, for the games it plays. */
+  #rows3d(): HTMLElement[] {
+    return offers3d(this.#game) ? [this.#row3d] : [];
+  }
+
+  #pick3d(on: boolean): void {
+    this.#sounds.play("click");
+    set3d(this.#storage, on);
+    if (on) this.#new3d.remove();
+    this.#paintRules();
   }
 
   /** Save: the rules stay as changed. */
@@ -188,6 +209,7 @@ export class RulesCard {
   }
 
   #paintRules(): void {
+    this.#group3d.paint(wants3d(this.#storage, this.#game) ? 1 : 0);
     for (const rule of rulesFor(this.#game)) {
       const name = this.#names.get(rule.key);
       if (name !== undefined) name.textContent = rule.label;

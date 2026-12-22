@@ -24,6 +24,7 @@ import type { Sounds } from "./sound.ts";
 import type { SplashTarget } from "./splash-view.ts";
 import type { UpdateResult } from "./update-check.ts";
 import { updateButton } from "./update-check.ts";
+import { offers3d, seen3d, table3dHref } from "./table3d-link.ts";
 import "./home.css";
 
 export interface HomeActions {
@@ -79,6 +80,7 @@ export class HomeScreen {
   readonly #rulesPanel = el("div", "homeRules off");
   readonly #games = new GamePick((game) => this.#choose(game));
   #at: View = "main";
+  readonly #tag3d = el("span", "newTag hover", "New 3-D");
   /** Where New Game or Create Game was tapped: Back from the game choice returns there. */
   #pickFrom: View = "main";
   readonly #pickGo = button("Start", "go", () => this.#tap(() => this.#rules.start()));
@@ -205,7 +207,7 @@ export class HomeScreen {
     );
     // Resume on top (John): with no game to resume, its hidden box leaves the space above the buttons, not between.
     // John's 3D table (2026-12-16), on the 3-D UI copy: its own page for now, until it draws the real Texas 42 game.
-    const table3d = button("3D Table", "blue", () => this.#tap(() => location.assign(table3dHref(document))));
+    const table3d = button("3D Table", "blue", () => this.#tap(() => location.assign(table3dLink(document))));
     this.#main.append(this.#resume, newGame, multiplayer, tournament, table3d, links);
   }
 
@@ -243,6 +245,7 @@ export class HomeScreen {
 
   #show(view: View): void {
     this.#at = view;
+    this.#paintTag3d();
     shown(this.#main, view === "main");
     shown(this.#online, view === "online");
     shown(this.#pick, view === "pick");
@@ -251,7 +254,9 @@ export class HomeScreen {
 
   /** The game choice's buttons, in the places of those before them: Game Settings, Start or Create, then Back. */
   #buildPick(): void {
-    const settings = button("Game Settings", "blue", () => this.#tap(() => this.#openSettings()));
+    const settings = button("Game Settings", "blue tagged", () => this.#tap(() => this.#openSettings()));
+    this.#tag3d.setAttribute("aria-hidden", "true");
+    settings.append(this.#tag3d);
     const back = button("Back", "plain", () => this.#tap(() => this.#closePick()));
     this.#pick.append(settings, this.#pickGo, back);
     const save = button("Save", "go", () => this.#tap(() => this.#closeSettings(true)));
@@ -347,8 +352,14 @@ export class HomeScreen {
     });
   }
 
+  /** The New 3-D tag shows by Game Settings while Texas 42 is chosen and 3D has never been (R-200). */
+  #paintTag3d(): void {
+    this.#tag3d.hidden = !offers3d(this.#rules.game) || seen3d(this.#storage);
+  }
+
   #choose(game: GameId): void {
     this.#rules.choose(game);
+    this.#paintTag3d();
     this.#games.paint(game);
     // Game Settings open: the rules shown are the newly chosen game's.
     if (this.#at === "settings") this.#fillRules();
@@ -424,11 +435,7 @@ export class HomeScreen {
   }
 }
 
-/**
- * The 3D table page's address, carrying this page's version so the browser never opens a copy it kept from before an
- * update (that page goes to the network, not the offline copy, and phones keep it for minutes).
- */
-function table3dHref(page: Document): string {
-  const label = page.querySelector('meta[name="tx42-label"]')?.getAttribute("content") ?? "";
-  return `table-3d.html?v=${encodeURIComponent(label)}`;
+/** The 3D table page's address, for this page's version. */
+function table3dLink(page: Document): string {
+  return table3dHref(page.querySelector('meta[name="tx42-label"]')?.getAttribute("content") ?? "");
 }
