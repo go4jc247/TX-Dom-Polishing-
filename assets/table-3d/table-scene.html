@@ -4137,7 +4137,7 @@ function qqLandScene(on) {
   qqBootEnd();
   if (on === S.on) return;
   S.on = on;
-  let X = window.__three, all = () => [...Re.map(h => h.m), ...Ki], sample = Ki[0];
+  let X = window.__three, all = () => [...Re.map(h => h.m), ...Ki], hand = Re.map(h => h.m), sample = Ki[0];
   if (on) {
     if (!sample || !X) { S.on = false; return }
     let H3 = X.THREE, V = H3.Vector3, Qt = H3.Quaternion, ws = new V();
@@ -4145,17 +4145,10 @@ function qqLandScene(on) {
     S.saved = { p: sample.position.clone(), q: sample.quaternion.clone(), s: sample.scale.clone(), vis: new Map(all().map(m => [m, m.visible])) };
     let step = () => {
       if (!S.on) return;
-      all().forEach(m => m.visible = m === sample);
+      // your own seven dominoes show in your place, standing up or in your rack, as they will in a game;
+      // everyone else's stay hidden and only your rack shows
+      all().forEach(m => m.visible = hand.includes(m));
       (window.__rack && window.__rack.on() ? window.__rack.groups() : []).forEach((R, i) => R.g.visible = i === 0);
-      // the sample lies flat, face up, across the middle of the table
-      Le.updateWorldMatrix(true, true);
-      let tq = new Qt(), ts = new V(), tp = new V(); Le.matrixWorld.decompose(tp, tq, ts);
-      // between the middle and your place, lying across in front of you, where the setup's labels don't cover it
-      let hc = Re.reduce((a, h) => { h.m.updateWorldMatrix(true, false); return a.add(Le.worldToLocal(new V().setFromMatrixPosition(h.m.matrixWorld))) }, new V()).divideScalar(Re.length || 1);
-      let C = new V(Mi.x, Mi.y, 0), d = hc.setZ(0).sub(C), at = C.clone().addScaledVector(d, .45);
-      let p = Le.localToWorld(new V(at.x, at.y, Rn[2] * ke.k / 2)), q = tq.clone().multiply(new Qt().setFromAxisAngle(new V(0, 0, 1), Math.atan2(d.y, d.x) + Math.PI / 2)),
-        par = sample.parent; par.updateWorldMatrix(true, false);
-      new H3.Matrix4().compose(p, q, ws).premultiply(new H3.Matrix4().copy(par.matrixWorld).invert()).decompose(sample.position, sample.quaternion, sample.scale);
       Ie = true;
       S.raf = requestAnimationFrame(step);
     };
