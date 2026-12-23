@@ -4114,8 +4114,27 @@ function qqCollectClear() {
   qqG.collect = null;
 }
 var qqLand = { on: false, raf: 0, saved: null };
+// Nothing shows on the table when the page first opens: every domino and rack stays hidden until the look page
+// (qqLandScene) or the box (qqIntro) takes over, so the old dealt layout never flashes up for a moment.
+var qqBoot = { on: true };
+document.body.classList.add("qq-boot");
+{ let st = document.createElement("style"); st.textContent = "body.qq-boot #trump{visibility:hidden}"; document.head.appendChild(st) }
+function qqBootHide() {
+  if (!qqBoot.on) return;
+  Re.forEach(h => h.m.visible = false); Ki.forEach(m => m.visible = false);
+  window.__rack && window.__rack.on() && window.__rack.groups().forEach(R => R.g.visible = false);
+}
+function qqBootEnd() {
+  if (!qqBoot.on) return;
+  qqBoot.on = false;
+  document.body.classList.remove("qq-boot");
+  Re.forEach(h => h.m.visible = true); Ki.forEach(m => m.visible = true);
+  window.__rack && window.__rack.on() && window.__rack.groups().forEach(R => R.g.visible = true);
+}
+if (dn) { let r0 = dn.render.bind(dn); dn.render = (sc, cam) => { qqBootHide(); return r0(sc, cam) } }
 function qqLandScene(on) {
   let S = qqLand;
+  qqBootEnd();
   if (on === S.on) return;
   S.on = on;
   let X = window.__three, all = () => [...Re.map(h => h.m), ...Ki], sample = Ki[0];
